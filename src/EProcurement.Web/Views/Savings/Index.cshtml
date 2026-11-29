@@ -1,0 +1,89 @@
+@model List<SavingsEntry>
+@{
+    ViewData["Title"] = L["Theo dõi tiết kiệm"];
+    int year = ViewBag.Year; var st = ViewBag.Status as SavingsStatus?;
+    var totals = (SavingsTotals)ViewBag.Totals; decimal target = ViewBag.Target; var tables = (List<ReportTable>)ViewBag.Tables;
+    bool canValidate = ViewBag.CanValidate, purchasing = ViewBag.Purchasing; var years = (List<int>)ViewBag.Years;
+    if (!years.Contains(year)) years.Insert(0, year);
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var pct = target > 0 ? Math.Round(totals.Realized * 100 / target, 1) : 0;
+    var pctV = target > 0 ? Math.Round(totals.Validated * 100 / target, 1) : 0;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h5 class="mb-0">@L["Theo dõi tiết kiệm"] @year</h5>
+    <form method="get" class="d-flex gap-1"><select name="year" class="form-select form-select-sm" onchange="this.form.submit()">@foreach (var y in years) { <option value="@y" selected="@(y == year)">@y</option> }</select></form>
+    <div class="ms-auto d-flex gap-1">
+        <form asp-action="Sync" method="post"><button class="btn btn-sm btn-outline-primary">@L["Cập nhật từ các gói"]</button></form>
+        <a asp-action="Index" asp-route-year="@year" asp-route-csv="true" class="btn btn-sm btn-outline-success">@L["Xuất Excel"]</a>
+    </div>
+</div>
+<div class="small text-muted mb-3">@L["Tiết kiệm = đường cơ sở (dự toán của gói) − giá chọn. Kế toán xác nhận đường cơ sở; khoản chuyển thành \"đã thực hiện\" khi gói hoàn tất, tính theo chi thực tế trên cùng khối lượng. Chi vượt cơ sở được tách riêng, không bù vào tiết kiệm."]</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Ghi nhận"]</div><div class="value">@totals.Identified.ToShortMoney()</div><div class="small text-muted">@totals.Pct.ToString("0.#")% @L["so với cơ sở"] @totals.Baseline.ToShortMoney()</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Đã xác nhận"]</div><div class="value">@totals.Validated.ToShortMoney()</div>@if (target > 0) { <div class="small text-muted">@pctV.ToString("0.#")% @L["mục tiêu"]</div> }</div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Đã thực hiện"]</div><div class="value text-success">@totals.Realized.ToShortMoney()</div>@if (target > 0) { <div class="small text-muted">@pct.ToString("0.#")% @L["mục tiêu"]</div> }</div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Chi vượt cơ sở"]</div><div class="value @(totals.Overrun > 0 ? "text-danger" : "")">@totals.Overrun.ToShortMoney()</div></div></div>
+</div>
+<div class="card mb-3"><div class="card-body small d-flex flex-wrap align-items-center gap-3">
+    <span>@L["Mục tiêu năm"] @year: <b>@(target > 0 ? target.ToMoney() + " đ" : L["chưa đặt"])</b></span>
+    @if (target > 0)
+    {
+        <div class="progress flex-grow-1" style="height:14px;min-width:200px">
+            <div class="progress-bar bg-success" style="width:@Math.Min(100, pct).ToString(inv)%"></div>
+            <div class="progress-bar bg-info" style="width:@Math.Max(0, Math.Min(100 - Math.Min(100, pct), pctV - pct)).ToString(inv)%"></div></div>
+    }
+    @if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
+    {
+        <form asp-action="SetTarget" method="post" class="d-flex gap-1 ms-auto"><input type="hidden" name="year" value="@year" /><input name="target" data-money value="@(target > 0 ? target.ToString("0") : "")" class="form-control form-control-sm text-end" style="width:170px" /><button class="btn btn-sm btn-outline-secondary">@L["Đặt mục tiêu"]</button></form>
+    }
+</div></div>
+<div class="row g-3 mb-3">@foreach (var t in tables) { <div class="col-lg-@t.Width"><partial name="_ReportTable" model="t" /></div> }</div>
+
+<div class="card"><div class="card-header d-flex flex-wrap align-items-center gap-2">@L["Danh sách khoản tiết kiệm"]
+    <div class="ms-auto d-flex gap-1">
+        <a asp-action="Index" asp-route-year="@year" class="btn btn-sm @(st == null ? "btn-secondary" : "btn-light border")">@L["Tất cả"]</a>
+        @foreach (var s in Enum.GetValues<SavingsStatus>()) { <a asp-action="Index" asp-route-year="@year" asp-route-status="@s" class="btn btn-sm @(st == s ? "btn-secondary" : "btn-light border")">@s.GetDisplayName()</a> }
+    </div></div>
+<div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Ngày"]</th><th>@L["Nội dung"]</th><th>@L["Loại"]</th><th class="money">@L["Cơ sở"]</th><th class="money">@L["Giá mới"]</th><th class="money">@L["Tiết kiệm"]</th><th>@L["Trạng thái"]</th><th class="money">@L["Thực hiện"]</th><th></th></tr></thead><tbody>
+    @foreach (var e in Model)
+    {
+        <tr class="@(e.Status == SavingsStatus.Rejected ? "text-muted text-decoration-line-through" : "")">
+            <td class="text-nowrap">@e.RecognizedAt.ToDate()</td>
+            <td>@if (e.PackageId.HasValue) { <a asp-controller="Packages" asp-action="Actuals" asp-route-id="@e.PackageId">@e.Title</a> } else { @e.Title }
+                <div class="text-muted">@e.BaselineBasis @(string.IsNullOrEmpty(e.Department) ? "" : "· " + e.Department)</div>@if (!string.IsNullOrEmpty(e.Note)) { <div class="text-muted fst-italic">@e.Note</div> }</td>
+            <td>@e.Type.GetDisplayName()</td><td class="money">@e.Baseline.ToMoney()</td><td class="money">@e.NewAmount.ToMoney()</td>
+            <td class="money fw-semibold @(e.Identified < 0 ? "text-danger" : "text-success")">@e.Identified.ToMoney()</td>
+            <td>@e.Status.GetDisplayName()@if (e.ValidatedBy != null) { <div class="text-muted">@e.ValidatedBy.FullName @e.ValidatedAt.ToDate()</div> }</td>
+            <td class="money">@(e.Realized.HasValue ? e.Realized.Value.ToMoney() : "")</td>
+            <td class="text-nowrap text-end">
+                @if (e.Status == SavingsStatus.Identified && canValidate)
+                {
+                    <form asp-action="Validate" method="post" class="d-inline"><input type="hidden" name="id" value="@e.Id" /><button name="approve" value="true" class="btn btn-sm btn-success py-0">@L["Xác nhận"]</button></form>
+                    <form asp-action="Validate" method="post" class="d-inline-flex gap-1"><input type="hidden" name="id" value="@e.Id" /><input name="comment" class="form-control form-control-sm py-0" style="width:110px" placeholder="@L["Lý do"]" /><button name="approve" value="false" class="btn btn-sm btn-outline-danger py-0">@L["Loại"]</button></form>
+                }
+                @if (e.Status == SavingsStatus.Identified && purchasing)
+                {
+                    <details class="d-inline"><summary class="btn btn-sm btn-link p-0">@L["Chỉnh cơ sở"]</summary>
+                        <form asp-action="Rebase" method="post" class="d-flex gap-1 mt-1"><input type="hidden" name="id" value="@e.Id" /><input name="baseline" data-money value="@e.Baseline.ToString("0")" class="form-control form-control-sm text-end" style="width:130px" /><input name="basis" class="form-control form-control-sm" style="width:200px" placeholder="@L["Căn cứ"]" /><button class="btn btn-sm btn-outline-primary">@L["Lưu"]</button></form></details>
+                }
+            </td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="9" class="text-muted p-3">@L["Chưa có khoản tiết kiệm. Bấm \"Cập nhật từ các gói\" hoặc thêm thủ công."]</td></tr> }
+</tbody></table></div></div>
+
+@if (purchasing)
+{
+    <div class="card mt-3"><div class="card-header">@L["Thêm khoản tiết kiệm thủ công"]</div><div class="card-body small">
+        <form asp-action="AddManual" method="post" class="row g-2 align-items-end">
+            <div class="col-md-4"><label class="form-label">@L["Nội dung"]</label><input name="title" maxlength="250" class="form-control form-control-sm" required placeholder="@L["VD: Gom nhu cầu văn phòng phẩm 3 chi nhánh"]" /></div>
+            <div class="col-md-2"><label class="form-label">@L["Loại"]</label><select name="type" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<SavingsType>()"></select></div>
+            <div class="col-md-2"><label class="form-label">@L["Phòng ban"]</label><input name="department" maxlength="100" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label">@L["Nhóm hàng"]</label><input name="category" maxlength="100" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label">@L["Ngày"]</label><input type="date" name="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label">@L["Cơ sở"]</label><input name="baseline" data-money class="form-control form-control-sm text-end" required /></div>
+            <div class="col-md-2"><label class="form-label">@L["Giá mới"]</label><input name="newAmount" data-money class="form-control form-control-sm text-end" required /></div>
+            <div class="col-md-6"><label class="form-label">@L["Căn cứ đường cơ sở"]</label><input name="basis" maxlength="250" class="form-control form-control-sm" required placeholder="@L["Giá mua kỳ trước theo PO …, báo giá thị trường …"]" /></div>
+            <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">@L["Thêm"]</button></div>
+        </form></div></div>
+}

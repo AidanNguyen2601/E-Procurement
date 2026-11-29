@@ -1,0 +1,46 @@
+@{
+    var subs = (List<WebhookSubscription>)ViewBag.Subs; var dels = (List<WebhookDelivery>)ViewBag.Deliveries; var types = (string[])ViewBag.DocTypes;
+    var secret = TempData["Secret"] as string;
+}
+<h5>@L["Webhook – gửi sự kiện cho hệ thống ngoài"]</h5>
+<div class="small text-muted mb-3">@L["Mỗi thao tác trên chứng từ (tạo, trình, duyệt, từ chối…) sinh một sự kiện JSON gửi (POST) tới URL đã đăng ký, kèm chữ ký HMAC-SHA256 trong header X-EProc-Signature = sha256(HMAC(khóa, timestamp + \".\" + nội dung)). Người nhận cần kiểm tra chữ ký và timestamp (≤ 5 phút), xử lý trùng theo X-EProc-Event. Gửi lỗi sẽ thử lại sau 1, 5, 15 phút, 1 giờ, 4 giờ; lỗi liên tiếp 10 lần tự tạm ngưng."]</div>
+@if (!string.IsNullOrEmpty(secret))
+{
+    <div class="alert alert-warning small"><b>@L["Khóa ký – chỉ hiển thị một lần, hãy sao chép ngay:"]</b> <code class="user-select-all">@secret</code></div>
+}
+@if ((bool)ViewBag.AllowPrivate) { <div class="alert alert-info small py-2">@L["Đang cho phép địa chỉ mạng nội bộ / http (cấu hình Webhooks:AllowPrivateNetworks) – chỉ nên dùng khi thử nghiệm."]</div> }
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Tên"]</th><th>URL</th><th>@L["Sự kiện"]</th><th>@L["Trạng thái"]</th><th>@L["Lần gửi tốt gần nhất"]</th><th></th></tr></thead><tbody>
+    @foreach (var s in subs)
+    {
+        <tr><td>@s.Name</td><td class="text-break">@s.Url</td><td>@(s.Events == "*" ? L["Tất cả"].ToString() : s.Events)</td>
+            <td>@if (s.IsActive) { <span class="badge bg-success">@L["Đang bật"]</span> } else { <span class="badge bg-secondary">@L["Tạm ngưng"]</span> }@if (s.ConsecutiveFailures > 0) { <span class="text-danger"> @L["lỗi liên tiếp"] @s.ConsecutiveFailures</span> }</td>
+            <td>@(s.LastSuccessAt?.ToString("dd/MM/yyyy HH:mm") ?? "–")</td>
+            <td class="text-nowrap">
+                <form method="post" class="d-inline">@Html.AntiForgeryToken()
+                    <button class="btn btn-sm btn-outline-primary" asp-action="Test" asp-route-id="@s.Id">@L["Gửi thử"]</button>
+                    <button class="btn btn-sm btn-outline-secondary" asp-action="Toggle" asp-route-id="@s.Id">@(s.IsActive ? L["Tạm ngưng"] : L["Bật"])</button>
+                    <button class="btn btn-sm btn-outline-secondary" asp-action="RotateSecret" asp-route-id="@s.Id" data-confirm="@L["Đổi khóa ký? Hệ thống nhận phải cập nhật khóa mới."]">@L["Đổi khóa"]</button>
+                    <button class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@s.Id" data-confirm="@L["Xóa webhook này và lịch sử gửi?"]">@L["Xóa"]</button></form></td></tr>
+    }
+    @if (!subs.Any()) { <tr><td colspan="6" class="text-muted">@L["Chưa có webhook nào."]</td></tr> }
+    </tbody></table></div></div>
+<div class="card mb-3"><div class="card-body"><h6>@L["Thêm webhook"]</h6>
+    <form asp-action="Save" method="post" class="row g-2">
+        <input type="hidden" name="id" value="0" />
+        <div class="col-md-3"><input name="name" class="form-control form-control-sm" placeholder="@L["Tên (VD: ERP kế toán)"]" required maxlength="100" /></div>
+        <div class="col-md-5"><input name="url" class="form-control form-control-sm" placeholder="https://erp.example.com/hooks/eproc" required maxlength="500" /></div>
+        <div class="col-md-12 small">@L["Sự kiện:"] <label class="me-2"><input type="checkbox" name="events" value="*" checked /> @L["Tất cả"]</label>
+            @foreach (var t in types) { <label class="me-2"><input type="checkbox" name="events" value="@t" /> @t</label> }</div>
+        <div class="col-12"><button class="btn btn-primary btn-sm">@L["Thêm"]</button></div>
+    </form></div></div>
+<h6>@L["Nhật ký gửi gần đây"]</h6>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small">
+    <thead><tr><th>@L["Thời điểm"]</th><th>Webhook</th><th>@L["Chứng từ"]</th><th>@L["Hành động"]</th><th>@L["Trạng thái"]</th><th>@L["Lần"]</th><th>HTTP</th><th>@L["Lỗi"]</th><th></th></tr></thead><tbody>
+    @foreach (var d in dels)
+    {
+        <tr><td>@d.CreatedAt.ToString("dd/MM HH:mm:ss")</td><td>@d.Subscription?.Name</td><td>@d.DocType #@d.DocId</td><td>@d.Action</td><td>@d.Status.GetDisplayName()</td><td>@d.Attempts</td><td>@d.LastHttpStatus</td><td class="text-danger text-break">@d.LastError</td>
+            <td>@if (d.Status == WebhookStatus.Failed) { <form method="post">@Html.AntiForgeryToken()<button class="btn btn-sm btn-link p-0" asp-action="Retry" asp-route-id="@d.Id">@L["Gửi lại"]</button></form> }</td></tr>
+    }
+    @if (!dels.Any()) { <tr><td colspan="9" class="text-muted">@L["Chưa có lượt gửi nào."]</td></tr> }
+    </tbody></table></div></div>

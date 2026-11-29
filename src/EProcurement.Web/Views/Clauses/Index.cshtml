@@ -1,0 +1,45 @@
+@model List<ClauseTemplate>
+@{
+    ViewData["Title"] = L["Điều khoản chuẩn"];
+    bool can = ViewBag.CanEdit; var usage = (Dictionary<int, int>)ViewBag.Usage;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h5 class="mb-0">@L["Thư viện điều khoản chuẩn"]</h5>
+    <a asp-action="Index" asp-route-inactive="@(!(bool)ViewBag.Inactive)" class="btn btn-sm btn-outline-secondary ms-auto">@((bool)ViewBag.Inactive ? L["Chỉ điều khoản đang dùng"] : L["Gồm điều khoản ngừng dùng"])</a>
+</div>
+<div class="small text-muted mb-3">@L["Điều khoản đã được pháp chế duyệt. Người mua chèn vào hợp đồng; sửa nội dung trong hợp đồng sẽ bị đánh dấu \"khác bản chuẩn\" (điều khoản rủi ro cao cần pháp chế xem xét). Điều khoản bắt buộc còn thiếu được cảnh báo ở từng hợp đồng. Đổi nội dung điều khoản chuẩn tăng phiên bản; hợp đồng đã chèn giữ bản cũ."]</div>
+@foreach (var g in Model.GroupBy(t => t.Category))
+{
+    <div class="card mb-3"><div class="card-header">@g.Key</div><div class="list-group list-group-flush small">
+    @foreach (var t in g)
+    {
+        <div class="list-group-item @(t.IsActive ? "" : "text-muted")">
+            <div class="d-flex flex-wrap gap-2 align-items-center"><b>@t.Title</b><code>@t.Code</code> <span class="badge bg-light text-dark border">v@(t.Version)</span>
+                <span class="badge @(t.Risk == ClauseRisk.High ? "bg-danger-subtle text-danger" : t.Risk == ClauseRisk.Medium ? "bg-warning-subtle text-warning-emphasis" : "bg-secondary-subtle text-secondary")">@t.Risk.GetDisplayName()</span>
+                @if (t.IsMandatory) { <span class="badge bg-danger-subtle text-danger">@L["bắt buộc"]</span> }@if (!t.IsActive) { <span class="badge bg-secondary">@L["ngừng dùng"]</span> }
+                <span class="ms-auto text-muted">@L["dùng trong {0} hợp đồng", usage.GetValueOrDefault(t.Id)]</span></div>
+            @if (can)
+            {
+                <details><summary class="text-muted">@(t.Text.Length > 160 ? t.Text[..160] + "…" : t.Text)</summary>
+                    <form asp-action="Save" method="post" class="row g-2 mt-1"><input type="hidden" name="id" value="@t.Id" />
+                        <div class="col-md-2"><input name="code" value="@t.Code" class="form-control form-control-sm" maxlength="30" /></div><div class="col-md-5"><input name="title" value="@t.Title" class="form-control form-control-sm" maxlength="200" /></div>
+                        <div class="col-md-3"><input name="category" value="@t.Category" class="form-control form-control-sm" maxlength="100" /></div>
+                        <div class="col-md-2"><select name="risk" class="form-select form-select-sm">@foreach (var r in Enum.GetValues<ClauseRisk>()) { <option value="@r" selected="@(t.Risk == r)">@r.GetDisplayName()</option> }</select></div>
+                        <div class="col-12"><textarea name="text" rows="4" class="form-control form-control-sm">@t.Text</textarea></div>
+                        <div class="col-12 d-flex gap-3 align-items-center"><label><input type="checkbox" name="isMandatory" value="true" @(t.IsMandatory ? "checked" : "") /> @L["Bắt buộc"]</label><label><input type="checkbox" name="isActive" value="true" @(t.IsActive ? "checked" : "") /> @L["Đang dùng"]</label><button class="btn btn-sm btn-primary">@L["Lưu"]</button></div></form></details>
+            }
+            else { <div class="pre text-muted">@t.Text</div> }
+        </div>
+    }
+    </div></div>
+}
+@if (can)
+{
+    <div class="card"><div class="card-header">@L["Thêm điều khoản chuẩn"]</div><div class="card-body small">
+        <form asp-action="Save" method="post" class="row g-2"><input type="hidden" name="id" value="0" />
+            <div class="col-md-2"><input name="code" class="form-control form-control-sm" maxlength="30" placeholder="@L["Mã"]" required /></div><div class="col-md-5"><input name="title" class="form-control form-control-sm" maxlength="200" placeholder="@L["Tên điều khoản"]" required /></div>
+            <div class="col-md-3"><input name="category" class="form-control form-control-sm" maxlength="100" placeholder="@L["Nhóm"]" /></div>
+            <div class="col-md-2"><select name="risk" class="form-select form-select-sm">@foreach (var r in Enum.GetValues<ClauseRisk>()) { <option value="@r" selected="@(r == ClauseRisk.Medium)">@r.GetDisplayName()</option> }</select></div>
+            <div class="col-12"><textarea name="text" rows="3" class="form-control form-control-sm" placeholder="@L["Nội dung chuẩn"]" required></textarea></div>
+            <div class="col-12 d-flex gap-3 align-items-center"><label><input type="checkbox" name="isMandatory" value="true" /> @L["Bắt buộc"]</label><input type="hidden" name="isActive" value="true" /><button class="btn btn-sm btn-outline-primary">@L["Thêm"]</button></div></form></div></div>
+}

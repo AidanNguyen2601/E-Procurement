@@ -1,0 +1,43 @@
+@model List<ExchangeRate>
+@{
+    ViewData["Title"] = L["Tỷ giá & rủi ro ngoại tệ"];
+    var exps = (List<FxExposure>)ViewBag.Exposures; var latest = (List<ExchangeRate>)ViewBag.Latest; bool can = ViewBag.CanEdit;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<h5 class="mb-2">@L["Tỷ giá & rủi ro ngoại tệ"]</h5>
+<div class="small text-muted mb-3">@L["Giá trị hợp đồng luôn tính bằng VND. Hợp đồng ngoại tệ khai báo thêm ngoại tệ, giá trị ngoại tệ và tỷ giá khi ký (trang Điều khoản, nghĩa vụ & KPI của hợp đồng). Rủi ro tỷ giá = phần chưa thanh toán × (tỷ giá hiện tại − tỷ giá khi ký)."]</div>
+<div class="row g-3 mb-3">
+    <div class="col-lg-7"><div class="card h-100"><div class="card-header">@L["Vị thế ngoại tệ – hợp đồng đang thực hiện"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+        <thead><tr><th>@L["Hợp đồng"]</th><th class="money">@L["Còn phải trả"]</th><th class="money">@L["Theo tỷ giá khi ký"]</th><th class="money">@L["Theo tỷ giá hiện tại"]</th><th class="money">@L["Chênh lệch"]</th></tr></thead><tbody>
+        @foreach (var e in exps)
+        {
+            <tr><td><a asp-controller="Contracts" asp-action="Manage" asp-route-id="@e.Contract.Id">@e.Contract.Number</a><div class="text-muted">@e.Contract.Vendor?.Name</div></td>
+                <td class="money">@e.UnpaidForeign.ToString("N2") @e.Contract.ForeignCurrency</td><td class="money">@e.AtSigningVnd.ToMoney()<div class="text-muted">@@@(e.Contract.ExchangeRateAtSigning?.ToString("N2"))</div></td>
+                <td class="money">@e.AtCurrentVnd.ToMoney()<div class="@(e.Stale ? "text-danger" : "text-muted")">@(e.CurrentRate.HasValue ? "@" + e.CurrentRate.Value.ToString("N2") + " (" + e.RateDate.ToDate() + ")" : L["chưa có tỷ giá"])@(e.Stale && e.CurrentRate.HasValue ? " – " + L["cũ"] : "")</div></td>
+                <td class="money fw-semibold @(e.Difference > 0 ? "text-danger" : e.Difference < 0 ? "text-success" : "")">@((e.Difference > 0 ? "+" : "") + e.Difference.ToMoney())</td></tr>
+        }
+        @if (!exps.Any()) { <tr><td colspan="5" class="text-muted p-3">@L["Chưa có hợp đồng ngoại tệ đang thực hiện."]</td></tr> }
+        </tbody>
+        @if (exps.Any()) { <tfoot><tr class="fw-bold"><td>@L["Tổng"]</td><td></td><td class="money">@exps.Sum(x => x.AtSigningVnd).ToMoney()</td><td class="money">@exps.Sum(x => x.AtCurrentVnd).ToMoney()</td><td class="money">@exps.Sum(x => x.Difference).ToMoney()</td></tr></tfoot> }
+    </table></div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-header">@L["Tỷ giá mới nhất"]</div><ul class="list-group list-group-flush small">
+        @foreach (var r in latest) { <li class="list-group-item d-flex justify-content-between"><span><b>@r.Currency</b> <span class="text-muted">@r.Date.ToDate() @r.Source</span></span><span>@r.Rate.ToString("N2")</span></li> }
+        @if (!latest.Any()) { <li class="list-group-item text-muted">@L["Chưa nhập tỷ giá."]</li> }</ul>
+        @if (can)
+        {
+            <div class="card-body border-top small"><form asp-action="Add" method="post" class="row g-2 align-items-end">
+                <div class="col-3"><input name="currency" maxlength="3" class="form-control form-control-sm text-uppercase" placeholder="USD" required /></div>
+                <div class="col-4"><input type="date" name="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                <div class="col-5"><input name="rate" type="number" step="0.0001" min="0" class="form-control form-control-sm text-end" placeholder="@L["VND / 1 ngoại tệ"]" required /></div>
+                <div class="col-8"><input name="source" maxlength="100" class="form-control form-control-sm" placeholder="@L["Nguồn (Vietcombank bán ra, NHNN…)"]" /></div>
+                <div class="col-4"><button class="btn btn-sm btn-outline-primary w-100">@L["Lưu"]</button></div></form></div>
+        }
+    </div></div>
+</div>
+<div class="card"><div class="card-header d-flex align-items-center">@L["Lịch sử tỷ giá"]
+    <form method="get" class="ms-auto"><select name="currency" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">@L["Tất cả"]</option>@foreach (var r in latest) { <option value="@r.Currency" selected="@((string?)ViewBag.Currency == r.Currency)">@r.Currency</option> }</select></form></div>
+<div class="table-responsive"><table class="table table-sm mb-0 small"><thead><tr><th>@L["Ngày"]</th><th>@L["Ngoại tệ"]</th><th class="money">@L["Tỷ giá (VND)"]</th><th>@L["Nguồn"]</th><th></th></tr></thead><tbody>
+    @foreach (var r in Model) { <tr><td>@r.Date.ToDate()</td><td>@r.Currency</td><td class="money">@r.Rate.ToString("N2")</td><td>@r.Source</td>
+        <td class="text-end">@if (can) { <form asp-action="Delete" method="post" data-confirm="@L["Xóa tỷ giá này?"]"><input type="hidden" name="id" value="@r.Id" /><button class="btn btn-sm btn-link text-danger p-0">@L["Xóa"]</button></form> }</td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="5" class="text-muted p-3">@L["Chưa có tỷ giá."]</td></tr> }
+</tbody></table></div></div>

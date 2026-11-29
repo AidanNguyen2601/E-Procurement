@@ -14,6 +14,7 @@
     @if (buyer && Model.Status == ContractStatus.Active && Model.IsFramework) { <a class="btn btn-primary" asp-action="CreatePo" asp-route-id="@Model.Id">@L["Đặt hàng đợt mới"]</a> }
     @if (Model.TenderId.HasValue) { <a class="btn btn-outline-secondary" asp-controller="Tenders" asp-action="Details" asp-route-id="@Model.TenderId">@L["Gói thầu"] @Model.Tender?.Number</a> }
     <a class="btn btn-outline-secondary" asp-action="Settlement" asp-route-id="@Model.Id">@L["Quyết toán & thanh lý"]</a>
+    <a class="btn btn-outline-secondary" asp-action="Manage" asp-route-id="@Model.Id">@L["Điều khoản, nghĩa vụ & KPI"]</a>
     <a class="btn btn-outline-secondary" asp-action="PriceAdjustment" asp-route-id="@Model.Id">@L["Điều chỉnh giá"]</a>
     @if (buyer && Model.Status == ContractStatus.Active)
     {

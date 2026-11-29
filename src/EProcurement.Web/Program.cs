@@ -107,6 +107,9 @@ if (builder.Configuration.GetValue("Logging:Json", false))
     builder.Logging.AddJsonConsole(o => { o.IncludeScopes = true; o.TimestampFormat = "yyyy-MM-dd HH:mm:ss "; });
 }
 builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, EProcurement.Web.Infrastructure.DelegationClaimsTransformation>();
+builder.Services.AddHttpClient("webhooks", c => c.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.WebhookService>();
+if (builder.Configuration.GetValue("Webhooks:Enabled", true)) builder.Services.AddHostedService<EProcurement.Web.Infrastructure.WebhookWorker>();
 if (builder.Configuration.GetValue("Notifications:BackgroundEnabled", true)) builder.Services.AddHostedService<EProcurement.Web.Infrastructure.NotificationWorker>();
 
 // REST API: tối đa 120 request / phút / API key

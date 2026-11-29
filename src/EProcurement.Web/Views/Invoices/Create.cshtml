@@ -1,5 +1,8 @@
 @model EProcurement.Web.Controllers.InvoiceForm
 @{ var po = (PurchaseOrder)ViewBag.Po; var invoiced = (Dictionary<int, decimal>)ViewBag.Invoiced; var lines = po.Lines.OrderBy(l => l.SortOrder).ToList(); }
+<form asp-action="ImportXml" method="post" enctype="multipart/form-data" class="card mb-3"><div class="card-body py-2 d-flex flex-wrap align-items-center gap-2 small">
+    <b>@L["Nhập từ file XML hóa đơn điện tử"]</b><input type="hidden" name="poId" value="@po.Id" /><input type="file" name="file" accept=".xml" class="form-control form-control-sm" style="max-width:320px" required />
+    <button class="btn btn-sm btn-outline-primary">@L["Đọc & xem trước"]</button><span class="text-muted">@L["Tự điền ký hiệu, số, ngày, dòng hàng, thuế; kiểm tra MST người bán và trùng hóa đơn."]</span></div></form>
 <form asp-action="Create" method="post" enctype="multipart/form-data">
     <input type="hidden" name="PurchaseOrderId" value="@po.Id" />
     <div class="card mb-3"><div class="card-body">

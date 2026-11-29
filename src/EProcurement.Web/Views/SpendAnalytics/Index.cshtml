@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = L["Phân tích chi tiêu"];
+    DateTime from = ViewBag.From, to = ViewBag.To; string dim = ViewBag.Dim; int top = ViewBag.Top;
+    var conc = (Concentration)ViewBag.Conc; var tail = ((int Vendors, int TotalVendors, decimal Spend, int SmallOrders, int TotalOrders))ViewBag.Tail;
+    var tables = (List<ReportTable>)ViewBag.Tables; var depts = (List<string>)ViewBag.Departments;
+    decimal total = ViewBag.Total, onContract = ViewBag.OnContract; int orders = ViewBag.Orders;
+    var covPct = total == 0 ? 0 : Math.Round(onContract * 100 / total, 1);
+    string D(DateTime d) => d.ToString("yyyy-MM-dd");
+}
+<form method="get" class="toolbar no-print">
+    <div><label class="form-label small mb-0">@L["Từ ngày"]</label><input type="date" name="from" value="@D(from)" class="form-control form-control-sm" /></div>
+    <div><label class="form-label small mb-0">@L["Đến ngày"]</label><input type="date" name="to" value="@D(to)" class="form-control form-control-sm" /></div>
+    <div><label class="form-label small mb-0">@L["Phòng ban"]</label><select name="department" class="form-select form-select-sm"><option value="">@L["Tất cả"]</option>@foreach (var d in depts) { <option value="@d" selected="@((string?)ViewBag.Department == d)">@d</option> }</select></div>
+    <div><label class="form-label small mb-0">@L["Hình thức"]</label><select name="method" class="form-select form-select-sm"><option value="">@L["Tất cả"]</option>@foreach (var m in Enum.GetValues<ProcurementMethod>()) { <option value="@m" selected="@((ProcurementMethod?)ViewBag.Method == m)">@m.GetDisplayName()</option> }</select></div>
+    <div><label class="form-label small mb-0">@L["Xem theo"]</label><select name="dim" class="form-select form-select-sm">@foreach (var kv in SpendAnalytics.Dimensions) { <option value="@kv.Key" selected="@(dim == kv.Key)">@L[kv.Value.Label]</option> }</select></div>
+    <div><label class="form-label small mb-0">@L["Số dòng"]</label><select name="top" class="form-select form-select-sm">@foreach (var n in new[] { 10, 15, 30, 100, 500 }) { <option value="@n" selected="@(top == n)">@n</option> }</select></div>
+    <button class="btn btn-sm btn-primary">@L["Xem"]</button>
+    <a class="btn btn-sm btn-outline-success ms-auto" asp-action="Index" asp-all-route-data="@(new Dictionary<string, string?> { ["from"] = D(from), ["to"] = D(to), ["department"] = (string?)ViewBag.Department, ["method"] = ((ProcurementMethod?)ViewBag.Method)?.ToString(), ["dim"] = dim, ["top"] = top.ToString(), ["csv"] = "true" })">@L["Xuất Excel"]</a>
+</form>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Tổng chi tiêu (trước VAT)"]</div><div class="value">@total.ToShortMoney()</div><div class="small text-muted">@orders @L["đơn hàng"]</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Chi tiêu theo hợp đồng"]</div><div class="value @(covPct < 50 ? "text-warning" : "")">@covPct.ToString("0.#")%</div><div class="small text-muted">@L["ngoài hợp đồng"] @((total - onContract).ToShortMoney())</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Tập trung nhà cung cấp (HHI)"]</div><div class="value @(conc.Level == "Cao" ? "text-danger" : "")">@conc.Hhi.ToString("N0") · @L[conc.Level]</div><div class="small text-muted">@L["NCC lớn nhất"] @conc.Top1.ToString("0.#")% · @L["top 3"] @conc.Top3.ToString("0.#")% · @conc.Suppliers @L["NCC"]</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Đuôi chi tiêu"]</div><div class="value">@tail.Vendors/@tail.TotalVendors @L["NCC"]</div><div class="small text-muted">@L["tạo 20% chi tiêu cuối"] · @tail.SmallOrders/@tail.TotalOrders @L["đơn nhỏ"]</div></div></div>
+</div>
+<div class="small text-muted mb-3">@L["Chi tiêu = tiền hàng của đơn hàng đã duyệt trở lên (không gồm nháp / chờ duyệt / hủy). HHI < 1.500: thấp, 1.500–2.500: vừa, > 2.500: cao (tập trung vào ít nhà cung cấp)."]</div>
+<div class="row g-3">@foreach (var t in tables) { <div class="col-lg-@t.Width"><partial name="_ReportTable" model="t" /></div> }</div>
+@if (dim == "category" && tables.Count > 0)
+{
+    <div class="card mt-3"><div class="card-header">@L["Thẻ nhóm hàng (quản trị theo nhóm)"]</div><div class="card-body d-flex flex-wrap gap-2">
+        @foreach (var r in tables[0].Rows.Take(30)) { <a class="btn btn-sm btn-outline-secondary" asp-action="Category" asp-route-name="@r[0]" asp-route-from="@D(from)" asp-route-to="@D(to)">@r[0]</a> }
+    </div></div>
+}

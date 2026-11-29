@@ -32,6 +32,21 @@ public class SampleAdvancedTests
     }
 
     [Fact]
+    public async Task Value_sample_loads_once_and_covers_clauses_kpi_rates_and_savings()
+    {
+        var db = await LoadedAsync();
+        await ClauseSeed.EnsureAsync(db);
+        var done = await SampleValue.LoadAsync(db);
+        Assert.NotEmpty(done);
+        Assert.True(await db.ExchangeRates.AnyAsync(r => r.Currency == "USD") && await db.ContractClauses.AnyAsync() && await db.ContractKpiReadings.AnyAsync());
+        Assert.True(await db.SavingsEntries.AnyAsync(e => e.Status == SavingsStatus.Validated));
+        var again = await SampleValue.LoadAsync(db);   // nạp lại không nhân đôi
+        Assert.DoesNotContain(again, s => s.Contains("tỷ giá") || s.Contains("điều khoản"));
+        await SampleValue.RemoveAsync(db);
+        Assert.False(await db.ExchangeRates.AnyAsync());
+    }
+
+    [Fact]
     public async Task Liquidated_contract_is_settled_and_closed()
     {
         var db = await LoadedAsync();

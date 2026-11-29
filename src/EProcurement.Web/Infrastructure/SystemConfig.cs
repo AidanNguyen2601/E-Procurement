@@ -27,6 +27,8 @@ public class AlertSettings
         new("po-late", "Giao hàng trễ", "Cảnh báo đơn hàng quá hạn giao (sau số ngày ân hạn)", "ngày ân hạn", 0, 0, 60),
         new("contract-expiry", "Hợp đồng sắp hết hạn", "Cảnh báo hợp đồng và bảo lãnh thực hiện sắp hết hiệu lực", "ngày trước hạn", 30, 1, 365),
         new("guarantee-expiry", "Bảo lãnh tạm ứng / bảo hành", "Cảnh báo bảo lãnh sắp hết hiệu lực", "ngày trước hạn", 30, 1, 365),
+        new("contract-renewal", "Hợp đồng cần quyết định gia hạn", "Báo người phụ trách và Giám đốc khi tới ngày phải quyết định gia hạn / mời thầu lại (số ngày báo trước đặt riêng cho từng hợp đồng)", "", 0, 0, 0),
+        new("obligation-due", "Nghĩa vụ hợp đồng", "Nhắc người phụ trách nghĩa vụ trong hợp đồng sắp đến hạn / quá hạn", "ngày trước hạn", 7, 0, 60),
         new("invoice-due", "Hạn thanh toán hóa đơn", "Nhắc kế toán hóa đơn sắp đến hạn / quá hạn thanh toán", "ngày trước hạn", 3, 0, 60),
         new("vendor-doc", "Hồ sơ pháp lý NCC", "Cảnh báo giấy tờ của NCC đang hợp tác sắp hết hiệu lực", "ngày trước hạn", 30, 1, 365),
         new("budget", "Ngân sách", "Cảnh báo khi ngân sách phòng ban đã dùng tới ngưỡng", "% đã dùng", 90, 50, 100),

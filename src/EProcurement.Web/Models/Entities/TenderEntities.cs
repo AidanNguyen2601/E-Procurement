@@ -261,6 +261,19 @@ public class Contract : IVersioned
     public ICollection<ContractPriceIndex> PriceIndices { get; set; } = new List<ContractPriceIndex>();
     public ICollection<ContractAmendment> Amendments { get; set; } = new List<ContractAmendment>();
     public ICollection<ContractMilestone> Milestones { get; set; } = new List<ContractMilestone>();
+    public ICollection<ContractClause> Clauses { get; set; } = new List<ContractClause>();
+    public ICollection<ContractObligation> Obligations { get; set; } = new List<ContractObligation>();
+    public ICollection<ContractKpi> Kpis { get; set; } = new List<ContractKpi>();
+    /// <summary>Báo trước N ngày khi hợp đồng sắp hết hạn để quyết định gia hạn / mời thầu lại</summary>
+    [Range(0, 365)][Display(Name = "Báo trước hết hạn (ngày)")] public int RenewalNoticeDays { get; set; } = 60;
+    [Display(Name = "Quyết định khi hết hạn")] public RenewalDecision RenewalDecision { get; set; }
+    public DateTime? RenewalDecidedAt { get; set; }
+    public int? RenewalDecidedById { get; set; }
+    [StringLength(500)] public string? RenewalNote { get; set; }
+    /// <summary>Hợp đồng ngoại tệ: giá trị theo ngoại tệ và tỷ giá khi ký (Value luôn là VND quy đổi)</summary>
+    [StringLength(10)][Display(Name = "Ngoại tệ")] public string? ForeignCurrency { get; set; }
+    [Column(TypeName = "decimal(18,2)")][Display(Name = "Giá trị ngoại tệ")] public decimal? ForeignAmount { get; set; }
+    [Column(TypeName = "decimal(18,4)")][Display(Name = "Tỷ giá khi ký")] public decimal? ExchangeRateAtSigning { get; set; }
     public ICollection<ContractGuarantee> Guarantees { get; set; } = new List<ContractGuarantee>();
     public int CreatedById { get; set; }
     public AppUser? CreatedBy { get; set; }

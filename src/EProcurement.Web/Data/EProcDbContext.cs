@@ -83,6 +83,15 @@ public class EProcDbContext : DbContext
     public DbSet<TenderBidderPartner> TenderBidderPartners => Set<TenderBidderPartner>();
     public DbSet<TenderRequirement> TenderRequirements => Set<TenderRequirement>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<SavingsEntry> SavingsEntries => Set<SavingsEntry>();
+    public DbSet<ClauseTemplate> ClauseTemplates => Set<ClauseTemplate>();
+    public DbSet<ContractClause> ContractClauses => Set<ContractClause>();
+    public DbSet<ContractObligation> ContractObligations => Set<ContractObligation>();
+    public DbSet<ContractKpi> ContractKpis => Set<ContractKpi>();
+    public DbSet<ContractKpiReading> ContractKpiReadings => Set<ContractKpiReading>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
@@ -141,6 +150,10 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<BoqAcceptance>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<AuditLog>().HasIndex(x => new { x.EntityType, x.EntityId, x.At });
         modelBuilder.Entity<AuditLog>().HasIndex(x => x.At);
+        modelBuilder.Entity<ExchangeRate>().HasIndex(x => new { x.Currency, x.Date }).IsUnique();
+        modelBuilder.Entity<ClauseTemplate>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<WebhookDelivery>().HasIndex(x => new { x.Status, x.NextAttemptAt });
+        modelBuilder.Entity<SavingsEntry>().HasIndex(x => new { x.PackageId, x.Type });
         modelBuilder.Entity<BoqAcceptance>().HasMany(x => x.Lines).WithOne(l => l.Acceptance).HasForeignKey(l => l.AcceptanceId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BoqAcceptanceLine>().HasIndex(x => new { x.AcceptanceId, x.ContractLineId }).IsUnique();
         modelBuilder.Entity<BoqItem>().HasIndex(x => new { x.PackageId, x.ParentId, x.SortOrder });

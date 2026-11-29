@@ -67,7 +67,7 @@ public static class InvoiceFactory
 
 /// <summary>Hóa đơn NCC: tiếp nhận, đối chiếu 3 bên, xử lý sai lệch, đề nghị thanh toán</summary>
 [Authorize(Roles = AppRoles.Finance + "," + AppRoles.Director + "," + AppRoles.Buyer)]
-public class InvoicesController : ProcControllerBase
+public partial class InvoicesController : ProcControllerBase
 {
     private readonly FinanceService _fin;
     public InvoicesController(EProcDbContext db, IOptions<ProcurementSettings> s, FinanceService fin) : base(db, s) => _fin = fin;
@@ -214,7 +214,7 @@ public class InvoicesController : ProcControllerBase
 
 /// <summary>Đề nghị thanh toán: Giám đốc duyệt, kế toán ghi nhận đã chi</summary>
 [Authorize(Roles = AppRoles.Finance + "," + AppRoles.Director + "," + AppRoles.Buyer)]
-public class PaymentsController : ProcControllerBase
+public partial class PaymentsController : ProcControllerBase
 {
     public PaymentsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 

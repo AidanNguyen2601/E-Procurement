@@ -310,6 +310,9 @@ public static class SampleConstruction
         await db.ContractLines.Where(l => contractIds.Contains(l.ContractId)).ExecuteDeleteAsync();
         await db.Contracts.Where(c => contractIds.Contains(c.Id)).ExecuteDeleteAsync();
 
+        await db.TenderAppraisals.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
+        await db.TenderQuestions.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
+        await db.TenderNegotiations.Where(n => bidderIds.Contains(n.TenderBidderId)).ExecuteDeleteAsync();
         await db.TenderScores.Where(s => bidderIds.Contains(s.TenderBidderId)).ExecuteDeleteAsync();
         await db.TenderBidLines.Where(l => bidderIds.Contains(l.TenderBidderId)).ExecuteDeleteAsync();
         await db.TenderBidders.Where(b => bidderIds.Contains(b.Id)).ExecuteDeleteAsync();

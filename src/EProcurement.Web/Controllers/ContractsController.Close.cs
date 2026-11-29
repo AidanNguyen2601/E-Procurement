@@ -51,6 +51,7 @@ public partial class ContractsController
         ViewBag.Checks = ContractClose.LiquidationChecks(c, current, ledger, c.Guarantees);
         ViewBag.RetentionProblem = ContractClose.RetentionReleaseProblem(c, ledger, c.Guarantees, DateTime.Today);
         ViewBag.Adjustments = await Db.ContractPriceAdjustments.AsNoTracking().Where(a => a.ContractId == id).ToListAsync();
+        ViewBag.KpiPenalty = ContractLifecycle.SuggestedPenalty(await Db.ContractKpis.AsNoTracking().Include(k => k.Readings).Where(k => k.ContractId == id).ToListAsync(), c.Value);
         ViewData["Title"] = I18n.T("Quyết toán & thanh lý {0}", c.Number);
         return View(c);
     }

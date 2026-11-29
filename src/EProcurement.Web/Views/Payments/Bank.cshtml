@@ -1,0 +1,42 @@
+@{
+    ViewData["Title"] = L["Chi theo lô"];
+    var rows = (List<BankRow>)ViewBag.Rows; var problems = (List<BankProblem>)ViewBag.Problems; var pays = (Dictionary<int, Payment>)ViewBag.Payments;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thanh toán"]</a><h5 class="mb-0">@L["Chi theo lô"]</h5></div>
+<div class="small text-muted mb-3">@L["Các đề nghị đã được Giám đốc duyệt, chờ chi. Chọn đề nghị → xuất file chuyển khoản hàng loạt (CSV / Excel, nội dung không dấu) để nạp vào ngân hàng điện tử; sau khi ngân hàng thực hiện, ghi nhận đã chi theo lô. Hệ thống không kết nối trực tiếp ngân hàng."]</div>
+@if (problems.Any())
+{
+    <div class="alert alert-warning small py-2"><b>@L["Cần xử lý trước khi chi:"]</b><ul class="mb-0">@foreach (var p in problems) { <li><a asp-action="Details" asp-route-id="@p.PaymentId">@p.PaymentNumber</a> @p.Vendor – @p.Reason</li> }</ul></div>
+}
+@if (rows.Count > 0)
+{
+    <form method="post" id="bankform">
+        @Html.AntiForgeryToken()
+        <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+            <thead><tr><th style="width:30px"><input type="checkbox" class="form-check-input" id="all" checked /></th><th>@L["Đề nghị"]</th><th>@L["Thụ hưởng"]</th><th>@L["Tài khoản"]</th><th>@L["Ngân hàng"]</th><th class="money">@L["Số tiền"]</th><th>@L["Nội dung"]</th></tr></thead><tbody>
+            @foreach (var r in rows)
+            {
+                <tr><td><input type="checkbox" name="ids" value="@r.PaymentId" class="form-check-input row-cb" data-amount="@r.Amount.ToString("0")" checked /></td>
+                    <td><a asp-action="Details" asp-route-id="@r.PaymentId">@r.PaymentNumber</a></td><td>@r.BeneficiaryName</td><td class="font-monospace">@r.Account</td><td>@r.Bank</td><td class="money">@r.Amount.ToMoney()</td><td class="text-muted">@r.Content</td></tr>
+            }
+            </tbody><tfoot><tr class="fw-bold"><td></td><td colspan="4">@L["Đã chọn"] <span id="cnt">@rows.Count</span> @L["đề nghị"]</td><td class="money" id="sum">@rows.Sum(r => r.Amount).ToMoney()</td><td></td></tr></tfoot></table></div></div>
+        <div class="d-flex flex-wrap gap-2 align-items-end">
+            <button class="btn btn-primary btn-sm" asp-action="ExportBank" name="format" value="csv">@L["Xuất CSV"]</button>
+            <button class="btn btn-outline-primary btn-sm" asp-action="ExportBank" name="format" value="xlsx">@L["Xuất Excel"]</button>
+            <span class="ms-3 small">@L["Sau khi ngân hàng chi:"]</span>
+            <input name="batchRef" class="form-control form-control-sm" style="width:200px" placeholder="@L["Số chứng từ chi / số lô"]" />
+            <input name="paidAt" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" style="width:150px" />
+            <button class="btn btn-success btn-sm" asp-action="MarkPaidBatch" data-confirm="@L["Ghi nhận đã chi cho các đề nghị đã chọn?"]">@L["Ghi nhận đã chi theo lô"]</button>
+        </div>
+    </form>
+    <script>
+    (function () {
+        const cbs = [...document.querySelectorAll('.row-cb')], all = document.getElementById('all');
+        const fmt = n => n.toLocaleString('vi-VN');
+        function upd() { const sel = cbs.filter(c => c.checked); document.getElementById('cnt').textContent = sel.length; document.getElementById('sum').textContent = fmt(sel.reduce((s, c) => s + (+c.dataset.amount), 0)); }
+        all.addEventListener('change', () => { cbs.forEach(c => c.checked = all.checked); upd(); });
+        cbs.forEach(c => c.addEventListener('change', upd));
+    })();
+    </script>
+}
+else { <div class="text-muted">@L["Không có đề nghị nào đủ điều kiện chi theo lô."]</div> }

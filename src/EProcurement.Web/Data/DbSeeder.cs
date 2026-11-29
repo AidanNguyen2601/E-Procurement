@@ -408,6 +408,7 @@ public static class DbSeeder
         await EProcurement.Web.Infrastructure.Packages.BackfillFieldsAsync(db); // gói cũ chưa có lĩnh vực: suy ra từ nhóm hàng / tên gói
         await EProcurement.Web.Infrastructure.OrgUnits.EnsureAsync(db); // cơ cấu tổ chức: khởi tạo từ phòng ban đang dùng, đồng bộ danh mục Phòng ban
         await EProcurement.Web.Infrastructure.CriteriaSeed.EnsureAsync(db); // thư viện bộ tiêu chí mẫu
+        await EProcurement.Web.Infrastructure.ClauseSeed.EnsureAsync(db);   // thư viện điều khoản chuẩn
     }
 
     /// <summary>

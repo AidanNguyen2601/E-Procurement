@@ -84,6 +84,7 @@
             <form asp-action="CreateSettlement" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end small border-top pt-2">
                 <div class="col-md-3"><label class="form-label">@L["Giá trị quyết toán (trước VAT)"]</label><input name="finalValue" data-money value="@draft!.FinalValue.ToString("0")" class="form-control form-control-sm text-end" /></div>
                 <div class="col-md-2"><label class="form-label">@L["Giảm trừ khác (gồm VAT)"]</label><input name="otherDeduction" data-money value="0" class="form-control form-control-sm text-end" /></div>
+                @if ((decimal)ViewBag.KpiPenalty > 0) { <div class="col-12 text-danger">@L["Phạt KPI đề xuất theo các kỳ không đạt: {0} đ – cân nhắc ghi vào \"Giảm trừ khác\" (xem Điều khoản, nghĩa vụ & KPI).", ((decimal)ViewBag.KpiPenalty).ToMoney()] <a asp-action="Manage" asp-route-id="@Model.Id">@L["Xem KPI"]</a></div> }
                 <div class="col-md-3"><label class="form-label">@L["Nội dung giảm trừ"]</label><input name="otherNote" maxlength="500" class="form-control form-control-sm" /></div>
                 <div class="col-md-2"><label class="form-label">@L["Hết hạn bảo hành"]</label><input name="warrantyEnd" type="date" value="@Model.WarrantyEndDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
                 <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">@L["Trình quyết toán"]</button></div>

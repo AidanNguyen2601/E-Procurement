@@ -1,0 +1,14 @@
+@{
+    string name = ViewBag.Name; DateTime from = ViewBag.From, to = ViewBag.To;
+    decimal total = ViewBag.Total, on = ViewBag.OnContract; var conc = (Concentration)ViewBag.Conc; var sav = (SavingsTotals)ViewBag.Savings;
+    var tables = (List<ReportTable>)ViewBag.Tables;
+}
+<div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Phân tích chi tiêu"]</a></div>
+<h5>@L["Nhóm hàng:"] @name <span class="small text-muted">@from.ToDate() – @to.ToDate()</span></h5>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Chi tiêu"]</div><div class="value">@total.ToShortMoney()</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Theo hợp đồng"]</div><div class="value">@((total == 0 ? 0 : Math.Round(on * 100 / total, 1)).ToString("0.#"))%</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Tập trung NCC (HHI)"]</div><div class="value">@conc.Hhi.ToString("N0") · @L[conc.Level]</div><div class="small text-muted">@L["NCC lớn nhất"] @conc.Top1.ToString("0.#")% · @conc.Suppliers @L["NCC"]</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Tiết kiệm ghi nhận"]</div><div class="value text-success">@sav.Identified.ToShortMoney()</div><div class="small text-muted">@sav.Count @L["khoản"] · <a asp-controller="Savings" asp-action="Index">@L["xem"]</a></div></div></div>
+</div>
+<div class="row g-3">@foreach (var t in tables) { <div class="col-lg-@t.Width"><partial name="_ReportTable" model="t" /></div> }</div>

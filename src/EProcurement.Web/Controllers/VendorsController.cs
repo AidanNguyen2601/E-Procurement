@@ -116,6 +116,8 @@ public class VendorsController : ProcControllerBase
             ModelState.AddModelError(nameof(model.Code), I18n.T("Mã NCC đã tồn tại"));
         if (await Db.Vendors.AnyAsync(v => v.TaxCode == model.TaxCode && v.Id != model.Id))
             ModelState.AddModelError(nameof(model.TaxCode), I18n.T("Mã số thuế đã được đăng ký cho NCC khác"));
+        if (!string.IsNullOrWhiteSpace(model.TaxCode) && !TaxCode.FormatOk(model.TaxCode))
+            ModelState.AddModelError(nameof(model.TaxCode), I18n.T("Mã số thuế gồm 10 số, hoặc 13 số cho đơn vị phụ thuộc (VD: 0101248141 hoặc 0101248141-001)."));
         if (categoryIds.Count == 0) ModelState.AddModelError(string.Empty, I18n.T("Chọn ít nhất một nhóm hàng NCC cung cấp."));
         if (!ModelState.IsValid)
         {
@@ -151,6 +153,7 @@ public class VendorsController : ProcControllerBase
 
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lưu nhà cung cấp {0}.", v.Name);
+        if (!TaxCode.ChecksumOk(v.TaxCode)) TempData["Error"] = I18n.T("Lưu ý: MST {0} không đúng quy tắc kiểm tra chữ số cuối – kiểm tra lại với giấy đăng ký doanh nghiệp / cơ quan thuế.", v.TaxCode);
         return RedirectToAction(nameof(Details), new { id = v.Id });
     }
 

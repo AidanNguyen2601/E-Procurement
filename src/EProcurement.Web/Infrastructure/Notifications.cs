@@ -336,6 +336,25 @@ public class NotificationService
             }
         }
 
+        if (a.On("contract-renewal"))
+        {
+            foreach (var c in await _db.Contracts.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == ContractStatus.Active && x.RenewalDecision == RenewalDecision.None).ToListAsync())
+            {
+                var rs = ContractLifecycle.Renewal(c, today);
+                if (rs.NeedsDecision)
+                    R(directors.Append(c.CreatedById), NotificationKind.Action, $"Hợp đồng {c.Number} cần quyết định gia hạn / mời thầu lại (hết hạn {c.EndDate.ToDate()}, còn {Math.Max(0, rs.DaysLeft)} ngày)",
+                        $"{c.Title} – {c.Vendor?.Name}", DocType.Contract, c.Id, $"rem:HD:{c.Id}:renewal");
+            }
+        }
+        if (a.On("obligation-due"))
+        {
+            var due = today.AddDays(a.Val("obligation-due"));
+            foreach (var o in await _db.ContractObligations.AsNoTracking().Include(x => x.Contract).Where(x => x.Status == ObligationStatus.Open && x.DueDate <= due && x.Contract!.Status == ContractStatus.Active).ToListAsync())
+                R(new[] { o.OwnerUserId ?? o.Contract!.CreatedById }, o.DueDate.Date < today ? NotificationKind.Warning : NotificationKind.Reminder,
+                    (o.DueDate.Date < today ? "Quá hạn nghĩa vụ: " : "Sắp đến hạn nghĩa vụ: ") + $"{o.Title} – HĐ {o.Contract!.Number} ({o.DueDate.ToDate()})",
+                    o.Party.GetDisplayName(), DocType.Contract, o.ContractId, $"rem:OB:{o.Id}:{(o.DueDate.Date < today ? "past" : "soon")}");
+        }
+
         // Hóa đơn đến hạn / quá hạn thanh toán
         if (a.On("invoice-due"))
         {

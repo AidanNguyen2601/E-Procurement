@@ -27,9 +27,9 @@ public class AuditInterceptor : SaveChangesInterceptor
     public AuditInterceptor(IHttpContextAccessor? http = null) => _http = http;
 
     /// <summary>Ngoài các chứng từ có khóa phiên bản (IVersioned), các thực thể này cũng được ghi nhật ký</summary>
-    public static readonly HashSet<string> ExtraAudited = new() { nameof(AppUser), nameof(AppSetting), nameof(ContractGuarantee), nameof(ContractMilestone), nameof(TenderBidder), nameof(PriceRecord), nameof(StandardPriceLine) };
+    public static readonly HashSet<string> ExtraAudited = new() { nameof(AppUser), nameof(AppSetting), nameof(ContractGuarantee), nameof(ContractMilestone), nameof(TenderBidder), nameof(PriceRecord), nameof(StandardPriceLine), nameof(ClauseTemplate), nameof(ContractClause), nameof(ContractObligation), nameof(ContractKpi), nameof(ExchangeRate), nameof(WebhookSubscription) };
     private static readonly HashSet<string> SkipFields = new() { "RowVersion", "UpdatedAt", "LastLoginAt", "FailedLogins", "CreatedAt", "TwoFactorLastStep", "Data", "Snapshot" };
-    private static readonly HashSet<string> Sensitive = new() { "PasswordHash", "TwoFactorSecret", "TwoFactorRecovery", "ApiKeyHash", "TokenHash" };
+    private static readonly HashSet<string> Sensitive = new() { "PasswordHash", "TwoFactorSecret", "TwoFactorRecovery", "ApiKeyHash", "TokenHash", "SecretProtected" };
     private static readonly string[] LabelProps = { "Number", "Code", "Username", "Key", "Name", "Title" };
 
     private readonly ConditionalWeakTable<DbContext, List<EntityEntry>> _added = new();

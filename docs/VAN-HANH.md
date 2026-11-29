@@ -81,3 +81,19 @@ Gợi ý: cho công cụ giám sát (Uptime Kuma, Zabbix, Prometheus blackbox…
 ## 5. Biến môi trường Docker (tóm tắt)
 
 `EPROC_SA_PASSWORD` (trong `.env`, không commit) · `EPROC_WEB_PORT` · `Database__*` · `Sso__*` · `Logging__Json` · `DataProtection__KeysPath` (volume `eproc-keys` – mất volume này thì mọi phiên đăng nhập và bí mật 2FA không giải mã được: **sao lưu volume khóa cùng CSDL**).
+
+## 6. Nhóm tính năng giá trị kinh doanh (ưu tiên B)
+
+| Mục | Màn hình | Ghi chú vận hành |
+|---|---|---|
+| Theo dõi tiết kiệm | Báo cáo → Theo dõi tiết kiệm | Tự đồng bộ từ gói đã chọn nhà thầu; Kế toán xác nhận đường cơ sở; khoản chuyển "đã thực hiện" khi gói hoàn tất. Chỉ tiêu năm lưu trong cấu hình `savings`. |
+| Phân tích chi tiêu | Báo cáo → Phân tích chi tiêu | Đọc từ PO đã duyệt trở lên; không ghi dữ liệu. HHI, ABC, đuôi chi tiêu, chi ngoài hợp đồng. |
+| Điều khoản, nghĩa vụ, KPI, gia hạn | Hợp đồng → Quản lý (Điều khoản, nghĩa vụ & KPI), Sổ gia hạn, Thư viện điều khoản | Hai cảnh báo mới trong Thiết lập → Cảnh báo: `contract-renewal`, `obligation-due`. Thư viện 12 điều khoản chuẩn được nạp tự động khi chưa có. |
+| Đa tiền tệ | Thiết lập → Tỷ giá ngoại tệ | Giá trị hợp đồng luôn VND; ngoại tệ chỉ để theo dõi vị thế. Hóa đơn XML chỉ nhận VND. |
+| Hóa đơn điện tử XML | Hóa đơn → Nhập hóa đơn từ XML | Đọc cấu trúc HDon/DLHDon; kiểm tra MST (độ dài + chữ số kiểm tra), trùng hóa đơn, đối chiếu 3 bên. **Chữ ký số KHÔNG được xác thực** – tra cứu trên cổng cơ quan thuế. |
+| Chi theo lô | Thanh toán → Chi theo lô | Xuất CSV/Excel cho ngân hàng điện tử (nội dung không dấu ≤ 140 ký tự); không kết nối trực tiếp ngân hàng. Ghi nhận đã chi theo lô dùng cùng logic ghi nhận chi từng đề nghị. |
+| Webhook gửi ra | Thiết lập → Webhook tích hợp (Admin) | POST JSON ký HMAC-SHA256 (`X-EProc-Signature`, `X-EProc-Timestamp`, `X-EProc-Event`); thử lại 1/5/15/60/240 phút; 10 lần lỗi liên tiếp tự tạm ngưng. Chỉ https; chặn địa chỉ nội bộ (cả khi tên miền phân giải ra IP nội bộ). Khóa ký mã hóa bằng Data Protection, chỉ hiển thị một lần. |
+
+Cấu hình: `Webhooks__Enabled` (mặc định true), `Webhooks__AllowPrivateNetworks` (mặc định false – chỉ bật khi thử nghiệm với receiver nội bộ / http).
+
+Sao lưu: migration `BusinessValue` thêm 9 bảng; hệ thống tự sao lưu trước khi áp (mục 1). Dữ liệu mẫu cho nhóm này nạp cùng "Dữ liệu mẫu" (tỷ giá, điều khoản / nghĩa vụ / KPI, tiết kiệm đã xác nhận, một hợp đồng USD).
