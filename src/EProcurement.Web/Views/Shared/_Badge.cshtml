@@ -10,6 +10,9 @@
         PrStatus.Rejected or VendorStatus.Blacklisted or SelectionPlanStatus.Returned => "bg-danger",
         AcceptanceStatus.Draft => "bg-secondary", AcceptanceStatus.Confirmed => "bg-success", AcceptanceStatus.Cancelled => "bg-dark",
         PrStatus.Cancelled or RfqStatus.Cancelled or PoStatus.Cancelled or DirectAwardStatus.Cancelled or TenderStatus.Cancelled or ContractStatus.Terminated or VendorStatus.Suspended or PackageStatus.Cancelled => "bg-dark",
+        AuctionStatus.Draft or SourcingStatus.Draft => "bg-secondary", AuctionStatus.Open or SourcingStatus.Open => "bg-primary", AuctionStatus.Closed or SourcingStatus.Closed => "bg-info text-dark",
+        AuctionStatus.Awarded or SourcingStatus.Completed or SourcingStatus.Converted or RiskLevel.Low or VendorFinancialStatus.Verified => "bg-success", AuctionStatus.Cancelled or SourcingStatus.Cancelled => "bg-dark",
+        RiskLevel.Medium or VendorFinancialStatus.Declared => "bg-warning text-dark", RiskLevel.High or RiskLevel.Critical or VendorFinancialStatus.Rejected => "bg-danger",
         PrPriority.Urgent => "bg-warning text-dark", PrPriority.Critical => "bg-danger",
         _ => "bg-light text-dark border"
     };

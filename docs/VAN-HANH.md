@@ -97,3 +97,23 @@ Gợi ý: cho công cụ giám sát (Uptime Kuma, Zabbix, Prometheus blackbox…
 Cấu hình: `Webhooks__Enabled` (mặc định true), `Webhooks__AllowPrivateNetworks` (mặc định false – chỉ bật khi thử nghiệm với receiver nội bộ / http).
 
 Sao lưu: migration `BusinessValue` thêm 9 bảng; hệ thống tự sao lưu trước khi áp (mục 1). Dữ liệu mẫu cho nhóm này nạp cùng "Dữ liệu mẫu" (tỷ giá, điều khoản / nghĩa vụ / KPI, tiết kiệm đã xác nhận, một hợp đồng USD).
+
+## 7. Nguồn cung nâng cao (ưu tiên C)
+
+| Mục | Màn hình | Ghi chú vận hành |
+|---|---|---|
+| Đấu giá ngược | Lựa chọn NCC → Nguồn cung nâng cao → Đấu giá ngược; cổng NCC → Đấu giá ngược | NCC chỉ thấy hạng và giá của mình (và giá tốt nhất nếu phiên cho phép), không thấy tên đối thủ. Giờ đóng tính theo đồng hồ máy chủ; phiên tự gia hạn khi có giá chào trong N phút cuối (tối đa M lần). Phiên quá giờ tự chuyển "đã kết thúc" khi có người mở trang (không cần tiến trình nền). Chọn NCC trúng ghi nhận tiết kiệm = giá khởi điểm − giá trúng vào Theo dõi tiết kiệm. Chỉ đấu giá trên **tổng giá** cho phạm vi cố định; chưa hỗ trợ đấu giá theo từng dòng hàng. |
+| RFI / RFP | Lựa chọn NCC → Nguồn cung nâng cao → RFI / RFP; cổng NCC → RFI / RFP | Bộ câu hỏi có trọng số; NCC sửa được phản hồi đến hạn (sửa nội dung thì điểm cũ bị xóa, phải chấm lại). Điểm tổng 0–100 = Σ trọng số × điểm/10. Danh sách rút gọn chuyển thành RFQ nháp (một dòng giữ chỗ – người mua bổ sung dòng hàng). |
+| Rủi ro NCC liên tục | Nguồn cung → Rủi ro nhà cung cấp; cổng NCC → Chỉ tiêu tài chính | Điểm 0–100 từ: trạng thái, hồ sơ pháp lý, đánh giá hiệu quả, giao hàng trễ 12 tháng, mức phụ thuộc, tài chính **đã xác minh**. Mức: <20 thấp, <40 trung bình, <65 cao, còn lại nghiêm trọng; danh sách đen = 100. Chấm lại mỗi lần quét cảnh báo (cảnh báo `vendor-risk` trong Thiết lập → Cảnh báo) và khi bấm "Chấm lại ngay"; lưu ảnh chụp khi điểm đổi hoặc quá 7 ngày. Chỉ tiêu tài chính do NCC tự kê khai – chỉ tính vào điểm sau khi bộ phận mua hàng / kế toán xác minh với báo cáo tài chính. Điểm là công cụ hỗ trợ, **không thay quyết định** đưa NCC vào danh sách đen. |
+
+## 8. Tồn kho, dự báo nhu cầu và kênh thông báo ngoài (ưu tiên D)
+
+| Mục | Màn hình | Ghi chú vận hành |
+|---|---|---|
+| Tồn kho & đặt hàng lại | Nguồn cung → Tồn kho & đặt hàng lại | **Một kho chung**, chỉ cho mặt hàng được bật theo dõi. Tồn = tồn đầu kỳ + nhập (số lượng đạt trên phiếu nhận hàng kể từ ngày bắt đầu theo dõi, lấy tự động – không nhập tay) − xuất kho ± điều chỉnh kiểm kê. Cần đặt khi (tồn + PO đang về) ≤ điểm đặt hàng lại; tồn ≤ tồn an toàn là nghiêm trọng. Nút "Lập đề nghị mua bổ sung" tạo PR nháp. Không có kho nhiều điểm, lô / hạn dùng hay giá vốn. Cảnh báo `stock-reorder` (Thiết lập → Cảnh báo) báo bộ phận mua hàng mỗi tuần một lần cho mỗi mặt hàng. |
+| Dự báo nhu cầu | Tồn kho → Dự báo nhu cầu | Chuỗi tháng từ xuất kho (nếu ≥ 4 tháng có dữ liệu) hoặc từ số lượng trên PO đã duyệt. Thử bình quân trượt, san bằng mũ, Holt; chọn sai số kiểm chứng ngược thấp nhất. Điểm đặt lại đề xuất = nhu cầu trong thời gian giao hàng + tồn an toàn (mức phục vụ ~95%). **Không tính mùa vụ, khuyến mại hay kế hoạch dự án** – xem là tham khảo, người dùng bấm "Áp dụng" mới đổi chính sách. |
+| Teams / Zalo | Thiết lập → Kênh thông báo ngoài (Admin) | Đẩy thông báo "Cần xử lý" và "Cảnh báo" (tùy chọn thêm "Nhắc hạn") mỗi ~30 giây. Teams: một thẻ Adaptive Card vào kênh qua Workflows / Incoming Webhook; địa chỉ phải thuộc tên miền Microsoft. Zalo OA: tin riêng cho từng người đã gắn Zalo user id. Địa chỉ webhook và token mã hóa bằng Data Protection. Lần đầu bật chỉ gửi thông báo mới, không gửi lại lịch sử. **Token Zalo OA hết hạn nhanh và phải cấp lại thủ công**; Zalo chỉ cho nhắn người đã tương tác với OA trong 48 giờ. Gửi lỗi được ghi nhật ký, không tự thử lại. |
+
+Cấu hình: `Channels__Enabled` (mặc định true), `Channels__AllowAnyHost` (mặc định false – chỉ bật khi thử với máy chủ nhận nội bộ). Migration `InventoryAndChannels` thêm 3 bảng (tự sao lưu trước khi áp). Dữ liệu mẫu: 6 mặt hàng có chính sách tồn kho (một dưới tồn an toàn, một tới điểm đặt lại) và xuất kho 8 tháng để dự báo.
+
+Migration `AdvancedSourcing` thêm 9 bảng (tự sao lưu trước khi áp). Dữ liệu mẫu: 2 phiên đấu giá, 1 RFI, 1 RFP đã chấm điểm, chỉ tiêu tài chính 4 NCC (một NCC yếu) và lịch sử điểm rủi ro.

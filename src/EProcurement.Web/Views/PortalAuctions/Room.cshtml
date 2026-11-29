@@ -1,0 +1,53 @@
+@model Auction
+@{ Layout = "_PortalLayout"; }
+@{ ViewData["Title"] = "Phòng đấu giá " + Model.Number; }
+<div class="mb-2"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Danh sách phiên"]</a></div>
+<h5>@Model.Number – @Model.Title <partial name="_Badge" model="Model.Status" /></h5>
+@if (!string.IsNullOrWhiteSpace(Model.Description)) { <div class="small text-muted mb-3" style="white-space:pre-line">@Model.Description</div> }
+<div class="row g-3">
+    <div class="col-lg-7"><div class="card"><div class="card-body">
+        <div class="row text-center g-2 mb-3">
+            <div class="col-4"><div class="small text-muted">@L["Còn lại"]</div><div class="fs-3 fw-bold text-danger" id="countdown">–</div><div class="small text-muted">@L["Gia hạn"] <span id="ext">@Model.ExtensionsUsed</span>/@Model.MaxExtensions</div></div>
+            <div class="col-4"><div class="small text-muted">@L["Hạng của tôi"]</div><div class="fs-3 fw-bold" id="myRank">–</div><div class="small text-muted"><span id="vendors">0</span> @L["NCC đã chào"]</div></div>
+            <div class="col-4"><div class="small text-muted">@L["Giá của tôi"]</div><div class="fs-4 fw-bold" id="myBest">–</div><div class="small text-muted" id="bestLine"></div></div>
+        </div>
+        <div id="msg" class="small mb-2"></div>
+        <form id="bidForm" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-md-8"><label class="form-label small">@L["Giá chào mới (đồng) – tối đa"] <b id="nextMax">@Model.StartPrice.ToMoney()</b></label><input id="amount" class="form-control form-control-lg" inputmode="numeric" autocomplete="off" /></div>
+            <div class="col-md-4"><button class="btn btn-danger btn-lg w-100" id="bidBtn">@L["Chào giá"]</button></div>
+        </form>
+        <div class="small text-muted mt-3">@L["Giá khởi điểm"]: @Model.StartPrice.ToMoney() đ · @L["Bước giá tối thiểu"]: @Model.MinDecrement.ToMoney() đ.
+            @L["Khi có giá chào trong"] @Model.ExtendWindowMinutes @L["phút cuối, phiên tự gia hạn"] @Model.ExtendMinutes @L["phút"].</div>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card"><div class="card-header">@L["Thông tin phiên"]</div><ul class="list-group list-group-flush small">
+        <li class="list-group-item">@L["Bắt đầu"]: @Model.StartAt.ToString("dd/MM/yyyy HH:mm")</li>
+        <li class="list-group-item">@L["Kết thúc dự kiến"]: <span id="endAt">@Model.EndAt.ToString("dd/MM/yyyy HH:mm:ss")</span></li>
+        <li class="list-group-item">@L["Người phụ trách"]: @Model.Buyer?.FullName</li>
+        <li class="list-group-item" id="result"></li></ul></div></div>
+</div>
+<script>
+(function () {
+    const id = @Model.Id, fmt = n => n == null ? '–' : (+n).toLocaleString('vi-VN'), url = '@Url.Action("State", new { id = Model.Id })', bidUrl = '@Url.Action("Bid", new { id = Model.Id })';
+    let end = new Date('@Model.EndAt.ToString("o")'), skew = 0, live = false;
+    const el = i => document.getElementById(i), token = document.querySelector('#bidForm input[name=__RequestVerificationToken]').value;
+    function tick() { const s = Math.max(0, Math.round((end - (Date.now() + skew)) / 1000)); el('countdown').textContent = live && s > 0 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '@L["Đã đóng"]'; }
+    function apply(d) {
+        end = new Date(d.endAt); skew = new Date(d.serverNow) - Date.now(); live = d.live; el('ext').textContent = d.extensions; el('endAt').textContent = end.toLocaleString('vi-VN');
+        el('myRank').textContent = d.myRank ? '#' + d.myRank : '–'; el('vendors').textContent = d.vendors; el('myBest').textContent = fmt(d.myBest); el('nextMax').textContent = fmt(d.nextMax);
+        el('bestLine').textContent = d.best != null ? '@L["Giá tốt nhất"]: ' + fmt(d.best) : '';
+        el('bidBtn').disabled = !live; el('amount').disabled = !live;
+        if (d.winner === true) el('result').innerHTML = '<b class="text-success">@L["Quý công ty được chọn trúng đấu giá."]</b>'; else if (d.winner === false) el('result').textContent = '@L["Phiên đã kết thúc, quý công ty không được chọn."]'; else el('result').textContent = d.statusText;
+        tick();
+    }
+    async function poll() { try { const r = await fetch(url, { credentials: 'same-origin' }); if (r.ok) apply(await r.json()); } catch (e) { } }
+    el('bidForm').addEventListener('submit', async e => {
+        e.preventDefault(); const raw = el('amount').value.replace(/[^0-9]/g, ''); if (!raw) return;
+        const fd = new URLSearchParams({ amount: raw, __RequestVerificationToken: token });
+        const r = await fetch(bidUrl, { method: 'POST', body: fd, credentials: 'same-origin' }); const d = await r.json();
+        const m = el('msg'); m.className = 'small mb-2 ' + (d.ok ? 'text-success' : 'text-danger'); m.textContent = d.ok ? ('@L["Đã ghi nhận giá chào."]' + (d.extended ? ' @L["Phiên được gia hạn."]' : '')) : d.error;
+        if (d.state) apply(d.state); if (d.ok) el('amount').value = '';
+    });
+    setInterval(tick, 1000); setInterval(poll, 3000); poll();
+})();
+</script>

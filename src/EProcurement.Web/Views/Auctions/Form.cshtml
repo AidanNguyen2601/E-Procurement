@@ -1,0 +1,22 @@
+@model Auction
+@{ ViewData["Title"] = Model.Id == 0 ? L["Lập phiên đấu giá ngược"] : L["Sửa phiên đấu giá"]; }
+<div class="card" style="max-width:900px"><div class="card-body">
+<form asp-action="Save" method="post">
+    <partial name="_RowVersion" />
+    <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="Number" /><input type="hidden" asp-for="PackageId" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-12"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger small"></span></div>
+        <div class="col-12"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="3"></textarea></div>
+        <div class="col-md-6"><label asp-for="StartAt" class="form-label"></label><input asp-for="StartAt" type="datetime-local" class="form-control" /></div>
+        <div class="col-md-6"><label asp-for="EndAt" class="form-label"></label><input asp-for="EndAt" type="datetime-local" class="form-control" /><span asp-validation-for="EndAt" class="text-danger small"></span></div>
+        <div class="col-md-6"><label asp-for="StartPrice" class="form-label"></label><input asp-for="StartPrice" class="form-control" /><span asp-validation-for="StartPrice" class="text-danger small"></span></div>
+        <div class="col-md-6"><label asp-for="MinDecrement" class="form-label"></label><input asp-for="MinDecrement" class="form-control" /><span asp-validation-for="MinDecrement" class="text-danger small"></span></div>
+        <div class="col-md-4"><label asp-for="ExtendWindowMinutes" class="form-label"></label><input asp-for="ExtendWindowMinutes" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="ExtendMinutes" class="form-label"></label><input asp-for="ExtendMinutes" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="MaxExtensions" class="form-label"></label><input asp-for="MaxExtensions" class="form-control" /></div>
+        <div class="col-12 form-check ms-2"><input asp-for="ShowBestPrice" class="form-check-input" /><label asp-for="ShowBestPrice" class="form-check-label"></label></div>
+    </div>
+    <div class="small text-muted mt-3">@L["Giá chào là tổng giá trị (VND) cho toàn bộ phạm vi đã nêu. Giá khởi điểm là trần giá chào và là đường cơ sở tính tiết kiệm khi chọn NCC."]</div>
+    <div class="mt-3"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-outline-secondary">@L["Hủy"]</a></div>
+</form></div></div>

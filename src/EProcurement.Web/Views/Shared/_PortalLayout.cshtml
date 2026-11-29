@@ -11,6 +11,9 @@
         ("PortalTenders", _) => "tenders",
         ("PortalQuotes", _) or ("PortalRfqs", _) or ("PortalDirectQuotes", _) => "quotes",
         ("PortalPrequalifications", _) => "prequal",
+        ("PortalAuctions", _) => "auctions",
+        ("PortalSourcing", _) => "rfp",
+        ("PortalFinancials", _) => "fin",
         _ => ""
     };
     string On(string k) => key == k ? "active" : "";
@@ -39,6 +42,9 @@
                     <li class="nav-item"><a class="nav-link @On("orders")" asp-controller="PortalOrders" asp-action="Index">@L["Quản lý đơn đặt hàng"]</a></li>
                     <li class="nav-item"><a class="nav-link @On("tenders")" asp-controller="PortalTenders" asp-action="Index">@L["Quản lý gói thầu"]</a></li>
                     <li class="nav-item"><a class="nav-link @On("quotes")" asp-controller="PortalQuotes" asp-action="Index">@L["Quản lý chào giá"]</a></li>
+                    <li class="nav-item"><a class="nav-link @On("rfp")" asp-controller="PortalSourcing" asp-action="Index">@L["RFI / RFP"]</a></li>
+                    <li class="nav-item"><a class="nav-link @On("auctions")" asp-controller="PortalAuctions" asp-action="Index">@L["Đấu giá ngược"]</a></li>
+                    <li class="nav-item"><a class="nav-link @On("fin")" asp-controller="PortalFinancials" asp-action="Index">@L["Chỉ tiêu tài chính"]</a></li>
                 }
                 <li class="nav-item"><a class="nav-link @On("notices")" asp-controller="PortalPublic" asp-action="Notices">@L["Thông báo mời thầu"]</a></li>
                 <li class="nav-item"><a class="nav-link @On("prequal")" asp-controller="PortalPrequalifications" asp-action="Index">@L["Đăng ký sơ tuyển"]</a></li>

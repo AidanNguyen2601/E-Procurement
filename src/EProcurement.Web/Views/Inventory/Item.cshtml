@@ -1,0 +1,60 @@
+@{
+    var item = (Item)ViewBag.Item; var row = ViewBag.Row as StockRow; var p = (ItemStockPolicy)ViewBag.Policy; var moves = (List<StockMovement>)ViewBag.Moves; bool buyer = User.IsPurchasing();
+    var receipts = (System.Collections.IEnumerable)ViewBag.Receipts; bool tracked = row != null || p.Id > 0;
+    ViewData["Title"] = item.Name;
+}
+<div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Tồn kho"]</a><a asp-action="Forecast" asp-route-itemId="@item.Id" class="btn btn-outline-primary">@L["Dự báo nhu cầu"]</a></div>
+<h5>@item.Name <span class="text-muted small">@item.Code · @item.Unit</span></h5>
+@if (row != null)
+{
+    <div class="row g-3 mb-3 text-center">
+        <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-muted">@L["Tồn hiện có"]</div><div class="fs-4 fw-bold">@row.OnHand.ToQty()</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-muted">@L["Đang về (PO chưa nhận)"]</div><div class="fs-4 fw-bold">@row.OnOrder.ToQty()</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-muted">@L["Trạng thái"]</div><div class="fs-5 fw-bold">@row.State.GetDisplayName()</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-muted">@L["Dùng bình quân / tháng"]</div><div class="fs-4 fw-bold">@row.AvgMonthlyUse.ToQty()</div></div></div></div>
+    </div>
+}
+<div class="row g-3">
+<div class="col-lg-5">
+    <div class="card mb-3"><div class="card-header">@L["Chính sách tồn kho"]</div><div class="card-body">
+    @if (buyer)
+    {
+        <form asp-action="SavePolicy" method="post" class="row g-2">
+            <input type="hidden" name="itemId" value="@item.Id" />
+            <div class="col-6"><label class="form-label small">@L["Theo dõi từ ngày"]</label><input name="trackFrom" type="date" value="@p.TrackFrom.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small">@L["Tồn đầu kỳ"]</label><input name="opening" value="@p.Opening.ToString("0.##")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small">@L["Điểm đặt hàng lại"]</label><input name="reorderPoint" value="@p.ReorderPoint.ToString("0.##")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small">@L["Tồn an toàn"]</label><input name="safetyStock" value="@p.SafetyStock.ToString("0.##")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small">@L["Số lượng đặt mỗi lần"]</label><input name="reorderQty" value="@p.ReorderQty.ToString("0.##")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small">@L["Thời gian giao hàng (ngày)"]</label><input name="leadTimeDays" value="@p.LeadTimeDays" class="form-control form-control-sm" /></div>
+            <div class="col-12"><input name="note" value="@p.Note" class="form-control form-control-sm" placeholder="@L["Ghi chú"]" /></div>
+            <div class="col-12 form-check ms-2"><input type="checkbox" name="isActive" value="true" class="form-check-input" @(p.IsActive ? "checked" : "") /><input type="hidden" name="isActive" value="false" /><label class="form-check-label small">@L["Đang theo dõi"]</label></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">@(tracked ? L["Lưu chính sách"] : L["Bắt đầu theo dõi"])</button></div>
+        </form>
+    }
+    else { <div class="small">@L["Điểm đặt hàng lại"]: @p.ReorderPoint.ToQty() · @L["Tồn an toàn"]: @p.SafetyStock.ToQty()</div> }
+    </div></div>
+    @if (buyer && row != null)
+    {
+        <div class="card"><div class="card-header">@L["Xuất kho / điều chỉnh kiểm kê"]</div><div class="card-body">
+            <form asp-action="Move" method="post" class="row g-2">
+                <input type="hidden" name="itemId" value="@item.Id" />
+                <div class="col-6"><select name="type" class="form-select form-select-sm"><option value="1">@L["Xuất kho"]</option><option value="2">@L["Điều chỉnh kiểm kê"]</option></select></div>
+                <div class="col-6"><input name="quantity" class="form-control form-control-sm" placeholder="@L["Số lượng (điều chỉnh: ± )"]" /></div>
+                <div class="col-6"><input name="date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                <div class="col-6"><input name="department" class="form-control form-control-sm" placeholder="@L["Bộ phận nhận"]" /></div>
+                <div class="col-12"><input name="note" class="form-control form-control-sm" placeholder="@L["Ghi chú / lý do điều chỉnh"]" /></div>
+                <div class="col-12"><button class="btn btn-outline-primary btn-sm">@L["Ghi nhận"]</button></div>
+            </form></div></div>
+    }
+</div>
+<div class="col-lg-7">
+    <div class="card mb-3"><div class="card-header">@L["Xuất kho và điều chỉnh"]</div><div class="table-responsive"><table class="table table-sm mb-0 small">
+        <thead><tr><th>@L["Ngày"]</th><th>@L["Loại"]</th><th class="money">@L["Số lượng"]</th><th>@L["Bộ phận / ghi chú"]</th><th>@L["Người ghi"]</th></tr></thead><tbody>
+        @foreach (var m in moves) { <tr><td>@m.Date.ToDate()</td><td>@m.Type.GetDisplayName()</td><td class="money">@(m.Type == StockMovementType.Issue ? "−" : (m.Quantity > 0 ? "+" : "")) @m.Quantity.ToQty()</td><td>@m.Department @m.Note</td><td>@m.User?.FullName</td></tr> }
+        @if (!moves.Any()) { <tr><td colspan="5" class="text-muted p-3">@L["Chưa có phát sinh."]</td></tr> }</tbody></table></div></div>
+    <div class="card"><div class="card-header">@L["Nhập kho (từ phiếu nhận hàng)"]</div><div class="table-responsive"><table class="table table-sm mb-0 small">
+        <thead><tr><th>@L["Ngày"]</th><th>@L["Phiếu nhận"]</th><th>PO</th><th class="money">@L["Số lượng đạt"]</th></tr></thead><tbody>
+        @foreach (dynamic r in receipts) { <tr><td>@(((DateTime)r.ReceiptDate).ToDate())</td><td>@r.Number</td><td>@r.Po</td><td class="money">@(((decimal)r.QuantityAccepted).ToQty())</td></tr> }</tbody></table></div></div>
+</div>
+</div>

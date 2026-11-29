@@ -340,6 +340,152 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("Attachments");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.Auction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AwardNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<decimal?>("AwardedAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int?>("AwardedVendorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)");
+
+                    b.Property<DateTime>("EndAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ExtendMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtendWindowMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtensionsUsed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxExtensions")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MinDecrement")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("PackageId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<bool>("ShowBestPrice")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("StartPrice")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AwardedVendorId");
+
+                    b.HasIndex("BuyerId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("PackageId");
+
+                    b.ToTable("Auctions");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.AuctionBid", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("AuctionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PlacedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("AuctionId", "VendorId", "PlacedAt");
+
+                    b.ToTable("AuctionBids");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.AuctionInvitee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AuctionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FirstSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("AuctionId", "VendorId")
+                        .IsUnique();
+
+                    b.ToTable("AuctionInvitees");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -778,6 +924,48 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("ParentId");
 
                     b.ToTable("Categories");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ChannelLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("NotificationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Recipient")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("ChannelLogs");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.ClauseTemplate", b =>
@@ -2264,6 +2452,53 @@ namespace EProcurement.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ItemStockPolicy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LeadTimeDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("Opening")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ReorderPoint")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ReorderQty")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("SafetyStock")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("TrackFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId")
+                        .IsUnique();
+
+                    b.ToTable("ItemStockPolicies");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Notification", b =>
@@ -3812,6 +4047,180 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("SelectionPlans");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("InviteeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Score")
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("InviteeId", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("SourcingAnswers");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("Deadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("PackageId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RfqId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuyerId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("PackageId");
+
+                    b.HasIndex("RfqId");
+
+                    b.ToTable("SourcingEvents");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingInvitee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Declined")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("EventId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("ProposedPrice")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<bool>("Responded")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("Shortlisted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("TotalScore")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("EventId", "VendorId")
+                        .IsUnique();
+
+                    b.ToTable("SourcingInvitees");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EventId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Required")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.ToTable("SourcingQuestions");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.StandardPriceLine", b =>
                 {
                     b.Property<int>("Id")
@@ -3911,6 +4320,49 @@ namespace EProcurement.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("StandardPriceLists");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.StockMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ItemId", "Date");
+
+                    b.ToTable("StockMovements");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Tender", b =>
@@ -4872,6 +5324,64 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("VendorEvaluations");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorFinancial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DeclaredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeclaredByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Equity")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("ProfitAfterTax")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("Revenue")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalAssets")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("TotalDebt")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("VerifiedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VerifiedById");
+
+                    b.HasIndex("VendorId", "Year")
+                        .IsUnique();
+
+                    b.ToTable("VendorFinancials");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorQuoteLine", b =>
                 {
                     b.Property<int>("Id")
@@ -4903,6 +5413,37 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("RfqVendorId");
 
                     b.ToTable("VendorQuoteLines");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorRiskSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ComputedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Factors")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId", "ComputedAt");
+
+                    b.ToTable("VendorRiskSnapshots");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorSubmission", b =>
@@ -5191,6 +5732,69 @@ namespace EProcurement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("UploadedBy");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.Auction", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "AwardedVendor")
+                        .WithMany()
+                        .HasForeignKey("AwardedVendorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "Buyer")
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.ProcurementPackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AwardedVendor");
+
+                    b.Navigation("Buyer");
+
+                    b.Navigation("Package");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.AuctionBid", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Auction", "Auction")
+                        .WithMany("Bids")
+                        .HasForeignKey("AuctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auction");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.AuctionInvitee", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Auction", "Auction")
+                        .WithMany("Invitees")
+                        .HasForeignKey("AuctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auction");
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.BoqAcceptance", b =>
@@ -5713,6 +6317,17 @@ namespace EProcurement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ItemStockPolicy", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Notification", b =>
@@ -6309,6 +6924,80 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("DecidedBy");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingAnswer", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.SourcingInvitee", "Invitee")
+                        .WithMany("Answers")
+                        .HasForeignKey("InviteeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.SourcingQuestion", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invitee");
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingEvent", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "Buyer")
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.ProcurementPackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Rfq", "Rfq")
+                        .WithMany()
+                        .HasForeignKey("RfqId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Buyer");
+
+                    b.Navigation("Package");
+
+                    b.Navigation("Rfq");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingInvitee", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.SourcingEvent", "Event")
+                        .WithMany("Invitees")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingQuestion", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.SourcingEvent", "Event")
+                        .WithMany("Questions")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.StandardPriceLine", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.Item", "Item")
@@ -6344,6 +7033,24 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("CreatedBy");
 
                     b.Navigation("DecidedBy");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.StockMovement", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Item");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Tender", b =>
@@ -6724,6 +7431,24 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Vendor");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorFinancial", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "VerifiedBy")
+                        .WithMany()
+                        .HasForeignKey("VerifiedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Vendor");
+
+                    b.Navigation("VerifiedBy");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorQuoteLine", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.RfqLine", "RfqLine")
@@ -6741,6 +7466,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("RfqLine");
 
                     b.Navigation("RfqVendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorRiskSnapshot", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorSubmission", b =>
@@ -6795,6 +7531,13 @@ namespace EProcurement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.Auction", b =>
+                {
+                    b.Navigation("Bids");
+
+                    b.Navigation("Invitees");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.BoqAcceptance", b =>
@@ -6915,6 +7658,18 @@ namespace EProcurement.Web.Data.Migrations
             modelBuilder.Entity("EProcurement.Web.Models.Entities.SelectionPlan", b =>
                 {
                     b.Navigation("Packages");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingEvent", b =>
+                {
+                    b.Navigation("Invitees");
+
+                    b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.SourcingInvitee", b =>
+                {
+                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.StandardPriceList", b =>

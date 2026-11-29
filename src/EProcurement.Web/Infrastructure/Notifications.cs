@@ -103,6 +103,8 @@ public class NotificationService
         DocType.SelectionPlan => $"/SelectionPlans/Details/{id}",
         DocType.Prequalification => $"/Prequalifications/Details/{id}",
         DocType.StandardPriceList => $"/StandardPrices/Details/{id}",
+        DocType.Auction => $"/Auctions/Details/{id}",
+        DocType.Sourcing => $"/Sourcing/Details/{id}",
         _ => "/"
     };
 
@@ -353,6 +355,23 @@ public class NotificationService
                 R(new[] { o.OwnerUserId ?? o.Contract!.CreatedById }, o.DueDate.Date < today ? NotificationKind.Warning : NotificationKind.Reminder,
                     (o.DueDate.Date < today ? "Quá hạn nghĩa vụ: " : "Sắp đến hạn nghĩa vụ: ") + $"{o.Title} – HĐ {o.Contract!.Number} ({o.DueDate.ToDate()})",
                     o.Party.GetDisplayName(), DocType.Contract, o.ContractId, $"rem:OB:{o.Id}:{(o.DueDate.Date < today ? "past" : "soon")}");
+        }
+
+        if (a.On("vendor-risk"))
+        {
+            var watchers = await UsersAsync(u => u.Role == AppRoles.Buyer || u.Role == AppRoles.Director);
+            foreach (var c in await VendorRiskService.RefreshAsync(_db, now))
+                created += Add(watchers, NotificationKind.Warning, $"Rủi ro NCC tăng: {c.Vendor.Name} → {c.To.GetDisplayName()}", $"Điểm rủi ro {c.Score:0.#}/100", null, $"rem:VR:{c.Vendor.Id}:{c.To}:{today:yyyyMMdd}", $"/VendorRisk/Details/{c.Vendor.Id}");
+        }
+
+        if (a.On("stock-reorder"))
+        {
+            var buyers = await UsersAsync(u => u.Role == AppRoles.Buyer);
+            var week = System.Globalization.ISOWeek.GetWeekOfYear(today) + today.Year * 100;
+            foreach (var r in (await Stock.LoadAsync(_db, today)).Where(x => x.State != StockState.Ok))
+                created += Add(buyers, r.State == StockState.Critical ? NotificationKind.Warning : NotificationKind.Action,
+                    (r.State == StockState.Critical ? "Tồn kho dưới mức an toàn: " : "Cần đặt hàng bổ sung: ") + $"{r.Item.Name}",
+                    $"Tồn {r.OnHand.ToQty()} {r.Item.Unit}, đang về {r.OnOrder.ToQty()}; điểm đặt lại {r.Policy.ReorderPoint.ToQty()}; đề xuất đặt {r.Suggested.ToQty()}", null, $"rem:ST:{r.Item.Id}:{r.State}:{week}", $"/Inventory/Item/{r.Item.Id}");
         }
 
         // Hóa đơn đến hạn / quá hạn thanh toán

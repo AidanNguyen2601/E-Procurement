@@ -64,7 +64,9 @@ public enum DocType
     [Display(Name = "Gói mua sắm")] Package = 10,
     [Display(Name = "Kế hoạch lựa chọn NCC")] SelectionPlan = 11,
     [Display(Name = "Sơ tuyển nhà cung cấp")] Prequalification = 12,
-    [Display(Name = "Bảng giá tiêu chuẩn")] StandardPriceList = 13
+    [Display(Name = "Bảng giá tiêu chuẩn")] StandardPriceList = 13,
+    [Display(Name = "Đấu giá ngược")] Auction = 14,
+    [Display(Name = "RFI / RFP")] Sourcing = 15
 }
 
 /// <summary>Hình thức lựa chọn nhà cung cấp (xếp theo mức độ cạnh tranh tăng dần)</summary>

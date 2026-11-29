@@ -1,0 +1,15 @@
+@model List<SourcingEvent>
+@{ Layout = "_PortalLayout"; }
+@{ ViewData["Title"] = "RFI / RFP"; }
+<div class="small text-muted mb-3">@L["Các đợt khảo sát thông tin (RFI) và mời đề xuất (RFP) quý công ty được mời. Trả lời đầy đủ các câu hỏi bắt buộc trước hạn."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>@L["Số"]</th><th>@L["Loại"]</th><th>@L["Tiêu đề"]</th><th>@L["Hạn phản hồi"]</th><th>@L["Phản hồi của tôi"]</th><th></th></tr></thead><tbody>
+    @foreach (var e in Model)
+    {
+        var me = e.Invitees.FirstOrDefault();
+        <tr><td>@e.Number</td><td>@e.Kind.GetDisplayName()</td><td>@e.Title</td><td>@e.Deadline.ToDate()</td>
+            <td>@if (me?.Declined == true) { <span class="badge bg-secondary">@L["Đã từ chối"]</span> } else if (me?.Responded == true) { <span class="badge bg-success">@L["Đã gửi"]</span> } else { <span class="badge bg-warning text-dark">@L["Chưa trả lời"]</span> }</td>
+            <td><a asp-action="Details" asp-route-id="@e.Id" class="btn btn-sm btn-outline-primary">@L["Mở"]</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Chưa có RFI / RFP nào dành cho quý công ty."]</td></tr> }
+    </tbody></table></div></div>

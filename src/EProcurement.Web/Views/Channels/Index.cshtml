@@ -1,0 +1,30 @@
+@model ChannelSettings
+@{
+    ViewData["Title"] = L["Kênh thông báo ngoài"]; bool hasTeams = ViewBag.HasTeams, hasZalo = ViewBag.HasZalo; var logs = (List<ChannelLog>)ViewBag.Logs;
+    var zmap = string.Join("\n", Model.ZaloUsers.Select(z => z.Username + " = " + z.ZaloUserId));
+}
+<h5>@L["Kênh thông báo ngoài"]</h5>
+<div class="small text-muted mb-3">@L["Thông báo \"Cần xử lý\" và \"Cảnh báo\" phát sinh trong hệ thống được đẩy tiếp sang Microsoft Teams (một thẻ vào kênh nhóm) và Zalo OA (tin nhắn riêng cho từng người đã gắn Zalo user id). Địa chỉ webhook và token được mã hóa khi lưu, không hiển thị lại."]</div>
+<div class="row g-3">
+<div class="col-lg-7"><form asp-action="Save" method="post" class="card"><div class="card-body row g-3">
+    <div class="col-12"><label class="form-label">@L["Địa chỉ gốc của hệ thống (để gắn liên kết)"]</label><input name="baseUrl" value="@Model.BaseUrl" class="form-control" placeholder="https://eproc.congty.vn" /></div>
+    <div class="col-12"><div class="form-check form-switch"><input type="checkbox" class="form-check-input" name="teamsEnabled" value="true" @(Model.TeamsEnabled ? "checked" : "") /><input type="hidden" name="teamsEnabled" value="false" /><label class="form-check-label fw-semibold">Microsoft Teams</label></div>
+        <input name="teamsUrl" class="form-control mt-1" autocomplete="off" placeholder="@(hasTeams ? L["Đã lưu – nhập địa chỉ mới để thay"] : L["Địa chỉ webhook (Workflows hoặc Incoming Webhook)"])" />
+        <div class="form-text">@L["Tạo bằng Teams → kênh → Workflows → \"Post to a channel when a webhook request is received\"."]</div></div>
+    <div class="col-12"><div class="form-check form-switch"><input type="checkbox" class="form-check-input" name="zaloEnabled" value="true" @(Model.ZaloEnabled ? "checked" : "") /><input type="hidden" name="zaloEnabled" value="false" /><label class="form-check-label fw-semibold">Zalo OA</label></div>
+        <input name="zaloToken" type="password" class="form-control mt-1" autocomplete="off" placeholder="@(hasZalo ? L["Đã lưu – nhập token mới để thay"] : L["Access token của Official Account"])" />
+        <div class="form-text">@L["Token Zalo OA có hạn dùng ngắn – cần cấp lại định kỳ. Chỉ gửi được cho người đã quan tâm OA trong 48 giờ gần nhất (quy định của Zalo)."]</div>
+        <label class="form-label mt-2 small">@L["Gắn người dùng với Zalo user id (mỗi dòng: tên đăng nhập = Zalo user id)"]</label>
+        <textarea name="zaloMap" class="form-control font-monospace" rows="4" placeholder="buyer = 1234567890123456789">@zmap</textarea></div>
+    <div class="col-12 form-check ms-2"><input type="checkbox" class="form-check-input" name="includeReminders" value="true" @(Model.IncludeReminders ? "checked" : "") /><input type="hidden" name="includeReminders" value="false" /><label class="form-check-label">@L["Đẩy cả thông báo \"Nhắc hạn\""]</label></div>
+    <div class="col-12"><button class="btn btn-primary">@L["Lưu"]</button></div>
+</div></form></div>
+<div class="col-lg-5">
+    <div class="card mb-3"><div class="card-header">@L["Gửi thử"]</div><div class="card-body">
+        <form asp-action="Test" method="post" class="mb-2"><input type="hidden" name="channel" value="Teams" /><button class="btn btn-outline-primary btn-sm" @(hasTeams ? "" : "disabled")>@L["Gửi thử vào Teams"]</button></form>
+        <form asp-action="Test" method="post" class="d-flex gap-2"><input type="hidden" name="channel" value="Zalo" /><input name="zaloUserId" class="form-control form-control-sm" placeholder="Zalo user id" /><button class="btn btn-outline-primary btn-sm text-nowrap" @(hasZalo ? "" : "disabled")>@L["Gửi thử Zalo"]</button></form></div></div>
+    <div class="card"><div class="card-header">@L["Nhật ký gửi gần đây"]</div><div class="table-responsive" style="max-height:340px"><table class="table table-sm mb-0 small">
+        @foreach (var l in logs) { <tr><td class="text-nowrap">@l.At.ToString("dd/MM HH:mm")</td><td>@l.Channel</td><td>@l.Title @if (!l.Success) { <div class="text-danger">@l.Error</div> }</td><td>@(l.Success ? "✓" : "✗")</td></tr> }
+        @if (!logs.Any()) { <tr><td class="text-muted p-3">@L["Chưa có lượt gửi nào."]</td></tr> }</table></div></div>
+</div>
+</div>

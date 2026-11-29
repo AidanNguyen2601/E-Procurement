@@ -1,0 +1,14 @@
+@model List<Auction>
+@{ Layout = "_PortalLayout"; }
+@{ ViewData["Title"] = "Đấu giá ngược"; var vendor = (int)ViewBag.Vendor; }
+<div class="small text-muted mb-3">@L["Các phiên đấu giá ngược quý công ty được mời. Vào phòng đấu giá để chào giá; mỗi lần chào phải thấp hơn giá chào trước của quý công ty ít nhất một bước giá."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>@L["Số phiên"]</th><th>@L["Tiêu đề"]</th><th>@L["Thời gian"]</th><th class="text-end">@L["Giá khởi điểm"]</th><th>@L["Giá của tôi"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+    @foreach (var a in Model)
+    {
+        var mine = a.Bids.Where(b => b.VendorId == vendor).Select(b => (decimal?)b.Amount).Min();
+        <tr><td>@a.Number</td><td>@a.Title</td><td>@a.StartAt.ToString("dd/MM/yyyy HH:mm") → @a.EndAt.ToString("HH:mm")</td><td class="text-end">@a.StartPrice.ToMoney()</td><td>@(mine?.ToMoney() ?? "–")</td>
+            <td><partial name="_Badge" model="a.Status" /></td><td><a asp-action="Room" asp-route-id="@a.Id" class="btn btn-sm @(a.Status == AuctionStatus.Open ? "btn-danger" : "btn-outline-secondary")">@(a.Status == AuctionStatus.Open ? L["Vào phòng đấu giá"] : L["Xem"])</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có phiên đấu giá nào dành cho quý công ty."]</td></tr> }
+    </tbody></table></div></div>

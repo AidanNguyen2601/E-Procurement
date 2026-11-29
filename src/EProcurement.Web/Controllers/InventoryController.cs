@@ -1,0 +1,157 @@
+using EProcurement.Web.Data;
+using EProcurement.Web.Infrastructure;
+using EProcurement.Web.Infrastructure.Reporting;
+using EProcurement.Web.Models.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace EProcurement.Web.Controllers;
+
+public record ForecastRow(Item Item, decimal[] Series, ForecastResult Result, string Source, ItemStockPolicy? Policy, decimal SuggestedReorderPoint, decimal SuggestedSafety);
+
+/// <summary>Tồn kho theo điểm đặt hàng lại và dự báo nhu cầu: cảnh báo hàng sắp hết, lập đề nghị mua bổ sung, dự báo theo tháng</summary>
+[Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director + "," + AppRoles.Accountant)]
+public class InventoryController : ProcControllerBase
+{
+    public InventoryController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
+
+    public async Task<IActionResult> Index(StockState? state, bool xlsx = false)
+    {
+        var all = await Stock.LoadAsync(Db, DateTime.Today);
+        var rows = state.HasValue ? all.Where(r => r.State == state).ToList() : all;
+        if (xlsx)
+        {
+            var t = new ReportTable
+            {
+                Title = "Tồn kho", Columns = { new("Mã"), new("Hàng hóa"), new("ĐVT"), new("Tồn", ColumnKind.Number), new("Đang về", ColumnKind.Number), new("Điểm đặt lại", ColumnKind.Number), new("Tồn an toàn", ColumnKind.Number), new("Trạng thái"), new("Đề xuất đặt", ColumnKind.Number) },
+                Rows = rows.Select(r => new object?[] { r.Item.Code, r.Item.Name, r.Item.Unit, r.OnHand, r.OnOrder, r.Policy.ReorderPoint, r.Policy.SafetyStock, r.State.GetDisplayName(), r.Suggested }).ToList()
+            };
+            return File(XlsxWriter.Write("Tồn kho " + DateTime.Today.ToString("yyyyMMdd"), null, new[] { t }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"ton-kho-{DateTime.Today:yyyyMMdd}.xlsx");
+        }
+        ViewBag.Counts = all.GroupBy(r => r.State).ToDictionary(g => g.Key, g => g.Count()); ViewBag.State = state;
+        var tracked = all.Select(r => r.Item.Id).ToList();
+        ViewBag.Untracked = await Db.Items.AsNoTracking().Where(i => !tracked.Contains(i.Id)).OrderBy(i => i.Name).Take(500).ToListAsync();
+        ViewData["Title"] = "Tồn kho & đặt hàng lại";
+        return View(rows);
+    }
+
+    public async Task<IActionResult> Item(int id)
+    {
+        var item = await Db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id); if (item == null) return NotFound();
+        var row = (await Stock.LoadAsync(Db, DateTime.Today, id)).FirstOrDefault();
+        var p = row?.Policy ?? await Db.ItemStockPolicies.AsNoTracking().FirstOrDefaultAsync(x => x.ItemId == id) ?? new ItemStockPolicy { ItemId = id, TrackFrom = DateTime.Today };
+        ViewBag.Item = item; ViewBag.Row = row; ViewBag.Policy = p;
+        ViewBag.Moves = await Db.StockMovements.AsNoTracking().Include(m => m.User).Where(m => m.ItemId == id).OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).Take(100).ToListAsync();
+        ViewBag.Receipts = await Db.GoodsReceiptLines.AsNoTracking().Where(l => l.PurchaseOrderLine!.ItemId == id && l.GoodsReceipt!.ReceiptDate >= p.TrackFrom)
+            .Select(l => new { l.GoodsReceipt!.Number, l.GoodsReceipt.ReceiptDate, l.QuantityAccepted, Po = l.PurchaseOrderLine!.PurchaseOrder!.Number }).OrderByDescending(x => x.ReceiptDate).Take(50).ToListAsync();
+        ViewData["Title"] = item.Name; return View();
+    }
+
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SavePolicy(int itemId, DateTime? trackFrom, decimal opening, decimal reorderPoint, decimal safetyStock, decimal reorderQty, int leadTimeDays, bool isActive = true, string? note = null)
+    {
+        IActionResult Back(string? err = null) { if (err != null) TempData["Error"] = err; return RedirectToAction(nameof(Item), new { id = itemId }); }
+        if (!await Db.Items.AnyAsync(i => i.Id == itemId)) return NotFound();
+        if (opening < 0 || reorderPoint < 0 || safetyStock < 0 || reorderQty < 0) return Back(I18n.T("Các số lượng không được âm."));
+        if (leadTimeDays < 0 || leadTimeDays > 365) return Back(I18n.T("Thời gian giao hàng từ 0 đến 365 ngày."));
+        if (reorderPoint > 0 && safetyStock > reorderPoint) return Back(I18n.T("Tồn an toàn không được lớn hơn điểm đặt hàng lại."));
+        var p = await Db.ItemStockPolicies.FirstOrDefaultAsync(x => x.ItemId == itemId);
+        var isNew = p == null; if (p == null) { p = new ItemStockPolicy { ItemId = itemId }; Db.ItemStockPolicies.Add(p); }
+        p.TrackFrom = (trackFrom ?? DateTime.Today).Date; p.Opening = opening; p.ReorderPoint = reorderPoint; p.SafetyStock = safetyStock; p.ReorderQty = reorderQty; p.LeadTimeDays = leadTimeDays;
+        p.IsActive = isActive; p.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(); p.UpdatedAt = DateTime.Now;
+        await Db.SaveChangesAsync();
+        TempData["Success"] = isNew ? I18n.T("Đã bắt đầu theo dõi tồn kho mặt hàng này.") : I18n.T("Đã lưu chính sách tồn kho.");
+        return Back();
+    }
+
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Move(int itemId, StockMovementType type, decimal quantity, DateTime? date, string? department, string? note)
+    {
+        IActionResult Back(string? err = null, string? ok = null) { if (err != null) TempData["Error"] = err; if (ok != null) TempData["Success"] = ok; return RedirectToAction(nameof(Item), new { id = itemId }); }
+        var row = (await Stock.LoadAsync(Db, DateTime.Today, itemId)).FirstOrDefault(); if (row == null) return Back(I18n.T("Mặt hàng chưa được theo dõi tồn kho."));
+        var d = (date ?? DateTime.Today).Date;
+        if (d > DateTime.Today) return Back(I18n.T("Ngày không được ở tương lai."));
+        if (d < row.Policy.TrackFrom.Date) return Back(I18n.T("Ngày không được trước ngày bắt đầu theo dõi."));
+        if (quantity == 0) return Back(I18n.T("Nhập số lượng khác 0."));
+        if (type == StockMovementType.Issue)
+        {
+            if (quantity < 0) return Back(I18n.T("Số lượng xuất phải lớn hơn 0."));
+            if (quantity > row.OnHand) return Back(I18n.T("Số lượng xuất ({0}) vượt tồn hiện có ({1}).", quantity.ToQty(), row.OnHand.ToQty()));
+        }
+        else if (row.OnHand + quantity < 0) return Back(I18n.T("Điều chỉnh làm tồn âm."));
+        else if (string.IsNullOrWhiteSpace(note)) return Back(I18n.T("Nêu lý do điều chỉnh (kiểm kê, hư hỏng…)."));
+        Db.StockMovements.Add(new StockMovement { ItemId = itemId, Type = type, Quantity = quantity, Date = d, Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), UserId = Me });
+        await Db.SaveChangesAsync();
+        return Back(ok: type == StockMovementType.Issue ? I18n.T("Đã ghi nhận xuất kho.") : I18n.T("Đã ghi nhận điều chỉnh kiểm kê."));
+    }
+
+    /// <summary>Lập đề nghị mua nháp cho các mặt hàng cần đặt (số lượng đề xuất, giá tham khảo)</summary>
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateRequest(List<int>? ids)
+    {
+        if (ids == null || ids.Count == 0) { TempData["Error"] = I18n.T("Chọn ít nhất một mặt hàng."); return RedirectToAction(nameof(Index)); }
+        var rows = (await Stock.LoadAsync(Db, DateTime.Today)).Where(r => ids.Contains(r.Item.Id) && r.Suggested > 0).ToList();
+        if (rows.Count == 0) { TempData["Error"] = I18n.T("Các mặt hàng đã chọn không cần đặt thêm."); return RedirectToAction(nameof(Index)); }
+        var pr = new PurchaseRequest
+        {
+            Number = await DocNumbers.NextAsync(Db.PurchaseRequests.Select(p => p.Number), "PR"), Title = $"Bổ sung tồn kho {DateTime.Today:dd/MM/yyyy} ({rows.Count} mặt hàng)", RequesterId = Me, Department = User.GetDepartment(),
+            Status = PrStatus.Draft, RequestDate = DateTime.Today, NeededDate = DateTime.Today.AddDays(Math.Max(7, rows.Max(r => r.Policy.LeadTimeDays))), CreatedAt = DateTime.Now,
+            Purpose = "Đặt bổ sung theo điểm đặt hàng lại: " + TrimTo(string.Join("; ", rows.Select(r => $"{r.Item.Name} (tồn {r.OnHand.ToQty()}, đang về {r.OnOrder.ToQty()}, điểm đặt {r.Policy.ReorderPoint.ToQty()})")), 1000)
+        };
+        var s = 1;
+        foreach (var r in rows) pr.Lines.Add(new PurchaseRequestLine { ItemId = r.Item.Id, Description = r.Item.Name, Unit = r.Item.Unit, Quantity = r.Suggested, EstimatedPrice = r.Item.ReferencePrice, SortOrder = s++ });
+        pr.Recalculate(); Db.PurchaseRequests.Add(pr); await Db.SaveChangesAsync();
+        Log(DocType.PR, pr.Id, "Lập đề nghị bổ sung tồn kho", $"{rows.Count} mặt hàng dưới điểm đặt hàng lại"); await Db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã tạo {0} (nháp). Kiểm tra và gửi duyệt.", pr.Number);
+        return RedirectToAction("Details", "PurchaseRequests", new { id = pr.Id });
+    }
+
+    private static string TrimTo(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
+
+    // ------------------------------------------------------------------ dự báo nhu cầu
+    public async Task<IActionResult> Forecast(int? itemId)
+    {
+        var today = DateTime.Today; var since = new DateTime(today.Year, today.Month, 1).AddMonths(-12);
+        var policies = await Db.ItemStockPolicies.AsNoTracking().ToDictionaryAsync(p => p.ItemId);
+        var issues = (await Db.StockMovements.AsNoTracking().Where(m => m.Type == StockMovementType.Issue && m.Date >= since).Select(m => new { m.ItemId, m.Date, m.Quantity }).ToListAsync()).GroupBy(m => m.ItemId).ToDictionary(g => g.Key, g => g.Select(m => (m.Date, m.Quantity)).ToList());
+        var po = (await Db.PurchaseOrderLines.AsNoTracking().Where(l => l.ItemId != null && l.PurchaseOrder!.OrderDate >= since && l.PurchaseOrder.Status >= PoStatus.Approved && l.PurchaseOrder.Status != PoStatus.Cancelled && (itemId == null || l.ItemId == itemId))
+                .Select(l => new { Item = l.ItemId!.Value, l.PurchaseOrder!.OrderDate, l.Quantity }).ToListAsync()).GroupBy(l => l.Item).ToDictionary(g => g.Key, g => g.Select(l => (l.OrderDate, l.Quantity)).ToList());
+        var ids = po.Keys.Union(issues.Keys).ToList();
+        var items = await Db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id);
+        var rows = new List<ForecastRow>(); var skipped = 0;
+        foreach (var id in ids)
+        {
+            if (!items.TryGetValue(id, out var item)) continue;
+            // nguồn ưu tiên: xuất kho thực tế (nếu đủ dữ liệu), nếu không dùng số lượng đã đặt hàng theo tháng
+            var src = "Xuất kho"; var series = issues.TryGetValue(id, out var iss) ? DemandForecast.MonthlySeries(iss, today) : Array.Empty<decimal>();
+            if (series.Count(v => v > 0) < DemandForecast.MinPoints) { src = "Đơn mua hàng"; series = po.TryGetValue(id, out var pl) ? DemandForecast.MonthlySeries(pl, today) : Array.Empty<decimal>(); }
+            // bỏ các tháng đầu chưa có dữ liệu để không kéo dự báo xuống
+            var first = Array.FindIndex(series, v => v > 0); if (first < 0) { skipped++; continue; }
+            var trimmed = series.Skip(first).ToArray();
+            var res = DemandForecast.Run(trimmed); if (res == null) { skipped++; continue; }
+            policies.TryGetValue(id, out var pol);
+            var (rop, safe) = DemandForecast.SuggestPolicy(res, pol?.LeadTimeDays ?? 14);
+            rows.Add(new ForecastRow(item, trimmed, res, src, pol, rop, safe));
+        }
+        ViewBag.Skipped = skipped; ViewBag.Month0 = new DateTime(today.Year, today.Month, 1);
+        ViewData["Title"] = "Dự báo nhu cầu";
+        return View(rows.OrderByDescending(r => r.Result.Forecast.Sum()).Take(150).ToList());
+    }
+
+    /// <summary>Áp dụng điểm đặt hàng lại và tồn an toàn đề xuất từ dự báo vào chính sách (chỉ với mặt hàng đã theo dõi tồn kho)</summary>
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApplySuggestion(int itemId, decimal reorderPoint, decimal safetyStock)
+    {
+        var p = await Db.ItemStockPolicies.FirstOrDefaultAsync(x => x.ItemId == itemId);
+        if (p == null) { TempData["Error"] = I18n.T("Mặt hàng chưa được theo dõi tồn kho – thiết lập chính sách trước."); return RedirectToAction(nameof(Forecast)); }
+        if (reorderPoint < 0 || safetyStock < 0 || safetyStock > reorderPoint) { TempData["Error"] = I18n.T("Giá trị đề xuất không hợp lệ."); return RedirectToAction(nameof(Forecast)); }
+        p.ReorderPoint = reorderPoint; p.SafetyStock = safetyStock; p.UpdatedAt = DateTime.Now; await Db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã cập nhật điểm đặt hàng lại và tồn an toàn."); return RedirectToAction(nameof(Forecast));
+    }
+}

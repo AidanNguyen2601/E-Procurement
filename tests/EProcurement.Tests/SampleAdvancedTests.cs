@@ -47,6 +47,37 @@ public class SampleAdvancedTests
     }
 
     [Fact]
+    public async Task Sourcing_sample_loads_once_scores_and_removes_cleanly()
+    {
+        var db = await LoadedAsync();
+        var done = await SampleSourcingData.LoadAsync(db);
+        Assert.NotEmpty(done);
+        Assert.Equal(2, await db.Auctions.CountAsync()); Assert.Equal(2, await db.SourcingEvents.CountAsync());
+        var rfp = await db.SourcingEvents.Include(e => e.Invitees).SingleAsync(e => e.Kind == SourcingKind.Rfp);
+        Assert.Equal(2, rfp.Invitees.Count(i => i.Shortlisted)); Assert.All(rfp.Invitees.Where(i => i.Responded), i => Assert.InRange(i.TotalScore!.Value, 1, 100));
+        Assert.True(await db.VendorRiskSnapshots.AnyAsync());
+        Assert.Empty(await SampleSourcingData.LoadAsync(db));
+        await SampleSourcingData.RemoveAsync(db);
+        Assert.False(await db.Auctions.AnyAsync()); Assert.False(await db.SourcingAnswers.AnyAsync()); Assert.False(await db.VendorFinancials.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Inventory_sample_creates_critical_and_reorder_items_and_removes_cleanly()
+    {
+        var db = await LoadedAsync();
+        var item = await db.Items.FirstAsync(); var buyer = await db.Users.FirstAsync(); var vendor = await db.Vendors.FirstAsync();
+        var po = new PurchaseOrder { Number = "PO-INV-1", VendorId = vendor.Id, BuyerId = buyer.Id, Status = PoStatus.Approved, OrderDate = DateTime.Today.AddMonths(-3) };
+        po.Lines.Add(new PurchaseOrderLine { ItemId = item.Id, Description = item.Name, Quantity = 240, UnitPrice = 1000, ReceivedQuantity = 100 }); db.PurchaseOrders.Add(po); await db.SaveChangesAsync();
+        var done = await SampleInventoryData.LoadAsync(db);
+        Assert.NotEmpty(done);
+        var rows = await Stock.LoadAsync(db, DateTime.Today);
+        Assert.Contains(rows, r => r.State == StockState.Critical); Assert.All(rows, r => Assert.True(r.OnHand >= 0));
+        Assert.Empty(await SampleInventoryData.LoadAsync(db));
+        await SampleInventoryData.RemoveAsync(db);
+        Assert.False(await db.ItemStockPolicies.AnyAsync()); Assert.False(await db.StockMovements.AnyAsync());
+    }
+
+    [Fact]
     public async Task Liquidated_contract_is_settled_and_closed()
     {
         var db = await LoadedAsync();

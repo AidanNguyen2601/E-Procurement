@@ -90,6 +90,13 @@ public static class SampleValue
 
     public static async Task RemoveAsync(EProcDbContext db)
     {
+        var cIds = await db.Contracts.Where(c => c.Number.StartsWith(P)).Select(c => c.Id).ToListAsync();
+        var kIds = await db.ContractKpis.Where(k => cIds.Contains(k.ContractId)).Select(k => k.Id).ToListAsync();
+        db.ContractKpiReadings.RemoveRange(await db.ContractKpiReadings.Where(r => kIds.Contains(r.KpiId)).ToListAsync());
+        db.ContractKpis.RemoveRange(await db.ContractKpis.Where(k => cIds.Contains(k.ContractId)).ToListAsync());
+        db.ContractObligations.RemoveRange(await db.ContractObligations.Where(o => cIds.Contains(o.ContractId)).ToListAsync());
+        db.ContractClauses.RemoveRange(await db.ContractClauses.Where(c => cIds.Contains(c.ContractId)).ToListAsync());
+        await db.SaveChangesAsync();
         db.ExchangeRates.RemoveRange(await db.ExchangeRates.Where(r => r.Source == RateSource).ToListAsync());
         db.SavingsEntries.RemoveRange(await db.SavingsEntries.Where(e => e.Title.StartsWith(P)).ToListAsync());
         await db.SaveChangesAsync();
