@@ -15,5 +15,10 @@
     </div>
     <div class="mt-4"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a></div>
 </form>
+@if (Model.Id > 0 && ViewBag.TwoFactor == true)
+{
+    <form asp-action="ResetTwoFactor" asp-route-id="@Model.Id" method="post" class="mt-3 border-top pt-3 small" data-confirm="@L["Đặt lại xác thực hai lớp của người dùng này?"]">
+        <span class="me-2">@L["Người dùng đang bật xác thực hai lớp."]</span><button class="btn btn-sm btn-outline-danger">@L["Đặt lại 2FA (mất điện thoại)"]</button></form>
+}
 </div></div>
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

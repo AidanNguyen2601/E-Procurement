@@ -1,6 +1,7 @@
 @model EProcurement.Web.Controllers.SelectionPlanForm
 @{ ViewData["Title"] = Model.Id == 0 ? "Lập kế hoạch lựa chọn nhà cung cấp" : $"Sửa {Model.Number}"; }
 <form asp-action="Save" method="post">
+<partial name="_RowVersion" />
     <input type="hidden" asp-for="Id" />
     <div asp-validation-summary="All" class="alert alert-danger small" style="display:@(ViewData.ModelState.IsValid ? "none" : "block")"></div>
     <div class="card mb-3"><div class="card-body row g-3">

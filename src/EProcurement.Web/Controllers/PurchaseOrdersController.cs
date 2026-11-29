@@ -107,6 +107,7 @@ public class PurchaseOrdersController : ProcControllerBase
             Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new LineInput { ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity, Price = l.UnitPrice }).ToList()
         };
         await LoadFormAsync(vm);
+        ViewData["RowVersion"] = Concurrency.Token(po);
         return View("Form", vm);
     }
 

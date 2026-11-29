@@ -1,0 +1,34 @@
+@model List<BackupLog>
+@{
+    ViewData["Title"] = L["Sao lưu & phục hồi"];
+    var st = ((BackupLog? LastOk, BackupLog? LastDrill, BackupLog? Last))ViewBag.Status;
+    var applied = (List<string>)ViewBag.Applied; int pending = ViewBag.Pending; bool auto = ViewBag.Auto;
+    string Size(long b) => b >= 1_048_576 ? (b / 1_048_576m).ToString("0.#") + " MB" : (b / 1024m).ToString("0") + " KB";
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <h5 class="mb-0">@L["Sao lưu & phục hồi"]</h5>
+    <form asp-action="BackupNow" method="post" class="ms-auto"><button class="btn btn-primary btn-sm">@L["Sao lưu ngay"]</button></form>
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Sao lưu thành công gần nhất"]</div><div class="value" style="font-size:1.05rem">@(st.LastOk != null ? st.LastOk.At.ToString("dd/MM/yyyy HH:mm") : "—")</div>
+        <div class="small text-muted">@(st.LastOk != null ? Size(st.LastOk.Bytes) : "")</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Diễn tập phục hồi gần nhất"]</div><div class="value @(st.LastDrill?.DrillOk == false ? "text-danger" : "")" style="font-size:1.05rem">@(st.LastDrill == null ? "—" : st.LastDrill.DrillOk == true ? L["Đạt"] : L["Thất bại"])</div>
+        <div class="small text-muted">@st.LastDrill?.DrillAt.ToDateTime()</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Sao lưu tự động"]</div><div class="value" style="font-size:1.05rem">@(auto ? L["Bật (hằng ngày, 7 bản cuốn chiếu)"] : L["Tắt"])</div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="label">@L["Phiên bản lược đồ"]</div><div class="value" style="font-size:1.05rem">@applied.Count @L["migration"]</div><div class="small @(pending > 0 ? "text-danger" : "text-muted")">@(pending > 0 ? L["còn {0} chưa áp", pending] : L["đã cập nhật"])</div></div></div>
+</div>
+<div class="small text-muted mb-3">@L["Tệp sao lưu nằm trên máy chủ SQL Server tại"] <code>@ViewBag.Dir</code> @L["(Docker: volume eproc-backup). Sao chép ra ngoài máy chủ bằng scripts/backup.ps1 – bản sao cùng máy không phải sao lưu thật sự. Diễn tập phục hồi: phục hồi tệp vào CSDL tạm, đối chiếu số dòng các bảng chính với lúc sao lưu rồi xóa CSDL tạm; không ảnh hưởng dữ liệu đang chạy."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Thời điểm"]</th><th>@L["Loại"]</th><th>@L["Tệp"]</th><th class="money">@L["Dung lượng"]</th><th>@L["Kết quả"]</th><th>@L["Diễn tập phục hồi"]</th><th></th></tr></thead><tbody>
+    @foreach (var b in Model)
+    {
+        <tr><td class="text-nowrap">@b.At.ToDateTime()</td><td>@(b.Kind == BackupKind.Manual ? L["Thủ công"] : b.Kind == BackupKind.Scheduled ? L["Định kỳ"] : L["Trước nâng cấp"])</td>
+            <td class="font-monospace small">@b.File.Split('/').Last()</td><td class="money">@Size(b.Bytes)</td>
+            <td>@if (b.Ok) { <span class="badge bg-success">OK</span> } else { <span class="badge bg-danger">@L["Lỗi"]</span> <div class="text-danger">@b.Error</div> }</td>
+            <td>@if (b.DrillAt != null) { <span class="badge @(b.DrillOk == true ? "bg-success" : "bg-danger")">@(b.DrillOk == true ? L["Đạt"] : L["Thất bại"])</span> <span class="text-muted">@b.DrillAt.ToDateTime()</span><div class="text-muted">@b.DrillNote</div> }</td>
+            <td class="text-end">@if (b.Ok) { <form asp-action="BackupDrill" asp-route-id="@b.Id" method="post"><button class="btn btn-sm btn-outline-secondary py-0">@L["Diễn tập"]</button></form> }</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-muted p-3">@L["Chưa có bản sao lưu."]</td></tr> }
+</tbody></table></div></div>
+<details class="mt-3 small"><summary>@L["Các migration đã áp"] (@applied.Count)</summary><ul class="mb-0 mt-1 font-monospace">@foreach (var m in applied) { <li>@m</li> }</ul></details>

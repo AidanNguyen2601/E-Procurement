@@ -1,0 +1,23 @@
+@model SecuritySettings
+@{
+    ViewData["Title"] = L["Bảo mật đăng nhập"];
+    var without = (Dictionary<string, int>)ViewBag.Without2fa;
+    int with = ViewBag.With2fa;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <h5 class="mb-0">@L["Bảo mật đăng nhập"]</h5>
+</div>
+<div class="small text-muted mb-3">@L["Xác thực hai lớp (TOTP – Google / Microsoft Authenticator…): sau mật khẩu, người dùng nhập mã 6 số từ điện thoại. Vai trò được chọn bắt buộc bật 2FA: người dùng chưa bật bị chuyển tới trang bật 2FA và chưa dùng được chức năng khác. Cổng nhà cung cấp chưa áp dụng 2FA."]</div>
+<form method="post" class="card"><div class="card-body">
+    <h6>@L["Vai trò bắt buộc xác thực hai lớp"]</h6>
+    <div class="row g-2 small mb-3">
+        @foreach (var r in AppRoles.All)
+        {
+            <div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="roles" value="@r" id="r_@r" checked="@Model.Requires(r)" />
+                <label class="form-check-label" for="r_@r">@AppRoles.DisplayName(r) <span class="text-muted">(@L["{0} người chưa bật", without.GetValueOrDefault(r)])</span></label></div></div>
+        }
+    </div>
+    <div class="row g-2 small"><div class="col-md-4"><label class="form-label">@L["Tên hiển thị trong ứng dụng xác thực"]</label><input name="issuer" value="@Model.TwoFactorIssuer" maxlength="40" class="form-control form-control-sm" /></div></div>
+    <div class="small text-muted mt-3">@L["Đã bật 2FA:"] <b>@with</b> @L["người dùng đang hoạt động. Khuyến nghị bắt buộc tối thiểu cho Quản trị, Giám đốc và Kế toán (người duyệt và chi tiền)."]</div>
+</div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Lưu"]</button></div></form>

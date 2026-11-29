@@ -1,3 +1,4 @@
+using EProcurement.Web.Infrastructure;
 using EProcurement.Web.Data;
 using EProcurement.Web.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -29,6 +30,7 @@ public class SampleDataController : Controller
     {
         try
         {
+            using var _na = AuditScope.Suppress(); // nạp mẫu không ghi nhật ký thay đổi
             await SampleDataSeeder.LoadAsync(_db, _hasher);
             var s = await SampleDataSeeder.StatusAsync(_db);
             TempData["Success"] = I18n.T("Đã nạp dữ liệu mẫu: {0} đề nghị, {1} RFQ, {2} tờ trình chỉ định, {3} gói thầu, {4} hợp đồng, {5} PO, {6} phiếu nhận hàng.", s.Requests, s.Rfqs, s.DirectAwards, s.Tenders, s.Contracts, s.Orders, s.Receipts);
@@ -47,6 +49,7 @@ public class SampleDataController : Controller
     {
         try
         {
+            using var _na = AuditScope.Suppress();
             await SampleDataSeeder.RemoveAsync(_db);
             TempData["Success"] = I18n.T("Đã gỡ toàn bộ chứng từ mẫu. Danh mục người dùng, hàng hóa, NCC được giữ lại.");
         }
@@ -63,6 +66,7 @@ public class SampleDataController : Controller
     {
         try
         {
+            using var _na = AuditScope.Suppress();
             await using var tx = await _db.Database.BeginTransactionAsync();
             var done = await SampleFlows.LoadAsync(_db);
             await tx.CommitAsync();

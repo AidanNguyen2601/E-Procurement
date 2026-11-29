@@ -39,6 +39,7 @@ public class ItemsController : ProcControllerBase
         var i = await Db.Items.FindAsync(id);
         if (i == null) return NotFound();
         await LoadCategories(i.CategoryId);
+        ViewData["RowVersion"] = Concurrency.Token(i);
         return View("Form", i);
     }
 

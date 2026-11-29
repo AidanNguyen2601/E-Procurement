@@ -9,11 +9,17 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(IServiceProvider services)
     {
+        using var _noAudit = EProcurement.Web.Infrastructure.AuditScope.Suppress(); // khởi tạo hệ thống / dữ liệu mẫu không ghi nhật ký thay đổi
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EProcDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
 
-        await db.Database.EnsureCreatedAsync();
+        // Lược đồ: EF migration (CSDL mới được tạo đủ; CSDL cũ được nâng cấp lần cuối rồi ghi mốc Baseline)
+        var cfg = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var pre = await SchemaMigrator.ApplyAsync(db, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Schema"), cfg);
+        if (pre != null)
+            db.BackupLogs.Add(new BackupLog { Kind = BackupKind.PreMigration, File = pre.File, Bytes = pre.Bytes, Seconds = pre.Seconds, Ok = pre.Ok, Error = pre.Error, Counts = pre.Counts });
+        await db.SaveChangesAsync();
         await UpgradeSchemaAsync(db);
         if (await db.Users.AnyAsync()) return;
 
@@ -237,7 +243,8 @@ public static class DbSeeder
     /// Bổ sung cột mới cho database đã tạo từ phiên bản trước (dự án dùng EnsureCreated, không dùng migration).
     /// Mỗi lệnh chỉ chạy khi cột chưa tồn tại nên gọi lại nhiều lần vẫn an toàn.
     /// </summary>
-    private static async Task UpgradeSchemaAsync(EProcDbContext db)
+    /// <summary>CƠ CHẾ CŨ – ĐÃ ĐÓNG BĂNG: chỉ để nâng cấp CSDL tạo trước khi có migration. Bảng / cột mới phải tạo bằng migration (dotnet ef migrations add).</summary>
+    internal static async Task UpgradeSchemaAsync(EProcDbContext db, bool schemaOnly = false)
     {
         await CreateMissingTablesAsync(db);
         string[] statements =
@@ -394,6 +401,7 @@ public static class DbSeeder
             "UPDATE PurchaseOrders SET Method = 3 WHERE Method IS NULL AND RfqId IS NOT NULL"
         };
         foreach (var sql in statements) await db.Database.ExecuteSqlRawAsync(sql);
+        if (schemaOnly) return; // nâng cấp CSDL cũ: chỉ phần lược đồ; phần dữ liệu chạy sau khi migration xong
         await EProcurement.Web.Infrastructure.Packages.EnsureLegacyAsync(db);
         await EProcurement.Web.Infrastructure.StandardPrices.SyncReferenceAsync(db); // bảng giá tiêu chuẩn tới ngày hiệu lực // PR đã chọn hình thức trước khi có gói → sinh gói + KHLCNT tương ứng
         await EProcurement.Web.Infrastructure.Catalogs.EnsureAsync(db); // danh mục dùng chung: nạp mặc định + giá trị đang dùng
@@ -406,6 +414,9 @@ public static class DbSeeder
     /// Tạo các bảng mới (có trong model nhưng chưa có trong database cũ) bằng chính script EF sinh ra,
     /// kèm các index của những bảng đó. Bảng đã tồn tại không bị đụng tới.
     /// </summary>
+    /// <summary>Bảng do migration sở hữu: cơ chế cũ không được tự tạo (tránh xung đột với migration)</summary>
+    private static readonly HashSet<string> MigrationOwned = new(StringComparer.OrdinalIgnoreCase) { "AuditLogs", "BackupLogs" };
+
     private static async Task CreateMissingTablesAsync(EProcDbContext db)
     {
         var existing = (await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM sys.tables").ToListAsync())
@@ -420,7 +431,7 @@ public static class DbSeeder
             var table = System.Text.RegularExpressions.Regex.Match(sql, @"^CREATE TABLE \[(\w+)\]");
             if (table.Success)
             {
-                if (existing.Contains(table.Groups[1].Value)) continue;
+                if (existing.Contains(table.Groups[1].Value) || MigrationOwned.Contains(table.Groups[1].Value)) continue;
                 await db.Database.ExecuteSqlRawAsync(sql);
                 created.Add(table.Groups[1].Value);
                 continue;

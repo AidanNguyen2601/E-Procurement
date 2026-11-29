@@ -156,6 +156,7 @@ public partial class PackagesController : ProcControllerBase
             ContractDurationDays = p.ContractDurationDays, PlannedStart = p.PlannedStart, Note = p.Note, Team = p.Team
         };
         await FillAsync(vm);
+        ViewData["RowVersion"] = Concurrency.Token(p);
         return View("Form", vm);
     }
 

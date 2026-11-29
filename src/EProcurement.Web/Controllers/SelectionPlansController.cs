@@ -61,6 +61,7 @@ public class SelectionPlansController : ProcControllerBase
         if (plan.Status is not (SelectionPlanStatus.Draft or SelectionPlanStatus.Returned)) { TempData["Error"] = I18n.T("Chỉ sửa kế hoạch nháp hoặc bị trả lại."); return RedirectToAction(nameof(Details), new { id }); }
         var vm = new SelectionPlanForm { Id = id, Number = plan.Number, Title = plan.Title, Basis = plan.Basis, PackageIds = plan.Packages.Select(p => p.Id).ToList() };
         await FillAsync(vm);
+        ViewData["RowVersion"] = Concurrency.Token(plan);
         return View("Form", vm);
     }
 

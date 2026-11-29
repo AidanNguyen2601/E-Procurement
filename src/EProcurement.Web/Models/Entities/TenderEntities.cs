@@ -10,9 +10,10 @@ namespace EProcurement.Web.Models.Entities;
 /// Gói thầu: kế hoạch lựa chọn NCC + hồ sơ mời thầu (HSMT) → mời thầu công khai → mở thầu
 /// → tổ chuyên gia đánh giá → duyệt kết quả → thời gian kiến nghị → ký hợp đồng.
 /// </summary>
-public class Tender
+public class Tender : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số gói thầu")] public string Number { get; set; } = string.Empty;
     [Required(ErrorMessage = "Nhập tên gói thầu"), StringLength(200)][Display(Name = "Tên gói thầu")] public string Title { get; set; } = string.Empty;
     [Display(Name = "Từ đề nghị")] public int PurchaseRequestId { get; set; }
@@ -226,9 +227,10 @@ public class TenderComplaint
 // =====================================================================
 //  HỢP ĐỒNG
 // =====================================================================
-public class Contract
+public class Contract : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số hợp đồng")] public string Number { get; set; } = string.Empty;
     [Required, StringLength(200)][Display(Name = "Tên hợp đồng")] public string Title { get; set; } = string.Empty;
     [Display(Name = "Gói thầu")] public int? TenderId { get; set; }
@@ -299,9 +301,10 @@ public enum AcceptanceStatus
 /// Biên bản nghiệm thu khối lượng theo BOQ hợp đồng: mỗi đợt ghi khối lượng hoàn thành của từng dòng. Khối lượng lũy kế
 /// (các đợt đã xác nhận) không vượt khối lượng hợp đồng. Biên bản đã xác nhận là cơ sở đề nghị thanh toán theo khối lượng hoàn thành.
 /// </summary>
-public class BoqAcceptance
+public class BoqAcceptance : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số biên bản")] public string Number { get; set; } = string.Empty;
     public int ContractId { get; set; }
     public Contract? Contract { get; set; }

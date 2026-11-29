@@ -82,6 +82,8 @@ public class EProcDbContext : DbContext
     public DbSet<ContractPriceAdjustment> ContractPriceAdjustments => Set<ContractPriceAdjustment>();
     public DbSet<TenderBidderPartner> TenderBidderPartners => Set<TenderBidderPartner>();
     public DbSet<TenderRequirement> TenderRequirements => Set<TenderRequirement>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
     public DbSet<ProcurementPlan> ProcurementPlans => Set<ProcurementPlan>();
@@ -137,6 +139,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<BoqItem>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<BoqVersion>().HasIndex(x => new { x.PackageId, x.Number }).IsUnique();
         modelBuilder.Entity<BoqAcceptance>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<AuditLog>().HasIndex(x => new { x.EntityType, x.EntityId, x.At });
+        modelBuilder.Entity<AuditLog>().HasIndex(x => x.At);
         modelBuilder.Entity<BoqAcceptance>().HasMany(x => x.Lines).WithOne(l => l.Acceptance).HasForeignKey(l => l.AcceptanceId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BoqAcceptanceLine>().HasIndex(x => new { x.AcceptanceId, x.ContractLineId }).IsUnique();
         modelBuilder.Entity<BoqItem>().HasIndex(x => new { x.PackageId, x.ParentId, x.SortOrder });

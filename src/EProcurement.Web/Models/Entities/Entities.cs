@@ -42,6 +42,13 @@ public class AppUser
     [StringLength(1000)] public string? UiPrefs { get; set; }
     public int FailedLogins { get; set; }
     [Display(Name = "Tạm khóa đến")] public DateTime? LockoutEnd { get; set; }
+    /// <summary>Xác thực hai lớp (TOTP, RFC 6238): bí mật được mã hóa bằng Data Protection; mã khôi phục lưu dạng băm</summary>
+    public bool TwoFactorEnabled { get; set; }
+    [StringLength(400)] public string? TwoFactorSecret { get; set; }
+    [StringLength(1000)] public string? TwoFactorRecovery { get; set; }
+    /// <summary>Bước thời gian TOTP đã dùng gần nhất – chống dùng lại cùng một mã</summary>
+    public long? TwoFactorLastStep { get; set; }
+    public DateTime? TwoFactorEnabledAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
@@ -100,9 +107,10 @@ public class Category
 }
 
 /// <summary>Hàng hóa / vật tư / dịch vụ</summary>
-public class Item
+public class Item : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required(ErrorMessage = "Nhập mã hàng"), StringLength(30)]
     [Display(Name = "Mã hàng")]
@@ -138,9 +146,10 @@ public class Item
 }
 
 /// <summary>Nhà cung cấp</summary>
-public class Vendor
+public class Vendor : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required(ErrorMessage = "Nhập mã NCC"), StringLength(20)]
     [Display(Name = "Mã NCC")]
@@ -217,9 +226,10 @@ public class VendorCategory
 // =====================================================================
 //  ĐỀ NGHỊ MUA HÀNG (PR)
 // =====================================================================
-public class PurchaseRequest
+public class PurchaseRequest : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required, StringLength(30)]
     [Display(Name = "Số PR")]
@@ -304,9 +314,10 @@ public class PurchaseRequestLine
 // =====================================================================
 //  YÊU CẦU BÁO GIÁ (RFQ) & BÁO GIÁ NCC
 // =====================================================================
-public class Rfq
+public class Rfq : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required, StringLength(30)]
     [Display(Name = "Số RFQ")]
@@ -428,9 +439,10 @@ public class VendorQuoteLine
 // =====================================================================
 //  ĐƠN MUA HÀNG (PO)
 // =====================================================================
-public class PurchaseOrder
+public class PurchaseOrder : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required, StringLength(30)]
     [Display(Name = "Số PO")]
@@ -524,9 +536,10 @@ public class PurchaseOrderLine
 //  CHỈ ĐỊNH THẦU
 // =====================================================================
 /// <summary>Tờ trình chỉ định thầu: chọn 1 NCC không qua cạnh tranh, có căn cứ + thương thảo giá, luôn cần Giám đốc duyệt</summary>
-public class DirectAward
+public class DirectAward : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số tờ trình")] public string Number { get; set; } = string.Empty;
     [Required(ErrorMessage = "Nhập tiêu đề"), StringLength(200)][Display(Name = "Tiêu đề")] public string Title { get; set; } = string.Empty;
 
@@ -620,9 +633,10 @@ public class Attachment
 // =====================================================================
 //  NHẬN HÀNG (GRN) & ĐÁNH GIÁ NCC
 // =====================================================================
-public class GoodsReceipt
+public class GoodsReceipt : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số phiếu nhận")] public string Number { get; set; } = string.Empty;
     [Display(Name = "Đơn mua hàng")] public int PurchaseOrderId { get; set; }
     public PurchaseOrder? PurchaseOrder { get; set; }
@@ -737,9 +751,10 @@ public class Notification
 //  NGÂN SÁCH MUA SẮM
 // =====================================================================
 /// <summary>Ngân sách năm của một phòng ban (cho một nhóm hàng, hoặc mọi nhóm hàng khi CategoryId = null). Giá trị trước VAT.</summary>
-public class Budget
+public class Budget : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Range(2000, 2100)][Display(Name = "Năm")] public int Year { get; set; } = DateTime.Today.Year;
     [Required(ErrorMessage = "Chọn phòng ban"), StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
     [Display(Name = "Nhóm hàng")] public int? CategoryId { get; set; }
@@ -874,9 +889,10 @@ public class PoShipment
 // =====================================================================
 //  HÓA ĐƠN – ĐỐI CHIẾU 3 BÊN – THANH TOÁN
 // =====================================================================
-public class Invoice
+public class Invoice : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số chứng từ")] public string Number { get; set; } = string.Empty;
     public int VendorId { get; set; }
     public Vendor? Vendor { get; set; }
@@ -916,9 +932,10 @@ public class InvoiceLine
 }
 
 /// <summary>Đề nghị thanh toán / phiếu chi (gồm VAT): tạm ứng, theo hóa đơn, theo đợt hợp đồng</summary>
-public class Payment
+public class Payment : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số đề nghị")] public string Number { get; set; } = string.Empty;
     [Display(Name = "Loại")] public PaymentType Type { get; set; }
     public int VendorId { get; set; }
@@ -959,9 +976,10 @@ public class Payment
 //  HỢP ĐỒNG NÂNG CAO
 // =====================================================================
 /// <summary>Phụ lục hợp đồng: điều chỉnh giá trị / gia hạn – có hiệu lực khi Giám đốc duyệt</summary>
-public class ContractAmendment
+public class ContractAmendment : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     public int ContractId { get; set; }
     public Contract? Contract { get; set; }
     [Required, StringLength(30)][Display(Name = "Số phụ lục")] public string Number { get; set; } = string.Empty;
@@ -1051,9 +1069,10 @@ public class ApiClient
 //  KẾ HOẠCH MUA SẮM NĂM
 // =====================================================================
 /// <summary>Kế hoạch mua sắm năm của một phòng ban – được Giám đốc duyệt, mua hàng gom thành gói</summary>
-public class ProcurementPlan
+public class ProcurementPlan : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Range(2000, 2100)][Display(Name = "Năm")] public int Year { get; set; }
     [Required, StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
     [Display(Name = "Trạng thái")] public PlanStatus Status { get; set; } = PlanStatus.Draft;

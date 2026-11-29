@@ -92,6 +92,7 @@ public class PurchaseRequestsController : ProcControllerBase
             return RedirectToAction(nameof(Details), new { id });
         }
         await LoadItemsJsonAsync();
+        ViewData["RowVersion"] = Concurrency.Token(pr);
         return View("Form", new PrFormViewModel
         {
             Id = pr.Id, Number = pr.Number, Title = pr.Title, NeededDate = pr.NeededDate, Priority = pr.Priority, Purpose = pr.Purpose,

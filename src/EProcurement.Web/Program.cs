@@ -10,8 +10,12 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------- Database (SQL Server) ----------
-builder.Services.AddDbContext<EProcDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("EProcConnection")));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<EProcurement.Web.Infrastructure.ConcurrencyInterceptor>();
+builder.Services.AddSingleton<EProcurement.Web.Infrastructure.AuditInterceptor>();
+builder.Services.AddDbContext<EProcDbContext>((sp, options) =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("EProcConnection"))
+        .AddInterceptors(sp.GetRequiredService<EProcurement.Web.Infrastructure.ConcurrencyInterceptor>(), sp.GetRequiredService<EProcurement.Web.Infrastructure.AuditInterceptor>()));
 
 // ---------- Authentication: cookie + role ----------
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -35,6 +39,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.SlidingExpiration = true;
     });
 
+// ---------- SSO (OpenID Connect) – tùy chọn, bật bằng Sso:Enabled ----------
+builder.Services.Configure<EProcurement.Web.Infrastructure.SsoOptions>(builder.Configuration.GetSection("Sso"));
+var sso = builder.Configuration.GetSection("Sso").Get<EProcurement.Web.Infrastructure.SsoOptions>() ?? new();
+if (sso.Enabled)
+{
+    builder.Services.AddAuthentication()
+        .AddCookie("External", o => { o.Cookie.Name = ".EProc.External"; o.ExpireTimeSpan = TimeSpan.FromMinutes(10); })
+        .AddOpenIdConnect("Sso", o =>
+        {
+            o.SignInScheme = "External";
+            o.Authority = sso.Authority; o.ClientId = sso.ClientId; o.ClientSecret = sso.ClientSecret;
+            o.ResponseType = "code"; o.UsePkce = true; o.CallbackPath = "/signin-oidc"; o.SignedOutCallbackPath = "/signout-callback-oidc";
+            o.Scope.Clear(); o.Scope.Add("openid"); o.Scope.Add("profile"); o.Scope.Add("email");
+            o.GetClaimsFromUserInfoEndpoint = true; o.SaveTokens = false; o.MapInboundClaims = false;
+        });
+}
+
 // Mặc định mọi trang đều yêu cầu đăng nhập (trừ [AllowAnonymous])
 // Cổng NCC (controller Portal*) dùng cookie riêng – không áp yêu cầu đăng nhập nội bộ
 builder.Services.AddControllersWithViews(o =>
@@ -42,6 +63,7 @@ builder.Services.AddControllersWithViews(o =>
     var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
     o.Conventions.Add(new EProcurement.Web.Infrastructure.InternalAuthConvention(new AuthorizeFilter(policy)));
     o.Filters.Add<EProcurement.Web.Infrastructure.RolePermissionFilter>(); // Thiết lập → phân quyền theo vai trò
+    o.Filters.Add<EProcurement.Web.Infrastructure.ConcurrencyExceptionFilter>();   // xung đột ghi đồng thời → thông báo thân thiện / 409
 }).AddDataAnnotationsLocalization(o => o.DataAnnotationLocalizerProvider = (_, f) => f.Create(typeof(EProcurement.Web.Infrastructure.I18n)));
 // Song ngữ Việt – Anh: từ điển trong I18n.En; chỉ đổi ngôn ngữ hiển thị, định dạng số / ngày giữ kiểu Việt Nam
 builder.Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizerFactory, EProcurement.Web.Infrastructure.DictionaryStringLocalizerFactory>();
@@ -71,9 +93,19 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.FinanceService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SignatureService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.UiThemeService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SettingsStore>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.TwoFactorService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.PackageProgressService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.PackageActualsService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.BackupService>();
+if (builder.Configuration.GetValue("Database:AutoBackup", false)) builder.Services.AddHostedService<EProcurement.Web.Infrastructure.BackupWorker>();
+builder.Services.AddHealthChecks().AddCheck<EProcurement.Web.Infrastructure.ReadinessCheck>("ready", tags: new[] { "ready" });
+// Nhật ký dạng JSON (mỗi dòng một sự kiện) cho môi trường chạy thật – gom log tập trung dễ hơn
+if (builder.Configuration.GetValue("Logging:Json", false))
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o => { o.IncludeScopes = true; o.TimestampFormat = "yyyy-MM-dd HH:mm:ss "; });
+}
 builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, EProcurement.Web.Infrastructure.DelegationClaimsTransformation>();
 if (builder.Configuration.GetValue("Notifications:BackgroundEnabled", true)) builder.Services.AddHostedService<EProcurement.Web.Infrastructure.NotificationWorker>();
 
@@ -95,6 +127,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<EProcurement.Web.Infrastructure.RequestHardeningMiddleware>(); // mã yêu cầu, header an toàn, cảnh báo yêu cầu chậm / 5xx
 app.UseStaticFiles();
 // Ngôn ngữ hiển thị theo cookie (cờ Việt / Anh); chỉ đổi UI culture, không đổi định dạng số / ngày khi nhập liệu
 app.Use(async (ctx, next) =>
@@ -108,6 +141,12 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<EProcurement.Web.Infrastructure.TwoFactorEnforcementMiddleware>(); // vai trò bắt buộc 2FA mà chưa bật → trang bảo mật
+
+// Health check không cần đăng nhập: /health/live (tiến trình sống), /health/ready (CSDL, migration, sao lưu)
+app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false, ResponseWriter = EProcurement.Web.Infrastructure.ReadinessCheck.Write });
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = r => r.Tags.Contains("ready"), ResponseWriter = EProcurement.Web.Infrastructure.ReadinessCheck.Write,
+    ResultStatusCodes = { [Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded] = StatusCodes.Status200OK } });
 
 app.MapControllerRoute(
     name: "default",

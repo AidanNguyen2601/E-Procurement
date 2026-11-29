@@ -172,6 +172,7 @@ public partial class TendersController : ProcControllerBase
         ViewBag.Settings = Settings;
         if (t.PackageId.HasValue) ViewBag.Package = await Packages.LoadAsync(Db, t.PackageId.Value);
         ViewBag.LegalMin = await LegalMinBiddingAsync(t.PackageBudget, await FieldOfAsync(t), t.IsInternational);
+        ViewData["RowVersion"] = Concurrency.Token(t);
         return View("Form", new TenderFormViewModel
         {
             Id = t.Id, Number = t.Number, PurchaseRequestId = t.PurchaseRequestId, PackageId = t.PackageId, PurchaseRequest = t.PurchaseRequest, Title = t.Title,

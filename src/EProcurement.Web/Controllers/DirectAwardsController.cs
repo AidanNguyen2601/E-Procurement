@@ -110,6 +110,7 @@ public class DirectAwardsController : ProcControllerBase
             }).ToList()
         };
         await LoadFormAsync(vm);
+        ViewData["RowVersion"] = Concurrency.Token(d);
         return View("Form", vm);
     }
 

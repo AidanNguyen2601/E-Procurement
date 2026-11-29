@@ -485,3 +485,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Bản sao lưu CSDL xuất ra bởi scripts/backup.ps1
+backups/
+*.bak

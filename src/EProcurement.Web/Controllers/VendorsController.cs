@@ -104,6 +104,7 @@ public class VendorsController : ProcControllerBase
         if (v == null) return NotFound();
         ViewBag.AllCategories = await Db.Categories.OrderBy(c => c.Name).ToListAsync();
         ViewBag.Selected = v.Categories.Select(c => c.CategoryId).ToList();
+        ViewData["RowVersion"] = Concurrency.Token(v);
         return View("Form", v);
     }
 

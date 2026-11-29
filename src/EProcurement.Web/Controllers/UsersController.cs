@@ -39,10 +39,23 @@ public class UsersController : Controller
         var u = await _db.Users.FindAsync(id);
         if (u == null) return NotFound();
         LoadRoles();
+        ViewBag.TwoFactor = u.TwoFactorEnabled;
         return View("Form", new UserFormViewModel
         {
             Id = u.Id, Username = u.Username, FullName = u.FullName, Email = u.Email, Department = u.Department, Role = u.Role, IsActive = u.IsActive
         });
+    }
+
+    /// <summary>Đặt lại xác thực hai lớp khi người dùng mất điện thoại và mã khôi phục (người đó phải bật lại)</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetTwoFactor(int id)
+    {
+        var u = await _db.Users.FindAsync(id);
+        if (u == null) return NotFound();
+        TwoFactorService.Reset(u);
+        await _db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã đặt lại xác thực hai lớp của {0}.", u.Username);
+        return RedirectToAction(nameof(Edit), new { id });
     }
 
     [HttpPost, ValidateAntiForgeryToken]

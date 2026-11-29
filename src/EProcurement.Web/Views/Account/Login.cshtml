@@ -6,6 +6,14 @@
 <div class="auth-card">
     <h3 class="mb-1 fw-bold">E-Procurement</h3>
     <p class="text-muted mb-4">@L["Đăng nhập để tiếp tục"]</p>
+    @{ var sso = ViewBag.Sso as SsoOptions; var showLocal = sso == null || !sso.Enabled || sso.AllowLocalLogin || Context.Request.Query.ContainsKey("local"); }
+    @if (sso?.Enabled == true)
+    {
+        <a asp-action="SsoLogin" asp-route-returnUrl="@Model.ReturnUrl" class="btn btn-outline-primary w-100 mb-3">@sso.ButtonText</a>
+        @if (showLocal) { <div class="text-center text-muted small mb-3">@L["hoặc đăng nhập bằng mật khẩu"]</div> }
+    }
+@if (showLocal)
+    {
     <form asp-action="Login" method="post">
         <input type="hidden" asp-for="ReturnUrl" />
         <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
@@ -25,6 +33,7 @@
         </div>
         <button class="btn btn-primary w-100">@L["Đăng nhập"]</button>
     </form>
+    }
     <div class="mt-3 small"><a asp-controller="PortalAccount" asp-action="Login">@L["Nhà cung cấp? Đăng nhập cổng nhà cung cấp →"]</a></div>
     <div class="mt-4 small text-muted">
         @L["Tài khoản demo:"] <b>admin</b> · <b>requester</b> · <b>approver</b> · <b>director</b> · <b>buyer</b> — @L["mật khẩu"] <b>Abc@123</b>

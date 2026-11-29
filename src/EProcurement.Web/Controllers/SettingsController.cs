@@ -49,6 +49,9 @@ public class SettingsController : Controller
         ViewBag.Numbering = await _store.ExistsAsync(SettingsStore.Numbering);
         ViewBag.TierCount = (await _store.GetAsync(SettingsStore.PackageTiers, () => new PackageTierSettings())).Tiers.Count;
         ViewBag.LegalEnforce = (await _store.LegalAsync()).Enforce;
+        ViewBag.SecurityRoles = (await _store.GetAsync(SettingsStore.Security, () => new SecuritySettings())).RequireTwoFactorRoles.Count;
+        var (lastOk, _, _) = await HttpContext.RequestServices.GetRequiredService<BackupService>().StatusAsync();
+        ViewBag.BackupState = lastOk == null ? I18n.T("Chưa có bản sao lưu") : I18n.T("Sao lưu gần nhất {0}", lastOk.At.ToString("dd/MM/yyyy HH:mm"));
         ViewData["Title"] = "Thiết lập";
         return View();
     }
@@ -165,6 +168,63 @@ public class SettingsController : Controller
         if (items.Sum(i => i.Weight) == 0) { TempData["Error"] = I18n.T("Tổng trọng số phải lớn hơn 0."); return RedirectToAction(nameof(SupplierCriteria)); }
         await _store.SaveAsync(SettingsStore.SupplierCriteria, new SupplierCriteriaSettings { Items = items });
         return Saved("Đã lưu tiêu chí đánh giá NCC. Điểm tổng hợp và xếp loại tính lại theo trọng số mới.", nameof(SupplierCriteria));
+    }
+
+    // ------------------------------------------------------------------ sao lưu & phục hồi
+    private BackupService Backups => HttpContext.RequestServices.GetRequiredService<BackupService>();
+
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> Backup()
+    {
+        ViewData["Title"] = "Sao lưu & phục hồi";
+        var svc = Backups;
+        ViewBag.Dir = svc.Directory; ViewBag.Auto = svc.AutoBackup;
+        ViewBag.Status = await svc.StatusAsync();
+        ViewBag.Pending = (await _db.Database.GetPendingMigrationsAsync()).Count();
+        ViewBag.Applied = (await _db.Database.GetAppliedMigrationsAsync()).ToList();
+        return View(await _db.BackupLogs.AsNoTracking().OrderByDescending(b => b.At).Take(60).ToListAsync());
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> BackupNow()
+    {
+        var log = await Backups.BackupAsync(BackupKind.Manual, User.GetUserId());
+        TempData[log.Ok ? "Success" : "Error"] = log.Ok ? I18n.T("Đã sao lưu: {0} ({1} KB, {2} giây).", log.File, (log.Bytes / 1024).ToString("N0"), log.Seconds) : I18n.T("Sao lưu thất bại: ") + log.Error;
+        return RedirectToAction(nameof(Backup));
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> BackupDrill(int id)
+    {
+        var log = await Backups.DrillAsync(id);
+        if (log == null) { TempData["Error"] = I18n.T("Không có bản sao lưu hợp lệ để diễn tập."); return RedirectToAction(nameof(Backup)); }
+        TempData[log.DrillOk == true ? "Success" : "Error"] = (log.DrillOk == true ? I18n.T("Diễn tập phục hồi thành công: ") : I18n.T("Diễn tập phục hồi thất bại: ")) + log.DrillNote;
+        return RedirectToAction(nameof(Backup));
+    }
+
+    // ------------------------------------------------------------------ bảo mật đăng nhập
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> Security()
+    {
+        ViewData["Title"] = "Bảo mật đăng nhập";
+        ViewBag.Without2fa = await _db.Users.Where(u => u.IsActive && !u.TwoFactorEnabled).GroupBy(u => u.Role).ToDictionaryAsync(g => g.Key, g => g.Count());
+        ViewBag.With2fa = await _db.Users.CountAsync(u => u.IsActive && u.TwoFactorEnabled);
+        return View(await _store.GetAsync(SettingsStore.Security, () => new SecuritySettings()));
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Security(List<string>? roles, string? issuer)
+    {
+        var me = await _db.Users.FindAsync(User.GetUserId());
+        var chosen = (roles ?? new()).Where(r => AppRoles.All.Contains(r)).Distinct().ToList();
+        // tránh tự khóa mình: nếu vai trò của người đang thao tác bị bắt buộc mà họ chưa bật 2FA thì không cho lưu
+        if (me != null && !me.TwoFactorEnabled && chosen.Contains(me.Role))
+        { TempData["Error"] = I18n.T("Bạn chưa bật 2FA cho tài khoản của mình – bật trước (menu người dùng › Bảo mật tài khoản) rồi mới bắt buộc cho vai trò {0}.", AppRoles.DisplayName(me.Role)); return RedirectToAction(nameof(Security)); }
+        await _store.SaveAsync(SettingsStore.Security, new SecuritySettings { RequireTwoFactorRoles = chosen, TwoFactorIssuer = string.IsNullOrWhiteSpace(issuer) ? "E-Procurement" : issuer.Trim() });
+        return Saved(I18n.T("Đã lưu chính sách bảo mật. Người dùng thuộc vai trò bắt buộc mà chưa bật 2FA sẽ được chuyển tới trang bật 2FA khi truy cập."), nameof(Security));
     }
 
     // ------------------------------------------------------------------ mốc thời gian theo luật
