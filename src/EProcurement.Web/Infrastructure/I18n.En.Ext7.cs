@@ -2470,5 +2470,12 @@ public static partial class I18n
         ["Tổng cộng"] = "Total",
         ["Bảng có quá nhiều cột (tối đa 80)."] = "The table has too many columns (max 80).",
         ["Bảng có quá nhiều dòng (tối đa 50.000) – lọc bớt trước khi xuất."] = "The table has too many rows (max 50,000) – filter before exporting.",
+        ["Sổ tay hướng dẫn"] = "User guide",
+        ["Sổ tay hướng dẫn sử dụng"] = "User guide",
+        ["Tìm trong sổ tay…"] = "Search the guide…",
+        ["Sổ tay hướng dẫn từng quy trình nghiệp vụ, kèm ảnh chụp màn hình thực tế (dữ liệu mẫu). Mỗi mục cho biết ai làm, làm các bước nào, lưu ý gì và có nút mở thẳng chức năng."] = "Step-by-step guide to each business process, with real screenshots (sample data). Each topic shows who does it, the steps, what to watch for, and a button that opens the feature directly. (The guide text itself is currently in Vietnamese only.)",
+        ["In / lưu PDF"] = "Print / save PDF",
+        ["Không tìm thấy nội dung phù hợp."] = "No matching content found.",
+        ["Lưu ý"] = "Note",
     };
 }
