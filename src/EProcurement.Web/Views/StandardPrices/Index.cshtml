@@ -1,6 +1,6 @@
 @model List<Item>
 @{
-    ViewData["Title"] = "Bảng giá tiêu chuẩn hàng hoá vật tư";
+    ViewData["Title"] = "Bảng giá tiêu chuẩn hàng hóa vật tư";
     var lists = (List<StandardPriceList>)ViewBag.Lists; var current = (Dictionary<int, StandardPrice>)ViewBag.Current;
     string Css(StandardPriceStatus s) => s switch { StandardPriceStatus.Approved => "bg-success", StandardPriceStatus.Submitted => "bg-warning text-dark", StandardPriceStatus.Returned => "bg-danger", _ => "bg-secondary" };
 }

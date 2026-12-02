@@ -64,7 +64,10 @@ builder.Services.AddControllersWithViews(o =>
     o.Conventions.Add(new EProcurement.Web.Infrastructure.InternalAuthConvention(new AuthorizeFilter(policy)));
     o.Filters.Add<EProcurement.Web.Infrastructure.RolePermissionFilter>(); // Thiết lập → phân quyền theo vai trò
     o.Filters.Add<EProcurement.Web.Infrastructure.ConcurrencyExceptionFilter>();   // xung đột ghi đồng thời → thông báo thân thiện / 409
+    o.ModelMetadataDetailsProviders.Add(new EProcurement.Web.Infrastructure.ViValidationMetadataProvider());   // thông báo kiểm tra dữ liệu mặc định bằng tiếng Việt
+    EProcurement.Web.Infrastructure.ViValidationMetadataProvider.ConfigureBinding(o.ModelBindingMessageProvider);
 }).AddDataAnnotationsLocalization(o => o.DataAnnotationLocalizerProvider = (_, f) => f.Create(typeof(EProcurement.Web.Infrastructure.I18n)));
+builder.Services.AddSingleton<Microsoft.AspNetCore.Mvc.DataAnnotations.IValidationAttributeAdapterProvider, EProcurement.Web.Infrastructure.ViValidationAdapterProvider>();
 // Song ngữ Việt – Anh: từ điển trong I18n.En; chỉ đổi ngôn ngữ hiển thị, định dạng số / ngày giữ kiểu Việt Nam
 builder.Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizerFactory, EProcurement.Web.Infrastructure.DictionaryStringLocalizerFactory>();
 builder.Services.AddSingleton<EProcurement.Web.Infrastructure.Localizer>();

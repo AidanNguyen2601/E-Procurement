@@ -119,7 +119,7 @@ public static class NavMenu
                 finance ? L("PurchaseOrders", "Đơn mua hàng", "cart", "PurchaseOrders") : null,
                 L("Ordering", "Mua theo hợp đồng khung", "cart", "Ordering"),
                 pd ? L("GoodsReceipts", "Giao nhận hàng", "truck", "GoodsReceipts") : null,
-                finance ? L("Invoices", "Hoá đơn", "receipt", "Invoices") : null,
+                finance ? L("Invoices", "Hóa đơn", "receipt", "Invoices") : null,
                 finance ? L("Payments", "Đề nghị thanh toán", "coins", "Payments") : null),
 
             pd ? G("src", "Nguồn cung", "network",
