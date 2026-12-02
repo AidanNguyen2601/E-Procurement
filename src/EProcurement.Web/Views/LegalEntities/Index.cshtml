@@ -1,0 +1,20 @@
+@model List<EProcurement.Web.Controllers.LegalEntitiesController.Row>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="small text-muted flex-grow-1">@L["Mỗi pháp nhân có chứng từ, ngân sách, phòng ban, tồn kho riêng. Nhà cung cấp, hàng hóa, danh mục dùng chung toàn tập đoàn. Cấu hình (hạn mức phê duyệt, mốc thời gian theo luật, cảnh báo, biểu mẫu in…) đặt mặc định ở chế độ Xem hợp nhất; đứng trong một pháp nhân rồi lưu thì chỉ áp dụng riêng cho pháp nhân đó."]</div>
+    <form asp-action="LoadSample" method="post" data-confirm="@L["Nạp 2 pháp nhân mẫu ABC, XYZ cùng phòng ban, ngân sách, đề nghị, đơn hàng và người dùng riêng?"]"><button class="btn btn-outline-secondary">@L["Nạp dữ liệu mẫu holding"]</button></form>
+    <a class="btn btn-outline-primary" asp-action="Consolidated">@L["Báo cáo hợp nhất"]</a>
+    <a class="btn btn-primary" asp-action="Create">@L["+ Thêm pháp nhân"]</a>
+</div>
+<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Mã"]</th><th>@L["Tên pháp nhân"]</th><th>@L["Mã số thuế"]</th><th>@L["Người đại diện"]</th><th class="text-center">@L["Người dùng"]</th><th class="text-center">@L["PR + PO"]</th><th class="text-center">@L["Cấu hình riêng"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td class="fw-semibold">@r.Entity.Code</td>
+            <td>@r.Entity.Name @if (r.Entity.IsHolding) { <span class="badge bg-primary">@L["Pháp nhân mẹ"]</span> }</td>
+            <td>@r.Entity.TaxCode</td><td>@r.Entity.Representative</td>
+            <td class="text-center">@r.Users</td><td class="text-center">@r.Docs</td><td class="text-center">@r.Overrides</td>
+            <td>@if (r.Entity.IsActive) { <span class="badge bg-success">@L["Hoạt động"]</span> } else { <span class="badge bg-secondary">@L["Ngừng"]</span> }</td>
+            <td class="text-end text-nowrap"><a asp-action="Edit" asp-route-id="@r.Entity.Id" class="btn btn-sm btn-outline-primary">@L["Sửa"]</a>
+                @if (r.Overrides > 0) { <form asp-action="ClearOverrides" asp-route-id="@r.Entity.Id" method="post" class="d-inline" data-confirm="@L["Xóa cấu hình riêng của pháp nhân này và quay về mặc định tập đoàn?"]"><button class="btn btn-sm btn-outline-secondary">@L["Xóa cấu hình riêng"]</button></form> }</td></tr>
+    }
+    </tbody></table></div></div>

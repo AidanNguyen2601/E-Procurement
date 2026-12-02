@@ -8,7 +8,7 @@
     var menu = NavMenu.Build(Url, User, NavMenu.CurrentKey(ViewContext), await SettingsDb.GetAsync(SettingsStore.Permissions, () => new PermissionSettings()));
     var ui = await Themes.ForAsync(User);
     var fontHref = UiTheme.FontHref(ui);
-    var pageIcon = ctrl switch { "Home" => "dashboard", "Approvals" => "inbox", "PurchaseRequests" => "file-text", "Items" => "package", "Tenders" => "gavel", "Rfqs" => "send", "DirectAwards" => "award", "Contracts" => "file-check", "PurchaseOrders" => "cart", "GoodsReceipts" => "truck", "Vendors" => "building", "Reports" => "bar-chart", "ReportBuilder" => "sliders", "Catalogs" => "book", "Users" => "users", "SampleData" => "database", "Notifications" => "bell", "Budgets" => "wallet", "ApprovalSettings" => "shield-check", "Invoices" => "receipt", "Payments" => "coins", "Integrations" => "network", "Plans" => "clipboard", "Ordering" => "cart", "Packages" => "package", "SelectionPlans" => "clipboard", "Quotes" => "receipt", "Prequalifications" => "clipboard", "SupplierEvaluations" => "users", "PriceBank" => "database", "StandardPrices" => "tag", "OrgUnits" => "network", "Appearance" => "palette", "Settings" => "settings", "CriteriaSets" => "clipboard", "Categories" => "network", "FormTemplates" => "file-text", "Walkthrough" => "layout", "Guide" => "book", _ => null };
+    var pageIcon = ctrl switch { "Home" => "dashboard", "Approvals" => "inbox", "PurchaseRequests" => "file-text", "Items" => "package", "Tenders" => "gavel", "Rfqs" => "send", "DirectAwards" => "award", "Contracts" => "file-check", "PurchaseOrders" => "cart", "GoodsReceipts" => "truck", "Vendors" => "building", "Reports" => "bar-chart", "ReportBuilder" => "sliders", "Catalogs" => "book", "Users" => "users", "SampleData" => "database", "Notifications" => "bell", "Budgets" => "wallet", "ApprovalSettings" => "shield-check", "Invoices" => "receipt", "Payments" => "coins", "Integrations" => "network", "Plans" => "clipboard", "Ordering" => "cart", "Packages" => "package", "SelectionPlans" => "clipboard", "Quotes" => "receipt", "Prequalifications" => "clipboard", "SupplierEvaluations" => "users", "PriceBank" => "database", "StandardPrices" => "tag", "OrgUnits" => "network", "Appearance" => "palette", "Settings" => "settings", "CriteriaSets" => "clipboard", "Categories" => "network", "FormTemplates" => "file-text", "Walkthrough" => "layout", "Guide" => "book", "LegalEntities" => "building", _ => null };
 }
 <!DOCTYPE html>
 <html lang="@L.Lang" data-nav="@ui.Nav" data-menu="@ui.Menu" data-accordion="@(ui.Accordion ? "1" : "0")" style="@UiTheme.Style(ui)">
@@ -52,6 +52,7 @@
             <h1 class="page-title d-flex align-items-center gap-2">@if (pageIcon != null) { <span class="text-primary d-inline-flex">@Icon.Svg(pageIcon, 20)</span> }@L[ViewData["Title"]?.ToString() ?? ""]</h1>
             <div class="d-flex align-items-center gap-2">
                 <a class="btn btn-primary btn-sm" asp-controller="PurchaseRequests" asp-action="Create">@Icon.Svg("plus", 14)<span>@L["Đề nghị mua hàng"]</span></a>
+                <partial name="_EntitySwitch" />
                 <partial name="_LangSwitch" />
                 @await Component.InvokeAsync("NotificationBell")
                 <div class="dropdown">
@@ -77,6 +78,7 @@
         <main class="content">
             @if (TempData["Success"] is string ok) { <div class="alert alert-success alert-dismissible fade show">@ok<button class="btn-close" data-bs-dismiss="alert"></button></div> }
             @if (TempData["Error"] is string err) { <div class="alert alert-danger alert-dismissible fade show">@err<button class="btn-close" data-bs-dismiss="alert"></button></div> }
+            <partial name="_EntityBanner" />
             @RenderBody()
         </main>
         <footer class="footer">&copy; @DateTime.Now.Year E-Procurement — ASP.NET Core 8 MVC + SQL Server</footer>

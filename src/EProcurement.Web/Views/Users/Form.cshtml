@@ -11,6 +11,11 @@
         <div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /></div>
         <div class="col-md-6"><label asp-for="Role" class="form-label"></label><select asp-for="Role" class="form-select" asp-items="ViewBag.Roles"></select></div>
         <div class="col-md-6"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" placeholder="@(Model.Id == 0 ? "" : L["Để trống nếu không đổi"])" /><span asp-validation-for="Password" class="text-danger small"></span></div>
+        <div class="col-12"><label class="form-label">@L["Pháp nhân được làm việc"]</label>
+            <div class="d-flex flex-wrap gap-3">@foreach (var e in (List<LegalEntity>)ViewBag.Entities) { <label class="form-check"><input type="checkbox" class="form-check-input" name="EntityIds" value="@e.Id" checked="@Model.EntityIds.Contains(e.Id)" /> <span class="form-check-label">@e.Code – @e.Name</span></label> }</div>
+            <span asp-validation-for="EntityIds" class="text-danger small"></span></div>
+        <div class="col-md-6"><label asp-for="DefaultEntityId" class="form-label"></label><select asp-for="DefaultEntityId" class="form-select"><option value="0">@L["-- Theo pháp nhân đầu tiên --"]</option>@foreach (var e in (List<LegalEntity>)ViewBag.Entities) { <option value="@e.Id" selected="@(Model.DefaultEntityId == e.Id)">@e.Code – @e.Name</option> }</select></div>
+        <div class="col-md-6 form-check mt-4 ms-2"><input asp-for="IsGroupLevel" class="form-check-input" /><label asp-for="IsGroupLevel" class="form-check-label"></label><div class="form-text">@L["Thấy và báo cáo hợp nhất mọi pháp nhân, chuyển được sang bất kỳ pháp nhân nào."]</div></div>
         <div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
     </div>
     <div class="mt-4"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a></div>

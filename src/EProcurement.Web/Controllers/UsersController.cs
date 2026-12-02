@@ -28,10 +28,12 @@ public class UsersController : Controller
         return View(await _db.Users.OrderBy(u => u.Department).ThenBy(u => u.Username).ToListAsync());
     }
 
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
         LoadRoles();
-        return View("Form", new UserFormViewModel());
+        await LoadEntitiesAsync();
+        var cur = HttpContext.RequestServices.GetRequiredService<ICurrentEntity>();
+        return View("Form", new UserFormViewModel { EntityIds = new List<int> { cur.WorkId }, DefaultEntityId = cur.WorkId });
     }
 
     public async Task<IActionResult> Edit(int id)
@@ -39,10 +41,13 @@ public class UsersController : Controller
         var u = await _db.Users.FindAsync(id);
         if (u == null) return NotFound();
         LoadRoles();
+        await LoadEntitiesAsync();
         ViewBag.TwoFactor = u.TwoFactorEnabled;
+        var mem = await _db.UserEntities.Where(x => x.UserId == u.Id).ToListAsync();
         return View("Form", new UserFormViewModel
         {
-            Id = u.Id, Username = u.Username, FullName = u.FullName, Email = u.Email, Department = u.Department, Role = u.Role, IsActive = u.IsActive
+            Id = u.Id, Username = u.Username, FullName = u.FullName, Email = u.Email, Department = u.Department, Role = u.Role, IsActive = u.IsActive,
+            IsGroupLevel = u.IsGroupLevel, EntityIds = mem.Select(x => x.CompanyId).ToList(), DefaultEntityId = mem.FirstOrDefault(x => x.IsDefault)?.CompanyId ?? mem.FirstOrDefault()?.CompanyId ?? 0
         });
     }
 
@@ -71,9 +76,11 @@ public class UsersController : Controller
         var oldDept = vm.Id == 0 ? null : await _db.Users.Where(u => u.Id == vm.Id).Select(u => u.Department).FirstOrDefaultAsync();
         if (!await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.Department, vm.Department, oldDept))
             ModelState.AddModelError(nameof(vm.Department), I18n.T("Chọn phòng ban trong danh mục"));
+        if (vm.EntityIds.Count == 0 && !vm.IsGroupLevel) ModelState.AddModelError(nameof(vm.EntityIds), I18n.T("Chọn ít nhất một pháp nhân cho người dùng."));
         if (!ModelState.IsValid)
         {
             LoadRoles();
+            await LoadEntitiesAsync();
             return View("Form", vm);
         }
 
@@ -90,10 +97,30 @@ public class UsersController : Controller
         user.Department = vm.Department.Trim();
         user.Role = vm.Role;
         user.IsActive = vm.IsActive;
+        user.IsGroupLevel = vm.IsGroupLevel;
         if (!string.IsNullOrWhiteSpace(vm.Password)) { user.PasswordHash = _hasher.HashPassword(user, vm.Password); user.FailedLogins = 0; user.LockoutEnd = null; }
         await _db.SaveChangesAsync();
+        await SyncEntitiesAsync(user.Id, vm);
         TempData["Success"] = I18n.T("Đã lưu tài khoản {0}.", user.Username);
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task LoadEntitiesAsync() => ViewBag.Entities = await _db.LegalEntities.AsNoTracking().Where(e => e.IsActive).OrderBy(e => e.Id).ToListAsync();
+
+    /// <summary>Đồng bộ danh sách pháp nhân của người dùng (một người có thể thuộc nhiều pháp nhân, có một pháp nhân mặc định)</summary>
+    private async Task SyncEntitiesAsync(int userId, UserFormViewModel vm)
+    {
+        var ids = vm.EntityIds.Distinct().ToList();
+        if (ids.Count == 0) ids.Add(HttpContext.RequestServices.GetRequiredService<ICurrentEntity>().WorkId);
+        var def = ids.Contains(vm.DefaultEntityId) ? vm.DefaultEntityId : ids[0];
+        var old = await _db.UserEntities.Where(x => x.UserId == userId).ToListAsync();
+        _db.UserEntities.RemoveRange(old.Where(x => !ids.Contains(x.CompanyId)));
+        foreach (var id in ids)
+        {
+            var m = old.FirstOrDefault(x => x.CompanyId == id) ?? _db.UserEntities.Add(new UserEntity { UserId = userId, CompanyId = id }).Entity;
+            m.IsDefault = id == def;
+        }
+        await _db.SaveChangesAsync();
     }
 
     private void LoadRoles()

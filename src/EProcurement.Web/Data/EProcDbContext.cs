@@ -1,3 +1,4 @@
+using EProcurement.Web.Infrastructure;
 using EProcurement.Web.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,7 +6,15 @@ namespace EProcurement.Web.Data;
 
 public class EProcDbContext : DbContext
 {
-    public EProcDbContext(DbContextOptions<EProcDbContext> options) : base(options) { }
+    private readonly ICurrentEntity? _entity;
+    public EProcDbContext(DbContextOptions<EProcDbContext> options, ICurrentEntity? entity = null) : base(options) { _entity = entity; }
+
+    /// <summary>Xem hợp nhất mọi pháp nhân (hoặc không có ngữ cảnh pháp nhân: tác vụ nền, cổng nhà cung cấp, kiểm thử)</summary>
+    private bool FilterAll => _entity == null || _entity.All;
+    private int FilterCompanyId => _entity?.Id ?? 0;
+    public DbSet<LegalEntity> LegalEntities => Set<LegalEntity>();
+    public DbSet<UserEntity> UserEntities => Set<UserEntity>();
+
 
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
@@ -120,7 +129,11 @@ public class EProcDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        ApplyEntityScope(modelBuilder);
         modelBuilder.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
+        modelBuilder.Entity<UserEntity>().HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique();
+        modelBuilder.Entity<LegalEntity>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<ApprovalLimit>().HasIndex(x => new { x.CompanyId, x.Type, x.Department });
         modelBuilder.Entity<Category>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<Item>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<Vendor>().HasIndex(x => x.Code).IsUnique();
@@ -157,8 +170,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<StandardPriceList>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
         modelBuilder.Entity<StandardPriceList>().HasOne(x => x.DecidedBy).WithMany().HasForeignKey(x => x.DecidedById);
         modelBuilder.Entity<StandardPriceLine>().HasIndex(x => new { x.ListId, x.ItemId }).IsUnique();
-        modelBuilder.Entity<OrgUnit>().HasIndex(x => x.Code).IsUnique();
-        modelBuilder.Entity<OrgUnit>().HasIndex(x => x.Name).IsUnique();
+        modelBuilder.Entity<OrgUnit>().HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        modelBuilder.Entity<OrgUnit>().HasIndex(x => new { x.CompanyId, x.Name }).IsUnique();
         modelBuilder.Entity<OrgUnit>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId);
         modelBuilder.Entity<Category>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId);
         modelBuilder.Entity<CriteriaItem>().HasOne(x => x.CriteriaSet).WithMany(x => x.Items).HasForeignKey(x => x.CriteriaSetId).OnDelete(DeleteBehavior.Cascade);
@@ -171,7 +184,7 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<ExchangeRate>().HasIndex(x => new { x.Currency, x.Date }).IsUnique();
         modelBuilder.Entity<ClauseTemplate>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<WebhookDelivery>().HasIndex(x => new { x.Status, x.NextAttemptAt });
-        modelBuilder.Entity<ItemStockPolicy>().HasIndex(x => x.ItemId).IsUnique();
+        modelBuilder.Entity<ItemStockPolicy>().HasIndex(x => new { x.CompanyId, x.ItemId }).IsUnique();
         modelBuilder.Entity<StockMovement>().HasIndex(x => new { x.ItemId, x.Date });
         modelBuilder.Entity<ChannelLog>().HasIndex(x => x.At);
         modelBuilder.Entity<LegalDocument>().HasIndex(x => x.Number);
@@ -202,7 +215,7 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Contract>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<CatalogEntry>().HasIndex(x => new { x.Type, x.Name }).IsUnique();
         modelBuilder.Entity<Notification>().HasIndex(x => new { x.UserId, x.ReadAt });
-        modelBuilder.Entity<Budget>().HasIndex(x => new { x.Year, x.Department, x.CategoryId }).IsUnique();
+        modelBuilder.Entity<Budget>().HasIndex(x => new { x.CompanyId, x.Year, x.Department, x.CategoryId }).IsUnique();
         modelBuilder.Entity<ApprovalDelegation>().HasIndex(x => new { x.ToUserId, x.StartDate, x.EndDate });
         modelBuilder.Entity<VendorUser>().HasIndex(x => x.Email).IsUnique();
         modelBuilder.Entity<VendorDocument>().HasIndex(x => new { x.VendorId, x.ExpiryDate });
@@ -212,7 +225,7 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Invoice>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<ApiClient>().HasIndex(x => x.KeyHash).IsUnique();
         modelBuilder.Entity<DocumentSignature>().HasIndex(x => new { x.DocumentType, x.DocumentId });
-        modelBuilder.Entity<ProcurementPlan>().HasIndex(x => new { x.Year, x.Department }).IsUnique();
+        modelBuilder.Entity<ProcurementPlan>().HasIndex(x => new { x.CompanyId, x.Year, x.Department }).IsUnique();
         modelBuilder.Entity<ProcurementPlan>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
         modelBuilder.Entity<ProcurementPlan>().HasOne(x => x.ApprovedBy).WithMany().HasForeignKey(x => x.ApprovedById);
         modelBuilder.Entity<Invoice>().HasIndex(x => new { x.VendorId, x.InvoiceNo, x.Series });
@@ -229,6 +242,35 @@ public class EProcDbContext : DbContext
         foreach (var fk in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
             fk.DeleteBehavior = DeleteBehavior.Restrict;
     }
+
+    // ===== Holding nhiều pháp nhân: lọc theo pháp nhân đang làm việc, tự gán và bảo vệ khi lưu =====
+    private static readonly System.Reflection.MethodInfo ScopeMethod = typeof(EProcDbContext).GetMethod(nameof(ScopeFilter), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+
+    private void ApplyEntityScope(ModelBuilder modelBuilder)
+    {
+        foreach (var t in modelBuilder.Model.GetEntityTypes().Select(e => e.ClrType).Where(c => typeof(IEntityScoped).IsAssignableFrom(c)).ToList())
+            ScopeMethod.MakeGenericMethod(t).Invoke(this, new object[] { modelBuilder });
+        modelBuilder.Entity<ApprovalLimit>().HasQueryFilter(e => FilterAll || e.CompanyId == 0 || e.CompanyId == FilterCompanyId);
+    }
+
+    private void ScopeFilter<T>(ModelBuilder modelBuilder) where T : class, IEntityScoped
+        => modelBuilder.Entity<T>().HasQueryFilter(e => FilterAll || e.CompanyId == FilterCompanyId);
+
+    private void StampAndGuardEntities()
+    {
+        var work = _entity?.WorkId ?? EProcurement.Web.Infrastructure.LegalEntities.RootId;
+        foreach (var e in ChangeTracker.Entries<IEntityScoped>())
+        {
+            if (e.State == EntityState.Added && e.Entity.CompanyId == 0) e.Entity.CompanyId = work;
+            else if ((e.State == EntityState.Modified || e.State == EntityState.Deleted) && _entity is { All: false, Id: not null } && e.Entity.CompanyId != _entity.Id)
+                throw new InvalidOperationException("Chứng từ thuộc pháp nhân khác – không thao tác được ở pháp nhân đang chọn.");
+        }
+        foreach (var e in ChangeTracker.Entries<ApprovalLimit>())
+            if (e.State == EntityState.Added && _entity is { All: false, Id: not null } && e.Entity.CompanyId == 0) e.Entity.CompanyId = _entity.Id.Value;
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) { StampAndGuardEntities(); return base.SaveChanges(acceptAllChangesOnSuccess); }
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default) { StampAndGuardEntities(); return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
 }
 
 /// <summary>Sinh số chứng từ theo mẫu (mặc định PR-2026-0001); mẫu chỉnh tại Thiết lập → Mã tự sinh</summary>
@@ -240,7 +282,8 @@ public static class DocNumbers
     /// <summary>Số kế tiếp cho loại chứng từ <paramref name="key"/> (tiền tố mặc định: PR, PO, HD…)</summary>
     public static async Task<string> NextAsync(IQueryable<string> existing, string key, DateTime? date = null)
     {
-        var (head, digits) = HeadOf(key, date ?? DateTime.Today);
+        var (head0, digits) = HeadOf(key, date ?? DateTime.Today);
+        var head = (EProcurement.Web.Infrastructure.LegalEntities.NumberPrefix.Value ?? "") + head0;
         var n = await existing.CountAsync(x => x.StartsWith(head)) + 1;
         string no;
         do no = head + n++.ToString().PadLeft(digits, '0'); while (await existing.AnyAsync(x => x == no));

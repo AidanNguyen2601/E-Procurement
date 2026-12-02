@@ -10,8 +10,10 @@ public enum StockMovementType { [Display(Name = "Xuất kho")] Issue = 1, [Displ
 /// Chính sách tồn kho của một mặt hàng được theo dõi. Nhập kho lấy từ phiếu nhận hàng (số lượng đạt) kể từ ngày bắt đầu theo dõi;
 /// xuất kho và điều chỉnh kiểm kê ghi trong <see cref="StockMovement"/>. Một kho chung cho toàn công ty.
 /// </summary>
-public class ItemStockPolicy
+public class ItemStockPolicy : IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     public int ItemId { get; set; }
     public Item? Item { get; set; }
@@ -26,8 +28,10 @@ public class ItemStockPolicy
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }
 
-public class StockMovement
+public class StockMovement : IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     public int ItemId { get; set; }
     public Item? Item { get; set; }

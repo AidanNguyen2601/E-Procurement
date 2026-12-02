@@ -139,6 +139,7 @@ public static class NavMenu
                 pd || accountant ? L("Archive", "Lưu trữ hồ sơ", "database", "Archive") : null,
                 pd || accountant ? L("Savings", "Theo dõi tiết kiệm", "coins", "Savings") : null,
                 pd || accountant ? L("SpendAnalytics", "Phân tích chi tiêu", "bar-chart", "SpendAnalytics") : null,
+                admin || director ? L("Consolidated", "Báo cáo hợp nhất theo pháp nhân", "bar-chart", "LegalEntities", "Consolidated") : null,
                 admin || director ? L("Audit", "Nhật ký thay đổi dữ liệu", "clock", "Audit") : null) : null,
 
             G("cat", "Danh mục", "book",
@@ -153,6 +154,7 @@ public static class NavMenu
                 L("Guide", "Sổ tay hướng dẫn", "book", "Guide"),
                 L("Walkthrough", "Kịch bản nghiệp vụ", "layout", "Walkthrough"),
                 admin ? L("Users", "Phân quyền người dùng", "users", "Users") : null,
+                admin ? L("LegalEntities", "Pháp nhân của tập đoàn", "building", "LegalEntities") : null,
                 admin ? L("set-Permissions", "Thiết lập phân quyền", "shield-check", "Settings", "Permissions") : null,
                 admin ? L("ApprovalSettings", "Ma trận phê duyệt", "scale", "ApprovalSettings") : null,
                 L("set-PackageAccess", "Quyền theo gói thầu", "package", "Settings", "PackageAccess"),

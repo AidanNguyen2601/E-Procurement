@@ -14,8 +14,10 @@ public enum AuctionStatus
 }
 
 /// <summary>Phiên đấu giá ngược: nhiều NCC được mời liên tục hạ giá chào trong khung giờ; phiên tự gia hạn khi có giá chào sát giờ đóng</summary>
-public class Auction : IVersioned
+public class Auction : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số phiên")] public string Number { get; set; } = string.Empty;
@@ -80,8 +82,10 @@ public enum SourcingStatus
 }
 
 /// <summary>Khảo sát thông tin (RFI) hoặc mời đề xuất (RFP) trước khi chào giá: bộ câu hỏi có trọng số, NCC trả lời qua cổng, chấm điểm và chọn danh sách rút gọn → RFQ</summary>
-public class SourcingEvent : IVersioned
+public class SourcingEvent : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số")] public string Number { get; set; } = string.Empty;

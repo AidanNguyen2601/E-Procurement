@@ -11,8 +11,10 @@ namespace EProcurement.Web.Models.Entities;
 /// loại hợp đồng, thời gian. Gói phải nằm trong KHLCNT được Giám đốc duyệt mới được lập hồ sơ lựa chọn NCC
 /// (hồ sơ chào giá chỉ định / chào giá cạnh tranh / HSMT / đơn mua sắm trực tiếp).
 /// </summary>
-public class ProcurementPackage : IVersioned
+public class ProcurementPackage : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số gói")] public string Number { get; set; } = string.Empty;
@@ -57,8 +59,10 @@ public class ProcurementPackage : IVersioned
 }
 
 /// <summary>Kế hoạch lựa chọn nhà cung cấp: danh sách gói mua sắm trình Giám đốc phê duyệt</summary>
-public class SelectionPlan : IVersioned
+public class SelectionPlan : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số KHLCNT")] public string Number { get; set; } = string.Empty;

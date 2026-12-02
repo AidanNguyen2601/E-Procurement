@@ -222,6 +222,7 @@ public static partial class GuideContent
         Add("vendors", VendorsMore());
         Add("admin", AdminSections());
         chapters.Insert(chapters.FindIndex(c => c.Key == "faq"), Recipes());
+        chapters.Insert(chapters.FindIndex(c => c.Key == "recipes"), Holding());
         chapters.Insert(1, Overview());
         return chapters;
     }

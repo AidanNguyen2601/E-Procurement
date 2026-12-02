@@ -25,8 +25,10 @@ public enum SavingsStatus
 /// Một khoản tiết kiệm có căn cứ: đường cơ sở (dự toán / giá mua kỳ trước…) so với giá mới. Âm = chi tăng so với cơ sở.
 /// Ghi nhận khi chọn nhà thầu → Kế toán xác nhận đường cơ sở → đã thực hiện khi gói hoàn tất (so với chi thực tế).
 /// </summary>
-public class SavingsEntry : IVersioned
+public class SavingsEntry : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     public int? PackageId { get; set; }

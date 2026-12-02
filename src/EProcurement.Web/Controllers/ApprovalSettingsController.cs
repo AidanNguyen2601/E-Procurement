@@ -63,8 +63,10 @@ public class ApprovalSettingsController : Controller
     {
         department = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
         if (amount < 0) { TempData["Error"] = I18n.T("Hạn mức không được âm."); return RedirectToAction(nameof(Index)); }
-        var l = await _db.ApprovalLimits.FirstOrDefaultAsync(x => x.Type == type && x.Department == department)
-                ?? _db.ApprovalLimits.Add(new ApprovalLimit { Type = type, Department = department }).Entity;
+        // Xem hợp nhất: sửa mặc định tập đoàn (CompanyId 0); đang ở một pháp nhân: ghi đè riêng của pháp nhân đó
+        var cur = HttpContext.RequestServices.GetRequiredService<ICurrentEntity>(); var co = cur.All ? 0 : cur.Id ?? 0;
+        var l = await _db.ApprovalLimits.FirstOrDefaultAsync(x => x.Type == type && x.Department == department && x.CompanyId == co)
+                ?? _db.ApprovalLimits.Add(new ApprovalLimit { Type = type, Department = department, CompanyId = co }).Entity;
         l.Amount = amount; l.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(); l.UpdatedAt = DateTime.Now;
         await _db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lưu hạn mức {0}: {1} đ.", (department ?? "mặc định toàn công ty"), amount.ToMoney());
@@ -74,7 +76,8 @@ public class ApprovalSettingsController : Controller
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = AppRoles.Admin)]
     public async Task<IActionResult> DeleteLimit(int id)
     {
-        await _db.ApprovalLimits.Where(l => l.Id == id).ExecuteDeleteAsync();
+        var cur = HttpContext.RequestServices.GetRequiredService<ICurrentEntity>(); var co = cur.All ? 0 : cur.Id ?? 0;
+        await _db.ApprovalLimits.Where(l => l.Id == id && l.CompanyId == co).ExecuteDeleteAsync();
         TempData["Success"] = I18n.T("Đã xóa hạn mức (áp dụng lại mức mặc định).");
         return RedirectToAction(nameof(Index));
     }

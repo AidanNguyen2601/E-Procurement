@@ -18,8 +18,10 @@ public enum OrgUnitType
 /// Đơn vị trong cơ cấu tổ chức (cây). Tên đơn vị là giá trị "phòng ban" dùng trên người dùng, đề nghị mua hàng, ngân sách,
 /// kế hoạch, hạn mức duyệt – danh mục Phòng ban được đồng bộ từ cây này. Luồng duyệt vẫn theo phòng ban.
 /// </summary>
-public class OrgUnit
+public class OrgUnit : IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Required(ErrorMessage = "Nhập mã đơn vị"), StringLength(30)][Display(Name = "Mã đơn vị")] public string Code { get; set; } = string.Empty;
     [Required(ErrorMessage = "Nhập tên đơn vị"), StringLength(100)][Display(Name = "Tên đơn vị")] public string Name { get; set; } = string.Empty;

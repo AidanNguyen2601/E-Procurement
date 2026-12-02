@@ -11,8 +11,10 @@ namespace EProcurement.Web.Models.Entities;
 /// Đợt sơ tuyển nhà cung cấp theo nhóm hàng: thông báo mời sơ tuyển (tiêu chí bắt buộc + chấm điểm, hạn nộp)
 /// → NCC nộp hồ sơ dự sơ tuyển trên cổng → chấm theo tiêu chí → Giám đốc phê duyệt danh sách đạt (có thời hạn hiệu lực).
 /// </summary>
-public class Prequalification : IVersioned
+public class Prequalification : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số đợt")] public string Number { get; set; } = string.Empty;
@@ -137,8 +139,10 @@ public class PriceRecord
 }
 
 /// <summary>Bảng giá tiêu chuẩn hàng hóa, vật tư: giá chuẩn + giá trần theo thời kỳ, Giám đốc phê duyệt</summary>
-public class StandardPriceList : IVersioned
+public class StandardPriceList : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số bảng giá")] public string Number { get; set; } = string.Empty;

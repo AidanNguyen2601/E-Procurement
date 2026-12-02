@@ -15,8 +15,10 @@ public enum SettlementStatus
 /// ra số còn phải thanh toán (gồm tiền giữ lại chờ hết bảo hành) hoặc số nhà thầu phải hoàn trả. Giám đốc duyệt.
 /// Sau khi hoàn tất thanh toán, hoàn trả tiền giữ lại, thu hồi hết tạm ứng và giải tỏa bảo lãnh → thanh lý hợp đồng.
 /// </summary>
-public class ContractSettlement : IVersioned
+public class ContractSettlement : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số quyết toán")] public string Number { get; set; } = string.Empty;

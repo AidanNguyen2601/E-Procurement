@@ -16,13 +16,18 @@ public class ApprovalMatrix
     private readonly EProcDbContext _db;
     private readonly ProcurementSettings _s;
     private List<ApprovalLimit>? _limits;
-    public ApprovalMatrix(EProcDbContext db, IOptions<ProcurementSettings> s) { _db = db; _s = s.Value; }
+    private readonly ICurrentEntity? _entity;
+    public ApprovalMatrix(EProcDbContext db, IOptions<ProcurementSettings> s, ICurrentEntity? entity = null) { _db = db; _s = s.Value; _entity = entity; }
 
     public async Task<decimal> LimitAsync(ApprovalLimitType type, string? department)
     {
         _limits ??= await _db.ApprovalLimits.AsNoTracking().ToListAsync();
-        return _limits.FirstOrDefault(l => l.Type == type && department != null && l.Department == department)?.Amount
-               ?? _limits.FirstOrDefault(l => l.Type == type && l.Department == null)?.Amount
+        // Thứ tự: pháp nhân + phòng ban → pháp nhân → tập đoàn + phòng ban → tập đoàn → cấu hình hệ thống
+        var co = _entity?.WorkId ?? 0;
+        return _limits.FirstOrDefault(l => l.Type == type && l.CompanyId == co && co != 0 && department != null && l.Department == department)?.Amount
+               ?? _limits.FirstOrDefault(l => l.Type == type && l.CompanyId == co && co != 0 && l.Department == null)?.Amount
+               ?? _limits.FirstOrDefault(l => l.Type == type && l.CompanyId == 0 && department != null && l.Department == department)?.Amount
+               ?? _limits.FirstOrDefault(l => l.Type == type && l.CompanyId == 0 && l.Department == null)?.Amount
                ?? Default(type);
     }
 

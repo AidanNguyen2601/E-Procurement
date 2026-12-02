@@ -10,8 +10,10 @@ namespace EProcurement.Web.Models.Entities;
 /// Gói thầu: kế hoạch lựa chọn NCC + hồ sơ mời thầu (HSMT) → mời thầu công khai → mở thầu
 /// → tổ chuyên gia đánh giá → duyệt kết quả → thời gian kiến nghị → ký hợp đồng.
 /// </summary>
-public class Tender : IVersioned
+public class Tender : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số gói thầu")] public string Number { get; set; } = string.Empty;
@@ -227,8 +229,10 @@ public class TenderComplaint
 // =====================================================================
 //  HỢP ĐỒNG
 // =====================================================================
-public class Contract : IVersioned
+public class Contract : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số hợp đồng")] public string Number { get; set; } = string.Empty;
@@ -314,8 +318,10 @@ public enum AcceptanceStatus
 /// Biên bản nghiệm thu khối lượng theo BOQ hợp đồng: mỗi đợt ghi khối lượng hoàn thành của từng dòng. Khối lượng lũy kế
 /// (các đợt đã xác nhận) không vượt khối lượng hợp đồng. Biên bản đã xác nhận là cơ sở đề nghị thanh toán theo khối lượng hoàn thành.
 /// </summary>
-public class BoqAcceptance : IVersioned
+public class BoqAcceptance : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số biên bản")] public string Number { get; set; } = string.Empty;

@@ -15,7 +15,8 @@ builder.Services.AddSingleton<EProcurement.Web.Infrastructure.ConcurrencyInterce
 builder.Services.AddSingleton<EProcurement.Web.Infrastructure.AuditInterceptor>();
 builder.Services.AddDbContext<EProcDbContext>((sp, options) =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("EProcConnection"))
-        .AddInterceptors(sp.GetRequiredService<EProcurement.Web.Infrastructure.ConcurrencyInterceptor>(), sp.GetRequiredService<EProcurement.Web.Infrastructure.AuditInterceptor>()));
+        .AddInterceptors(sp.GetRequiredService<EProcurement.Web.Infrastructure.ConcurrencyInterceptor>(), sp.GetRequiredService<EProcurement.Web.Infrastructure.AuditInterceptor>())
+        .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 
 // ---------- Authentication: cookie + role ----------
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -96,6 +97,8 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.FinanceService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SignatureService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.UiThemeService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SettingsStore>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.CurrentEntity>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.ICurrentEntity>(sp => sp.GetRequiredService<EProcurement.Web.Infrastructure.CurrentEntity>());
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.TwoFactorService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.PackageProgressService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.PackageActualsService>();
@@ -149,6 +152,7 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<EProcurement.Web.Infrastructure.EntityContextMiddleware>(); // pháp nhân đang làm việc (holding)
 app.UseMiddleware<EProcurement.Web.Infrastructure.TwoFactorEnforcementMiddleware>(); // vai trò bắt buộc 2FA mà chưa bật → trang bảo mật
 
 // Health check không cần đăng nhập: /health/live (tiến trình sống), /health/ready (CSDL, migration, sao lưu)
@@ -170,6 +174,7 @@ if (app.Configuration.GetValue("Database:SeedOnStartup", true))
         try
         {
             await DbSeeder.SeedAsync(app.Services);
+            using (var s0 = app.Services.CreateScope()) await EProcurement.Web.Infrastructure.LegalEntities.EnsureAsync(s0.ServiceProvider.GetRequiredService<EProcDbContext>());
             // Mẫu đánh số chứng từ (Thiết lập → Mã tự sinh)
             using (var scope = app.Services.CreateScope())
                 DocNumbers.Rules = await scope.ServiceProvider.GetRequiredService<EProcurement.Web.Infrastructure.SettingsStore>()

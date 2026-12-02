@@ -1,0 +1,20 @@
+@model List<EProcurement.Web.Controllers.LegalEntitiesController.ConsolidatedRow>
+@{ int year = ViewBag.Year; Func<decimal, string> M = v => v.ToString("N0"); }
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Năm"]</label><select name="year" class="form-select" onchange="this.form.submit()">@foreach (var y in Enumerable.Range(DateTime.Today.Year - 4, 6).Reverse()) { <option value="@y" selected="@(y == year)">@y</option> }</select></div>
+    <div class="ms-auto"><a class="btn btn-outline-secondary" asp-action="Index">@L["Quản lý pháp nhân"]</a></div>
+</form>
+<div class="small text-muted mb-2">@L["Số liệu hợp nhất theo từng pháp nhân trong năm (giá trị trước thuế; PR không tính nháp / từ chối / hủy; PO không tính nháp / hủy; hợp đồng không tính đã chấm dứt; thanh toán là số thực chi đã chi; tiết kiệm là đường cơ sở trừ giá chọn, không tính khoản bị loại)."]</div>
+<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Pháp nhân"]</th><th class="text-end">@L["Số PR"]</th><th class="text-end">@L["Giá trị PR"]</th><th class="text-end">@L["Gói"]</th><th class="text-end">@L["Số PO"]</th><th class="text-end">@L["Giá trị PO"]</th><th class="text-end">@L["Hợp đồng"]</th><th class="text-end">@L["Giá trị HĐ"]</th><th class="text-end">@L["Đã chi"]</th><th class="text-end">@L["Ngân sách"]</th><th class="text-end">@L["Tiết kiệm"]</th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td><span class="fw-semibold">@r.Entity.Code</span> – @r.Entity.Name</td><td class="text-end">@r.Requests</td><td class="text-end">@M(r.RequestValue)</td><td class="text-end">@r.Packages</td>
+            <td class="text-end">@r.Orders</td><td class="text-end">@M(r.OrderValue)</td><td class="text-end">@r.Contracts</td><td class="text-end">@M(r.ContractValue)</td>
+            <td class="text-end">@M(r.Paid)</td><td class="text-end">@M(r.Budget)</td><td class="text-end">@M(r.Savings)</td></tr>
+    }
+    </tbody>
+    <tfoot><tr class="fw-bold"><td>@L["Tổng cộng"]</td><td class="text-end">@Model.Sum(x => x.Requests)</td><td class="text-end">@M(Model.Sum(x => x.RequestValue))</td><td class="text-end">@Model.Sum(x => x.Packages)</td>
+        <td class="text-end">@Model.Sum(x => x.Orders)</td><td class="text-end">@M(Model.Sum(x => x.OrderValue))</td><td class="text-end">@Model.Sum(x => x.Contracts)</td><td class="text-end">@M(Model.Sum(x => x.ContractValue))</td>
+        <td class="text-end">@M(Model.Sum(x => x.Paid))</td><td class="text-end">@M(Model.Sum(x => x.Budget))</td><td class="text-end">@M(Model.Sum(x => x.Savings))</td></tr></tfoot>
+</table></div></div>

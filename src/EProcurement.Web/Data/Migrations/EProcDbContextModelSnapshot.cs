@@ -126,6 +126,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsGroupLevel")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2");
 
@@ -268,6 +271,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("Amount")
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Department")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -283,6 +289,8 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Type", "Department");
 
                     b.ToTable("ApprovalLimits");
                 });
@@ -359,6 +367,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
@@ -609,6 +620,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<DateTime>("AcceptanceDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ConfirmedAt")
                         .HasColumnType("datetime2");
 
@@ -813,6 +827,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -840,7 +857,7 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("Year", "Department", "CategoryId")
+                    b.HasIndex("CompanyId", "Year", "Department", "CategoryId")
                         .IsUnique()
                         .HasFilter("[CategoryId] IS NOT NULL");
 
@@ -1037,6 +1054,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<decimal>("AdvanceRecoveryStartPercent")
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -1694,6 +1714,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("Balance")
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<int>("ContractId")
                         .HasColumnType("int");
 
@@ -1880,6 +1903,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
@@ -2191,6 +2217,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -2273,6 +2302,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<string>("ContentType")
                         .HasMaxLength(100)
@@ -2462,6 +2494,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -2495,7 +2530,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ItemId")
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("CompanyId", "ItemId")
                         .IsUnique();
 
                     b.ToTable("ItemStockPolicies");
@@ -2608,6 +2645,64 @@ namespace EProcurement.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("LegalDocumentFields");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHolding")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Representative")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("TaxCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("UseCodeInNumber")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("LegalEntities");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalFile", b =>
@@ -2787,6 +2882,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CostCenter")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -2821,15 +2919,15 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique();
-
                     b.HasIndex("ManagerId");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("CompanyId", "Code")
                         .IsUnique();
 
-                    b.HasIndex("ParentId");
+                    b.HasIndex("CompanyId", "Name")
+                        .IsUnique();
 
                     b.ToTable("OrgUnits");
                 });
@@ -2911,6 +3009,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("ApprovedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<int?>("ContractId")
@@ -3059,6 +3160,9 @@ namespace EProcurement.Web.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
@@ -3397,6 +3501,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("BuyerId")
                         .HasColumnType("int");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<int>("ContractDurationDays")
                         .HasColumnType("int");
 
@@ -3497,6 +3604,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int?>("ApprovedById")
                         .HasColumnType("int");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -3536,7 +3646,7 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("CreatedById");
 
-                    b.HasIndex("Year", "Department")
+                    b.HasIndex("CompanyId", "Year", "Department")
                         .IsUnique();
 
                     b.ToTable("ProcurementPlans");
@@ -3601,6 +3711,9 @@ namespace EProcurement.Web.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<int?>("ContractId")
@@ -3780,6 +3893,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<int?>("ContractId")
                         .HasColumnType("int");
@@ -3961,6 +4077,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
@@ -4158,6 +4277,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -4235,6 +4357,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Basis")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -4325,6 +4450,9 @@ namespace EProcurement.Web.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("BuyerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
@@ -4505,6 +4633,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -4567,6 +4698,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -4635,6 +4769,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<DateTime>("ClosingAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("ComplaintDeadline")
                         .HasColumnType("datetime2");
@@ -5330,6 +5467,33 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("TenderScores");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.UserEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("UserId", "CompanyId")
+                        .IsUnique();
+
+                    b.ToTable("UserEntities");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Vendor", b =>
                 {
                     b.Property<int>("Id")
@@ -5522,6 +5686,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Comment")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -7677,6 +7844,25 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("MemberUser");
 
                     b.Navigation("TenderBidder");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.UserEntity", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.LegalEntity", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorCategory", b =>

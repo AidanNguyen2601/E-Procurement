@@ -213,6 +213,9 @@ public class UserFormViewModel
     public string? Password { get; set; }
     [Required][Display(Name = "Vai trò")] public string Role { get; set; } = AppRoles.Requester;
     [Display(Name = "Kích hoạt")] public bool IsActive { get; set; } = true;
+    [Display(Name = "Cấp tập đoàn (xem hợp nhất mọi pháp nhân)")] public bool IsGroupLevel { get; set; }
+    public List<int> EntityIds { get; set; } = new();
+    [Display(Name = "Pháp nhân mặc định")] public int DefaultEntityId { get; set; }
 }
 
 public class DirectAwardFormViewModel
