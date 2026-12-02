@@ -151,9 +151,8 @@ public static class Packages
         bool Has(params string[] k) => k.Any(x => t.Contains(x));
         if (Has("xây dựng", "xây lắp", "thi công", "nhà xưởng", "nhà kho", "công trình")) return "Xây lắp";
         if (Has("tư vấn", "thiết kế", "giám sát")) return "Dịch vụ tư vấn";
-        if (Has("bảo trì", "sửa chữa", "bảo dưỡng", "khắc phục")) return "Bảo trì, sửa chữa";
-        if (Has("cntt", "phần mềm", "máy tính", "laptop", "máy chủ", "màn hình", "wifi", "mạng", "bản quyền", "ups", "camera", "máy in")) return "Thiết bị & phần mềm CNTT";
-        if (Has("dịch vụ", "vệ sinh", "bảo vệ", "thuê")) return "Dịch vụ phi tư vấn";
+        // Lĩnh vực mua sắm theo loại hình của Luật Đấu thầu (hàng hóa, xây lắp, tư vấn, phi tư vấn, hỗn hợp); loại hàng (CNTT, vật tư…) thuộc "nhóm hàng"
+        if (Has("bảo trì", "sửa chữa", "bảo dưỡng", "khắc phục", "dịch vụ", "vệ sinh", "bảo vệ", "thuê")) return "Dịch vụ phi tư vấn";
         return "Hàng hóa";
     }
 

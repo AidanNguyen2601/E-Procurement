@@ -2373,5 +2373,7 @@ public static partial class I18n
         ["Giá trị không hợp lệ."] = "The value is not valid.",
         ["Giá trị phải là số."] = "The value must be a number.",
         ["Giá trị không hợp lệ cho {0}."] = "The value is not valid for {0}.",
+        ["Loại hình mua sắm theo Luật Đấu thầu: hàng hóa, xây lắp, dịch vụ tư vấn, dịch vụ phi tư vấn, hỗn hợp. Quyết định bộ hạn mức & thời gian thực hiện (Thiết lập → Hạn mức & thời gian gói) và mốc thời gian theo luật. Loại hàng cụ thể (thiết bị CNTT, văn phòng phẩm…) thuộc Danh mục → Hàng hóa & nhóm hàng, không thêm vào đây."] = "Type of procurement under the Law on Bidding: goods, construction, consulting services, non-consulting services, mixed. It decides the tier and timeline set (Settings → Package tiers & timelines) and the legal time limits. Specific kinds of goods (IT equipment, stationery…) belong in Catalogs → Goods & categories, not here.",
+        ["nhóm hàng"] = "item category",
     };
 }

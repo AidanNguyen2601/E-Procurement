@@ -49,7 +49,8 @@ public static class DbSeeder
         var cBH = new Category { Code = "BHLD", Name = "Bảo hộ lao động" };
         var cDV = new Category { Code = "DV", Name = "Dịch vụ" };
         var cSW = new Category { Code = "SW", Name = "Phần mềm & bản quyền" };
-        db.Categories.AddRange(cIT, cVPP, cNT, cBH, cDV, cSW);
+        var cBT = new Category { Code = "BT", Name = "Bảo trì, sửa chữa" };
+        db.Categories.AddRange(cIT, cVPP, cNT, cBH, cDV, cSW, cBT);
         await db.SaveChangesAsync();
 
         Item I(string code, string name, Category c, string unit, decimal price, string? spec = null)

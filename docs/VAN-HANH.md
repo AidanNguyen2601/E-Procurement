@@ -136,3 +136,9 @@ Gói mua sắm có **một lĩnh vực chính** (quyết định bộ hạn mứ
 - Migration `PackageFields` thêm bảng lĩnh vực bổ sung (tự sao lưu trước khi áp); giá trị đang dùng cũng được nạp vào danh mục "Lĩnh vực mua sắm".
 
 Lưu ý đổi tên: danh mục "Lĩnh vực gói (loại mua sắm)" nay có tên **"Lĩnh vực mua sắm"** (giá trị không đổi). **Nguồn vốn, Loại hợp đồng, Tổ triển khai** của gói nay chọn từ danh mục dùng chung (không còn gõ tự do); giá trị đang dùng trên gói hiện có được tự nạp vào danh mục khi khởi động. Giá trị ngoài danh mục bị từ chối khi lưu gói; muốn dùng giá trị mới, thêm vào Danh mục dùng chung trước.
+
+## 11. Lĩnh vực mua sắm theo loại hình của luật
+
+Danh mục "Lĩnh vực mua sắm" chỉ gồm 5 loại hình theo Luật Đấu thầu: **Hàng hóa, Xây lắp, Dịch vụ tư vấn, Dịch vụ phi tư vấn, Hỗn hợp**. Lĩnh vực quyết định bộ hạn mức & thời gian thực hiện và mốc thời gian theo luật, nên phải bám đúng loại hình luật. **Loại hàng cụ thể (thiết bị CNTT, văn phòng phẩm, vật tư…) thuộc "Hàng hóa & nhóm hàng"**, dùng cho phân tích chi tiêu, không thêm vào lĩnh vực.
+- Gợi ý lĩnh vực khi lập gói: xây dựng / thi công → Xây lắp; tư vấn / thiết kế / giám sát → Dịch vụ tư vấn; dịch vụ, bảo trì, sửa chữa, vệ sinh, bảo vệ, thuê → Dịch vụ phi tư vấn; còn lại → Hàng hóa. Gói gồm nhiều loại hình: chọn lĩnh vực chính + lĩnh vực khác (hoặc "Hỗn hợp" cho EPC).
+- Hai mục cũ "Thiết bị & phần mềm CNTT" và "Bảo trì, sửa chữa" đã bỏ khỏi danh mục; 22 gói đã chuyển (18 gói CNTT → Hàng hóa, trong đó bản quyền Microsoft 365 thuê bao hằng năm → Dịch vụ phi tư vấn; 4 gói bảo trì, sửa chữa → Dịch vụ phi tư vấn). Nhóm hàng "Bảo trì, sửa chữa" đã thêm dưới "Dịch vụ & phần mềm". Môi trường khác đang dùng hai mục cũ cần chuyển gói tương tự trước khi bỏ mục khỏi danh mục.
