@@ -199,7 +199,7 @@ public class PackageProgressService
     public async Task<List<(ProcurementPackage Package, PackageProgressResult Progress)>> ComputeAsync(IReadOnlyCollection<int>? ids = null, int take = 500)
     {
         var tiers = await TiersAsync();
-        var q = _db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).AsQueryable();
+        var q = _db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.ExtraFields).AsQueryable();
         if (ids != null) q = q.Where(p => ids.Contains(p.Id));
         var pkgs = await q.OrderByDescending(p => p.CreatedAt).Take(take).ToListAsync();
         var pids = pkgs.Select(p => p.Id).ToList();

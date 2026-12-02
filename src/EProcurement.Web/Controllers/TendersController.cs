@@ -156,10 +156,10 @@ public partial class TendersController : ProcControllerBase
             Number = "(tự sinh khi lưu)", PurchaseRequestId = pr.Id, PackageId = pkg.Id, PurchaseRequest = pr, Title = pkg.Title, PackageBudget = pkg.Budget,
             EnvelopeMethod = pkg.EnvelopeMethod, ContractType = pkg.ContractType, ContractDurationDays = pkg.ContractDurationDays,
             BidSecurityAmount = Math.Round(pkg.Budget * 0.01m / 1000) * 1000, // gợi ý 1% giá gói thầu
-            ClosingAt = (await LegalMinBiddingAsync(pkg.Budget, pkg.Field, false)).EarliestFrom(DateTime.Today).AddDays(1).AddHours(9),
+            ClosingAt = (await LegalMinBiddingAsync(pkg.Budget, await StrictFieldAsync(pkg, pkg.Budget, false), false)).EarliestFrom(DateTime.Today).AddDays(1).AddHours(9),
             TechnicalRequirements = string.Join("\n", pkg.PurchaseRequests.Select(r => r.Purpose).Where(x => !string.IsNullOrWhiteSpace(x)))
         };
-        ViewBag.Settings = Settings; ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, pkg.Field, false);
+        ViewBag.Settings = Settings; ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, await StrictFieldAsync(pkg, vm.PackageBudget, false), false);
         return View("Form", vm);
     }
 
@@ -211,7 +211,7 @@ public partial class TendersController : ProcControllerBase
         if (vm.EvaluationMethod == TenderEvaluationMethod.Combined && vm.TechnicalWeight + vm.PriceWeight != 100)
             ModelState.AddModelError(nameof(vm.TechnicalWeight), I18n.T("Trọng số kỹ thuật + giá phải bằng 100%."));
         if (vm.ClosingAt <= DateTime.Now) ModelState.AddModelError(nameof(vm.ClosingAt), I18n.T("Thời điểm đóng thầu phải ở tương lai."));
-        if (!ModelState.IsValid) { vm.PurchaseRequest = pr; ViewBag.Settings = Settings; ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, (pkg ?? (ViewBag.Package as ProcurementPackage))?.Field, vm.IsInternational); return View("Form", vm); }
+        if (!ModelState.IsValid) { vm.PurchaseRequest = pr; ViewBag.Settings = Settings; ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, await StrictFieldAsync(pkg ?? (ViewBag.Package as ProcurementPackage), vm.PackageBudget, vm.IsInternational), vm.IsInternational); return View("Form", vm); }
 
         if (t == null)
         {
@@ -963,7 +963,15 @@ public partial class TendersController : ProcControllerBase
     private async Task<LegalTimelineSettings> Legal() => await HttpContext.RequestServices.GetRequiredService<SettingsStore>().LegalAsync();
 
     /// <summary>Lĩnh vực của gói (xây lắp / hàng hóa / tư vấn…) để áp mốc thời gian theo luật</summary>
-    private async Task<string?> FieldOfAsync(Tender t) => t.Package?.Field ?? (t.PackageId.HasValue ? await Db.ProcurementPackages.Where(p => p.Id == t.PackageId).Select(p => p.Field).FirstOrDefaultAsync() : null);
+    /// <summary>Lĩnh vực áp dụng mốc thời gian theo luật: gói nhiều lĩnh vực lấy lĩnh vực chặt nhất</summary>
+    private async Task<string?> FieldOfAsync(Tender t) => await StrictFieldAsync(t.Package ?? (t.PackageId.HasValue ? await Db.ProcurementPackages.AsNoTracking().FirstOrDefaultAsync(p => p.Id == t.PackageId) : null), t.PackageBudget, t.IsInternational);
+
+    private async Task<string?> StrictFieldAsync(ProcurementPackage? p, decimal budget, bool international)
+    {
+        if (p == null) return null;
+        var extras = await Db.PackageFields.AsNoTracking().Where(f => f.PackageId == p.Id).Select(f => f.Field).ToListAsync();
+        return LegalTimelines.StrictestField(new[] { p.Field }.Concat(extras), budget, international, await Legal());
+    }
 
     /// <summary>Thời gian chuẩn bị HSDT tối thiểu: theo luật (nếu bật) và không ít hơn mức nội bộ trong cấu hình</summary>
     private async Task<LegalMin> LegalMinBiddingAsync(decimal budget, string? field, bool international)

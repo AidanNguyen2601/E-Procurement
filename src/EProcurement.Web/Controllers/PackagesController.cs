@@ -21,6 +21,7 @@ public class PackageForm
     [Display(Name = "Hình thức lựa chọn NCC")] public ProcurementMethod Method { get; set; } = ProcurementMethod.CompetitiveQuotation;
     [StringLength(1000)][Display(Name = "Lý do chọn hình thức")] public string? MethodReason { get; set; }
     [Display(Name = "Phương thức")] public EnvelopeMethod EnvelopeMethod { get; set; } = EnvelopeMethod.OneEnvelope;
+    [Display(Name = "Lĩnh vực khác của gói")] public List<string> ExtraFields { get; set; } = new();
     [StringLength(100)][Display(Name = "Loại hợp đồng")] public string? ContractType { get; set; } = "Trọn gói";
     [Range(1, 3650)][Display(Name = "Thời gian thực hiện HĐ (ngày)")] public int ContractDurationDays { get; set; } = 30;
     [DataType(DataType.Date)][Display(Name = "Thời gian bắt đầu tổ chức LCNT")] public DateTime PlannedStart { get; set; } = DateTime.Today.AddDays(7);
@@ -42,10 +43,10 @@ public partial class PackagesController : ProcControllerBase
 
     public async Task<IActionResult> Index(PackageStatus? status, ProcurementMethod? method, string? q, string? field)
     {
-        var query = Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.PurchaseRequests).AsQueryable();
+        var query = Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.PurchaseRequests).Include(p => p.ExtraFields).AsQueryable();
         if (status.HasValue) query = query.Where(p => p.Status == status);
         if (method.HasValue) query = query.Where(p => p.Method == method);
-        if (!string.IsNullOrEmpty(field)) query = query.Where(p => p.Field == field);
+        if (!string.IsNullOrEmpty(field)) query = query.Where(p => p.Field == field || p.ExtraFields.Any(f => f.Field == field));
         if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(p => p.Number.Contains(k) || p.Title.Contains(k) || p.PurchaseRequests.Any(r => r.Number.Contains(k))); }
         ViewBag.Status = status; ViewBag.Method = method; ViewBag.Q = q; ViewBag.Field = field;
         ViewBag.Waiting = await AvailablePrs().CountAsync();
@@ -89,7 +90,7 @@ public partial class PackagesController : ProcControllerBase
         var list = all.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); list = list.Where(x => x.Package.Number.Contains(k, StringComparison.OrdinalIgnoreCase) || x.Package.Title.Contains(k, StringComparison.OrdinalIgnoreCase)); }
         if (!string.IsNullOrEmpty(tier)) list = list.Where(x => x.Progress.Tier.Name == tier);
-        if (!string.IsNullOrEmpty(field)) list = list.Where(x => x.Package.Field == field);
+        if (!string.IsNullOrEmpty(field)) list = list.Where(x => x.Package.AllFields.Contains(field));
         if (stage.HasValue) list = list.Where(x => x.Progress.CurrentIndex == stage && x.Progress.State != ProgressState.Cancelled);
         if (!string.IsNullOrEmpty(state) && Enum.TryParse<ProgressState>(state, out var st)) list = list.Where(x => x.Progress.State == st);
         ViewBag.Stage = stage; ViewBag.State = state; ViewBag.Tier = tier; ViewBag.Q = q; ViewBag.Field = field;
@@ -145,13 +146,13 @@ public partial class PackagesController : ProcControllerBase
     [Authorize(Roles = AppRoles.Purchasing)]
     public async Task<IActionResult> Edit(int id)
     {
-        var p = await Db.ProcurementPackages.Include(x => x.PurchaseRequests).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        var p = await Db.ProcurementPackages.Include(x => x.PurchaseRequests).Include(x => x.ExtraFields).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
         if (p.Status != PackageStatus.Draft) { TempData["Error"] = I18n.T("Chỉ sửa gói ở trạng thái Nháp (chưa trình / bị trả lại)."); return RedirectToAction(nameof(Details), new { id }); }
         if (!await PackageAccess.CanEditAsync(Db, User, id)) { TempData["Error"] = PackageAccess.Explain; return RedirectToAction(nameof(Details), new { id }); }
         var vm = new PackageForm
         {
-            Id = p.Id, Number = p.Number, Title = p.Title, PrIds = p.PurchaseRequests.Select(r => r.Id).ToList(), Budget = p.Budget, FundingSource = p.FundingSource, Field = p.Field,
+            Id = p.Id, Number = p.Number, Title = p.Title, PrIds = p.PurchaseRequests.Select(r => r.Id).ToList(), Budget = p.Budget, FundingSource = p.FundingSource, Field = p.Field, ExtraFields = p.ExtraFields.Select(f => f.Field).ToList(),
             Method = p.Method, MethodReason = p.MethodReason, EnvelopeMethod = p.EnvelopeMethod, ContractType = p.ContractType,
             ContractDurationDays = p.ContractDurationDays, PlannedStart = p.PlannedStart, Note = p.Note, Team = p.Team
         };
@@ -167,7 +168,7 @@ public partial class PackagesController : ProcControllerBase
         ProcurementPackage? p = null;
         if (vm.Id != 0)
         {
-            p = await Db.ProcurementPackages.Include(x => x.PurchaseRequests).FirstOrDefaultAsync(x => x.Id == vm.Id);
+            p = await Db.ProcurementPackages.Include(x => x.PurchaseRequests).Include(x => x.ExtraFields).FirstOrDefaultAsync(x => x.Id == vm.Id);
             if (p == null) return NotFound();
             if (p.Status != PackageStatus.Draft) return BadRequest();
             if (!await PackageAccess.CanEditAsync(Db, User, p.Id)) return Forbid();
@@ -184,6 +185,10 @@ public partial class PackagesController : ProcControllerBase
                 ModelState.AddModelError(nameof(vm.Method), e);
         if (!string.IsNullOrWhiteSpace(vm.Field) && !await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.ProcurementField, vm.Field, p?.Field))
             ModelState.AddModelError(nameof(vm.Field), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực gói)."));
+        vm.ExtraFields = (vm.ExtraFields ?? new()).Select(f => f.Trim()).Where(f => f.Length > 0 && !string.Equals(f, vm.Field?.Trim(), StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var f in vm.ExtraFields)
+            if (!await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.ProcurementField, f, p?.ExtraFields.FirstOrDefault(x => x.Field.Equals(f, StringComparison.OrdinalIgnoreCase))?.Field))
+            { ModelState.AddModelError(nameof(vm.ExtraFields), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực gói).")); break; }
         if (!ModelState.IsValid) return View("Form", vm);
 
         if (p == null)
@@ -196,6 +201,8 @@ public partial class PackagesController : ProcControllerBase
         p.EnvelopeMethod = vm.Method == ProcurementMethod.OpenTender ? vm.EnvelopeMethod : EnvelopeMethod.OneEnvelope;
         p.ContractType = vm.ContractType; p.ContractDurationDays = vm.ContractDurationDays; p.PlannedStart = vm.PlannedStart; p.Note = vm.Note;
         p.Team = string.IsNullOrWhiteSpace(vm.Team) ? null : vm.Team.Trim();
+        foreach (var old in p.ExtraFields.Where(o => !vm.ExtraFields.Contains(o.Field, StringComparer.OrdinalIgnoreCase)).ToList()) Db.PackageFields.Remove(old);
+        foreach (var f in vm.ExtraFields.Where(f => p.ExtraFields.All(o => !o.Field.Equals(f, StringComparison.OrdinalIgnoreCase)))) p.ExtraFields.Add(new PackageField { Field = f });
         foreach (var r in p.PurchaseRequests.Where(r => !vm.PrIds.Contains(r.Id)).ToList()) { r.PackageId = null; r.Method = null; r.MethodReason = null; }
         var tracked = await Db.PurchaseRequests.Where(r => vm.PrIds.Contains(r.Id)).ToListAsync();
         foreach (var r in tracked) { r.Package = p; r.Method = p.Method; r.MethodReason = p.MethodReason; }

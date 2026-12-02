@@ -33,10 +33,10 @@ public partial class StandardReports
         decimal budgetDone = done.Sum(x => x.P.Budget), selected = done.Sum(x => x.Selected);
         var competitive = live.Where(x => x.P.Method is ProcurementMethod.OpenTender or ProcurementMethod.CompetitiveQuotation).Sum(x => x.P.Budget);
 
-        var tenders = await _db.Tenders.AsNoTracking().Include(t => t.Bidders).ThenInclude(b => b.Partners).Include(t => t.Complaints).Include(t => t.Clarifications).Include(t => t.Package)
+        var tenders = await _db.Tenders.AsNoTracking().Include(t => t.Bidders).ThenInclude(b => b.Partners).Include(t => t.Complaints).Include(t => t.Clarifications).Include(t => t.Package).ThenInclude(p => p!.ExtraFields)
             .Where(t => t.PublishedAt != null && t.PublishedAt >= f.From && t.PublishedAt < f.ToExclusive).ToListAsync();
         var legal = await LegalAsync();
-        var violations = tenders.Select(t => (T: t, Bad: LegalTimelines.CheckTender(t, t.Package?.Field, t.Clarifications, legal, DateTime.Now).Where(c => c.Ok == false).ToList())).ToList();
+        var violations = tenders.Select(t => (T: t, Bad: LegalTimelines.CheckTender(t, LegalTimelines.StrictestField(t.Package?.AllFields ?? Enumerable.Empty<string>(), t.PackageBudget, t.IsInternational, legal), t.Clarifications, legal, DateTime.Now).Where(c => c.Ok == false).ToList())).ToList();
 
         r.Kpis.Add(new("Số gói trong kỳ", live.Count.ToString(), $"{done.Count} gói đã có kết quả · {rows.Count - live.Count} gói hủy"));
         r.Kpis.Add(new("Tổng giá gói", live.Sum(x => x.P.Budget).ToShortMoney() + " đ"));

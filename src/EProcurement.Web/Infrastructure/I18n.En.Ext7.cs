@@ -2336,5 +2336,9 @@ public static partial class I18n
         ["Lĩnh vực áp dụng"] = "Applicable field",
         ["-- Chọn cơ quan ban hành --"] = "-- Choose issuing authority --",
         ["Chọn một hoặc nhiều lĩnh vực; bỏ trống = chung mọi lĩnh vực."] = "Choose one or more fields; leave empty = general (all fields).",
+        ["Lĩnh vực khác của gói"] = "Other fields of the package",
+        ["Lĩnh vực khác của gói (gói hỗn hợp)"] = "Other fields of the package (mixed package)",
+        ["Lĩnh vực ở trên là lĩnh vực chính (quyết định bộ hạn mức & thời gian). Tích thêm nếu gói gồm nhiều lĩnh vực: thời gian chuẩn bị HSDT tối thiểu theo luật lấy mức chặt nhất."] = "The field above is the main field (it decides the tier and timeline set). Tick more if the package covers several fields: the legal minimum bid-preparation time takes the strictest value.",
+        ["chính"] = "main",
     };
 }

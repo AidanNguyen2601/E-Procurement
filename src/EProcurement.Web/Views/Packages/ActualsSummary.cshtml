@@ -39,7 +39,7 @@
         var prog = r.ContractCurrent > 0 ? Math.Round(r.ActualTotal * 100 / r.ContractCurrent, 1) : 0;
         <tr>
             <td><a asp-action="Actuals" asp-route-id="@v.Package.Id">@v.Package.Number</a><div class="text-muted">@v.Package.Title</div></td>
-            <td>@v.Package.Method.GetDisplayName()</td><td>@v.Package.Field</td><td>@v.Vendor</td>
+            <td>@v.Package.Method.GetDisplayName()</td><td>@string.Join(" · ", v.Package.AllFields)</td><td>@v.Vendor</td>
             <td class="text-end">@r.PackageBudget.ToMoney()</td><td class="text-end">@r.EstTotal.ToMoney()</td><td class="text-end">@(r.AwardPrice > 0 ? r.AwardPrice.ToMoney() : "")</td>
             <td class="text-end @Cls(d)">@(r.AwardPrice > 0 && r.EstTotal > 0 ? Sg(d) + d.ToMoney() + " (" + Sg(d) + Pct(d, r.EstTotal) + ")" : "")</td>
             <td class="text-end">@(v.HasCommitment ? r.ContractCurrent.ToMoney() : "")</td>

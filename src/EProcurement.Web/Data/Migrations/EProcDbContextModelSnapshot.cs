@@ -2834,6 +2834,32 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("OrgUnits");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PackageField", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("PackageId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Field");
+
+                    b.HasIndex("PackageId", "Field")
+                        .IsUnique();
+
+                    b.ToTable("PackageFields");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PackageMember", b =>
                 {
                     b.Property<int>("Id")
@@ -6632,6 +6658,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PackageField", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.ProcurementPackage", "Package")
+                        .WithMany("ExtraFields")
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Package");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PackageMember", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.ProcurementPackage", "Package")
@@ -7908,6 +7945,8 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.ProcurementPackage", b =>
                 {
+                    b.Navigation("ExtraFields");
+
                     b.Navigation("PurchaseRequests");
                 });
 

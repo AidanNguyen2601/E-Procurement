@@ -126,3 +126,11 @@ Danh mục → Thư viện văn bản pháp lý: mọi người dùng nội bộ
 - **Cơ quan ban hành** chọn từ danh mục "Cơ quan ban hành văn bản"; **lĩnh vực áp dụng** chọn nhiều giá trị từ danh mục "Lĩnh vực gói" (bỏ trống = chung mọi lĩnh vực). Giá trị không có trong danh mục bị từ chối; quản trị viên thêm vào Danh mục dùng chung trước.
 - Dữ liệu khởi tạo chỉ có 3 văn bản nền tảng (Luật Đấu thầu 22/2023/QH15, Nghị định 24/2024/NĐ-CP, Luật cũ 43/2013/QH13), **không kèm nội dung điều khoản và đều chưa đối chiếu**. Cần bổ sung các nghị định, thông tư hiện hành khác và đối chiếu với nguồn chính thức.
 - Migration `LegalLibrary` thêm 4 bảng, `LegalDocumentFields` thêm bảng lĩnh vực (chép giá trị cũ rồi bỏ cột Topic); tự sao lưu trước khi áp.
+
+## 10. Gói có nhiều lĩnh vực
+
+Gói mua sắm có **một lĩnh vực chính** (quyết định bộ hạn mức & thời gian thực hiện, danh mục dùng chung "Lĩnh vực gói") và có thể thêm **các lĩnh vực khác** (gói hỗn hợp).
+- Lọc theo lĩnh vực ở danh sách gói, tiến độ gói, dự toán – thực tế khớp cả lĩnh vực chính lẫn lĩnh vực bổ sung.
+- **Thời gian chuẩn bị HSDT tối thiểu theo luật** (khi lập HSMT, bản kiểm tra khi đăng, sửa đổi HSMT, báo cáo vi phạm mốc thời gian) lấy lĩnh vực **chặt nhất** trong các lĩnh vực của gói.
+- **Hạn mức & thời gian thực hiện gói (tiến độ), phân tích chi tiêu, tiết kiệm và chấm rủi ro gói vẫn tính theo lĩnh vực chính.** Muốn áp bộ hạn mức khác cho gói hỗn hợp, đổi lĩnh vực chính.
+- Migration `PackageFields` thêm bảng lĩnh vực bổ sung (tự sao lưu trước khi áp); giá trị đang dùng cũng được nạp vào danh mục "Lĩnh vực gói".

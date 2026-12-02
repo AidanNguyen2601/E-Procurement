@@ -15,7 +15,7 @@ public static class Packages
     {
         var q = db.ProcurementPackages.Include(p => p.PurchaseRequests).ThenInclude(r => r.Lines)
             .Include(p => p.PurchaseRequests).ThenInclude(r => r.Requester)
-            .Include(p => p.SelectionPlan).Include(p => p.Buyer).AsSplitQuery();
+            .Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.ExtraFields).AsSplitQuery();
         return (track ? q : q.AsNoTracking()).FirstOrDefaultAsync(p => p.Id == id);
     }
 

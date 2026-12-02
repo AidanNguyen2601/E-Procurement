@@ -104,7 +104,7 @@ public static class Catalogs
         CatalogType.BusinessSector => await db.Vendors.Where(v => v.BusinessSector != null).Select(v => v.BusinessSector!).Distinct().ToListAsync(),
         CatalogType.Origin => await db.Items.Where(i => i.Origin != null).Select(i => i.Origin!).Distinct().ToListAsync(),
         CatalogType.Brand => await db.Items.Where(i => i.Brand != null).Select(i => i.Brand!).Distinct().ToListAsync(),
-        CatalogType.ProcurementField => await db.ProcurementPackages.Where(p => p.Field != null).Select(p => p.Field!).Distinct().ToListAsync(),
+        CatalogType.ProcurementField => await db.ProcurementPackages.Where(p => p.Field != null).Select(p => p.Field!).Union(db.PackageFields.Select(f => f.Field)).Distinct().ToListAsync(),
         CatalogType.LegalIssuer => await db.LegalDocuments.Where(d => d.Issuer != null).Select(d => d.Issuer!).Distinct().ToListAsync(),
         _ => new()
     };

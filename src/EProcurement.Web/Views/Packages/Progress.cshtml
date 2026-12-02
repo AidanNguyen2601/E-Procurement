@@ -59,7 +59,7 @@
         var cur = r.Current;
         <tr>
             <td><a asp-action="Details" asp-route-id="@p.Id">@p.Number</a><div class="text-muted">@p.Title</div></td>
-            <td class="small">@p.Field</td>
+            <td class="small">@string.Join(" · ", p.AllFields)</td>
             <td class="text-end">@p.Budget.ToMoney()</td>
             <td>@r.Tier.Name@if (!string.IsNullOrEmpty(r.Tier.Scope)) { <div class="text-muted">@r.Tier.Scope</div> }</td>
             <td><span class="stg">@foreach (var s in r.Stages) { var c = s.Status == StageStatus.Done ? (s.Late ? "dlate" : "done") : s.Status == StageStatus.Current ? (s.Late ? "late" : "cur") : ""; <i class="@c" title="@(s.Index + 1). @L[s.Name]"></i>@if (s.Index < 5) { <u></u> } }</span></td>

@@ -97,6 +97,7 @@ public class EProcDbContext : DbContext
     public DbSet<ChannelLog> ChannelLogs => Set<ChannelLog>();
     public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
     public DbSet<LegalProvision> LegalProvisions => Set<LegalProvision>();
+    public DbSet<PackageField> PackageFields => Set<PackageField>();
     public DbSet<LegalDocumentField> LegalDocumentFields => Set<LegalDocumentField>();
     public DbSet<LegalFile> LegalFiles => Set<LegalFile>();
     public DbSet<LegalRelation> LegalRelations => Set<LegalRelation>();
@@ -176,6 +177,9 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<LegalDocument>().HasIndex(x => x.Number);
         modelBuilder.Entity<LegalDocument>().HasIndex(x => new { x.Type, x.Status });
         modelBuilder.Entity<LegalProvision>().HasIndex(x => x.DocumentId);
+        modelBuilder.Entity<PackageField>().HasIndex(x => new { x.PackageId, x.Field }).IsUnique();
+        modelBuilder.Entity<PackageField>().HasIndex(x => x.Field);
+        modelBuilder.Entity<PackageField>().HasOne(x => x.Package).WithMany(p => p.ExtraFields).HasForeignKey(x => x.PackageId);
         modelBuilder.Entity<LegalDocumentField>().HasIndex(x => new { x.DocumentId, x.Field }).IsUnique();
         modelBuilder.Entity<LegalDocumentField>().HasOne(x => x.Document).WithMany(d => d.Fields).HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<LegalDocumentField>().HasIndex(x => x.Field);

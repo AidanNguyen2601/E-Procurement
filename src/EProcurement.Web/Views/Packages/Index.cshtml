@@ -27,7 +27,7 @@
     {
         <tr><td><a asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a><br /><small class="text-muted">@p.Buyer?.FullName</small></td>
             <td>@p.Title</td>
-            <td class="small">@p.Field</td>
+            <td class="small">@string.Join(" · ", p.AllFields)</td>
             <td class="small">@string.Join(", ", p.PurchaseRequests.OrderBy(r => r.Id).Select(r => r.Number))</td>
             <td class="small">@p.Method.GetDisplayName()@if (p.Method == ProcurementMethod.OpenTender) { <div class="text-muted">@p.EnvelopeMethod.GetDisplayName()</div> }</td>
             <td class="money">@p.Budget.ToMoney()</td>

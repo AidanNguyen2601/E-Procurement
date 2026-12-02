@@ -85,7 +85,7 @@ public class PackageActualsService
 
     public async Task<PackageActualsView?> BuildAsync(int packageId)
     {
-        var p = await _db.ProcurementPackages.AsNoTracking().Include(x => x.PurchaseRequests).ThenInclude(r => r.Lines).Include(x => x.Buyer).FirstOrDefaultAsync(x => x.Id == packageId);
+        var p = await _db.ProcurementPackages.AsNoTracking().Include(x => x.PurchaseRequests).ThenInclude(r => r.Lines).Include(x => x.Buyer).Include(x => x.ExtraFields).FirstOrDefaultAsync(x => x.Id == packageId);
         return p == null ? null : await BuildAsync(p);
     }
 
@@ -173,7 +173,7 @@ public class PackageActualsService
         var q = _db.ProcurementPackages.AsNoTracking().Include(x => x.PurchaseRequests).ThenInclude(r => r.Lines).Include(x => x.Buyer)
             .Where(p => p.Status != PackageStatus.Cancelled && p.Status != PackageStatus.Draft && p.Status != PackageStatus.InPlan);
         if (method.HasValue) q = q.Where(p => p.Method == method);
-        if (!string.IsNullOrEmpty(field)) q = q.Where(p => p.Field == field);
+        if (!string.IsNullOrEmpty(field)) q = q.Where(p => p.Field == field || p.ExtraFields.Any(f => f.Field == field));
         var list = new List<PackageActualsView>();
         foreach (var p in await q.OrderByDescending(p => p.CreatedAt).Take(take).AsSplitQuery().ToListAsync())
         {

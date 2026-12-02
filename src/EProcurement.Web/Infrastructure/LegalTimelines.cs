@@ -93,6 +93,14 @@ public static class LegalTimelines
         return new(international ? s.OpenInternationalDays : s.OpenDomesticDays, false, $"{s.LegalBasis} – {scope}");
     }
 
+    /// <summary>Gói nhiều lĩnh vực: lấy lĩnh vực có thời gian chuẩn bị HSDT tối thiểu dài nhất (chặt nhất); hòa thì giữ lĩnh vực xếp trước (lĩnh vực chính)</summary>
+    public static string? StrictestField(IEnumerable<string?> fields, decimal budget, bool international, LegalTimelineSettings s)
+    {
+        var list = fields.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (list.Count <= 1) return list.FirstOrDefault();
+        return list.Select((f, i) => (f, i, d: MinBidding(budget, f, international, s).Days)).OrderByDescending(x => x.d).ThenBy(x => x.i).First().f;
+    }
+
     /// <summary>Sửa đổi HSMT phải trước ngày đóng thầu tối thiểu</summary>
     public static LegalMin MinAmendment(decimal budget, string? field, LegalTimelineSettings s)
     {

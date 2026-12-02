@@ -22,6 +22,10 @@ public class ProcurementPackage : IVersioned
     [StringLength(200)][Display(Name = "Nguồn vốn")] public string? FundingSource { get; set; } = "Ngân sách hoạt động";
     /// <summary>Lĩnh vực của gói (danh mục "Lĩnh vực gói"): Hàng hóa, Xây lắp, Dịch vụ… – quyết định bộ hạn mức & thời gian áp dụng</summary>
     [StringLength(100)][Display(Name = "Lĩnh vực")] public string? Field { get; set; }
+    /// <summary>Lĩnh vực bổ sung (gói có nhiều lĩnh vực)</summary>
+    public ICollection<PackageField> ExtraFields { get; set; } = new List<PackageField>();
+    /// <summary>Tất cả lĩnh vực của gói: chính trước, rồi các lĩnh vực bổ sung</summary>
+    [NotMapped] public IEnumerable<string> AllFields => (string.IsNullOrWhiteSpace(Field) ? Enumerable.Empty<string>() : new[] { Field! }).Concat(ExtraFields.Select(f => f.Field).OrderBy(f => f)).Distinct(StringComparer.OrdinalIgnoreCase);
     [Display(Name = "Hình thức lựa chọn NCC")] public ProcurementMethod Method { get; set; } = ProcurementMethod.CompetitiveQuotation;
     [StringLength(1000)][Display(Name = "Lý do chọn hình thức")] public string? MethodReason { get; set; }
     /// <summary>Phương thức (chỉ áp dụng đấu thầu)</summary>
@@ -162,4 +166,13 @@ public class BoqVersion
     public int CreatedById { get; set; }
     public AppUser? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Lĩnh vực bổ sung của gói (gói hỗn hợp). Lĩnh vực chính nằm ở <see cref="ProcurementPackage.Field"/> và quyết định bộ hạn mức; các lĩnh vực bổ sung dùng để phân loại, lọc và xác định thời gian tối thiểu theo luật chặt nhất.</summary>
+public class PackageField
+{
+    public int Id { get; set; }
+    public int PackageId { get; set; }
+    public ProcurementPackage? Package { get; set; }
+    [Required, StringLength(100)] public string Field { get; set; } = string.Empty;
 }
