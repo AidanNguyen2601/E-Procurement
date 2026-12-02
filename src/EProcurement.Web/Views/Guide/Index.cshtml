@@ -5,6 +5,7 @@
     ViewData["Title"] = L["Sổ tay hướng dẫn sử dụng"];
     string Fmt(string s) => Regex.Replace(WebUtility.HtmlEncode(s), @"\*\*(.+?)\*\*", "<b>$1</b>");
     var no = 0;
+    string[] Cells(string row, int n) { var p = row.Split('|'); return Enumerable.Range(0, n).Select(i => i < p.Length ? p[i].Trim() : "").ToArray(); }
 }
 <style>
     .gd-toc a { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 6px; text-decoration: none; color: inherit; font-size: .9rem; }
@@ -21,6 +22,17 @@
     .gd-shot { margin: 0; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }
     .gd-shot img { width: 100%; display: block; cursor: zoom-in; }
     .gd-shot figcaption { font-size: .8rem; color: #475569; padding: 6px 10px; border-top: 1px solid #e2e8f0; }
+    .gd-h { margin: 14px 0 6px; font-size: .88rem; text-transform: uppercase; letter-spacing: .03em; color: var(--accent-dark); }
+    .gd-tbl { font-size: .86rem; margin-bottom: 4px; }
+    .gd-tbl th { background: var(--accent-soft); font-weight: 600; white-space: nowrap; }
+    .gd-tbl td { vertical-align: top; }
+    .gd-rules { font-size: .88rem; padding-left: 20px; margin-bottom: 4px; }
+    .gd-example { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px 14px 4px; margin: 12px 0; }
+    .gd-example .gd-h { color: #166534; margin-top: 8px; }
+    .gd-ex { font-size: .88rem; padding-left: 20px; }
+    .gd-legend { margin: 6px 0 0; padding-left: 0; list-style: none; counter-reset: lg; font-size: .78rem; }
+    .gd-legend li { counter-increment: lg; padding-left: 24px; position: relative; margin: 2px 0; }
+    .gd-legend li::before { content: counter(lg); position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #dc2626; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .7rem; }
     .gd-hide { display: none !important; }
     .gd-zoom { position: fixed; inset: 0; background: rgba(15,23,42,.85); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
     .gd-zoom.on { display: flex; }
@@ -56,19 +68,51 @@
                     @foreach (var s in c.Sections)
                     {
                         sn++;
-                        <section class="gd-sec" id="@s.Key" data-text="@((s.Title + " " + s.Purpose + " " + s.Who + " " + string.Join(" ", s.Steps) + " " + string.Join(" ", s.Notes)).Replace("*", "").ToLowerInvariant())">
+                        <section class="gd-sec" id="@s.Key" data-text="@((s.Title + " " + s.Purpose + " " + s.Who + " " + string.Join(" ", s.Steps) + " " + string.Join(" ", s.Notes) + " " + string.Join(" ", s.Fields) + " " + string.Join(" ", s.Statuses) + " " + string.Join(" ", s.Rules) + " " + string.Join(" ", s.Example) + " " + string.Join(" ", s.Trouble)).Replace("*", "").ToLowerInvariant())">
                             <div class="d-flex flex-wrap gap-2 align-items-center"><h5 class="mb-0">@no.@sn @s.Title</h5><span class="gd-who">@s.Who</span></div>
                             <div class="small text-muted mt-1">@s.Purpose</div>
                             <ol class="gd-steps">
                                 @foreach (var st in s.Steps) { <li>@Html.Raw(Fmt(st))</li> }
                             </ol>
+                            @if (s.Fields.Length > 0)
+                            {
+                                <h6 class="gd-h">@L["Các trường và nút trên màn hình"]</h6>
+                                <div class="table-responsive"><table class="table table-sm gd-tbl" data-grid="off"><thead><tr><th>@L["Tên"]</th><th>@L["Ý nghĩa"]</th><th>@L["Quy tắc / giá trị"]</th></tr></thead><tbody>
+                                    @foreach (var r in s.Fields) { var c3 = Cells(r, 3); <tr><td class="fw-semibold">@c3[0]</td><td>@Html.Raw(Fmt(c3[1]))</td><td>@Html.Raw(Fmt(c3[2]))</td></tr> }
+                                </tbody></table></div>
+                            }
+                            @if (s.Statuses.Length > 0)
+                            {
+                                <h6 class="gd-h">@L["Trạng thái"]</h6>
+                                <div class="table-responsive"><table class="table table-sm gd-tbl" data-grid="off"><thead><tr><th>@L["Trạng thái"]</th><th>@L["Ý nghĩa"]</th><th>@L["Bước tiếp theo"]</th></tr></thead><tbody>
+                                    @foreach (var r in s.Statuses) { var c3 = Cells(r, 3); <tr><td class="fw-semibold">@Html.Raw(Fmt(c3[0]))</td><td>@Html.Raw(Fmt(c3[1]))</td><td>@Html.Raw(Fmt(c3[2]))</td></tr> }
+                                </tbody></table></div>
+                            }
+                            @if (s.Rules.Length > 0)
+                            {
+                                <h6 class="gd-h">@L["Quy tắc hệ thống tự kiểm tra"]</h6>
+                                <ul class="gd-rules">@foreach (var r in s.Rules) { <li>@Html.Raw(Fmt(r))</li> }</ul>
+                            }
+                            @if (s.Example.Length > 0)
+                            {
+                                <div class="gd-example"><h6 class="gd-h">@L["Ví dụ làm từng bước"]</h6>
+                                    <ol class="gd-ex">@foreach (var r in s.Example) { <li>@Html.Raw(Fmt(r))</li> }</ol></div>
+                            }
                             @foreach (var n in s.Notes) { <div class="gd-note"><b>@L["Lưu ý"]:</b> @Html.Raw(Fmt(n))</div> }
+                            @if (s.Trouble.Length > 0)
+                            {
+                                <h6 class="gd-h">@L["Sự cố thường gặp"]</h6>
+                                <div class="table-responsive"><table class="table table-sm gd-tbl" data-grid="off"><thead><tr><th style="width:34%">@L["Triệu chứng"]</th><th>@L["Cách xử lý"]</th></tr></thead><tbody>
+                                    @foreach (var r in s.Trouble) { var c2 = Cells(r, 2); <tr><td class="fw-semibold">@c2[0]</td><td>@Html.Raw(Fmt(c2[1]))</td></tr> }
+                                </tbody></table></div>
+                            }
                             @if (s.Shots.Length > 0)
                             {
                                 <div class="gd-shots">
                                     @foreach (var p in s.Shots)
                                     {
-                                        <figure class="gd-shot"><img src="~/guide/@(p.File).png" alt="@p.Caption" loading="lazy" /><figcaption>@p.Caption</figcaption></figure>
+                                        <figure class="gd-shot"><img src="~/guide/@(p.File).png" alt="@p.Caption" loading="lazy" /><figcaption>@p.Caption
+                                            @if (p.Legend is { Length: > 0 }) { <ol class="gd-legend">@foreach (var lg in p.Legend) { <li>@lg</li> }</ol> }</figcaption></figure>
                                     }
                                 </div>
                             }

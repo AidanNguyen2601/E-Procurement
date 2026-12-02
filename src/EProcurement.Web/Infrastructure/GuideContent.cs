@@ -1,10 +1,22 @@
 namespace EProcurement.Web.Infrastructure;
 
 /// <summary>Ảnh minh họa trong sổ tay: tên tệp trong wwwroot/guide (không phần mở rộng) và chú thích</summary>
-public record GuideShot(string File, string Caption);
+public record GuideShot(string File, string Caption, string[]? Legend = null);
 
 /// <summary>Một nghiệp vụ trong sổ tay: ai làm, để làm gì, các bước, lưu ý, ảnh minh họa và liên kết mở thẳng chức năng</summary>
-public record GuideSection(string Key, string Title, string Who, string Purpose, string[] Steps, string[] Notes, GuideShot[] Shots, string? Url = null, string? UrlLabel = null);
+public record GuideSection(string Key, string Title, string Who, string Purpose, string[] Steps, string[] Notes, GuideShot[] Shots, string? Url = null, string? UrlLabel = null)
+{
+    /// <summary>Bảng trường nhập: "Tên|Ý nghĩa|Quy tắc"</summary>
+    public string[] Fields { get; init; } = Array.Empty<string>();
+    /// <summary>Bảng trạng thái: "Trạng thái|Ý nghĩa|Bước tiếp theo"</summary>
+    public string[] Statuses { get; init; } = Array.Empty<string>();
+    /// <summary>Quy tắc hệ thống tự kiểm tra</summary>
+    public string[] Rules { get; init; } = Array.Empty<string>();
+    /// <summary>Ví dụ làm từng bước với dữ liệu mẫu</summary>
+    public string[] Example { get; init; } = Array.Empty<string>();
+    /// <summary>Sự cố thường gặp: "Triệu chứng|Cách xử lý"</summary>
+    public string[] Trouble { get; init; } = Array.Empty<string>();
+}
 
 public record GuideChapter(string Key, string Title, string Icon, string Intro, GuideSection[] Sections);
 
@@ -12,27 +24,27 @@ public record GuideChapter(string Key, string Title, string Icon, string Intro, 
 /// Nội dung sổ tay hướng dẫn sử dụng. Chữ **đậm** trong bước / lưu ý được hiển thị đậm. Ảnh chụp từ dữ liệu mẫu (MAU-…).
 /// Khi đổi giao diện hoặc nghiệp vụ, sửa ở đây và chụp lại ảnh (docs/VAN-HANH.md, mục 16).
 /// </summary>
-public static class GuideContent
+public static partial class GuideContent
 {
     private static GuideShot P(string file, string caption) => new(file, caption);
     private static GuideSection S(string key, string title, string who, string purpose, string[] steps, string[] notes, GuideShot[] shots, string? url = null, string? urlLabel = null)
         => new(key, title, who, purpose, steps, notes, shots, url, urlLabel);
     private static readonly string[] None = Array.Empty<string>();
 
-    public static readonly IReadOnlyList<GuideChapter> Chapters = new List<GuideChapter>
+    private static readonly List<GuideChapter> Base = new List<GuideChapter>
     {
         new("start", "Bắt đầu sử dụng", "layout", "Đăng nhập, làm quen giao diện, vai trò và các tiện ích dùng chung. Đọc chương này trước khi vào các nghiệp vụ.", new[]
         {
             S("login", "Đăng nhập, đổi mật khẩu và bảo mật", "Mọi người dùng nội bộ", "Vào hệ thống bằng tài khoản do Quản trị cấp.",
                 new[] { "Mở địa chỉ hệ thống, nhập **Tên đăng nhập** và **Mật khẩu**, bấm **Đăng nhập**.", "Lần đầu nên đổi mật khẩu: bấm tên của bạn ở góc phải trên → **Đổi mật khẩu**.", "Muốn bảo mật hơn: tên của bạn → **Bảo mật tài khoản** để bật **xác thực hai lớp (2FA)** bằng ứng dụng trên điện thoại và lưu mã khôi phục.", "Thoát: tên của bạn → **Đăng xuất**." },
-                new[] { "Nhà cung cấp **không** đăng nhập ở đây mà dùng **Cổng nhà cung cấp** (xem chương 9).", "Nhập sai mật khẩu nhiều lần liên tiếp, tài khoản bị khóa tạm thời; liên hệ Quản trị nếu cần mở sớm.", "Một số vai trò bắt buộc bật 2FA và không thể tắt." },
+                new[] { "Nhà cung cấp **không** đăng nhập ở đây mà dùng **Cổng nhà cung cấp** (xem chương 10).", "Nhập sai mật khẩu nhiều lần liên tiếp, tài khoản bị khóa tạm thời; liên hệ Quản trị nếu cần mở sớm.", "Một số vai trò bắt buộc bật 2FA và không thể tắt." },
                 new[] { P("login", "Màn hình đăng nhập") }),
             S("layout", "Làm quen giao diện", "Mọi người dùng nội bộ", "Biết từng khu vực trên màn hình và tìm chức năng nhanh.",
                 new[] { "**Menu bên trái** chia theo nhóm nghiệp vụ: Kế hoạch & yêu cầu → Lựa chọn nhà cung cấp → Hợp đồng & thanh toán → Nguồn cung → Báo cáo → Danh mục → Thiết lập. Nhóm nào bạn không có quyền sẽ không hiện.", "Ô **Tìm chức năng…** ở đầu menu: gõ vài chữ để lọc chức năng.", "Nút **Đề nghị mua hàng** trên thanh trên cùng: tạo nhanh đề nghị từ bất kỳ màn hình nào.", "**Chuông** là thông báo: số đỏ là việc cần xử lý; bấm để xem và mở thẳng chứng từ.", "**VI / EN** chuyển ngôn ngữ giao diện.", "**Thu gọn / Ẩn** ở chân menu để mở rộng vùng làm việc." },
                 new[] { "Có thể đổi vị trí menu (trái, phải, trên, dưới), màu chủ đạo và cỡ chữ ở **Giao diện** (tên của bạn → Giao diện)." },
                 new[] { P("dashboard", "Dashboard: tổng quan công việc và số liệu chính"), P("appearance", "Trang Giao diện: chọn vị trí menu, màu chủ đạo, phông chữ") }, "/Home", "Mở Dashboard"),
             S("notify", "Thông báo và việc cần xử lý", "Mọi người dùng nội bộ", "Không bỏ sót chứng từ chờ bạn duyệt hoặc xử lý.",
-                new[] { "Bấm **chuông** trên thanh trên cùng để xem thông báo mới nhất.", "Bấm vào một thông báo để mở đúng chứng từ; thông báo được đánh dấu đã đọc.", "Vào **Thông báo** để xem toàn bộ, lọc theo thời gian, chọn số dòng mỗi trang.", "Quản trị có thể nối thông báo sang email, Microsoft Teams và Zalo (xem chương 11)." },
+                new[] { "Bấm **chuông** trên thanh trên cùng để xem thông báo mới nhất.", "Bấm vào một thông báo để mở đúng chứng từ; thông báo được đánh dấu đã đọc.", "Vào **Thông báo** để xem toàn bộ, lọc theo thời gian, chọn số dòng mỗi trang.", "Quản trị có thể nối thông báo sang email, Microsoft Teams và Zalo (xem chương 12)." },
                 new[] { "Thông báo loại **Cần xử lý** (việc đang chờ bạn) khác loại **Cảnh báo** (hết hạn, vượt ngưỡng, rủi ro)." },
                 new[] { P("notifications", "Danh sách thông báo") }, "/Notifications", "Mở Thông báo"),
             S("roles", "Vai trò và quyền hạn", "Mọi người dùng nội bộ", "Biết vai trò của mình được làm gì ở từng bước.",
@@ -145,7 +157,7 @@ public static class GuideContent
         {
             S("po", "Đơn mua hàng (PO)", "Nhân viên mua hàng; Giám đốc", "Đặt hàng chính thức với nhà cung cấp.",
                 new[] { "Lập đơn từ kết quả lựa chọn nhà cung cấp, từ hợp đồng (đặt theo đợt, mua theo hợp đồng khung) hoặc từ đề nghị đã duyệt.", "Kiểm tra nhà cung cấp, hàng, số lượng, đơn giá, điều khoản; đơn giá vượt **giá trần** trong bảng giá tiêu chuẩn phải nêu lý do.", "Gửi duyệt; đơn **vượt ngưỡng** chờ Giám đốc duyệt.", "Sau khi duyệt, **gửi nhà cung cấp**; nhà cung cấp xem đơn trên cổng và báo giao hàng." },
-                new[] { "Có thể lập đề nghị bổ sung từ màn hình **Tồn kho & đặt hàng lại** (chương 8)." },
+                new[] { "Có thể lập đề nghị bổ sung từ màn hình **Tồn kho & đặt hàng lại** (chương 9)." },
                 new[] { P("purchase-orders", "Danh sách đơn hàng"), P("po-details", "Chi tiết đơn hàng") }, "/PurchaseOrders", "Mở Đơn mua hàng"),
             S("grn", "Nhận hàng", "Nhân viên mua hàng; thủ kho", "Ghi nhận hàng thực nhận.",
                 new[] { "Từ đơn hàng đã gửi nhà cung cấp, vào **Giao nhận hàng** và lập phiếu nhận.", "Nhập số lượng nhận cho từng dòng; hàng lỗi ghi **số lượng không đạt**, nhà cung cấp sẽ giao bù.", "Lưu phiếu: tồn kho tăng (nếu mặt hàng được theo dõi tồn) và đơn hàng cập nhật số đã nhận." },

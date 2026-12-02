@@ -2477,5 +2477,15 @@ public static partial class I18n
         ["In / lưu PDF"] = "Print / save PDF",
         ["Không tìm thấy nội dung phù hợp."] = "No matching content found.",
         ["Lưu ý"] = "Note",
+        ["Các trường và nút trên màn hình"] = "Fields and buttons on screen",
+        ["Tên"] = "Name",
+        ["Ý nghĩa"] = "Meaning",
+        ["Quy tắc / giá trị"] = "Rule / value",
+        ["Bước tiếp theo"] = "Next step",
+        ["Quy tắc hệ thống tự kiểm tra"] = "Rules the system checks",
+        ["Ví dụ làm từng bước"] = "Worked example",
+        ["Sự cố thường gặp"] = "Common problems",
+        ["Triệu chứng"] = "Symptom",
+        ["Cách xử lý"] = "What to do",
     };
 }
