@@ -18,9 +18,12 @@ public class PurchaseRequestsController : ProcControllerBase
     public PurchaseRequestsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
     /// <param name="scope">mine | dept | all | approved</param>
-    public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1)
+    public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1, int? year = null, DateTime? from = null, DateTime? to = null, string? department = null, PrPriority? priority = null)
     {
-        var q = Db.PurchaseRequests.Include(p => p.Requester).AsNoTracking();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.PurchaseRequests.Include(p => p.Requester).AsNoTracking().Between(p => p.RequestDate, range);
+        if (!string.IsNullOrWhiteSpace(department)) q = q.Where(p => p.Department == department);
+        if (priority.HasValue) q = q.Where(p => p.Priority == priority);
         var seesAll = User.IsPurchasing() || User.IsInRole(AppRoles.Director);
         var isApprover = User.IsInRole(AppRoles.Approver);
         scope ??= seesAll ? "all" : isApprover ? "dept" : "mine";
@@ -39,7 +42,8 @@ public class PurchaseRequestsController : ProcControllerBase
         page = Math.Max(1, page);
         var total = await q.CountAsync();
         var items = await q.OrderByDescending(p => p.CreatedAt).Skip((page - 1) * size).Take(size).ToListAsync();
-        ViewBag.Scope = scope; ViewBag.Status = status; ViewBag.Keyword = keyword;
+        ViewBag.Scope = scope; ViewBag.Status = status; ViewBag.Keyword = keyword; ViewBag.Range = range; ViewBag.Department = department; ViewBag.Priority = priority;
+        ViewBag.Departments = await Db.PurchaseRequests.AsNoTracking().Select(p => p.Department).Distinct().OrderBy(d => d).ToListAsync();
         ViewBag.SeesAll = seesAll; ViewBag.IsApprover = isApprover;
         return View(new PagedList<PurchaseRequest>(items, total, page, size));
     }

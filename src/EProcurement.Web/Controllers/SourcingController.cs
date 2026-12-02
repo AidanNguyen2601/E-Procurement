@@ -17,9 +17,11 @@ public class SourcingController : ProcControllerBase
     private Task<SourcingEvent?> LoadAsync(int id) => Db.SourcingEvents.Include(e => e.Questions).Include(e => e.Invitees).ThenInclude(i => i.Vendor)
         .Include(e => e.Invitees).ThenInclude(i => i.Answers).Include(e => e.Buyer).Include(e => e.Package).Include(e => e.Rfq).FirstOrDefaultAsync(e => e.Id == id);
 
-    public async Task<IActionResult> Index(SourcingKind? kind, SourcingStatus? status)
+    public async Task<IActionResult> Index(SourcingKind? kind, SourcingStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, string? keyword = null)
     {
-        var q = Db.SourcingEvents.AsNoTracking().Include(e => e.Invitees).Include(e => e.Questions).AsQueryable();
+        var range = DateFilter.Resolve(year, from, to); ViewBag.Range = range; ViewBag.Keyword = keyword;
+        var q = Db.SourcingEvents.AsNoTracking().Include(e => e.Invitees).Include(e => e.Questions).Between(e => e.CreatedAt, range);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(e => e.Number.Contains(keyword) || e.Title.Contains(keyword));
         if (kind.HasValue) q = q.Where(e => e.Kind == kind); if (status.HasValue) q = q.Where(e => e.Status == status);
         ViewBag.Kind = kind; ViewBag.Status = status; ViewData["Title"] = "RFI / RFP";
         return View(await q.OrderByDescending(e => e.Id).Take(200).ToListAsync());

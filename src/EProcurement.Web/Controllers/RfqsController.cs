@@ -18,11 +18,15 @@ public class RfqsController : ProcControllerBase
 {
     public RfqsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(RfqStatus? status)
+    public async Task<IActionResult> Index(RfqStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, int? buyerId = null, string? keyword = null)
     {
-        var q = Db.Rfqs.Include(r => r.Buyer).Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.ProposedVendor).Include(r => r.PurchaseRequest).AsNoTracking();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.Rfqs.Include(r => r.Buyer).Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.ProposedVendor).Include(r => r.PurchaseRequest).AsNoTracking().Between(r => r.IssueDate, range);
         if (status.HasValue) q = q.Where(r => r.Status == status);
-        ViewBag.Status = status;
+        if (buyerId.HasValue) q = q.Where(r => r.BuyerId == buyerId);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(r => r.Number.Contains(keyword) || r.Title.Contains(keyword));
+        ViewBag.Status = status; ViewBag.Range = range; ViewBag.BuyerId = buyerId; ViewBag.Keyword = keyword;
+        ViewBag.Buyers = await Db.Users.AsNoTracking().Where(u => u.Role == AppRoles.Buyer || u.Role == AppRoles.Admin).OrderBy(u => u.FullName).Select(u => new KeyValuePair<int, string>(u.Id, u.FullName)).ToListAsync();
         return View(await q.OrderByDescending(r => r.CreatedAt).ToListAsync());
     }
 

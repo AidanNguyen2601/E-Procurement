@@ -12,6 +12,14 @@
     }
     <a asp-action="Index" asp-route-overdue="true" class="btn btn-sm @(overdue ? "btn-danger" : "btn-outline-danger")">@L["Quá hạn thanh toán"]</a>
 </div>
+<form method="get" class="toolbar">
+    <input type="hidden" name="status" value="@(st.HasValue ? ((int)st.Value).ToString() : "")" /><input type="hidden" name="overdue" value="@(overdue ? "true" : "")" />
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Số hóa đơn, PO"]" /></div>
+    <div class="small text-muted align-self-end pb-2">@L["Ngày hóa đơn"]:</div>
+    <partial name="_DateFilter" model="(DateRange)ViewBag.Range" />
+    <div><label class="form-label small mb-1">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select" style="max-width:220px"><option value="">@L["-- Tất cả --"]</option>@foreach (var v in (List<KeyValuePair<int, string>>)ViewBag.Vendors) { <option value="@v.Key" selected="@(ViewBag.VendorId == v.Key)">@v.Value</option> }</select></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+</form>
 <div class="row g-3">
     <div class="col-xl-8">
         <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">

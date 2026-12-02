@@ -41,9 +41,13 @@ public partial class PackagesController : ProcControllerBase
 {
     public PackagesController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(PackageStatus? status, ProcurementMethod? method, string? q, string? field)
+    public async Task<IActionResult> Index(PackageStatus? status, ProcurementMethod? method, string? q, string? field, int? year = null, DateTime? from = null, DateTime? to = null, int? buyerId = null)
     {
-        var query = Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.PurchaseRequests).Include(p => p.ExtraFields).AsQueryable();
+        var range = DateFilter.Resolve(year, from, to);
+        var query = Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.PurchaseRequests).Include(p => p.ExtraFields).Between(p => p.CreatedAt, range);
+        if (buyerId.HasValue) query = query.Where(p => p.BuyerId == buyerId);
+        ViewBag.Range = range; ViewBag.BuyerId = buyerId;
+        ViewBag.Buyers = await Db.Users.AsNoTracking().Where(u => u.Role == AppRoles.Buyer || u.Role == AppRoles.Admin).OrderBy(u => u.FullName).Select(u => new KeyValuePair<int, string>(u.Id, u.FullName)).ToListAsync();
         if (status.HasValue) query = query.Where(p => p.Status == status);
         if (method.HasValue) query = query.Where(p => p.Method == method);
         if (!string.IsNullOrEmpty(field)) query = query.Where(p => p.Field == field || p.ExtraFields.Any(f => f.Field == field));

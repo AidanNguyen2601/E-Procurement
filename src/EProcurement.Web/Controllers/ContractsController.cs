@@ -18,9 +18,14 @@ public partial class ContractsController : ProcControllerBase
 {
     public ContractsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(ContractStatus? status)
+    public async Task<IActionResult> Index(ContractStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, string? keyword = null)
     {
-        var q = Db.Contracts.Include(c => c.Vendor).Include(c => c.Tender).AsNoTracking();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.Contracts.Include(c => c.Vendor).Include(c => c.Tender).AsNoTracking().Between(c => c.SignedDate, range);
+        if (vendorId.HasValue) q = q.Where(c => c.VendorId == vendorId);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(c => c.Number.Contains(keyword) || c.Title.Contains(keyword));
+        ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Keyword = keyword;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(c => c.Status == status);
         var list = await q.OrderByDescending(c => c.SignedDate).ToListAsync();
         var ids = list.Select(c => c.Id).ToList();

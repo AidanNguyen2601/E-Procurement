@@ -9,6 +9,15 @@
             <div class="label">@s.GetDisplayName()</div><div class="value">@c.N</div><div class="small text-muted">@c.S.ToShortMoney() đ</div></a></div>
     }
 </div>
+<form method="get" class="toolbar">
+    <input type="hidden" name="status" value="@(st.HasValue ? ((int)st.Value).ToString() : "")" />
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Số đề nghị, số UNC, nội dung"]" /></div>
+    <div class="small text-muted align-self-end pb-2">@L["Ngày đề nghị"]:</div>
+    <partial name="_DateFilter" model="(DateRange)ViewBag.Range" />
+    <div><label class="form-label small mb-1">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select" style="max-width:220px"><option value="">@L["-- Tất cả --"]</option>@foreach (var v in (List<KeyValuePair<int, string>>)ViewBag.Vendors) { <option value="@v.Key" selected="@(ViewBag.VendorId == v.Key)">@v.Value</option> }</select></div>
+    <div><label class="form-label small mb-1">@L["Loại"]</label><select name="type" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var t in Enum.GetValues<PaymentType>()) { <option value="@((int)t)" selected="@(ViewBag.Type == t)">@t.GetDisplayName()</option> }</select></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+</form>
 <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
     <thead><tr><th>@L["Số"]</th><th>@L["Loại"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Căn cứ"]</th><th class="money">@L["Thực chi"]</th><th>@L["Đề nghị lúc"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
     @foreach (var p in Model)

@@ -72,9 +72,14 @@ public partial class InvoicesController : ProcControllerBase
     private readonly FinanceService _fin;
     public InvoicesController(EProcDbContext db, IOptions<ProcurementSettings> s, FinanceService fin) : base(db, s) => _fin = fin;
 
-    public async Task<IActionResult> Index(InvoiceStatus? status, bool overdue = false)
+    public async Task<IActionResult> Index(InvoiceStatus? status, bool overdue = false, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, string? keyword = null)
     {
-        var q = Db.Invoices.AsNoTracking().Include(i => i.Vendor).Include(i => i.PurchaseOrder).AsQueryable();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.Invoices.AsNoTracking().Include(i => i.Vendor).Include(i => i.PurchaseOrder).Between(i => i.InvoiceDate, range);
+        if (vendorId.HasValue) q = q.Where(i => i.VendorId == vendorId);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(i => i.Number.Contains(keyword) || i.InvoiceNo.Contains(keyword) || i.PurchaseOrder!.Number.Contains(keyword));
+        ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Keyword = keyword;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(i => i.Status == status);
         if (overdue) q = q.Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Rejected && i.DueDate < DateTime.Today);
         ViewBag.Status = status; ViewBag.Overdue = overdue;
@@ -218,9 +223,15 @@ public partial class PaymentsController : ProcControllerBase
 {
     public PaymentsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(PaymentStatus? status)
+    public async Task<IActionResult> Index(PaymentStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, PaymentType? type = null, string? keyword = null)
     {
-        var q = Db.Payments.AsNoTracking().Include(p => p.Vendor).Include(p => p.Invoice).Include(p => p.Contract).AsQueryable();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.Payments.AsNoTracking().Include(p => p.Vendor).Include(p => p.Invoice).Include(p => p.Contract).Between(p => p.RequestedAt, range);
+        if (vendorId.HasValue) q = q.Where(p => p.VendorId == vendorId);
+        if (type.HasValue) q = q.Where(p => p.Type == type);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || (p.PaymentRef != null && p.PaymentRef.Contains(keyword)) || (p.Note != null && p.Note.Contains(keyword)));
+        ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Type = type; ViewBag.Keyword = keyword;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(p => p.Status == status);
         ViewBag.Status = status;
         ViewBag.Counts = await Db.Payments.GroupBy(p => p.Status).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.NetAmount) }).ToDictionaryAsync(x => x.Key, x => (x.N, x.S));

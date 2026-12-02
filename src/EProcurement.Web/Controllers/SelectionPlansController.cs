@@ -30,11 +30,13 @@ public class SelectionPlansController : ProcControllerBase
 
     private bool IsDirector => User.IsInRole(AppRoles.Director) || User.IsAdmin();
 
-    public async Task<IActionResult> Index(SelectionPlanStatus? status)
+    public async Task<IActionResult> Index(SelectionPlanStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, string? keyword = null)
     {
-        var q = Db.SelectionPlans.AsNoTracking().Include(x => x.CreatedBy).Include(x => x.Packages).AsQueryable();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.SelectionPlans.AsNoTracking().Include(x => x.CreatedBy).Include(x => x.Packages).Between(x => x.CreatedAt, range);
         if (status.HasValue) q = q.Where(x => x.Status == status);
-        ViewBag.Status = status;
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(x => x.Number.Contains(keyword) || x.Title.Contains(keyword));
+        ViewBag.Status = status; ViewBag.Range = range; ViewBag.Keyword = keyword;
         ViewBag.Unplanned = await Db.ProcurementPackages.CountAsync(p => p.Status == PackageStatus.Draft && p.SelectionPlanId == null);
         return View(await q.OrderByDescending(x => x.CreatedAt).ToListAsync());
     }

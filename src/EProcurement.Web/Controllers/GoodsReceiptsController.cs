@@ -15,9 +15,16 @@ public class GoodsReceiptsController : ProcControllerBase
 {
     public GoodsReceiptsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index()
-        => View(await Db.GoodsReceipts.Include(g => g.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(g => g.ReceivedBy).Include(g => g.Lines)
-            .OrderByDescending(g => g.ReceiptDate).ThenByDescending(g => g.Id).ToListAsync());
+    public async Task<IActionResult> Index(int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, string? keyword = null)
+    {
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.GoodsReceipts.Include(g => g.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(g => g.ReceivedBy).Include(g => g.Lines).Between(g => g.ReceiptDate, range);
+        if (vendorId.HasValue) q = q.Where(g => g.PurchaseOrder!.VendorId == vendorId);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(g => g.Number.Contains(keyword) || g.PurchaseOrder!.Number.Contains(keyword) || (g.DeliveryNoteNo != null && g.DeliveryNoteNo.Contains(keyword)));
+        ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Keyword = keyword;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
+        return View(await q.OrderByDescending(g => g.ReceiptDate).ThenByDescending(g => g.Id).Take(1000).ToListAsync());
+    }
 
     public async Task<IActionResult> Details(int id)
     {

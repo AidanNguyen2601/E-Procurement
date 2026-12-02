@@ -19,9 +19,14 @@ public class PurchaseOrdersController : ProcControllerBase
 {
     public PurchaseOrdersController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false)
+    public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, ProcurementMethod? method = null)
     {
-        var q = Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).AsNoTracking();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).AsNoTracking().Between(p => p.OrderDate, range);
+        if (vendorId.HasValue) q = q.Where(p => p.VendorId == vendorId);
+        if (method.HasValue) q = q.Where(p => p.Method == method);
+        ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Method = method;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(p => p.Status == status);
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || (p.Vendor != null && p.Vendor.Name.Contains(keyword)));
         if (late) q = q.Where(p => (p.Status == PoStatus.Issued || p.Status == PoStatus.PartiallyReceived) && p.DeliveryDate < DateTime.Today);

@@ -11,7 +11,10 @@
         <a asp-action="Create" class="btn btn-sm btn-primary ms-auto">@L["Lập KHLCNT"]</a></div>
 }
 <form method="get" class="toolbar">
-    <select name="status" class="form-select form-select-sm" style="width:auto" asp-items="statusItems" onchange="this.form.submit()"><option value="">@L["-- Mọi trạng thái --"]</option></select>
+    <input name="keyword" value="@ViewBag.Keyword" class="form-control form-control-sm" style="max-width:240px" placeholder="@L["Số, tên kế hoạch"]" />
+    <select name="status" class="form-select form-select-sm" style="width:auto" asp-items="statusItems"><option value="">@L["-- Mọi trạng thái --"]</option></select>
+    <partial name="_DateFilter" model="(DateRange)ViewBag.Range" view-data='new ViewDataDictionary(ViewData) { ["compact"] = true }' />
+    <button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-sm btn-primary ms-auto">@Icon.Svg("plus", 14) @L["Lập KHLCNT"]</a> }
 </form>
 <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">

@@ -36,9 +36,10 @@ public class AcceptancesController : ProcControllerBase
     private readonly FinanceService _fin;
     public AcceptancesController(EProcDbContext db, IOptions<ProcurementSettings> s, FinanceService fin) : base(db, s) { _fin = fin; }
 
-    public async Task<IActionResult> Index(int? contractId, AcceptanceStatus? status)
+    public async Task<IActionResult> Index(int? contractId, AcceptanceStatus? status, int? year = null, DateTime? from = null, DateTime? to = null)
     {
-        var q = Db.BoqAcceptances.AsNoTracking().Include(a => a.Contract).ThenInclude(c => c!.Vendor).Include(a => a.CreatedBy).AsQueryable();
+        var range = DateFilter.Resolve(year, from, to); ViewBag.Range = range;
+        var q = Db.BoqAcceptances.AsNoTracking().Include(a => a.Contract).ThenInclude(c => c!.Vendor).Include(a => a.CreatedBy).Between(a => a.AcceptanceDate, range);
         if (contractId.HasValue) q = q.Where(a => a.ContractId == contractId);
         if (status.HasValue) q = q.Where(a => a.Status == status);
         ViewBag.ContractId = contractId; ViewBag.Status = status;

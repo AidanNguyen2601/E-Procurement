@@ -17,6 +17,8 @@
     <select name="method" class="form-select form-select-sm" style="width:auto" asp-items="methodItems" onchange="this.form.submit()"><option value="">@L["-- Mọi hình thức --"]</option></select>
     <select name="field" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()"><option value="">@L["-- Mọi lĩnh vực --"]</option>@foreach (var fl in await Catalog.NamesAsync(CatalogType.ProcurementField)) { <option value="@fl" selected="@((string?)ViewBag.Field == fl)">@fl</option> }</select>
     <input name="q" value="@ViewBag.Q" class="form-control form-control-sm" style="max-width:240px" placeholder="@L["Số gói, tên gói, số PR"]" />
+    <partial name="_DateFilter" model="(DateRange)ViewBag.Range" view-data='new ViewDataDictionary(ViewData) { ["compact"] = true }' />
+    <select name="buyerId" class="form-select form-select-sm" style="width:auto"><option value="">@L["-- Mọi người phụ trách --"]</option>@foreach (var b in (List<KeyValuePair<int, string>>)ViewBag.Buyers) { <option value="@b.Key" selected="@(ViewBag.BuyerId == b.Key)">@b.Value</option> }</select>
     <button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-sm btn-primary ms-auto">@Icon.Svg("plus", 14) @L["Lập gói"]</a> }
 </form>

@@ -6,7 +6,8 @@
     string Tab(string s) => scope == s ? "active" : "";
     var statusItems = Html.GetEnumSelectList<PrStatus>().ToList();
     foreach (var i in statusItems) i.Selected = status.HasValue && i.Value == ((int)status.Value).ToString();
-    Func<int, string> pageUrl = p => Url.Action("Index", new { scope, status, keyword, page = p })!;
+    var range = (DateRange)ViewBag.Range; string? department = ViewBag.Department; var priority = ViewBag.Priority as PrPriority?;
+    Func<int, string> pageUrl = p => Url.Action("Index", new { scope, status, keyword, page = p, year = range.Year, from = range.InputFrom?.ToString("yyyy-MM-dd"), to = range.InputTo?.ToString("yyyy-MM-dd"), department, priority })!;
 }
 <ul class="nav nav-pills mb-3">
     <li class="nav-item"><a class="nav-link @Tab("mine")" asp-route-scope="mine">@L["Của tôi"]</a></li>
@@ -21,6 +22,9 @@
     <input type="hidden" name="scope" value="@scope" />
     <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@keyword" class="form-control" placeholder="@L["Số PR, nội dung"]" /></div>
     <div><label class="form-label small mb-1">@L["Trạng thái"]</label><select name="status" class="form-select" asp-items="statusItems"><option value="">@L["-- Tất cả --"]</option></select></div>
+    <partial name="_DateFilter" model="range" />
+    <div><label class="form-label small mb-1">@L["Phòng ban"]</label><select name="department" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var d in (List<string>)ViewBag.Departments) { <option value="@d" selected="@(d == department)">@d</option> }</select></div>
+    <div><label class="form-label small mb-1">@L["Mức độ"]</label><select name="priority" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var p in Enum.GetValues<PrPriority>()) { <option value="@((int)p)" selected="@(priority == p)">@p.GetDisplayName()</option> }</select></div>
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Tạo đề nghị"]</a>
 </form>

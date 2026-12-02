@@ -28,9 +28,14 @@ public partial class TendersController : ProcControllerBase
     private bool IsLeaderOrBuyer(Tender t) => User.IsPurchasing() || t.Committee.Any(m => m.UserId == Me && m.IsLeader);
 
     // ------------------------------------------------------------------ Danh sách & chi tiết
-    public async Task<IActionResult> Index(TenderStatus? status)
+    public async Task<IActionResult> Index(TenderStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, string? keyword = null, int? vendorId = null)
     {
-        var q = Db.Tenders.Include(t => t.PurchaseRequest).Include(t => t.AwardedVendor).Include(t => t.Bidders).Include(t => t.Committee).AsNoTracking();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.Tenders.Include(t => t.PurchaseRequest).Include(t => t.AwardedVendor).Include(t => t.Bidders).Include(t => t.Committee).AsNoTracking().Between(t => t.CreatedAt, range);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(t => t.Number.Contains(keyword) || t.Title.Contains(keyword));
+        if (vendorId.HasValue) q = q.Where(t => t.AwardedVendorId == vendorId);
+        ViewBag.Range = range; ViewBag.Keyword = keyword; ViewBag.VendorId = vendorId;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (!User.IsPurchasing() && !IsDirector) q = q.Where(t => t.Committee.Any(m => m.UserId == Me) || t.Appraisals.Any(a => !a.IsVoid && a.AppraiserId == Me));
         if (status.HasValue) q = q.Where(t => t.Status == status);
         ViewBag.Status = status;

@@ -22,13 +22,15 @@ public class AuctionsController : ProcControllerBase
         return a;
     }
 
-    public async Task<IActionResult> Index(AuctionStatus? status)
+    public async Task<IActionResult> Index(AuctionStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, string? keyword = null)
     {
+        var range = DateFilter.Resolve(year, from, to); ViewBag.Range = range; ViewBag.Keyword = keyword;
         var now = DateTime.Now;
         var open = await Db.Auctions.Where(a => a.Status == AuctionStatus.Open && a.EndAt <= now).ToListAsync();
         foreach (var a in open) { Auctions.Normalize(a, now); Log(DocType.Auction, a.Id, "Phiên đấu giá đã kết thúc (hết giờ)"); }
         if (open.Count > 0) await Db.SaveChangesAsync();
-        var q = Db.Auctions.AsNoTracking().Include(a => a.Invitees).Include(a => a.Bids).Include(a => a.AwardedVendor).AsQueryable();
+        var q = Db.Auctions.AsNoTracking().Include(a => a.Invitees).Include(a => a.Bids).Include(a => a.AwardedVendor).Between(a => a.StartAt, range);
+        if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(a => a.Number.Contains(keyword) || a.Title.Contains(keyword));
         if (status.HasValue) q = q.Where(a => a.Status == status);
         ViewBag.Status = status; ViewData["Title"] = "Đấu giá ngược";
         return View(await q.OrderByDescending(a => a.Id).Take(200).ToListAsync());
