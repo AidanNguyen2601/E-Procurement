@@ -95,6 +95,10 @@ public class EProcDbContext : DbContext
     public DbSet<ItemStockPolicy> ItemStockPolicies => Set<ItemStockPolicy>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<ChannelLog> ChannelLogs => Set<ChannelLog>();
+    public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
+    public DbSet<LegalProvision> LegalProvisions => Set<LegalProvision>();
+    public DbSet<LegalFile> LegalFiles => Set<LegalFile>();
+    public DbSet<LegalRelation> LegalRelations => Set<LegalRelation>();
     public DbSet<Auction> Auctions => Set<Auction>();
     public DbSet<AuctionInvitee> AuctionInvitees => Set<AuctionInvitee>();
     public DbSet<AuctionBid> AuctionBids => Set<AuctionBid>();
@@ -168,6 +172,12 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<ItemStockPolicy>().HasIndex(x => x.ItemId).IsUnique();
         modelBuilder.Entity<StockMovement>().HasIndex(x => new { x.ItemId, x.Date });
         modelBuilder.Entity<ChannelLog>().HasIndex(x => x.At);
+        modelBuilder.Entity<LegalDocument>().HasIndex(x => x.Number);
+        modelBuilder.Entity<LegalDocument>().HasIndex(x => new { x.Type, x.Status });
+        modelBuilder.Entity<LegalProvision>().HasIndex(x => x.DocumentId);
+        modelBuilder.Entity<LegalRelation>().HasIndex(x => new { x.FromId, x.ToId, x.Kind }).IsUnique();
+        modelBuilder.Entity<LegalRelation>().HasOne(x => x.From).WithMany().HasForeignKey(x => x.FromId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<LegalRelation>().HasOne(x => x.To).WithMany().HasForeignKey(x => x.ToId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Auction>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<AuctionInvitee>().HasIndex(x => new { x.AuctionId, x.VendorId }).IsUnique();
         modelBuilder.Entity<AuctionBid>().HasIndex(x => new { x.AuctionId, x.VendorId, x.PlacedAt });

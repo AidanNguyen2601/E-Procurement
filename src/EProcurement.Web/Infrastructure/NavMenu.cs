@@ -144,6 +144,7 @@ public static class NavMenu
             G("cat", "Danh mục", "book",
                 L("OrgUnits", "Cơ cấu tổ chức", "network", "OrgUnits"),
                 L("Items", "Hàng hóa & nhóm hàng", "package", "Items"),
+                L("LegalLibrary", "Thư viện văn bản pháp lý", "book", "LegalLibrary"),
                 purchasing ? L("Catalogs", "Danh mục dùng chung", "book", "Catalogs") : null,
                 !purchasing ? L("FormTemplates", "Biểu mẫu", "file-text", "FormTemplates") : null),
 

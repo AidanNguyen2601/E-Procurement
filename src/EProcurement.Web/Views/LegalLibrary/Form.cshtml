@@ -1,0 +1,25 @@
+@model LegalDocument
+@{ ViewData["Title"] = Model.Id == 0 ? L["Thêm văn bản pháp lý"] : L["Sửa văn bản pháp lý"]; }
+<div class="card" style="max-width:900px"><div class="card-body">
+<form asp-action="Save" method="post">
+    <partial name="_RowVersion" />
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-md-4"><label asp-for="Number" class="form-label"></label><input asp-for="Number" class="form-control" placeholder="22/2023/QH15" /><span asp-validation-for="Number" class="text-danger small"></span></div>
+        <div class="col-md-4"><label asp-for="Type" class="form-label"></label><select asp-for="Type" class="form-select" asp-items="Html.GetEnumSelectList<LegalDocType>()"></select></div>
+        <div class="col-md-4"><label asp-for="Status" class="form-label"></label><select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<LegalStatus>()"></select></div>
+        <div class="col-12"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger small"></span></div>
+        <div class="col-md-6"><label asp-for="Issuer" class="form-label"></label><input asp-for="Issuer" class="form-control" /></div>
+        <div class="col-md-6"><label asp-for="Topic" class="form-label"></label><input asp-for="Topic" class="form-control" placeholder="@L["VD: Lựa chọn nhà thầu"]" /></div>
+        <div class="col-md-4"><label asp-for="IssueDate" class="form-label"></label><input asp-for="IssueDate" type="date" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="EffectiveDate" class="form-label"></label><input asp-for="EffectiveDate" type="date" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="ExpiryDate" class="form-label"></label><input asp-for="ExpiryDate" type="date" class="form-control" /><span asp-validation-for="ExpiryDate" class="text-danger small"></span></div>
+        <div class="col-12"><label asp-for="Summary" class="form-label"></label><textarea asp-for="Summary" class="form-control" rows="3"></textarea></div>
+        <div class="col-12"><label asp-for="SourceUrl" class="form-label"></label><input asp-for="SourceUrl" class="form-control" placeholder="https://" /><span asp-validation-for="SourceUrl" class="text-danger small"></span></div>
+        <div class="col-12"><label asp-for="Note" class="form-label"></label><textarea asp-for="Note" class="form-control" rows="2"></textarea></div>
+        <div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input" /><label class="form-check-label">@L["Hiển thị trong thư viện"]</label></div>
+    </div>
+    @if (Model.Id != 0) { <div class="small text-warning-emphasis mt-2">@L["Lưu thay đổi sẽ xóa dấu \"đã đối chiếu\" – cần đối chiếu lại với văn bản gốc."]</div> }
+    <div class="mt-3"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="@(Model.Id == 0 ? "Index" : "Details")" asp-route-id="@(Model.Id == 0 ? null : Model.Id)" class="btn btn-outline-secondary">@L["Hủy"]</a></div>
+</form></div></div>
