@@ -68,6 +68,21 @@ public class WalkthroughController : Controller
         var awardedTender = await _db.Tenders.AsNoTracking().Where(t => t.Status >= TenderStatus.PendingResultApproval && t.Status != TenderStatus.Cancelled && t.Negotiations.Any())
             .OrderByDescending(t => t.Number.StartsWith(P)).ThenByDescending(t => t.Id).FirstOrDefaultAsync();
 
+        // ---- Chứng từ mẫu cho các luồng mới (B: giá trị kinh doanh, C: nguồn cung nâng cao, D: tồn kho & kênh ngoài, thư viện pháp lý)
+        var ctClause = await _db.Contracts.AsNoTracking().Where(c => c.Clauses.Any()).OrderByDescending(c => c.Number.StartsWith(P)).ThenBy(c => c.Id).Select(c => new { c.Id, c.Number, c.Title }).FirstOrDefaultAsync();
+        var ctKpi = await _db.Contracts.AsNoTracking().Where(c => c.Kpis.Any(k => k.Readings.Any())).OrderByDescending(c => c.Number.StartsWith(P)).ThenBy(c => c.Id).Select(c => new { c.Id, c.Number, c.Title }).FirstOrDefaultAsync();
+        var ctFx = await _db.Contracts.AsNoTracking().Where(c => c.ForeignCurrency != null).OrderByDescending(c => c.Number.StartsWith(P)).Select(c => new { c.Id, c.Number, c.Title, c.ForeignCurrency }).FirstOrDefaultAsync();
+        var poXml = await _db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Where(p => p.Status >= PoStatus.PartiallyReceived && p.Status != PoStatus.Cancelled && !_db.Invoices.Any(i => i.PurchaseOrderId == p.Id) && p.Lines.Any(l => l.ReceivedQuantity > 0))
+            .OrderByDescending(p => p.Number.StartsWith(P)).ThenByDescending(p => p.Id).Select(p => new { p.Id, p.Number, Vendor = p.Vendor != null ? p.Vendor.Name : "" }).FirstOrDefaultAsync();
+        var bankPay = await Pay(PaymentStatus.Approved);
+        var auctions = await _db.Auctions.AsNoTracking().OrderBy(a => a.Number).Select(a => new { a.Id, a.Number, a.Title, a.Status }).ToListAsync();
+        var sourcing = await _db.SourcingEvents.AsNoTracking().OrderBy(a => a.Number).Select(a => new { a.Id, a.Number, a.Title, a.Kind }).ToListAsync();
+        var riskTop = await _db.VendorRiskSnapshots.AsNoTracking().OrderByDescending(s => s.ComputedAt).ThenByDescending(s => s.Score).Select(s => new { s.VendorId, s.Score, Name = s.Vendor!.Name }).FirstOrDefaultAsync();
+        var stock = (await Stock.LoadAsync(_db, DateTime.Today)).Where(r => r.State != StockState.Ok).Take(2).Select(r => new DocLink(r.Item.Name, $"/Inventory/Item/{r.Item.Id}", r.State.GetDisplayName())).ToList();
+        var lawDoc = await _db.LegalDocuments.AsNoTracking().OrderBy(d => d.Id).Select(d => new { d.Id, d.Number }).FirstOrDefaultAsync();
+        var multiPkg = await _db.ProcurementPackages.AsNoTracking().Where(p => p.ExtraFields.Any()).OrderByDescending(p => p.Number.StartsWith(P)).Select(p => new { p.Id, p.Number, p.Title }).FirstOrDefaultAsync();
+        List<DocLink> Doc(string label, string url, string? note = null) => new() { new(label, url, note) };
+
         var flows = new List<Flow>
         {
             new("pr", "1. Đề nghị mua hàng & phê duyệt", "file-text",
@@ -86,7 +101,7 @@ public class WalkthroughController : Controller
                 {
                     new("Kế hoạch năm của phòng", "kythuat.tp / nhansu.tp", "Lập theo quý; bị trả lại thì sửa và gửi lại.", Join(await Plan(PlanStatus.Draft), await Plan(PlanStatus.Returned))),
                     new("Giám đốc duyệt kế hoạch", "director", "Duyệt hoặc trả lại kế hoạch kèm ý kiến.", Join(await Plan(PlanStatus.Submitted), await Plan(PlanStatus.Approved))),
-                    new("Gom gói mua sắm", "buyer", "Chọn các đề nghị đã duyệt, hệ thống gợi ý hình thức theo giá trị gói; chọn lĩnh vực của gói (quyết định hạn mức thời gian và mốc theo luật).", Join(await Pkg(PackageStatus.Draft), await Pkg(PackageStatus.InPlan))),
+                    new("Gom gói mua sắm", "buyer", "Chọn các đề nghị đã duyệt, hệ thống gợi ý hình thức theo giá trị gói; chọn lĩnh vực mua sắm chính theo loại hình của luật (quyết định hạn mức thời gian và mốc theo luật), gói hỗn hợp tích thêm lĩnh vực khác.", Join(await Pkg(PackageStatus.Draft), await Pkg(PackageStatus.InPlan))),
                     new("Lập BOQ & phân tích đơn giá theo định mức", "buyer", "Gói xây lắp: BOQ phân cấp, cơ cấu giá vật liệu / nhân công / máy, phiên bản BOQ. Biểu tượng ⓓ trên dòng BOQ mở phân tích đơn giá theo định mức hao phí, lấy giá từ ngân hàng giá và áp dụng vào đơn giá.",
                         GmNo("GM-XD-001", "Index", "Boq", " – BOQ (ⓓ ở dòng bê tông lót, xây tường, đào móng)", "packageId")),
                     new("Đánh giá rủi ro gói", "buyer", "Hệ thống tự chấm: giá sát ngưỡng hình thức, chia nhỏ gói, dự toán thiếu căn cứ / lệch ngân hàng giá, hình thức không cạnh tranh, ít NCC; người lập gói tích thêm các yếu tố thủ công. Gói rủi ro cao (≥ 40 điểm) phải nêu biện pháp kiểm soát.",
@@ -195,6 +210,60 @@ public class WalkthroughController : Controller
                     new("Đăng nhập cổng NCC", $"ncc1{SampleFlows.VendorDomain} … ncc4{SampleFlows.VendorDomain} / {SampleFlows.Password}", "Mở trang cổng NCC ở cửa sổ ẩn danh (phiên đăng nhập riêng với trang nội bộ).", L(("Cổng nhà cung cấp", "/Portal"), ("Thông báo mời thầu công khai", "/PortalPublic/Notices"))),
                     new("Thử nghiệp vụ trên cổng", "NCC", "Nộp báo giá cho RFQ đang mở, gửi câu hỏi làm rõ HSMT, đăng ký sơ tuyển, báo giao hàng cho đơn đã gửi NCC.", L(("Quản lý chào giá", "/PortalQuotes"), ("Quản lý gói thầu", "/PortalTenders"), ("Đăng ký sơ tuyển", "/PortalPrequalifications"), ("Đơn đặt hàng", "/PortalOrders"))),
                 }),
+            new("value", "13. Giá trị kinh doanh: tiết kiệm & phân tích chi tiêu", "coins",
+                "Chứng minh giá trị của mua sắm: tiết kiệm có đường cơ sở, Kế toán xác nhận, ghi nhận thực hiện khi gói hoàn tất; phân tích chi tiêu theo nhóm hàng × nhà cung cấp × đơn vị để chọn nhóm hàng đáng gom mua.",
+                new()
+                {
+                    new("Đồng bộ tiết kiệm từ các gói", "buyer", "Bấm Cập nhật từ các gói: mỗi gói đã chọn nhà thầu sinh một khoản tiết kiệm = dự toán của gói trừ giá chọn. Có thể thêm khoản thủ công (đàm phán, gom nhu cầu) và đặt chỉ tiêu tiết kiệm của năm.", L(("Theo dõi tiết kiệm", "/Savings"), ("Chỉ ghi nhận (chưa xác nhận)", "/Savings?status=Identified"))),
+                    new("Kế toán xác nhận đường cơ sở", "ketoan.tt", "Khoản tiết kiệm chỉ được tính vào số liệu lãnh đạo khi Kế toán xác nhận đường cơ sở (dự toán / giá mua kỳ trước). Chỉnh đường cơ sở phải nêu căn cứ; khoản không có căn cứ thì loại bỏ.", L(("Đã xác nhận (Kế toán)", "/Savings?status=Validated"))),
+                    new("Ghi nhận thực hiện & chi vượt cơ sở", "buyer; director", "Khi gói hoàn tất hoặc hợp đồng đã thanh lý, tiết kiệm chuyển sang đã thực hiện theo chi thực tế trên cùng khối lượng. Chi vượt cơ sở được tách riêng, không bù vào tiết kiệm. Xuất Excel để báo cáo.", L(("Đã thực hiện", "/Savings?status=Realized"))),
+                    new("Phân tích chi tiêu", "buyer; director", "Chi tiêu từ đơn hàng đã duyệt trở lên theo nhóm hàng, nhà cung cấp, đơn vị, hình thức; phân loại ABC, mức tập trung NCC (HHI), đuôi chi tiêu và chi ngoài hợp đồng. Thẻ nhóm hàng cho gợi ý hành động.", L(("Phân tích chi tiêu", "/SpendAnalytics"))),
+                }),
+            new("post", "14. Quản lý hợp đồng sau ký: điều khoản, nghĩa vụ, KPI, gia hạn, ngoại tệ", "clipboard",
+                "Sau khi ký: chèn điều khoản chuẩn từ thư viện (phát hiện điều khoản bị sửa và thiếu điều khoản bắt buộc), theo dõi nghĩa vụ và KPI/SLA, nhắc quyết định gia hạn, theo dõi vị thế ngoại tệ.",
+                new()
+                {
+                    new("Thư viện điều khoản chuẩn", "buyer", "12 điều khoản chuẩn đã được pháp chế duyệt, có mức rủi ro và cờ bắt buộc. Đổi nội dung điều khoản chuẩn thì tăng phiên bản, hợp đồng đã chèn giữ bản cũ.", L(("Thư viện điều khoản chuẩn", "/Clauses"))),
+                    new("Điều khoản trong hợp đồng", "buyer", "Chèn điều khoản chuẩn vào hợp đồng; sửa nội dung bị đánh dấu khác bản chuẩn (điều khoản rủi ro cao cần pháp chế xem xét) và phải nêu lý do. Hợp đồng thiếu điều khoản bắt buộc bị cảnh báo.", ctClause == null ? new() : Doc(ctClause.Number, $"/Contracts/Manage/{ctClause.Id}", "điều khoản, nghĩa vụ & KPI")),
+                    new("Nghĩa vụ & KPI / SLA", "buyer", "Theo dõi nghĩa vụ hai bên (bảo đảm thực hiện, báo cáo định kỳ, cung cấp mặt bằng…), nghĩa vụ lặp lại tự sinh kỳ kế tiếp. KPI nhập kết quả theo kỳ; kỳ không đạt cho gợi ý phạt hiển thị ở trang quyết toán.", ctKpi == null ? new() : Doc(ctKpi.Number, $"/Contracts/Manage/{ctKpi.Id}", "có KPI kỳ không đạt")),
+                    new("Sổ gia hạn", "buyer; director", "Hợp đồng sắp hết hạn vào sổ gia hạn đúng ngày báo trước (đặt riêng từng hợp đồng); người phụ trách và Giám đốc nhận nhắc, ghi quyết định gia hạn / mời thầu lại / kết thúc kèm căn cứ.", L(("Hết hạn & gia hạn", "/Contracts/Renewals"), ("Thiết lập cảnh báo", "/Settings/Alerts"))),
+                    new("Ngoại tệ & vị thế tỷ giá", "ketoan.tt; buyer", "Giá trị hợp đồng luôn tính VND; hợp đồng ngoại tệ khai thêm ngoại tệ, giá trị và tỷ giá khi ký. Vị thế = phần chưa thanh toán × (tỷ giá hiện tại − tỷ giá khi ký). Nhập tỷ giá theo ngày.", Join(L(("Tỷ giá & rủi ro ngoại tệ", "/ExchangeRates")), ctFx == null ? new() : Doc(ctFx.Number, $"/Contracts/Manage/{ctFx.Id}", ctFx.ForeignCurrency))),
+                }),
+            new("pay", "15. Hóa đơn điện tử XML, chi theo lô ngân hàng & webhook", "receipt",
+                "Nhập hóa đơn từ file XML (tự điền, kiểm tra MST, chống trùng, đối chiếu 3 bên) → đề nghị thanh toán → xuất file chuyển khoản hàng loạt cho ngân hàng → ghi nhận đã chi theo lô. Webhook báo cho hệ thống ngoài.",
+                new()
+                {
+                    new("Nhập hóa đơn từ XML", "ketoan.tt", "Trong trang tạo hóa đơn của PO, tải file XML hóa đơn điện tử: hệ thống đọc ký hiệu, số, ngày, dòng hàng, thuế, kiểm tra MST người bán (độ dài + chữ số kiểm tra) và trùng hóa đơn, ghép dòng với PO rồi đưa qua đối chiếu 3 bên. Chữ ký số KHÔNG được xác thực – tra cứu trên cổng cơ quan thuế.",
+                        poXml == null ? new() : Join(Doc(poXml.Number, $"/Invoices/Create?poId={poXml.Id}", poXml.Vendor), Doc("Tải XML hóa đơn mẫu cho PO này", $"/Walkthrough/SampleInvoiceXml/{poXml.Id}", "dùng để thử nhập"))),
+                    new("Chi theo lô", "ketoan.tt", "Các đề nghị đã duyệt chờ chi: chọn đề nghị, xuất CSV / Excel (nội dung chuyển khoản không dấu ≤ 140 ký tự) nạp vào ngân hàng điện tử; NCC thiếu tài khoản bị liệt kê riêng. Sau khi ngân hàng chi, ghi nhận đã chi theo lô với số chứng từ chung.", Join(L(("Chi theo lô", "/Payments/Bank")), bankPay)),
+                    new("Webhook gửi ra", "admin", "Đăng ký URL nhận sự kiện (https): mỗi thao tác trên chứng từ gửi một JSON ký HMAC-SHA256; gửi lại khi lỗi, tự tạm ngưng sau 10 lần lỗi liên tiếp. Khóa ký chỉ hiện một lần. Dùng nút Gửi thử để kiểm tra đường truyền.", L(("Webhook tích hợp", "/Webhooks"))),
+                }),
+            new("adv", "16. Nguồn cung nâng cao: RFI / RFP, đấu giá ngược, rủi ro nhà cung cấp", "network",
+                "Khảo sát thị trường (RFI) và mời đề xuất (RFP) có chấm điểm → danh sách rút gọn thành RFQ; đấu giá ngược trực tuyến cho hàng hóa chuẩn; giám sát rủi ro NCC liên tục.",
+                new()
+                {
+                    new("RFI – khảo sát thông tin", "buyer; NCC qua cổng", "Bộ câu hỏi gửi các NCC được mời; NCC trả lời qua cổng (Chào giá → RFI / RFP). Dùng để tìm hiểu giải pháp, năng lực, giá tham khảo trước khi lập gói.", Join(sourcing.Where(s => s.Kind == SourcingKind.Rfi).Select(s => new DocLink(s.Number, $"/Sourcing/Details/{s.Id}", s.Title)).ToList(), L(("Cổng NCC – RFI / RFP", "/PortalSourcing")))),
+                    new("RFP – chấm điểm & danh sách rút gọn", "buyer", "Câu hỏi có trọng số, NCC nêu giá đề xuất sơ bộ; người mua chấm từng câu 0–10, điểm tổng quy về 100, chọn danh sách rút gọn rồi chuyển thành RFQ nháp mời đúng các NCC đó.", sourcing.Where(s => s.Kind == SourcingKind.Rfp).Select(s => new DocLink(s.Number, $"/Sourcing/Details/{s.Id}", s.Title)).ToList()),
+                    new("Đấu giá ngược", "buyer; NCC qua cổng", "Lập phiên (giá khởi điểm là trần, bước giá, giờ mở / đóng), mời ≥ 2 NCC. Trong phiên NCC chỉ thấy hạng và giá của mình; có giá chào sát giờ đóng thì phiên tự gia hạn. Chọn NCC trúng ghi nhận tiết kiệm = giá khởi điểm − giá trúng.", Join(auctions.Select(a => new DocLink(a.Number, $"/Auctions/Details/{a.Id}", a.Status.GetDisplayName())).ToList(), L(("Cổng NCC – Đấu giá ngược", "/PortalAuctions")))),
+                    new("Rủi ro nhà cung cấp", "buyer; ketoan.tt", "Điểm 0–100 từ hồ sơ pháp lý, đánh giá hiệu quả, giao hàng trễ, mức phụ thuộc và tài chính đã xác minh. NCC tự kê khai chỉ tiêu tài chính qua cổng; bộ phận mua hàng / kế toán xác minh mới được tính. NCC lên mức Cao / Nghiêm trọng được báo.", Join(L(("Rủi ro nhà cung cấp", "/VendorRisk"), ("Cổng NCC – Chỉ tiêu tài chính", "/PortalFinancials")), riskTop == null ? new() : Doc(riskTop.Name, $"/VendorRisk/Details/{riskTop.VendorId}", $"điểm cao nhất {riskTop.Score:0.#}"))),
+                }),
+            new("stock", "17. Tồn kho, dự báo nhu cầu & kênh thông báo ngoài", "package",
+                "Theo dõi tồn kho theo điểm đặt hàng lại (nhập từ phiếu nhận hàng), lập đề nghị bổ sung, dự báo nhu cầu theo tháng; đẩy thông báo cần xử lý sang Microsoft Teams và Zalo.",
+                new()
+                {
+                    new("Tồn kho & đặt hàng lại", "buyer", "Bật theo dõi cho mặt hàng, đặt điểm đặt hàng lại, tồn an toàn, lô đặt. Mặt hàng chạm điểm đặt hoặc dưới tồn an toàn được tô màu; chọn rồi bấm Lập đề nghị mua bổ sung để tạo PR nháp. Xuất kho và điều chỉnh kiểm kê ghi riêng.", Join(L(("Tồn kho & đặt hàng lại", "/Inventory")), stock)),
+                    new("Dự báo nhu cầu", "buyer", "Dự báo 3 tháng từ xuất kho (hoặc đơn mua hàng), tự chọn phương pháp sai số thấp nhất; điểm đặt lại và tồn an toàn đề xuất, bấm Áp dụng mới đổi chính sách. Không tính mùa vụ hay kế hoạch dự án.", L(("Dự báo nhu cầu", "/Inventory/Forecast"))),
+                    new("Teams & Zalo", "admin", "Dán địa chỉ webhook Teams (Workflows) và token Zalo OA, gắn tên đăng nhập với Zalo user id; thông báo Cần xử lý / Cảnh báo được đẩy tiếp. Địa chỉ và token mã hóa khi lưu. Dùng Gửi thử trước khi bật.", L(("Kênh thông báo ngoài", "/Channels"), ("Thiết lập cảnh báo", "/Settings/Alerts"))),
+                }),
+            new("legal", "18. Thư viện văn bản pháp lý & lĩnh vực mua sắm", "book",
+                "Tra cứu văn bản pháp lý đấu thầu có đối chiếu nguồn; lĩnh vực mua sắm theo loại hình của luật, gói hỗn hợp có nhiều lĩnh vực.",
+                new()
+                {
+                    new("Thư viện văn bản pháp lý", "mọi người dùng; buyer cập nhật", "Tìm theo số hiệu, trích yếu, nội dung điều khoản, loại, tình trạng, lĩnh vực. Mỗi văn bản có dấu đã đối chiếu nguồn (sửa nội dung sẽ xóa dấu). Dữ liệu khởi tạo chỉ có 3 văn bản nền tảng, chưa kèm điều khoản – cần bổ sung và đối chiếu với nguồn chính thức.", Join(L(("Thư viện văn bản pháp lý", "/LegalLibrary")), lawDoc == null ? new() : Doc(lawDoc.Number, $"/LegalLibrary/Details/{lawDoc.Id}"))),
+                    new("Lĩnh vực mua sắm theo luật", "admin; buyer", "Danh mục chỉ gồm Hàng hóa, Xây lắp, Dịch vụ tư vấn, Dịch vụ phi tư vấn, Hỗn hợp; loại hàng cụ thể thuộc nhóm hàng. Nguồn vốn, loại hợp đồng, tổ triển khai của gói cũng chọn từ danh mục dùng chung.", L(("Danh mục dùng chung", "/Catalogs"), ("Hàng hóa & nhóm hàng", "/Items"))),
+                    new("Gói nhiều lĩnh vực", "buyer", "Chọn lĩnh vực chính (quyết định hạn mức) và các lĩnh vực khác; thời gian chuẩn bị HSDT tối thiểu theo luật lấy mức chặt nhất. Lọc gói theo bất kỳ lĩnh vực nào của gói.", multiPkg == null ? L(("Danh sách gói mua sắm", "/Packages")) : Doc(multiPkg.Number, $"/Packages/Details/{multiPkg.Id}", multiPkg.Title)),
+                }),
+
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)
@@ -203,5 +272,28 @@ public class WalkthroughController : Controller
         ViewBag.SampleLoaded = await _db.PurchaseRequests.AnyAsync(x => x.Number.StartsWith(P));
         ViewData["Title"] = "Kịch bản nghiệp vụ";
         return View(flows);
+    }
+    /// <summary>File XML hóa đơn điện tử mẫu (cấu trúc HDon/DLHDon) cho một PO đã nhận hàng – để thử chức năng nhập hóa đơn từ XML. Không có chữ ký số.</summary>
+    public async Task<IActionResult> SampleInvoiceXml(int id)
+    {
+        var po = await _db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == id);
+        if (po == null || po.Vendor == null) return NotFound();
+        var lines = po.Lines.Where(l => l.ReceivedQuantity > 0).OrderBy(l => l.SortOrder).ToList();
+        if (lines.Count == 0) return NotFound();
+        decimal sub = lines.Sum(l => Math.Round(l.ReceivedQuantity * l.UnitPrice)), vat = Math.Round(sub * 0.1m);
+        string N(decimal v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        var doc = new System.Xml.Linq.XDocument(new System.Xml.Linq.XDeclaration("1.0", "UTF-8", null),
+            new System.Xml.Linq.XElement("HDon", new System.Xml.Linq.XElement("DLHDon",
+                new System.Xml.Linq.XElement("TTChung", new System.Xml.Linq.XElement("PBan", "2.0.0"), new System.Xml.Linq.XElement("THDon", "Hóa đơn giá trị gia tăng"), new System.Xml.Linq.XElement("KHMSHDon", "1"),
+                    new System.Xml.Linq.XElement("KHHDon", "C26TMT"), new System.Xml.Linq.XElement("SHDon", (9_000_000 + po.Id).ToString()), new System.Xml.Linq.XElement("NLap", DateTime.Today.ToString("yyyy-MM-dd")), new System.Xml.Linq.XElement("DVTTe", "VND")),
+                new System.Xml.Linq.XElement("NDHDon",
+                    new System.Xml.Linq.XElement("NBan", new System.Xml.Linq.XElement("Ten", po.Vendor.Name), new System.Xml.Linq.XElement("MST", TaxCode.Normalize(po.Vendor.TaxCode))),
+                    new System.Xml.Linq.XElement("NMua", new System.Xml.Linq.XElement("Ten", "Công ty mua hàng"), new System.Xml.Linq.XElement("MST", "0100109106")),
+                    new System.Xml.Linq.XElement("DSHHDVu", lines.Select(l => new System.Xml.Linq.XElement("HHDVu", new System.Xml.Linq.XElement("TChat", "1"), new System.Xml.Linq.XElement("THHDVu", l.Description),
+                        new System.Xml.Linq.XElement("DVTinh", l.Unit ?? ""), new System.Xml.Linq.XElement("SLuong", N(l.ReceivedQuantity)), new System.Xml.Linq.XElement("DGia", N(l.UnitPrice)),
+                        new System.Xml.Linq.XElement("ThTien", N(Math.Round(l.ReceivedQuantity * l.UnitPrice))), new System.Xml.Linq.XElement("TSuat", "10%")))),
+                    new System.Xml.Linq.XElement("TToan", new System.Xml.Linq.XElement("TgTCThue", N(sub)), new System.Xml.Linq.XElement("TgTThue", N(vat)), new System.Xml.Linq.XElement("TgTTTBSo", N(sub + vat)))))));
+        var bytes = System.Text.Encoding.UTF8.GetBytes(doc.Declaration + "\n" + doc.ToString());
+        return File(bytes, "application/xml", $"hoa-don-mau-{po.Number}.xml");
     }
 }

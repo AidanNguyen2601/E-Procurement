@@ -79,6 +79,10 @@ public static class SampleValue
             await db.SaveChangesAsync(); done.Add("hợp đồng ngoại tệ (USD)");
         }
 
+        // 3b) Gói nhiều lĩnh vực: gói xây lắp có thêm hạng mục thiết bị (lĩnh vực chính Xây lắp + Hàng hóa)
+        var mixed = await db.ProcurementPackages.Include(p => p.ExtraFields).FirstOrDefaultAsync(p => p.Number == P + "GM-XD-001" && p.Field == "Xây lắp");
+        if (mixed != null && mixed.ExtraFields.Count == 0) { mixed.ExtraFields.Add(new PackageField { Field = "Hàng hóa" }); await db.SaveChangesAsync(); done.Add("gói nhiều lĩnh vực (Xây lắp + Hàng hóa)"); }
+
         // 4) Tiết kiệm: đồng bộ từ các gói và xác nhận một phần
         var sync = await Savings.SyncAsync(db, admin.Id);
         var pending = await db.SavingsEntries.Where(e => e.Status == SavingsStatus.Identified && e.IsAuto).OrderBy(e => e.Id).Take(12).ToListAsync();

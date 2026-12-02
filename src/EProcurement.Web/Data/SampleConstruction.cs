@@ -324,6 +324,7 @@ public static class SampleConstruction
         await db.BoqItems.Where(i => pkgIds.Contains(i.PackageId)).ExecuteDeleteAsync();
         await db.PackageMembers.Where(m => pkgIds.Contains(m.PackageId)).ExecuteDeleteAsync();
         await db.PurchaseRequests.Where(p => prIds.Contains(p.Id)).ExecuteUpdateAsync(s => s.SetProperty(p => p.PackageId, (int?)null));
+        await db.PackageFields.Where(f => pkgIds.Contains(f.PackageId)).ExecuteDeleteAsync();
         await db.ProcurementPackages.Where(p => pkgIds.Contains(p.Id)).ExecuteDeleteAsync();
         await db.SelectionPlans.Where(p => planIds.Contains(p.Id)).ExecuteDeleteAsync();
         await db.PurchaseRequestLines.Where(l => prIds.Contains(l.PurchaseRequestId)).ExecuteDeleteAsync();

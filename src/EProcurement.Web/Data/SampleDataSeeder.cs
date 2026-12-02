@@ -115,6 +115,7 @@ public static class SampleDataSeeder
         await db.PurchaseRequestLines.Where(x => prIds.Contains(x.PurchaseRequestId)).ExecuteDeleteAsync();
         await db.PurchaseRequests.Where(x => prIds.Contains(x.Id)).ExecuteDeleteAsync();
         await db.PackageMembers.Where(x => pkgIds.Contains(x.PackageId)).ExecuteDeleteAsync();
+        await db.PackageFields.Where(x => pkgIds.Contains(x.PackageId)).ExecuteDeleteAsync();
         await db.ProcurementPackages.Where(x => pkgIds.Contains(x.Id)).ExecuteDeleteAsync();
         var emptyPlans = await db.SelectionPlans.Where(x => (x.Number.StartsWith(Prefix) || x.Number.StartsWith("KH-CD-")) && !x.Packages.Any()).Select(x => x.Id).ToListAsync();
         await db.SelectionPlans.Where(x => emptyPlans.Contains(x.Id)).ExecuteDeleteAsync();
