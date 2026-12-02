@@ -21,7 +21,7 @@
 <form asp-action="PackageTiers" method="post" id="tf">
 <div class="card"><div class="table-responsive">
 <table class="table table-sm align-middle mb-0 small" id="tt">
-    <thead><tr><th>@L["Lĩnh vực"]</th><th>@L["Hình thức mua sắm"]</th><th>@L["Tên hạn mức"]</th><th>@L["Giá gói tối đa (VND, trước VAT)"]</th>@for (var i = 0; i < stages.Length; i++) { <th style="width:92px">@L[stages[i]]<div class="text-muted fw-normal">@L["(ngày)"]</div></th> }<th class="text-end">@L["Tổng (ngày)"]</th><th></th></tr></thead>
+    <thead><tr><th>@L["Lĩnh vực mua sắm"]</th><th>@L["Hình thức mua sắm"]</th><th>@L["Tên hạn mức"]</th><th>@L["Giá gói tối đa (VND, trước VAT)"]</th>@for (var i = 0; i < stages.Length; i++) { <th style="width:92px">@L[stages[i]]<div class="text-muted fw-normal">@L["(ngày)"]</div></th> }<th class="text-end">@L["Tổng (ngày)"]</th><th></th></tr></thead>
     <tbody>
     @for (var i = 0; i < Model.Count; i++)
     {

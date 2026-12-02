@@ -123,14 +123,16 @@ Migration `AdvancedSourcing` thêm 9 bảng (tự sao lưu trước khi áp). D�
 Danh mục → Thư viện văn bản pháp lý: mọi người dùng nội bộ tra cứu (theo số hiệu, trích yếu, nội dung điều khoản, loại, tình trạng, lĩnh vực); bộ phận mua hàng thêm / sửa văn bản, điều khoản trích dẫn, tệp đính kèm (tối đa 20 MB) và quan hệ giữa văn bản (thay thế, sửa đổi, hướng dẫn).
 - **Không tự đồng bộ với cổng văn bản của Nhà nước.** Tình trạng hiệu lực do người dùng cập nhật; văn bản quá ngày hết hiệu lực mà vẫn "Còn hiệu lực" bị cảnh báo đỏ.
 - Mỗi văn bản có dấu "đã đối chiếu nguồn" (ai, khi nào). **Sửa nội dung văn bản hoặc thêm điều khoản sẽ xóa dấu này.**
-- **Cơ quan ban hành** chọn từ danh mục "Cơ quan ban hành văn bản"; **lĩnh vực áp dụng** chọn nhiều giá trị từ danh mục "Lĩnh vực gói" (bỏ trống = chung mọi lĩnh vực). Giá trị không có trong danh mục bị từ chối; quản trị viên thêm vào Danh mục dùng chung trước.
+- **Cơ quan ban hành** chọn từ danh mục "Cơ quan ban hành văn bản"; **lĩnh vực áp dụng** chọn nhiều giá trị từ danh mục "Lĩnh vực mua sắm" (bỏ trống = chung mọi lĩnh vực). Giá trị không có trong danh mục bị từ chối; quản trị viên thêm vào Danh mục dùng chung trước.
 - Dữ liệu khởi tạo chỉ có 3 văn bản nền tảng (Luật Đấu thầu 22/2023/QH15, Nghị định 24/2024/NĐ-CP, Luật cũ 43/2013/QH13), **không kèm nội dung điều khoản và đều chưa đối chiếu**. Cần bổ sung các nghị định, thông tư hiện hành khác và đối chiếu với nguồn chính thức.
 - Migration `LegalLibrary` thêm 4 bảng, `LegalDocumentFields` thêm bảng lĩnh vực (chép giá trị cũ rồi bỏ cột Topic); tự sao lưu trước khi áp.
 
 ## 10. Gói có nhiều lĩnh vực
 
-Gói mua sắm có **một lĩnh vực chính** (quyết định bộ hạn mức & thời gian thực hiện, danh mục dùng chung "Lĩnh vực gói") và có thể thêm **các lĩnh vực khác** (gói hỗn hợp).
+Gói mua sắm có **một lĩnh vực chính** (quyết định bộ hạn mức & thời gian thực hiện, danh mục "Lĩnh vực mua sắm") và có thể thêm **các lĩnh vực khác** (gói hỗn hợp).
 - Lọc theo lĩnh vực ở danh sách gói, tiến độ gói, dự toán – thực tế khớp cả lĩnh vực chính lẫn lĩnh vực bổ sung.
 - **Thời gian chuẩn bị HSDT tối thiểu theo luật** (khi lập HSMT, bản kiểm tra khi đăng, sửa đổi HSMT, báo cáo vi phạm mốc thời gian) lấy lĩnh vực **chặt nhất** trong các lĩnh vực của gói.
 - **Hạn mức & thời gian thực hiện gói (tiến độ), phân tích chi tiêu, tiết kiệm và chấm rủi ro gói vẫn tính theo lĩnh vực chính.** Muốn áp bộ hạn mức khác cho gói hỗn hợp, đổi lĩnh vực chính.
-- Migration `PackageFields` thêm bảng lĩnh vực bổ sung (tự sao lưu trước khi áp); giá trị đang dùng cũng được nạp vào danh mục "Lĩnh vực gói".
+- Migration `PackageFields` thêm bảng lĩnh vực bổ sung (tự sao lưu trước khi áp); giá trị đang dùng cũng được nạp vào danh mục "Lĩnh vực mua sắm".
+
+Lưu ý đổi tên: danh mục "Lĩnh vực gói (loại mua sắm)" nay có tên **"Lĩnh vực mua sắm"** (giá trị không đổi). **Nguồn vốn, Loại hợp đồng, Tổ triển khai** của gói nay chọn từ danh mục dùng chung (không còn gõ tự do); giá trị đang dùng trên gói hiện có được tự nạp vào danh mục khi khởi động. Giá trị ngoài danh mục bị từ chối khi lưu gói; muốn dùng giá trị mới, thêm vào Danh mục dùng chung trước.

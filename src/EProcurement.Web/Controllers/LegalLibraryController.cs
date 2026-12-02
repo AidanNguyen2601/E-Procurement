@@ -79,7 +79,7 @@ public class LegalLibraryController : Controller
         fields = (fields ?? new()).Select(f => f.Trim()).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (!string.IsNullOrWhiteSpace(model.Issuer) && !await _cat.IsValidAsync(CatalogType.LegalIssuer, model.Issuer, prev?.Issuer)) ModelState.AddModelError(nameof(model.Issuer), I18n.T("Chọn cơ quan ban hành trong danh mục (Danh mục dùng chung → Cơ quan ban hành văn bản)."));
         foreach (var f in fields) if (!await _cat.IsValidAsync(CatalogType.ProcurementField, f, prev?.Fields.FirstOrDefault(p => p.Equals(f, StringComparison.OrdinalIgnoreCase))))
-            { ModelState.AddModelError("fields", I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực gói).")); break; }
+            { ModelState.AddModelError("fields", I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực mua sắm).")); break; }
         if (await _db.LegalDocuments.AnyAsync(x => x.Number == model.Number.Trim() && x.Type == model.Type && x.Id != model.Id)) ModelState.AddModelError(nameof(model.Number), I18n.T("Văn bản cùng loại và số hiệu đã có trong thư viện."));
         if (!ModelState.IsValid) { ViewData["Title"] = "Thêm văn bản pháp lý"; await FillAsync(model, fields); return View("Form", model); }
         LegalDocument d;

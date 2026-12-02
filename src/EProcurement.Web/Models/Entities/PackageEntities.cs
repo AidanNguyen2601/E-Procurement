@@ -20,8 +20,8 @@ public class ProcurementPackage : IVersioned
     [Display(Name = "Trạng thái")] public PackageStatus Status { get; set; } = PackageStatus.Draft;
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Giá gói (trước VAT)")] public decimal Budget { get; set; }
     [StringLength(200)][Display(Name = "Nguồn vốn")] public string? FundingSource { get; set; } = "Ngân sách hoạt động";
-    /// <summary>Lĩnh vực của gói (danh mục "Lĩnh vực gói"): Hàng hóa, Xây lắp, Dịch vụ… – quyết định bộ hạn mức & thời gian áp dụng</summary>
-    [StringLength(100)][Display(Name = "Lĩnh vực")] public string? Field { get; set; }
+    /// <summary>Lĩnh vực của gói (danh mục "Lĩnh vực mua sắm"): Hàng hóa, Xây lắp, Dịch vụ… – quyết định bộ hạn mức & thời gian áp dụng</summary>
+    [StringLength(100)][Display(Name = "Lĩnh vực mua sắm")] public string? Field { get; set; }
     /// <summary>Lĩnh vực bổ sung (gói có nhiều lĩnh vực)</summary>
     public ICollection<PackageField> ExtraFields { get; set; } = new List<PackageField>();
     /// <summary>Tất cả lĩnh vực của gói: chính trước, rồi các lĩnh vực bổ sung</summary>

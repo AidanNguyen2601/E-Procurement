@@ -45,13 +45,12 @@
             }
             </div>
             <div class="form-text">@L["Lĩnh vực ở trên là lĩnh vực chính (quyết định bộ hạn mức & thời gian). Tích thêm nếu gói gồm nhiều lĩnh vực: thời gian chuẩn bị HSDT tối thiểu theo luật lấy mức chặt nhất."]</div><span asp-validation-for="ExtraFields" class="text-danger small"></span></div>
-        <div class="col-md-4"><label asp-for="FundingSource" class="form-label"></label><input asp-for="FundingSource" class="form-control" list="dl-fundingsource" />@await Catalog.DatalistAsync(CatalogType.FundingSource)</div>
+        <div class="col-md-4"><label asp-for="FundingSource" class="form-label"></label><select asp-for="FundingSource" asp-items="await Catalog.SelectAsync(CatalogType.FundingSource, Model.FundingSource)" class="form-select"><option value="">@L["-- Chọn nguồn vốn --"]</option></select><span asp-validation-for="FundingSource" class="text-danger small"></span></div>
         <div class="col-12"><label asp-for="MethodReason" class="form-label"></label><textarea asp-for="MethodReason" rows="2" class="form-control" placeholder="@L["Bắt buộc khi chọn chỉ định thầu hoặc hình thức kém cạnh tranh hơn gợi ý"]"></textarea></div>
-        <div class="col-md-4"><label asp-for="ContractType" class="form-label"></label><input asp-for="ContractType" list="ct-list" class="form-control" />
-            <datalist id="ct-list"><option value="Trọn gói" /><option value="Theo đơn giá cố định" /><option value="Theo đơn giá điều chỉnh" /><option value="Hợp đồng khung" /></datalist></div>
+        <div class="col-md-4"><label asp-for="ContractType" class="form-label"></label><select asp-for="ContractType" asp-items="await Catalog.SelectAsync(CatalogType.ContractType, Model.ContractType)" class="form-select"><option value="">@L["-- Chọn loại hợp đồng --"]</option></select><span asp-validation-for="ContractType" class="text-danger small"></span></div>
         <div class="col-md-4"><label asp-for="ContractDurationDays" class="form-label"></label><input asp-for="ContractDurationDays" class="form-control" /></div>
         <div class="col-md-4"><label asp-for="PlannedStart" class="form-label"></label><input asp-for="PlannedStart" type="date" class="form-control" /></div>
-        <div class="col-md-4"><label asp-for="Team" class="form-label"></label><input asp-for="Team" class="form-control" list="dl-implementationteam" placeholder="@L["Chọn hoặc nhập"]" />@await Catalog.DatalistAsync(CatalogType.ImplementationTeam)</div>
+        <div class="col-md-4"><label asp-for="Team" class="form-label"></label><select asp-for="Team" asp-items="await Catalog.SelectAsync(CatalogType.ImplementationTeam, Model.Team)" class="form-select"><option value="">@L["-- Chọn tổ triển khai --"]</option></select><span asp-validation-for="Team" class="text-danger small"></span></div>
         <div class="col-md-8"><label asp-for="Note" class="form-label"></label><input asp-for="Note" class="form-control" /></div>
     </div></div></div>
 

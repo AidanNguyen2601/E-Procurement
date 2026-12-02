@@ -17,7 +17,7 @@ public class PackageForm
     [Display(Name = "Đề nghị mua hàng trong gói")] public List<int> PrIds { get; set; } = new();
     [Range(0, 1_000_000_000_000)][Display(Name = "Giá gói (trước VAT)")] public decimal Budget { get; set; }
     [StringLength(200)][Display(Name = "Nguồn vốn")] public string? FundingSource { get; set; } = "Ngân sách hoạt động";
-    [Required(ErrorMessage = "Chọn lĩnh vực của gói"), StringLength(100)][Display(Name = "Lĩnh vực")] public string? Field { get; set; }
+    [Required(ErrorMessage = "Chọn lĩnh vực của gói"), StringLength(100)][Display(Name = "Lĩnh vực mua sắm")] public string? Field { get; set; }
     [Display(Name = "Hình thức lựa chọn NCC")] public ProcurementMethod Method { get; set; } = ProcurementMethod.CompetitiveQuotation;
     [StringLength(1000)][Display(Name = "Lý do chọn hình thức")] public string? MethodReason { get; set; }
     [Display(Name = "Phương thức")] public EnvelopeMethod EnvelopeMethod { get; set; } = EnvelopeMethod.OneEnvelope;
@@ -184,11 +184,14 @@ public partial class PackagesController : ProcControllerBase
             foreach (var e in Packages.MethodProblems(vm.Method, vm.Suggested.Value, vm.MethodReason, vm.HasReference, vm.Budget, vm.Estimate, Settings))
                 ModelState.AddModelError(nameof(vm.Method), e);
         if (!string.IsNullOrWhiteSpace(vm.Field) && !await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.ProcurementField, vm.Field, p?.Field))
-            ModelState.AddModelError(nameof(vm.Field), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực gói)."));
+            ModelState.AddModelError(nameof(vm.Field), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực mua sắm)."));
+        var cat = HttpContext.RequestServices.GetRequiredService<CatalogService>();
+        foreach (var (val, type, prev, prop, label) in new[] { (vm.FundingSource, CatalogType.FundingSource, p?.FundingSource, nameof(vm.FundingSource), "Nguồn vốn"), (vm.ContractType, CatalogType.ContractType, p?.ContractType, nameof(vm.ContractType), "Loại hợp đồng"), (vm.Team, CatalogType.ImplementationTeam, p?.Team, nameof(vm.Team), "Tổ triển khai") })
+            if (!string.IsNullOrWhiteSpace(val) && !await cat.IsValidAsync(type, val, prev)) ModelState.AddModelError(prop, I18n.T("Chọn {0} trong danh mục (Danh mục dùng chung).", I18n.T(label).ToLower()));
         vm.ExtraFields = (vm.ExtraFields ?? new()).Select(f => f.Trim()).Where(f => f.Length > 0 && !string.Equals(f, vm.Field?.Trim(), StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var f in vm.ExtraFields)
             if (!await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.ProcurementField, f, p?.ExtraFields.FirstOrDefault(x => x.Field.Equals(f, StringComparison.OrdinalIgnoreCase))?.Field))
-            { ModelState.AddModelError(nameof(vm.ExtraFields), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực gói).")); break; }
+            { ModelState.AddModelError(nameof(vm.ExtraFields), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực mua sắm).")); break; }
         if (!ModelState.IsValid) return View("Form", vm);
 
         if (p == null)
@@ -196,10 +199,10 @@ public partial class PackagesController : ProcControllerBase
             p = new ProcurementPackage { Number = await DocNumbers.NextAsync(Db.ProcurementPackages.Select(x => x.Number), "GM"), BuyerId = Me, CreatedAt = DateTime.Now };
             Db.ProcurementPackages.Add(p);
         }
-        p.Title = vm.Title.Trim(); p.Budget = vm.Budget; p.FundingSource = vm.FundingSource; p.Field = vm.Field?.Trim(); p.Method = vm.Method;
+        p.Title = vm.Title.Trim(); p.Budget = vm.Budget; p.FundingSource = string.IsNullOrWhiteSpace(vm.FundingSource) ? null : vm.FundingSource.Trim(); p.Field = vm.Field?.Trim(); p.Method = vm.Method;
         p.MethodReason = string.IsNullOrWhiteSpace(vm.MethodReason) ? null : vm.MethodReason.Trim();
         p.EnvelopeMethod = vm.Method == ProcurementMethod.OpenTender ? vm.EnvelopeMethod : EnvelopeMethod.OneEnvelope;
-        p.ContractType = vm.ContractType; p.ContractDurationDays = vm.ContractDurationDays; p.PlannedStart = vm.PlannedStart; p.Note = vm.Note;
+        p.ContractType = string.IsNullOrWhiteSpace(vm.ContractType) ? null : vm.ContractType.Trim(); p.ContractDurationDays = vm.ContractDurationDays; p.PlannedStart = vm.PlannedStart; p.Note = vm.Note;
         p.Team = string.IsNullOrWhiteSpace(vm.Team) ? null : vm.Team.Trim();
         foreach (var old in p.ExtraFields.Where(o => !vm.ExtraFields.Contains(o.Field, StringComparer.OrdinalIgnoreCase)).ToList()) Db.PackageFields.Remove(old);
         foreach (var f in vm.ExtraFields.Where(f => p.ExtraFields.All(o => !o.Field.Equals(f, StringComparison.OrdinalIgnoreCase)))) p.ExtraFields.Add(new PackageField { Field = f });

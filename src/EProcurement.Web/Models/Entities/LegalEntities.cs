@@ -57,7 +57,7 @@ public class LegalDocument : IVersioned
     public int? CreatedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
-    /// <summary>Các lĩnh vực áp dụng (giá trị lấy từ danh mục "Lĩnh vực gói"); để trống = chung mọi lĩnh vực</summary>
+    /// <summary>Các lĩnh vực áp dụng (giá trị lấy từ danh mục "Lĩnh vực mua sắm"); để trống = chung mọi lĩnh vực</summary>
     public ICollection<LegalDocumentField> Fields { get; set; } = new List<LegalDocumentField>();
     public ICollection<LegalProvision> Provisions { get; set; } = new List<LegalProvision>();
     public ICollection<LegalFile> Files { get; set; } = new List<LegalFile>();

@@ -75,7 +75,7 @@
         }
         <dl class="row small mb-0 info">
             <dt class="col-sm-4">@L["Giá gói (trước VAT)"]</dt><dd class="col-sm-8 fw-semibold">@Model.Budget.ToMoney() đ <span class="text-muted fw-normal">· @L["tổng dự toán PR"] @Model.PurchaseRequests.Sum(r => r.EstimatedTotal).ToMoney() đ</span></dd>
-            <dt class="col-sm-4">@L["Lĩnh vực"]</dt><dd class="col-sm-8">@(Model.AllFields.Any() ? string.Join(" · ", Model.AllFields) : "—")@if (Model.ExtraFields.Any()) { <span class="text-muted small"> (@L["chính"]: @Model.Field)</span> }</dd>
+            <dt class="col-sm-4">@L["Lĩnh vực mua sắm"]</dt><dd class="col-sm-8">@(Model.AllFields.Any() ? string.Join(" · ", Model.AllFields) : "—")@if (Model.ExtraFields.Any()) { <span class="text-muted small"> (@L["chính"]: @Model.Field)</span> }</dd>
             <dt class="col-sm-4">@L["Nguồn vốn"]</dt><dd class="col-sm-8">@Model.FundingSource</dd>
             <dt class="col-sm-4">@L["Hình thức lựa chọn NCC"]</dt><dd class="col-sm-8"><b>@Model.Method.GetDisplayName()</b>@if (Model.Method == ProcurementMethod.OpenTender) { <span> – @Model.EnvelopeMethod.GetDisplayName()</span> }
                 @if (!string.IsNullOrEmpty(Model.MethodReason)) { <div class="text-muted">@L["Lý do:"] @Model.MethodReason</div> }</dd>

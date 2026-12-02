@@ -39,3 +39,22 @@ public class PackageFieldsTests
         Assert.Contains("Lắp đặt đặc biệt", await Catalogs.InUseAsync(db, CatalogType.ProcurementField));
     }
 }
+
+public class PackageCatalogTests
+{
+    [Fact]
+    public async Task Funding_contract_type_and_team_catalogs_inherit_values_in_use_on_packages()
+    {
+        var db = TestDb.Create(); TestDb.Seed(db);
+        var user = await db.Users.FirstAsync();
+        db.ProcurementPackages.Add(new ProcurementPackage { Number = "GM-C", Title = "x", BuyerId = user.Id, FundingSource = "Nguồn vốn lạ", ContractType = "Hợp đồng lạ", Team = "Tổ lạ" });
+        await db.SaveChangesAsync();
+        await Catalogs.EnsureAsync(db);
+        async Task<List<string>> Names(CatalogType t) => await db.CatalogEntries.Where(c => c.Type == t).Select(c => c.Name).ToListAsync();
+        Assert.Contains("Nguồn vốn lạ", await Names(CatalogType.FundingSource));
+        Assert.Contains("Hợp đồng lạ", await Names(CatalogType.ContractType));
+        Assert.Contains("Tổ lạ", await Names(CatalogType.ImplementationTeam));
+        Assert.All(new[] { CatalogType.FundingSource, CatalogType.ContractType, CatalogType.ImplementationTeam }, t => Assert.True(Catalogs.Info(t).Strict));
+        Assert.Equal("Lĩnh vực mua sắm", Catalogs.Info(CatalogType.ProcurementField).Label);
+    }
+}
