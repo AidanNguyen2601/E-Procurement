@@ -15,17 +15,18 @@ public class NotificationsController : Controller
     public NotificationsController(EProcDbContext db) => _db = db;
     private int Me => User.GetUserId();
 
-    public async Task<IActionResult> Index(bool unread = false, int page = 1)
+    public async Task<IActionResult> Index(bool unread = false, int page = 1, int? pageSize = null)
     {
-        const int size = 30;
+        var size = PageSizes.Resolve(HttpContext, pageSize, 30);
         var q = _db.Notifications.AsNoTracking().Where(n => n.UserId == Me);
         if (unread) q = q.Where(n => n.ReadAt == null);
         ViewBag.Total = await q.CountAsync();
-        ViewBag.Page = Math.Max(1, page); ViewBag.Size = size; ViewBag.Unread = unread;
+        page = PageSizes.ClampPage(page, (int)ViewBag.Total, size);
+        ViewBag.Page = page; ViewBag.Size = size; ViewBag.Unread = unread;
         ViewBag.EmailOn = await _db.Users.Where(u => u.Id == Me).Select(u => u.EmailNotifications).FirstOrDefaultAsync();
         ViewBag.Email = await _db.Users.Where(u => u.Id == Me).Select(u => u.Email).FirstOrDefaultAsync();
         ViewData["Title"] = "Thông báo";
-        return View(await q.OrderByDescending(n => n.CreatedAt).Skip((Math.Max(1, page) - 1) * size).Take(size).ToListAsync());
+        return View(await q.OrderByDescending(n => n.CreatedAt).Skip((page - 1) * size).Take(size).ToListAsync());
     }
 
     /// <summary>Mở thông báo: đánh dấu đã đọc rồi chuyển tới chứng từ</summary>

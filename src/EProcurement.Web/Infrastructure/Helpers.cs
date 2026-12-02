@@ -120,3 +120,27 @@ public static class LoginGuard
     public static string LockedMessage(DateTime lockoutEnd) =>
         $"Tài khoản tạm khóa do nhập sai mật khẩu {MaxFailed} lần, thử lại sau {lockoutEnd:HH:mm}.";
 }
+
+/// <summary>Số dòng mỗi trang cho các danh sách phân trang phía máy chủ: người dùng chọn, được nhớ bằng cookie</summary>
+public static class PageSizes
+{
+    public static readonly int[] Options = { 10, 15, 25, 30, 50, 100 };
+    private const string Cookie = "eproc.pagesize";
+
+    /// <summary>Thứ tự ưu tiên: giá trị chọn trên URL (và lưu lại) → giá trị đã nhớ → mặc định của trang. Giá trị ngoài danh sách bị bỏ qua.</summary>
+    public static int Resolve(Microsoft.AspNetCore.Http.HttpContext http, int? requested, int fallback)
+    {
+        if (requested.HasValue && Options.Contains(requested.Value))
+        {
+            http.Response.Cookies.Append(Cookie, requested.Value.ToString(), new Microsoft.AspNetCore.Http.CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), HttpOnly = true, SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax, IsEssential = true });
+            return requested.Value;
+        }
+        return int.TryParse(http.Request.Cookies[Cookie], out var c) && Options.Contains(c) ? c : fallback;
+    }
+
+    /// <summary>Số trang tối đa hợp lệ (đưa trang vượt quá về trang cuối)</summary>
+    public static int ClampPage(int page, int total, int size) => Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
+}
+
+/// <summary>Dữ liệu cho _Pager: Url(trang, số dòng/trang) trả về liên kết giữ nguyên điều kiện lọc</summary>
+public record PagerModel(int Page, int TotalPages, int TotalCount, int PageSize, Func<int, int, string> Url);

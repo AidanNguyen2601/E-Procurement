@@ -2455,5 +2455,8 @@ public static partial class I18n
         ["Từ ngày lớn hơn đến ngày – đã tự đổi chỗ hai ngày."] = "The from-date is after the to-date – the two dates were swapped.",
         ["Từ đầu năm"] = "Year to date",
         ["Xóa lọc thời gian"] = "Clear time filter",
+        ["Hiển thị"] = "Show",
+        ["dòng / trang"] = "rows / page",
+        ["Số dòng mỗi trang"] = "Rows per page",
     };
 }

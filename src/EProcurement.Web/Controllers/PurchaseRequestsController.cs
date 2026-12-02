@@ -18,7 +18,7 @@ public class PurchaseRequestsController : ProcControllerBase
     public PurchaseRequestsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
     /// <param name="scope">mine | dept | all | approved</param>
-    public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1, int? year = null, DateTime? from = null, DateTime? to = null, string? department = null, PrPriority? priority = null)
+    public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1, int? year = null, DateTime? from = null, DateTime? to = null, string? department = null, PrPriority? priority = null, int? pageSize = null)
     {
         var range = DateFilter.Resolve(year, from, to);
         var q = Db.PurchaseRequests.Include(p => p.Requester).AsNoTracking().Between(p => p.RequestDate, range);
@@ -38,9 +38,9 @@ public class PurchaseRequestsController : ProcControllerBase
         if (status.HasValue) q = q.Where(p => p.Status == status);
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || p.Title.Contains(keyword));
 
-        const int size = 15;
-        page = Math.Max(1, page);
+        var size = PageSizes.Resolve(HttpContext, pageSize, 15);
         var total = await q.CountAsync();
+        page = PageSizes.ClampPage(page, total, size);
         var items = await q.OrderByDescending(p => p.CreatedAt).Skip((page - 1) * size).Take(size).ToListAsync();
         ViewBag.Scope = scope; ViewBag.Status = status; ViewBag.Keyword = keyword; ViewBag.Range = range; ViewBag.Department = department; ViewBag.Priority = priority;
         ViewBag.Departments = await Db.PurchaseRequests.AsNoTracking().Select(p => p.Department).Distinct().OrderBy(d => d).ToListAsync();

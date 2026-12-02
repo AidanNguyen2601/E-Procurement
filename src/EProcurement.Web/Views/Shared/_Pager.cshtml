@@ -1,15 +1,34 @@
-@* Model: (int Page, int TotalPages, Func<int,string> Url) *@
-@model (int Page, int TotalPages, Func<int, string> Url)
-@if (Model.TotalPages > 1)
-{
-    <nav>
-        <ul class="pagination pagination-sm mb-0">
-            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@Model.Url(Model.Page - 1)">&laquo;</a></li>
-            @for (var i = 1; i <= Model.TotalPages; i++)
-            {
-                <li class="page-item @(i == Model.Page ? "active" : "")"><a class="page-link" href="@Model.Url(i)">@i</a></li>
-            }
-            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="@Model.Url(Model.Page + 1)">&raquo;</a></li>
-        </ul>
-    </nav>
+@* Phân trang phía máy chủ: chọn số dòng / trang, hiển thị khoảng đang xem, nhảy trang có rút gọn. Model: PagerModel *@
+@model PagerModel
+@{
+    var from = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var to = Math.Min(Model.TotalCount, Model.Page * Model.PageSize);
+    // Cửa sổ trang: đầu, cuối và 2 trang quanh trang hiện tại (… ở chỗ bị rút gọn)
+    var pages = new List<int>();
+    for (var i = 1; i <= Model.TotalPages; i++) if (i == 1 || i == Model.TotalPages || Math.Abs(i - Model.Page) <= 2) pages.Add(i);
 }
+<div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="d-flex align-items-center gap-1 small text-muted">
+        <span>@L["Hiển thị"]</span>
+        <select class="form-select form-select-sm" style="width:auto" onchange="location.href = this.value" aria-label="@L["Số dòng mỗi trang"]">
+            @foreach (var s in PageSizes.Options) { <option value="@Model.Url(1, s)" selected="@(s == Model.PageSize)">@s</option> }
+        </select>
+        <span>@L["dòng / trang"] · @from–@to / @Model.TotalCount</span>
+    </div>
+    @if (Model.TotalPages > 1)
+    {
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@Model.Url(Model.Page - 1, Model.PageSize)">&laquo;</a></li>
+                @{ var prev = 0; }
+                @foreach (var i in pages)
+                {
+                    if (i - prev > 1) { <li class="page-item disabled"><span class="page-link">…</span></li> }
+                    <li class="page-item @(i == Model.Page ? "active" : "")"><a class="page-link" href="@Model.Url(i, Model.PageSize)">@i</a></li>
+                    prev = i;
+                }
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="@Model.Url(Model.Page + 1, Model.PageSize)">&raquo;</a></li>
+            </ul>
+        </nav>
+    }
+</div>
