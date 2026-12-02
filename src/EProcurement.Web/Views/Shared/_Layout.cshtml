@@ -1,6 +1,7 @@
 @inject Microsoft.Extensions.Options.IOptions<ProcurementSettings> ProcOptions
 @inject UiThemeService Themes
 @inject SettingsStore SettingsDb
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
 @{
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
     var role = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
@@ -15,6 +16,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="@ui.Color" />
+    <meta name="csrf" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
     <link rel="manifest" href="~/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="~/icon.svg" />
     <title>@L[ViewData["Title"]?.ToString() ?? ""] - E-Procurement</title>

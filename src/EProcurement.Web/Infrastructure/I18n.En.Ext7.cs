@@ -2458,5 +2458,17 @@ public static partial class I18n
         ["Hiển thị"] = "Show",
         ["dòng / trang"] = "rows / page",
         ["Số dòng mỗi trang"] = "Rows per page",
+        ["Xuất Excel"] = "Export Excel",
+        ["Xuất bảng này ra Excel (các cột đang hiện, mọi dòng)"] = "Export this table to Excel (visible columns, all rows)",
+        ["Xuất toàn bộ kết quả lọc (mọi trang) ra Excel"] = "Export all filtered results (every page) to Excel",
+        ["Không có dữ liệu để xuất"] = "No data to export",
+        ["Không có dữ liệu để xuất."] = "No data to export.",
+        ["Xuất Excel thất bại"] = "Excel export failed",
+        ["Dữ liệu xuất không hợp lệ."] = "Invalid export data.",
+        ["Dữ liệu bảng không đều số cột."] = "Table rows have inconsistent column counts.",
+        ["dòng"] = "rows",
+        ["Tổng cộng"] = "Total",
+        ["Bảng có quá nhiều cột (tối đa 80)."] = "The table has too many columns (max 80).",
+        ["Bảng có quá nhiều dòng (tối đa 50.000) – lọc bớt trước khi xuất."] = "The table has too many rows (max 50,000) – filter before exporting.",
     };
 }

@@ -18,7 +18,7 @@ public class PurchaseRequestsController : ProcControllerBase
     public PurchaseRequestsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
     /// <param name="scope">mine | dept | all | approved</param>
-    public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1, int? year = null, DateTime? from = null, DateTime? to = null, string? department = null, PrPriority? priority = null, int? pageSize = null)
+    public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1, int? year = null, DateTime? from = null, DateTime? to = null, string? department = null, PrPriority? priority = null, int? pageSize = null, bool export = false)
     {
         var range = DateFilter.Resolve(year, from, to);
         var q = Db.PurchaseRequests.Include(p => p.Requester).AsNoTracking().Between(p => p.RequestDate, range);
@@ -38,6 +38,21 @@ public class PurchaseRequestsController : ProcControllerBase
         if (status.HasValue) q = q.Where(p => p.Status == status);
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || p.Title.Contains(keyword));
 
+        if (export)
+        {
+            // Xuất toàn bộ kết quả lọc (không chỉ trang đang xem), tối đa 20.000 dòng
+            var all = await q.OrderByDescending(p => p.CreatedAt).Take(20_000).ToListAsync();
+            var t = new Infrastructure.Reporting.ReportTable
+            {
+                Title = "Đề nghị mua hàng",
+                Columns = { new("Số PR"), new("Nội dung"), new("Người đề nghị"), new("Phòng ban"), new("Ngày đề nghị", Infrastructure.Reporting.ColumnKind.Date), new("Cần hàng", Infrastructure.Reporting.ColumnKind.Date),
+                            new("Mức độ"), new("Dự toán (VND)", Infrastructure.Reporting.ColumnKind.Money), new("Trạng thái") },
+                Rows = all.Select(p => new object?[] { p.Number, p.Title, p.Requester?.FullName, p.Department, p.RequestDate, p.NeededDate, p.Priority.GetDisplayName(), p.EstimatedTotal, p.Status.GetDisplayName() }).ToList(),
+                Totals = new object?[] { "Tổng cộng", null, null, null, null, null, null, all.Sum(p => p.EstimatedTotal), null }
+            };
+            var bytes = Infrastructure.Reporting.XlsxWriter.Write("Đề nghị mua hàng", $"{DateTime.Now:dd/MM/yyyy HH:mm} · {all.Count} {I18n.T("dòng")}", new[] { t });
+            return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"de-nghi-mua-hang-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+        }
         var size = PageSizes.Resolve(HttpContext, pageSize, 15);
         var total = await q.CountAsync();
         page = PageSizes.ClampPage(page, total, size);

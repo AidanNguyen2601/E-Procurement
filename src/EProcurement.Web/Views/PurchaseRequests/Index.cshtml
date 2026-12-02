@@ -26,10 +26,11 @@
     <div><label class="form-label small mb-1">@L["Phòng ban"]</label><select name="department" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var d in (List<string>)ViewBag.Departments) { <option value="@d" selected="@(d == department)">@d</option> }</select></div>
     <div><label class="form-label small mb-1">@L["Mức độ"]</label><select name="priority" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var p in Enum.GetValues<PrPriority>()) { <option value="@((int)p)" selected="@(priority == p)">@p.GetDisplayName()</option> }</select></div>
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
-    <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Tạo đề nghị"]</a>
+    <a class="btn btn-outline-success ms-auto" href="@Url.Action("Index", new { scope, status, keyword, year = range.Year, from = range.InputFrom?.ToString("yyyy-MM-dd"), to = range.InputTo?.ToString("yyyy-MM-dd"), department, priority, export = true })" title="@L["Xuất toàn bộ kết quả lọc (mọi trang) ra Excel"]">@L["Xuất Excel"]</a>
+    <a class="btn btn-primary" asp-action="Create">@L["+ Tạo đề nghị"]</a>
 </form>
 <div class="card"><div class="card-body p-0">
-<table class="table table-hover mb-0" data-paging="off">
+<table class="table table-hover mb-0" data-paging="off" data-export="off">
     <thead><tr><th>@L["Số PR"]</th><th>@L["Nội dung"]</th><th>@L["Người đề nghị"]</th><th>@L["Phòng ban"]</th><th>@L["Ngày đề nghị"]</th><th>@L["Cần hàng"]</th><th>@L["Mức độ"]</th><th class="money">@L["Dự toán"]</th><th>@L["Trạng thái"]</th></tr></thead>
     <tbody>
     @foreach (var p in Model.Items)

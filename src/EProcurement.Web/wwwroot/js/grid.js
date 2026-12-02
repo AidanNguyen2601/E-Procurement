@@ -10,6 +10,7 @@
         'Kéo tiêu đề để đổi vị trí, kéo mép phải để đổi độ rộng': 'Drag a header to move the column, drag its right edge to resize',
         'Kéo mép phải để đổi độ rộng': 'Drag the right edge to resize',
         '(cột thao tác)': '(actions column)', 'Luôn giữ lại ít nhất một cột': 'Keep at least one column visible',
+        'Xuất Excel': 'Export Excel', 'Xuất bảng này ra Excel (các cột đang hiện, mọi dòng)': 'Export this table to Excel (visible columns, all rows)', 'Không có dữ liệu để xuất': 'Nothing to export', 'Xuất Excel thất bại': 'Excel export failed',
         'dòng / trang': 'rows / page', 'Tất cả': 'All', 'Trang trước': 'Previous page', 'Trang sau': 'Next page',
         'Kéo thả tiêu đề để đổi vị trí cột': 'Drag headers to reorder columns', 'Nhấp đúp mép cột để trả về độ rộng gốc': 'Double-click a column edge to restore its width'
     };
@@ -186,6 +187,31 @@
                 order.splice(order.indexOf(th._ci) + (after ? 1 : 0), 0, dragCi);
                 dragCi = null; clearOver(); apply(); persist();
             });
+        }
+
+        // --- nút "Xuất Excel": xuất đúng những gì đang thấy (cột đang hiện, theo thứ tự hiện tại), gồm cả các dòng ở trang khác của bảng ---
+        if (!document.body.classList.contains('portal') && table.dataset.export !== 'off' && document.querySelector('meta[name=csrf]')) {
+            const xb = document.createElement('button');
+            xb.type = 'button'; xb.className = 'btn btn-sm btn-outline-success grid-cols-btn'; xb.title = L('Xuất bảng này ra Excel (các cột đang hiện, mọi dòng)');
+            xb.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8.5 1.5v7.8l2.4-2.4.7.7L8 11 4.4 7.6l.7-.7 2.4 2.4V1.5h1zM2 12.5h12v1H2z"/></svg> <span>' + L('Xuất Excel') + '</span>';
+            xb.addEventListener('click', e => {
+                e.stopPropagation();
+                const txt = c => (c.textContent || '').replace(/\s+/g, ' ').trim();
+                const cols = [...head.cells].filter(c => !c.classList.contains('grid-hide') && txt(c) !== '').map(c => c._ci);
+                const hdr = [...head.cells].filter(c => cols.includes(c._ci)).map(txt);
+                const pick = r => { const byCi = {}; for (const c of r.cells) byCi[c._ci] = txt(c); return [...head.cells].filter(h => cols.includes(h._ci)).map(h => byCi[h._ci] ?? ''); };
+                const body = dataRows.map(pick);
+                if (table.tFoot) for (const r of table.tFoot.rows) if (r.cells.length === n) { for (const c of r.cells) c._ci = c._ci ?? [...r.cells].indexOf(c); body.push(pick(r)); }
+                if (!hdr.length || !body.length) { alert(L('Không có dữ liệu để xuất')); return; }
+                const card = table.closest('.card'); const ch = card && card.querySelector('.card-header');
+                const title = (ch && txt(ch)) || (document.title || '').split(' - ')[0] || 'Dữ liệu';
+                const f = document.createElement('form'); f.method = 'post'; f.action = '/Export/Table'; f.style.display = 'none';
+                const add = (k, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); };
+                add('__RequestVerificationToken', document.querySelector('meta[name=csrf]').content);
+                add('payload', JSON.stringify({ title, lang: isEn ? 'en' : 'vi', headers: hdr, rows: body }));
+                document.body.appendChild(f); f.submit(); setTimeout(() => f.remove(), 2000);
+            });
+            bar.appendChild(xb);
         }
 
         // --- nút "Cột" trên thanh công cụ: bảng chọn ẩn / hiện ---
