@@ -2561,10 +2561,6 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("Topic")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<int>("Type")
                         .HasColumnType("int");
 
@@ -2586,6 +2582,32 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("Type", "Status");
 
                     b.ToTable("LegalDocuments");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalDocumentField", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Field");
+
+                    b.HasIndex("DocumentId", "Field")
+                        .IsUnique();
+
+                    b.ToTable("LegalDocumentFields");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalFile", b =>
@@ -6530,6 +6552,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("VerifiedBy");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalDocumentField", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.LegalDocument", "Document")
+                        .WithMany("Fields")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalFile", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.LegalDocument", "Document")
@@ -7847,6 +7880,8 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalDocument", b =>
                 {
+                    b.Navigation("Fields");
+
                     b.Navigation("Files");
 
                     b.Navigation("Provisions");

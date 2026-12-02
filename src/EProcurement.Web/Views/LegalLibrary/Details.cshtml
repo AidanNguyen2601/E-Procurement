@@ -16,6 +16,7 @@
         <div class="col-md-4">@L["Loại"]<div class="fw-semibold">@Model.Type.GetDisplayName()</div></div>
         <div class="col-md-4">@L["Tình trạng"]<div class="fw-semibold">@Model.Status.GetDisplayName()</div></div>
         <div class="col-md-4">@L["Cơ quan ban hành"]<div class="fw-semibold">@(Model.Issuer ?? "–")</div></div>
+        <div class="col-12">@L["Lĩnh vực áp dụng"]<div class="fw-semibold">@(Model.Fields.Any() ? string.Join(" · ", Model.Fields.Select(f => f.Field).OrderBy(x => x)) : L["Chung (mọi lĩnh vực)"].ToString())</div></div>
         <div class="col-md-4">@L["Ngày ban hành"]<div class="fw-semibold">@(Model.IssueDate?.ToDate() ?? "–")</div></div>
         <div class="col-md-4">@L["Có hiệu lực"]<div class="fw-semibold">@(Model.EffectiveDate?.ToDate() ?? "–")</div></div>
         <div class="col-md-4">@L["Hết hiệu lực"]<div class="fw-semibold">@(Model.ExpiryDate?.ToDate() ?? "–")</div></div>

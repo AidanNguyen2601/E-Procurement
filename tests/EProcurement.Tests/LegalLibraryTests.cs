@@ -21,6 +21,19 @@ public class LegalLibraryTests
     }
 
     [Fact]
+    public async Task Issuer_catalog_is_seeded_and_inherits_issuers_already_in_use()
+    {
+        var db = TestDb.Create();
+        await LegalSeed.EnsureAsync(db);
+        db.LegalDocuments.Add(new LegalDocument { Number = "99/TT", Title = "x", Issuer = "Cơ quan lạ" }); await db.SaveChangesAsync();
+        await Catalogs.EnsureAsync(db);
+        var names = (await db.CatalogEntries.Where(c => c.Type == CatalogType.LegalIssuer).Select(c => c.Name).ToListAsync());
+        Assert.Contains("Quốc hội", names); Assert.Contains("Cơ quan lạ", names);          // mặc định + giá trị đang dùng
+        Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Empty(await db.LegalDocumentFields.ToListAsync());     // lĩnh vực nay chọn từ danh mục Lĩnh vực gói, mặc định "chung"
+    }
+
+    [Fact]
     public async Task Search_by_provision_content_finds_the_document()
     {
         var db = TestDb.Create();

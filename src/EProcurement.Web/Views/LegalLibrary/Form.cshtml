@@ -10,8 +10,11 @@
         <div class="col-md-4"><label asp-for="Type" class="form-label"></label><select asp-for="Type" class="form-select" asp-items="Html.GetEnumSelectList<LegalDocType>()"></select></div>
         <div class="col-md-4"><label asp-for="Status" class="form-label"></label><select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<LegalStatus>()"></select></div>
         <div class="col-12"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger small"></span></div>
-        <div class="col-md-6"><label asp-for="Issuer" class="form-label"></label><input asp-for="Issuer" class="form-control" /></div>
-        <div class="col-md-6"><label asp-for="Topic" class="form-label"></label><input asp-for="Topic" class="form-control" placeholder="@L["VD: Lựa chọn nhà thầu"]" /></div>
+        <div class="col-md-6"><label asp-for="Issuer" class="form-label"></label><select asp-for="Issuer" asp-items="(SelectList)ViewBag.Issuers" class="form-select"><option value="">@L["-- Chọn cơ quan ban hành --"]</option></select><span asp-validation-for="Issuer" class="text-danger small"></span></div>
+        <div class="col-md-6"><label class="form-label">@L["Lĩnh vực áp dụng"]</label><div class="border rounded p-2" style="max-height:130px;overflow:auto">
+            @{ var selected = (List<string>)ViewBag.Selected; }
+            @foreach (var f in (List<string>)ViewBag.FieldNames) { <div class="form-check"><input type="checkbox" class="form-check-input" name="fields" value="@f" id="f-@f.GetHashCode()" @(selected.Contains(f, StringComparer.OrdinalIgnoreCase) ? "checked" : "") /><label class="form-check-label" for="f-@f.GetHashCode()">@f</label></div> }</div>
+            <div class="form-text">@L["Chọn một hoặc nhiều lĩnh vực; bỏ trống = chung mọi lĩnh vực."]</div><span class="text-danger small">@Html.ValidationMessage("fields")</span></div>
         <div class="col-md-4"><label asp-for="IssueDate" class="form-label"></label><input asp-for="IssueDate" type="date" class="form-control" /></div>
         <div class="col-md-4"><label asp-for="EffectiveDate" class="form-label"></label><input asp-for="EffectiveDate" type="date" class="form-control" /></div>
         <div class="col-md-4"><label asp-for="ExpiryDate" class="form-label"></label><input asp-for="ExpiryDate" type="date" class="form-control" /><span asp-validation-for="ExpiryDate" class="text-danger small"></span></div>

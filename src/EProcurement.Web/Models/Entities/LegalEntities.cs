@@ -47,7 +47,6 @@ public class LegalDocument : IVersioned
     [DataType(DataType.Date)][Display(Name = "Ngày có hiệu lực")] public DateTime? EffectiveDate { get; set; }
     [DataType(DataType.Date)][Display(Name = "Ngày hết hiệu lực")] public DateTime? ExpiryDate { get; set; }
     [Display(Name = "Tình trạng")] public LegalStatus Status { get; set; } = LegalStatus.InForce;
-    [StringLength(100)][Display(Name = "Lĩnh vực")] public string? Topic { get; set; }
     [StringLength(2000)][Display(Name = "Tóm tắt nội dung")] public string? Summary { get; set; }
     [StringLength(500)][Display(Name = "Liên kết nguồn")] public string? SourceUrl { get; set; }
     [StringLength(1000)][Display(Name = "Ghi chú áp dụng")] public string? Note { get; set; }
@@ -58,8 +57,18 @@ public class LegalDocument : IVersioned
     public int? CreatedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
+    /// <summary>Các lĩnh vực áp dụng (giá trị lấy từ danh mục "Lĩnh vực gói"); để trống = chung mọi lĩnh vực</summary>
+    public ICollection<LegalDocumentField> Fields { get; set; } = new List<LegalDocumentField>();
     public ICollection<LegalProvision> Provisions { get; set; } = new List<LegalProvision>();
     public ICollection<LegalFile> Files { get; set; } = new List<LegalFile>();
+}
+
+public class LegalDocumentField
+{
+    public int Id { get; set; }
+    public int DocumentId { get; set; }
+    public LegalDocument? Document { get; set; }
+    [Required, StringLength(100)] public string Field { get; set; } = string.Empty;
 }
 
 /// <summary>Điều / khoản trích dẫn của văn bản để tra cứu nhanh (nhập thủ công từ văn bản gốc)</summary>

@@ -49,6 +49,8 @@ public static class Catalogs
             new[] { "Dell", "HP", "Lenovo", "Asus", "Apple", "Cisco", "Samsung", "LG", "Canon", "Epson", "Thiên Long", "Double A", "Hòa Phát" }),
         new(CatalogType.ProcurementField, "Lĩnh vực gói (loại mua sắm)", "package", "Lĩnh vực của gói mua sắm: dùng để phân loại, lọc báo cáo và áp dụng hạn mức & thời gian thực hiện riêng (Thiết lập → Hạn mức & thời gian gói).", 100, true, false,
             new[] { "Hàng hóa", "Dịch vụ phi tư vấn", "Dịch vụ tư vấn", "Xây lắp", "Thiết bị & phần mềm CNTT", "Bảo trì, sửa chữa", "Hỗn hợp" }),
+        new(CatalogType.LegalIssuer, "Cơ quan ban hành văn bản", "landmark", "Cơ quan ban hành văn bản pháp lý trong Thư viện văn bản (kể cả quy chế nội bộ của công ty).", 150, true, false,
+            new[] { "Quốc hội", "Ủy ban Thường vụ Quốc hội", "Chính phủ", "Thủ tướng Chính phủ", "Bộ Tài chính", "Bộ Kế hoạch và Đầu tư", "Bộ Xây dựng", "Bộ Khoa học và Công nghệ", "Công ty (ban hành nội bộ)" }),
         new(CatalogType.Decision, "Quyết định", "file-check", "Quyết định, văn bản làm căn cứ (số hiệu ở cột Mã, ngày ban hành / người ký ở Ghi chú) – chèn nhanh vào căn cứ của KHLCNT, bảng giá tiêu chuẩn.", 300, false, false,
             Array.Empty<string>()),
     };
@@ -103,6 +105,7 @@ public static class Catalogs
         CatalogType.Origin => await db.Items.Where(i => i.Origin != null).Select(i => i.Origin!).Distinct().ToListAsync(),
         CatalogType.Brand => await db.Items.Where(i => i.Brand != null).Select(i => i.Brand!).Distinct().ToListAsync(),
         CatalogType.ProcurementField => await db.ProcurementPackages.Where(p => p.Field != null).Select(p => p.Field!).Distinct().ToListAsync(),
+        CatalogType.LegalIssuer => await db.LegalDocuments.Where(d => d.Issuer != null).Select(d => d.Issuer!).Distinct().ToListAsync(),
         _ => new()
     };
 }

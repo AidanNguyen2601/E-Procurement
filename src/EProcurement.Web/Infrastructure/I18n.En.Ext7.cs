@@ -2329,5 +2329,12 @@ public static partial class I18n
         ["Đối chiếu"] = "Verified",
         ["Đối chiếu nguồn"] = "Source check",
         ["Hết hiệu lực"] = "Expired",
+        ["Chung (mọi lĩnh vực)"] = "General (all fields)",
+        ["Chọn cơ quan ban hành trong danh mục (Danh mục dùng chung → Cơ quan ban hành văn bản)."] = "Choose the issuing authority from the catalog (Shared catalogs → Document issuing authority).",
+        ["Cơ quan ban hành văn bản"] = "Document issuing authority",
+        ["Cơ quan ban hành văn bản pháp lý trong Thư viện văn bản (kể cả quy chế nội bộ của công ty)."] = "Issuing authority of legal documents in the Document library (including the company's internal rules).",
+        ["Lĩnh vực áp dụng"] = "Applicable field",
+        ["-- Chọn cơ quan ban hành --"] = "-- Choose issuing authority --",
+        ["Chọn một hoặc nhiều lĩnh vực; bỏ trống = chung mọi lĩnh vực."] = "Choose one or more fields; leave empty = general (all fields).",
     };
 }
