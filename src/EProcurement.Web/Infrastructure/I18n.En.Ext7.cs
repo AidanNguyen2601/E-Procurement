@@ -2430,5 +2430,10 @@ public static partial class I18n
         ["Chọn lĩnh vực chính (quyết định hạn mức) và các lĩnh vực khác; thời gian chuẩn bị HSDT tối thiểu theo luật lấy mức chặt nhất. Lọc gói theo bất kỳ lĩnh vực nào của gói."] = "Choose the main field (it decides the tier set) and other fields; the legal minimum bid-preparation time takes the strictest value. Filter packages by any field of the package.",
         ["Danh sách gói mua sắm"] = "Package list",
         ["Chọn các đề nghị đã duyệt, hệ thống gợi ý hình thức theo giá trị gói; chọn lĩnh vực mua sắm chính theo loại hình của luật (quyết định hạn mức thời gian và mốc theo luật), gói hỗn hợp tích thêm lĩnh vực khác."] = "Choose the approved requests; the system suggests a method by package value; choose the main procurement field by the type in the law (it decides the timeline tier and legal time limits) and tick extra fields for a mixed package.",
+        ["Nạp thêm dữ liệu khối lượng lớn"] = "Load bulk sample data",
+        ["Nạp thêm dữ liệu khối lượng lớn (khoảng 40 NCC, 80 hàng hóa, 400 đơn hàng trong 18 tháng)? Có thể mất vài chục giây."] = "Load bulk sample data (about 40 suppliers, 80 items and 400 orders over 18 months)? This may take tens of seconds.",
+        ["Dữ liệu khối lượng lớn đã được nạp trước đó."] = "The bulk data has already been loaded.",
+        ["Đã nạp thêm: "] = "Loaded more: ",
+        ["Nạp dữ liệu khối lượng lớn thất bại, không có thay đổi nào được lưu: "] = "Loading the bulk data failed, nothing was saved: ",
     };
 }

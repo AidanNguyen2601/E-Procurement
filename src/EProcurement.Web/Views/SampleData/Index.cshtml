@@ -41,6 +41,7 @@
                 </table>
                 <div class="d-flex flex-wrap gap-2 mb-2">
                     <form asp-action="LoadFlows" method="post"><button class="btn btn-primary">@L["Nạp bổ sung luồng mở rộng"]</button></form>
+                    <form asp-action="LoadBulk" method="post" data-confirm="@L["Nạp thêm dữ liệu khối lượng lớn (khoảng 40 NCC, 80 hàng hóa, 400 đơn hàng trong 18 tháng)? Có thể mất vài chục giây."]"><button class="btn btn-outline-primary">@L["Nạp thêm dữ liệu khối lượng lớn"]</button></form>
                     <a asp-controller="Walkthrough" asp-action="Index" class="btn btn-outline-primary">@L["Xem kịch bản nghiệp vụ"]</a>
                 </div>
                 <form asp-action="Remove" method="post" data-confirm="@L["Gỡ toàn bộ chứng từ mẫu (số MAU-…)? Chứng từ khác tạo từ chứng từ mẫu cũng bị gỡ theo hoặc bỏ liên kết."]">

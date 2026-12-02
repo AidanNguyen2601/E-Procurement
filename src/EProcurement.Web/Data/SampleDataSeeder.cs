@@ -128,6 +128,7 @@ public static class SampleDataSeeder
             await db.Attachments.Where(x => x.DocumentType == type && ids.Contains(x.DocumentId)).ExecuteDeleteAsync();
         }
         await db.Budgets.Where(b => b.Note == Builder.BudgetNote).ExecuteDeleteAsync();
+        await SampleBulk.RemoveAsync(db);   // NCC / hÃ ng hÃ³a náº¡p khá»i lÆ°á»£ng lá»n (chá»©ng tá»« cá»§a chÃºng ÄÃ£ ÄÆ°á»£c gá»¡ á» trÃªn theo sá» MAU-â¦)
         await tx.CommitAsync();
         await RecalculateRatingsAsync(db);
     }

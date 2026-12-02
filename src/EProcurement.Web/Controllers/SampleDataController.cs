@@ -60,6 +60,27 @@ public class SampleDataController : Controller
         }
         return RedirectToAction(nameof(Index));
     }
+    /// <summary>Nạp thêm dữ liệu khối lượng lớn (40 NCC, ~80 hàng hóa, 18 tháng chu trình mua hàng – thanh toán) để thử tải và phân tích</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> LoadBulk()
+    {
+        try
+        {
+            using var _na = AuditScope.Suppress();
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            var done = await SampleBulk.LoadAsync(_db, _hasher);
+            await tx.CommitAsync();
+            TempData["Success"] = done.Count == 0 ? I18n.T("Dữ liệu khối lượng lớn đã được nạp trước đó.") : I18n.T("Đã nạp thêm: ") + string.Join("; ", done) + ".";
+        }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Nạp dữ liệu khối lượng lớn thất bại");
+            TempData["Error"] = I18n.T("Nạp dữ liệu khối lượng lớn thất bại, không có thay đổi nào được lưu: ") + ex.GetBaseException().Message;
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
     /// <summary>Nạp bổ sung các luồng mở rộng trên bộ dữ liệu mẫu đã có (phần nào có rồi thì bỏ qua)</summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> LoadFlows()
