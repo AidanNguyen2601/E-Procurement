@@ -1,0 +1,29 @@
+@inject EProcurement.Web.Infrastructure.CurrentEntity Cur
+@if (Cur.Resolved && (Cur.Allowed.Count > 1 || Cur.IsGroupLevel))
+{
+    var here = Context.Request.Path + Context.Request.QueryString;
+    <div class="dropdown">
+        <button class="btn btn-light dropdown-toggle d-flex align-items-center gap-1" data-bs-toggle="dropdown" title="@L["Pháp nhân đang làm việc"]">
+            @Icon.Svg("building", 15)<span class="fw-semibold">@(Cur.All ? L["Tất cả pháp nhân"].ToString() : Cur.Code)</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text small text-muted">@L["Pháp nhân đang làm việc"]</span></li>
+            @if (Cur.IsGroupLevel)
+            {
+                <li><form asp-controller="LegalEntities" asp-action="Switch" method="post"><input type="hidden" name="id" value="all" /><input type="hidden" name="returnUrl" value="@here" />
+                    <button class="dropdown-item @(Cur.All ? "active" : "")">@L["Tất cả pháp nhân (xem hợp nhất)"]</button></form></li>
+            }
+            @foreach (var e in Cur.Allowed)
+            {
+                <li><form asp-controller="LegalEntities" asp-action="Switch" method="post"><input type="hidden" name="id" value="@e.Id" /><input type="hidden" name="returnUrl" value="@here" />
+                    <button class="dropdown-item @(!Cur.All && Cur.Id == e.Id ? "active" : "")"><b>@e.Code</b> – @e.Name</button></form></li>
+            }
+            @if (Cur.IsGroupLevel || User.IsAdmin())
+            {
+                <li><hr class="dropdown-divider" /></li>
+                <li><a class="dropdown-item" asp-controller="LegalEntities" asp-action="Consolidated">@L["Báo cáo hợp nhất"]</a></li>
+                @if (User.IsAdmin()) { <li><a class="dropdown-item" asp-controller="LegalEntities" asp-action="Index">@L["Quản lý pháp nhân"]</a></li> }
+            }
+        </ul>
+    </div>
+}

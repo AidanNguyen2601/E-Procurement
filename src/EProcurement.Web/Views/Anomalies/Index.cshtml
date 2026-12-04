@@ -1,0 +1,43 @@
+@model List<Anomaly>
+@{
+    ViewData["Title"] = L["Phát hiện bất thường"];
+    var bySev = (Dictionary<AnomalySeverity, int>)ViewBag.BySeverity; var byRule = (Dictionary<string, int>)ViewBag.ByRule; var sev = ViewBag.Severity as AnomalySeverity?; string? rule = ViewBag.Rule;
+    var reviews = (Dictionary<string, AnomalyReview>)ViewBag.Reviews; bool canReview = ViewBag.CanReview, showReviewed = ViewBag.ShowReviewed; int reviewedCount = ViewBag.ReviewedCount;
+    string Badge(AnomalySeverity s) => s == AnomalySeverity.High ? "bg-danger" : s == AnomalySeverity.Warning ? "bg-warning text-dark" : "bg-secondary";
+}
+<div class="alert alert-info small py-2">@L["Hệ thống tự quét dữ liệu mua sắm tìm dấu hiệu rủi ro gian lận. Đây là dấu hiệu cần rà soát, chưa phải kết luận vi phạm. Ngưỡng duyệt PO đang áp dụng:"] <b>@(((decimal)ViewBag.Threshold).ToString("N0")) đ</b>.</div>
+<div class="row g-3 mb-3">
+@foreach (var s in new[] { AnomalySeverity.High, AnomalySeverity.Warning, AnomalySeverity.Info })
+{
+    <div class="col-4 col-md-2"><a asp-action="Index" asp-route-severity="@s" asp-route-months="@ViewBag.Months" class="card stat text-decoration-none text-reset @(sev == s ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@s.GetDisplayName()</div><div class="fs-5 fw-bold">@(bySev.TryGetValue(s, out var n) ? n : 0)</div></div></a></div>
+}
+</div>
+<form method="get" class="toolbar">
+    <div><select name="months" class="form-select">@foreach (var m in new[] { 3, 6, 12, 24, 60 }) { <option value="@m" selected="@(m == (int)ViewBag.Months)">@m @L["tháng gần nhất"]</option> }</select></div>
+    <div><select name="rule" class="form-select"><option value="">@L["Mọi loại"]</option>@foreach (var kv in AnomalyRules.Labels) { <option value="@kv.Key" selected="@(kv.Key == rule)">@L[kv.Value] (@(byRule.TryGetValue(kv.Key, out var c) ? c : 0))</option> }</select></div>
+    <div><select name="severity" class="form-select"><option value="">@L["Mọi mức"]</option>@foreach (var s in Enum.GetValues<AnomalySeverity>()) { <option value="@((int)s)" selected="@(s == sev)">@s.GetDisplayName()</option> }</select></div>
+    <div><button class="btn btn-outline-secondary">@L["Lọc"]</button></div>
+    <div class="form-check ms-2"><input type="checkbox" class="form-check-input" id="sr" name="showReviewed" value="true" checked="@showReviewed" onchange="this.form.submit()" /><label class="form-check-label small" for="sr">@L["Hiện cả đã rà soát"] (@reviewedCount)</label></div>
+    <div class="ms-auto"><a class="btn btn-outline-primary" asp-action="Index" asp-route-months="@ViewBag.Months" asp-route-severity="@sev" asp-route-rule="@rule" asp-route-xlsx="true">@L["Xuất Excel"]</a></div>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Mức"]</th><th>@L["Loại"]</th><th>@L["Nội dung"]</th><th class="money">@L["Giá trị"]</th><th>@L["Rà soát"]</th></tr></thead><tbody>
+    @foreach (var a in Model)
+    {
+        <tr><td><span class="badge @Badge(a.Severity)">@a.Severity.GetDisplayName()</span></td><td>@L[AnomalyRules.Labels.GetValueOrDefault(a.Rule, a.Rule)]</td>
+            <td>@if (a.Url != null) { <a href="@a.Url" class="fw-semibold">@a.Title</a> } else { <b>@a.Title</b> }<div class="text-muted">@a.Detail</div></td>
+            <td class="money">@(a.Amount.HasValue ? a.Amount.Value.ToString("N0") : "")</td>
+            <td style="min-width:260px">
+            @if (reviews.TryGetValue(a.Key, out var rv)) { <span class="badge @(rv.Outcome == AnomalyOutcome.Confirmed ? "bg-danger" : "bg-success")">@rv.Outcome.GetDisplayName()</span><div class="text-muted">@rv.ReviewedBy?.FullName · @rv.ReviewedAt.ToString("dd/MM/yyyy") – @rv.Note</div> }
+            else if (canReview)
+            {
+                <form asp-action="Review" method="post" class="d-flex flex-column gap-1">
+                    <input type="hidden" name="key" value="@a.Key" /><input type="hidden" name="rule" value="@a.Rule" /><input type="hidden" name="title" value="@a.Title" /><input type="hidden" name="months" value="@ViewBag.Months" />
+                    <input name="note" class="form-control form-control-sm" placeholder="@L["Kết quả rà soát"]" required minlength="5" />
+                    <div class="d-flex gap-1"><button class="btn btn-sm btn-outline-success" name="outcome" value="1">@L["Không vi phạm"]</button><button class="btn btn-sm btn-outline-danger" name="outcome" value="2">@L["Có vi phạm"]</button></div>
+                </form>
+            }
+            </td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Không phát hiện bất thường trong kỳ."]</td></tr> }
+</tbody></table></div></div>

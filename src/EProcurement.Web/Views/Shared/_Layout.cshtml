@@ -1,64 +1,76 @@
+@inject Microsoft.Extensions.Options.IOptions<ProcurementSettings> ProcOptions
+@inject UiThemeService Themes
+@inject SettingsStore SettingsDb
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
 @{
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
-    var act = ViewContext.RouteData.Values["action"]?.ToString();
-    string Active(string c) => ctrl == c ? "active" : "";
     var role = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
-    var purchasing = User.IsPurchasing();
-    var director = User.IsInRole(AppRoles.Director);
-    var approver = User.IsInRole(AppRoles.Approver) || director || User.IsAdmin();
+    var menu = NavMenu.Build(Url, User, NavMenu.CurrentKey(ViewContext), await SettingsDb.GetAsync(SettingsStore.Permissions, () => new PermissionSettings()));
+    var ui = await Themes.ForAsync(User);
+    var fontHref = UiTheme.FontHref(ui);
+    var pageIcon = ctrl switch { "Home" => "dashboard", "Approvals" => "inbox", "PurchaseRequests" => "file-text", "Items" => "package", "Tenders" => "gavel", "Rfqs" => "send", "DirectAwards" => "award", "Contracts" => "file-check", "PurchaseOrders" => "cart", "GoodsReceipts" => "truck", "Vendors" => "building", "Reports" => "bar-chart", "ReportBuilder" => "sliders", "Catalogs" => "book", "Users" => "users", "SampleData" => "database", "Notifications" => "bell", "Budgets" => "wallet", "ApprovalSettings" => "shield-check", "Invoices" => "receipt", "Payments" => "coins", "Integrations" => "network", "Plans" => "clipboard", "Ordering" => "cart", "Packages" => "package", "SelectionPlans" => "clipboard", "Quotes" => "receipt", "Prequalifications" => "clipboard", "SupplierEvaluations" => "users", "PriceBank" => "database", "StandardPrices" => "tag", "OrgUnits" => "network", "Appearance" => "palette", "Settings" => "settings", "CriteriaSets" => "clipboard", "Categories" => "network", "FormTemplates" => "file-text", "Walkthrough" => "layout", "Guide" => "book", "LegalEntities" => "building", _ => null };
 }
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="@L.Lang" data-nav="@ui.Nav" data-menu="@ui.Menu" data-accordion="@(ui.Accordion ? "1" : "0")" style="@UiTheme.Style(ui)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - E-Procurement</title>
+    <meta name="theme-color" content="@ui.Color" />
+    <meta name="csrf" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
+    <link rel="manifest" href="~/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="~/icon.svg" />
+    <title>@L[ViewData["Title"]?.ToString() ?? ""] - E-Procurement</title>
+    @if (fontHref != null)
+    {
+        <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="@fontHref" id="ui-font" />
+    }
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
+<body data-sign="@(ProcOptions.Value.RequireSignature ? "1" : "0")">
+<script>try { var s = localStorage.getItem("eproc.nav"); if (s === "mini" || s === "hidden") document.body.classList.add("nav-" + s); } catch (e) { }</script>
+<div class="nav-backdrop"></div>
 <div class="app">
     <aside class="sidebar">
-        <a class="brand" asp-controller="Home" asp-action="Index">e<span>Procurement</span></a>
+        <div class="brand-row"><a class="brand" asp-controller="Home" asp-action="Index" title="eProcurement">e<span>Procurement</span></a>
+            <button type="button" class="sb-btn" data-nav-mini title="@L["Rút gọn / mở rộng menu (Ctrl+B)"]" aria-label="@L["Rút gọn menu"]">@Icon.Svg("chevron-down", 16)</button></div>
+        <div class="nav-search"><input type="search" id="nav-search" placeholder="@L["Tìm chức năng…"]" autocomplete="off" aria-label="@L["Tìm chức năng trong menu"]" /></div>
         <nav>
-            <div class="nav-group">Tổng quan</div>
-            <a class="@Active("Home")" asp-controller="Home" asp-action="Index">Dashboard</a>
-            @if (approver) { <a class="@Active("Approvals")" asp-controller="Approvals" asp-action="Index">Chờ tôi duyệt</a> }
-
-            <div class="nav-group">Đề nghị</div>
-            <a class="@Active("PurchaseRequests")" asp-controller="PurchaseRequests" asp-action="Index">Đề nghị mua hàng (PR)</a>
-            <a class="@Active("Items")" asp-controller="Items" asp-action="Index">Danh mục hàng hóa</a>
-
-            @if (purchasing || director)
-            {
-                <div class="nav-group">Mua hàng</div>
-                <a class="@Active("Rfqs")" asp-controller="Rfqs" asp-action="Index">Yêu cầu báo giá (RFQ)</a>
-                <a class="@Active("DirectAwards")" asp-controller="DirectAwards" asp-action="Index">Chỉ định thầu</a>
-                <a class="@Active("PurchaseOrders")" asp-controller="PurchaseOrders" asp-action="Index">Đơn mua hàng (PO)</a>
-                <a class="@Active("GoodsReceipts")" asp-controller="GoodsReceipts" asp-action="Index">Nhận hàng (GRN)</a>
-                <a class="@Active("Vendors")" asp-controller="Vendors" asp-action="Index">Nhà cung cấp</a>
-            }
-            @if (User.IsAdmin())
-            {
-                <div class="nav-group">Hệ thống</div>
-                <a class="@Active("Users")" asp-controller="Users" asp-action="Index">Người dùng & phân quyền</a>
-            }
+            <partial name="_NavVertical" model="menu" />
         </nav>
+        <div class="sidebar-foot">
+            <button type="button" class="sb-btn" data-nav-expand-all title="@L["Mở rộng tất cả nhóm"]">⊞ <span>@L["Mở rộng"]</span></button>
+            <button type="button" class="sb-btn" data-nav-collapse-all title="@L["Thu gọn tất cả nhóm"]">⊟ <span>@L["Thu gọn"]</span></button>
+            <button type="button" class="sb-btn ms-auto" data-nav-hide title="@L["Ẩn menu (Ctrl+B để hiện lại)"]">⇤ <span>@L["Ẩn"]</span></button>
+        </div>
     </aside>
     <div class="main">
+        <partial name="_NavHorizontal" model="menu" />
         <header class="topbar">
-            <h1 class="page-title">@ViewData["Title"]</h1>
+            <button type="button" class="btn btn-light nav-toggle" data-nav-toggle aria-label="@L["Ẩn / hiện menu"]" title="@L["Ẩn / hiện menu (Ctrl+B)"]">@Icon.Svg("menu", 18)</button>
+            <h1 class="page-title d-flex align-items-center gap-2">@if (pageIcon != null) { <span class="text-primary d-inline-flex">@Icon.Svg(pageIcon, 20)</span> }@L[ViewData["Title"]?.ToString() ?? ""]</h1>
             <div class="d-flex align-items-center gap-2">
-                <a class="btn btn-primary btn-sm" asp-controller="PurchaseRequests" asp-action="Create">+ Đề nghị mua hàng</a>
+                <a class="btn btn-primary btn-sm" asp-controller="PurchaseRequests" asp-action="Create">@Icon.Svg("plus", 14)<span>@L["Đề nghị mua hàng"]</span></a>
+                <partial name="_EntitySwitch" />
+                <partial name="_LangSwitch" />
+                @await Component.InvokeAsync("NotificationBell")
                 <div class="dropdown">
                     <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown">
                         <span class="avatar">@(User.GetFullName().Length > 0 ? char.ToUpper(User.GetFullName().Split(' ').Last()[0]) : '?')</span>
                         @User.GetFullName() <small class="text-muted">(@AppRoles.DisplayName(role) · @User.GetDepartment())</small>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a></li>
+                        @foreach (var from in User.DelegatedFrom()) { <li><span class="dropdown-item-text small text-success">@L["Đang được ủy quyền duyệt thay: {0}", from]</span></li> }
+                        <li><a class="dropdown-item" asp-controller="Notifications" asp-action="Index">@L["Thông báo"]</a></li>
+                        @if (!User.IsAdmin() && (User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver))) { <li><a class="dropdown-item" asp-controller="ApprovalSettings" asp-action="Index">@L["Ủy quyền duyệt"]</a></li> }
+                        <li><a class="dropdown-item" asp-controller="Guide" asp-action="Index">@L["Sổ tay hướng dẫn"]</a></li>
+                        <li><a class="dropdown-item" asp-controller="Walkthrough" asp-action="Index">@L["Kịch bản nghiệp vụ"]</a></li>
+                        <li><a class="dropdown-item" asp-controller="Appearance" asp-action="Index">@L["Giao diện"]</a></li>
+                        <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">@L["Đổi mật khẩu"]</a></li>
+                        <li><a class="dropdown-item" asp-controller="Account" asp-action="Security">@L["Bảo mật tài khoản"]</a></li>
                         <li><hr class="dropdown-divider" /></li>
-                        <li><form asp-controller="Account" asp-action="Logout" method="post"><button class="dropdown-item text-danger">Đăng xuất</button></form></li>
+                        <li><form asp-controller="Account" asp-action="Logout" method="post"><button class="dropdown-item text-danger">@L["Đăng xuất"]</button></form></li>
                     </ul>
                 </div>
             </div>
@@ -66,6 +78,7 @@
         <main class="content">
             @if (TempData["Success"] is string ok) { <div class="alert alert-success alert-dismissible fade show">@ok<button class="btn-close" data-bs-dismiss="alert"></button></div> }
             @if (TempData["Error"] is string err) { <div class="alert alert-danger alert-dismissible fade show">@err<button class="btn-close" data-bs-dismiss="alert"></button></div> }
+            <partial name="_EntityBanner" />
             @RenderBody()
         </main>
         <footer class="footer">&copy; @DateTime.Now.Year E-Procurement — ASP.NET Core 8 MVC + SQL Server</footer>
@@ -74,6 +87,7 @@
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/grid.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

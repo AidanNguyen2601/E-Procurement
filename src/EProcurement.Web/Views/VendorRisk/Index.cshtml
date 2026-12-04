@@ -1,0 +1,31 @@
+@model List<(Vendor V, VendorRiskSnapshot S)>
+@{
+    ViewData["Title"] = L["Rủi ro nhà cung cấp"];
+    var counts = (Dictionary<RiskLevel, int>)ViewBag.Counts; var level = ViewBag.Level as RiskLevel?; int pending = ViewBag.Pending;
+}
+<div class="row g-3 mb-3">
+@foreach (var l in Enum.GetValues<RiskLevel>().Reverse())
+{
+    <div class="col-6 col-md-3"><a asp-action="Index" asp-route-level="@l" class="card stat text-decoration-none text-reset @(level == l ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@l.GetDisplayName()</div><div class="fs-4 fw-bold">@counts.GetValueOrDefault(l)</div></div></a></div>
+}
+</div>
+<form method="get" class="toolbar">
+    <input type="hidden" name="level" value="@level" />
+    <div><input name="q" value="@ViewBag.Q" class="form-control" placeholder="@L["Tìm NCC…"]" /></div>
+    <div><button class="btn btn-outline-secondary">@L["Lọc"]</button> @if (level.HasValue) { <a asp-action="Index" class="btn btn-link">@L["Bỏ lọc"]</a> }</div>
+    <div class="ms-auto d-flex gap-2"><a class="btn btn-outline-primary" asp-action="Index" asp-route-level="@level" asp-route-q="@ViewBag.Q" asp-route-xlsx="true">@L["Xuất Excel"]</a>
+        @if (User.IsPurchasing()) { <button form="recalc" class="btn btn-primary">@L["Chấm lại ngay"]</button> }</div>
+</form>
+<form id="recalc" asp-action="Recalculate" method="post"></form>
+@if (pending > 0) { <div class="alert alert-info small py-2">@pending @L["báo cáo tài chính do NCC kê khai đang chờ xác minh."]</div> }
+<div class="small text-muted mb-2">@L["Điểm rủi ro 0–100 (càng cao càng rủi ro) từ hồ sơ pháp lý, đánh giá hiệu quả, giao hàng trễ, mức phụ thuộc và tài chính đã xác minh. Hệ thống chấm lại định kỳ và báo khi NCC lên mức Cao / Nghiêm trọng."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Nhà cung cấp"]</th><th>@L["Trạng thái"]</th><th class="money">@L["Điểm"]</th><th>@L["Mức"]</th><th>@L["Yếu tố chính"]</th><th>@L["Cập nhật"]</th></tr></thead><tbody>
+    @foreach (var (v, s) in Model)
+    {
+        var f = VendorRiskService.Parse(s.Factors).OrderByDescending(x => x.Points).Take(3).ToList();
+        <tr><td><a asp-action="Details" asp-route-id="@v.Id" class="fw-semibold">@v.Name</a><div class="text-muted">@v.Code</div></td><td>@v.Status.GetDisplayName()</td><td class="money fw-semibold">@s.Score.ToString("0.#")</td><td><partial name="_Badge" model="s.Level" /></td>
+            <td>@string.Join("; ", f.Select(x => x.Label + " +" + x.Points.ToString("0.#")))</td><td class="text-muted">@s.ComputedAt.ToString("dd/MM/yyyy")</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Không có nhà cung cấp phù hợp."]</td></tr> }
+    </tbody></table></div></div>

@@ -9,11 +9,17 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(IServiceProvider services)
     {
+        using var _noAudit = EProcurement.Web.Infrastructure.AuditScope.Suppress(); // khởi tạo hệ thống / dữ liệu mẫu không ghi nhật ký thay đổi
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EProcDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
 
-        await db.Database.EnsureCreatedAsync();
+        // Lược đồ: EF migration (CSDL mới được tạo đủ; CSDL cũ được nâng cấp lần cuối rồi ghi mốc Baseline)
+        var cfg = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var pre = await SchemaMigrator.ApplyAsync(db, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Schema"), cfg);
+        if (pre != null)
+            db.BackupLogs.Add(new BackupLog { Kind = BackupKind.PreMigration, File = pre.File, Bytes = pre.Bytes, Seconds = pre.Seconds, Ok = pre.Ok, Error = pre.Error, Counts = pre.Counts });
+        await db.SaveChangesAsync();
         await UpgradeSchemaAsync(db);
         if (await db.Users.AnyAsync()) return;
 
@@ -43,7 +49,8 @@ public static class DbSeeder
         var cBH = new Category { Code = "BHLD", Name = "Bảo hộ lao động" };
         var cDV = new Category { Code = "DV", Name = "Dịch vụ" };
         var cSW = new Category { Code = "SW", Name = "Phần mềm & bản quyền" };
-        db.Categories.AddRange(cIT, cVPP, cNT, cBH, cDV, cSW);
+        var cBT = new Category { Code = "BT", Name = "Bảo trì, sửa chữa" };
+        db.Categories.AddRange(cIT, cVPP, cNT, cBH, cDV, cSW, cBT);
         await db.SaveChangesAsync();
 
         Item I(string code, string name, Category c, string unit, decimal price, string? spec = null)
@@ -237,7 +244,8 @@ public static class DbSeeder
     /// Bổ sung cột mới cho database đã tạo từ phiên bản trước (dự án dùng EnsureCreated, không dùng migration).
     /// Mỗi lệnh chỉ chạy khi cột chưa tồn tại nên gọi lại nhiều lần vẫn an toàn.
     /// </summary>
-    private static async Task UpgradeSchemaAsync(EProcDbContext db)
+    /// <summary>CƠ CHẾ CŨ – ĐÃ ĐÓNG BĂNG: chỉ để nâng cấp CSDL tạo trước khi có migration. Bảng / cột mới phải tạo bằng migration (dotnet ef migrations add).</summary>
+    internal static async Task UpgradeSchemaAsync(EProcDbContext db, bool schemaOnly = false)
     {
         await CreateMissingTablesAsync(db);
         string[] statements =
@@ -247,9 +255,26 @@ public static class DbSeeder
                 "CONSTRAINT FK_PurchaseOrders_DirectAwards_DirectAwardId REFERENCES DirectAwards(Id)",
             "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PurchaseOrders_DirectAwardId') " +
                 "CREATE INDEX IX_PurchaseOrders_DirectAwardId ON PurchaseOrders(DirectAwardId)",
+            // Đấu thầu: PO đặt theo hợp đồng
+            "IF COL_LENGTH('PurchaseOrders','ContractId') IS NULL ALTER TABLE PurchaseOrders ADD ContractId int NULL " +
+                "CONSTRAINT FK_PurchaseOrders_Contracts_ContractId REFERENCES Contracts(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PurchaseOrders_ContractId') " +
+                "CREATE INDEX IX_PurchaseOrders_ContractId ON PurchaseOrders(ContractId)",
             // Hình thức lựa chọn NCC trên PR
+            "IF COL_LENGTH('Users','EmailNotifications') IS NULL ALTER TABLE Users ADD EmailNotifications bit NOT NULL CONSTRAINT DF_Users_EmailNotifications DEFAULT 1",
+            "IF COL_LENGTH('Users','FailedLogins') IS NULL ALTER TABLE Users ADD FailedLogins int NOT NULL CONSTRAINT DF_Users_FailedLogins DEFAULT 0",
+            "IF COL_LENGTH('Users','LockoutEnd') IS NULL ALTER TABLE Users ADD LockoutEnd datetime2 NULL",
+            // Hợp đồng: mức phạt chậm giao
+            "IF COL_LENGTH('Contracts','LatePenaltyPercentPerDay') IS NULL ALTER TABLE Contracts ADD LatePenaltyPercentPerDay decimal(5,3) NOT NULL CONSTRAINT DF_Contracts_LatePenalty DEFAULT 0.1",
+            "IF COL_LENGTH('Contracts','LatePenaltyCapPercent') IS NULL ALTER TABLE Contracts ADD LatePenaltyCapPercent decimal(5,2) NOT NULL CONSTRAINT DF_Contracts_LatePenaltyCap DEFAULT 8",
+            // Cổng NCC: phản hồi PO
+            "IF COL_LENGTH('PurchaseOrders','VendorConfirmedAt') IS NULL ALTER TABLE PurchaseOrders ADD VendorConfirmedAt datetime2 NULL",
+            "IF COL_LENGTH('PurchaseOrders','VendorPromisedDate') IS NULL ALTER TABLE PurchaseOrders ADD VendorPromisedDate datetime2 NULL",
+            "IF COL_LENGTH('PurchaseOrders','VendorRejectedAt') IS NULL ALTER TABLE PurchaseOrders ADD VendorRejectedAt datetime2 NULL",
+            "IF COL_LENGTH('PurchaseOrders','VendorResponse') IS NULL ALTER TABLE PurchaseOrders ADD VendorResponse nvarchar(1000) NULL",
             "IF COL_LENGTH('PurchaseRequests','Method') IS NULL ALTER TABLE PurchaseRequests ADD Method int NULL",
             "IF COL_LENGTH('PurchaseRequests','MethodReason') IS NULL ALTER TABLE PurchaseRequests ADD MethodReason nvarchar(1000) NULL",
+            "IF COL_LENGTH('PurchaseRequests','ContractId') IS NULL ALTER TABLE PurchaseRequests ADD ContractId int NULL CONSTRAINT FK_PurchaseRequests_Contracts_ContractId REFERENCES Contracts(Id)",
             // Hình thức + căn cứ mua sắm trực tiếp trên PO
             "IF COL_LENGTH('PurchaseOrders','Method') IS NULL ALTER TABLE PurchaseOrders ADD Method int NULL",
             "IF COL_LENGTH('PurchaseOrders','PriceDeviationReason') IS NULL ALTER TABLE PurchaseOrders ADD PriceDeviationReason nvarchar(1000) NULL",
@@ -273,17 +298,128 @@ public static class DbSeeder
             // RFQ đã chọn NCC từ trước: coi như đã mở và các báo giá đã đạt kỹ thuật
             "UPDATE Rfqs SET OpenedAt = ISNULL(OpenedAt, Deadline) WHERE Status = 3 AND OpenedAt IS NULL",
             "UPDATE rv SET TechnicalPass = 1 FROM RfqVendors rv JOIN Rfqs r ON r.Id = rv.RfqId WHERE r.Status = 3 AND rv.Responded = 1 AND rv.TechnicalPass IS NULL",
+            // Cổng NCC: file HSMT công khai cho nhà thầu. Dữ liệu cũ: file gói thầu tải lên trước đóng thầu (không phải HSDT mở niêm phong) coi là HSMT.
+            "IF COL_LENGTH('Attachments','IsPublic') IS NULL BEGIN " +
+                "ALTER TABLE Attachments ADD IsPublic bit NOT NULL CONSTRAINT DF_Attachments_IsPublic DEFAULT 0; " +
+                "EXEC('UPDATE a SET IsPublic = 1 FROM Attachments a JOIN Tenders t ON a.DocumentType = 5 AND a.DocumentId = t.Id " +
+                "WHERE a.UploadedAt < t.ClosingAt AND (a.Note IS NULL OR a.Note NOT LIKE N''HSDT online%'')') END",
+            // Gói mua sắm: PR, RFQ, gói thầu, tờ trình chỉ định, PO gắn với gói
+            "IF COL_LENGTH('PurchaseRequests','PackageId') IS NULL ALTER TABLE PurchaseRequests ADD PackageId int NULL CONSTRAINT FK_PurchaseRequests_ProcurementPackages_PackageId REFERENCES ProcurementPackages(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PurchaseRequests_PackageId') CREATE INDEX IX_PurchaseRequests_PackageId ON PurchaseRequests(PackageId)",
+            "IF COL_LENGTH('Rfqs','PackageId') IS NULL ALTER TABLE Rfqs ADD PackageId int NULL CONSTRAINT FK_Rfqs_ProcurementPackages_PackageId REFERENCES ProcurementPackages(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Rfqs_PackageId') CREATE INDEX IX_Rfqs_PackageId ON Rfqs(PackageId)",
+            "IF COL_LENGTH('Tenders','PackageId') IS NULL ALTER TABLE Tenders ADD PackageId int NULL CONSTRAINT FK_Tenders_ProcurementPackages_PackageId REFERENCES ProcurementPackages(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Tenders_PackageId') CREATE INDEX IX_Tenders_PackageId ON Tenders(PackageId)",
+            "IF COL_LENGTH('DirectAwards','PackageId') IS NULL ALTER TABLE DirectAwards ADD PackageId int NULL CONSTRAINT FK_DirectAwards_ProcurementPackages_PackageId REFERENCES ProcurementPackages(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_DirectAwards_PackageId') CREATE INDEX IX_DirectAwards_PackageId ON DirectAwards(PackageId)",
+            "IF COL_LENGTH('PurchaseOrders','PackageId') IS NULL ALTER TABLE PurchaseOrders ADD PackageId int NULL CONSTRAINT FK_PurchaseOrders_ProcurementPackages_PackageId REFERENCES ProcurementPackages(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PurchaseOrders_PackageId') CREATE INDEX IX_PurchaseOrders_PackageId ON PurchaseOrders(PackageId)",
+            // Chỉ định thầu: yêu cầu báo giá gửi NCC qua cổng, báo giá niêm phong
+            "IF COL_LENGTH('DirectAwards','QuoteRequestedAt') IS NULL ALTER TABLE DirectAwards ADD QuoteRequestedAt datetime2 NULL",
+            "IF COL_LENGTH('DirectAwards','QuoteDeadline') IS NULL ALTER TABLE DirectAwards ADD QuoteDeadline datetime2 NULL",
+            "IF COL_LENGTH('DirectAwards','QuoteRequirements') IS NULL ALTER TABLE DirectAwards ADD QuoteRequirements nvarchar(2000) NULL",
+            "IF COL_LENGTH('DirectAwards','QuoteOpenedAt') IS NULL ALTER TABLE DirectAwards ADD QuoteOpenedAt datetime2 NULL",
+            "IF COL_LENGTH('VendorSubmissions','DirectAwardId') IS NULL ALTER TABLE VendorSubmissions ADD DirectAwardId int NULL CONSTRAINT FK_VendorSubmissions_DirectAwards_DirectAwardId REFERENCES DirectAwards(Id)",
+            "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_VendorSubmissions_DirectAwardId_IsLatest') CREATE INDEX IX_VendorSubmissions_DirectAwardId_IsLatest ON VendorSubmissions(DirectAwardId, IsLatest)",
+            // Quản lý nguồn cung: đánh giá NCC định kỳ, lý do vượt giá trần bảng giá tiêu chuẩn
+            "IF COL_LENGTH('VendorEvaluations','Period') IS NULL ALTER TABLE VendorEvaluations ADD Period nvarchar(20) NULL",
+            "IF COL_LENGTH('PurchaseOrders','StandardPriceReason') IS NULL ALTER TABLE PurchaseOrders ADD StandardPriceReason nvarchar(1000) NULL",
+            // Danh mục: tổ triển khai gói mua sắm, loại đơn hàng
+            "IF COL_LENGTH('ProcurementPackages','Team') IS NULL ALTER TABLE ProcurementPackages ADD Team nvarchar(200) NULL",
+            "IF COL_LENGTH('PurchaseOrders','OrderType') IS NULL ALTER TABLE PurchaseOrders ADD OrderType nvarchar(100) NULL",
+            // Danh mục: lĩnh vực kinh doanh của NCC, xuất xứ / thương hiệu hàng hóa
+            "IF COL_LENGTH('Vendors','BusinessSector') IS NULL ALTER TABLE Vendors ADD BusinessSector nvarchar(200) NULL",
+            "IF COL_LENGTH('Items','Origin') IS NULL ALTER TABLE Items ADD Origin nvarchar(100) NULL",
+            "IF COL_LENGTH('Items','Brand') IS NULL ALTER TABLE Items ADD Brand nvarchar(100) NULL",
+            // BOQ phân cấp: dòng gói thầu sinh từ BOQ (mã, đường dẫn hạng mục), khối lượng 3 số lẻ
+            "IF COL_LENGTH('TenderLines','BoqCode') IS NULL ALTER TABLE TenderLines ADD BoqCode nvarchar(30) NULL",
+            "IF COL_LENGTH('TenderLines','BoqPath') IS NULL ALTER TABLE TenderLines ADD BoqPath nvarchar(500) NULL",
+            "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('TenderLines') AND name = 'Quantity' AND scale <> 3) ALTER TABLE TenderLines ALTER COLUMN Quantity decimal(18,3) NOT NULL",
+            "IF COL_LENGTH('ContractLines','BoqCode') IS NULL ALTER TABLE ContractLines ADD BoqCode nvarchar(30) NULL",
+            "IF COL_LENGTH('ContractLines','BoqPath') IS NULL ALTER TABLE ContractLines ADD BoqPath nvarchar(500) NULL",
+            "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('ContractLines') AND name = 'Quantity' AND scale <> 3) ALTER TABLE ContractLines ALTER COLUMN Quantity decimal(18,3) NOT NULL",
+            "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('PurchaseOrderLines') AND name = 'Quantity' AND scale <> 3) ALTER TABLE PurchaseOrderLines ALTER COLUMN Quantity decimal(18,3) NOT NULL",
+            "IF COL_LENGTH('ContractLines','OriginalQuantity') IS NULL ALTER TABLE ContractLines ADD OriginalQuantity decimal(18,3) NULL",
+            "IF COL_LENGTH('ContractLines','AddedByAmendment') IS NULL ALTER TABLE ContractLines ADD AddedByAmendment nvarchar(30) NULL",
+            "IF COL_LENGTH('ProcurementPackages','Field') IS NULL ALTER TABLE ProcurementPackages ADD Field nvarchar(100) NULL",
+            // Ngân hàng giá: lịch sử giá chi tiết (vật tư / thi công – dịch vụ, thuế suất, tiền tệ, gói thầu / hợp đồng liên quan, vùng)
+            "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('PriceRecords') AND name = 'UnitPrice' AND scale <> 2) ALTER TABLE PriceRecords ALTER COLUMN UnitPrice decimal(18,2) NOT NULL",
+            "IF COL_LENGTH('PriceRecords','Unit') IS NULL ALTER TABLE PriceRecords ADD Unit nvarchar(30) NULL",
+            "IF COL_LENGTH('PriceRecords','SubCode') IS NULL ALTER TABLE PriceRecords ADD SubCode nvarchar(50) NULL",
+            "IF COL_LENGTH('PriceRecords','Currency') IS NULL ALTER TABLE PriceRecords ADD Currency nvarchar(10) NULL",
+            "IF COL_LENGTH('PriceRecords','MaterialPrice') IS NULL ALTER TABLE PriceRecords ADD MaterialPrice decimal(18,2) NOT NULL CONSTRAINT DF_PriceRecords_Mat DEFAULT 0",
+            "IF COL_LENGTH('PriceRecords','MaterialVatPercent') IS NULL ALTER TABLE PriceRecords ADD MaterialVatPercent decimal(5,2) NOT NULL CONSTRAINT DF_PriceRecords_MatVat DEFAULT 0",
+            "IF COL_LENGTH('PriceRecords','ServicePrice') IS NULL ALTER TABLE PriceRecords ADD ServicePrice decimal(18,2) NOT NULL CONSTRAINT DF_PriceRecords_Svc DEFAULT 0",
+            "IF COL_LENGTH('PriceRecords','ServiceVatPercent') IS NULL ALTER TABLE PriceRecords ADD ServiceVatPercent decimal(5,2) NOT NULL CONSTRAINT DF_PriceRecords_SvcVat DEFAULT 0",
+            "IF COL_LENGTH('PriceRecords','TenderId') IS NULL ALTER TABLE PriceRecords ADD TenderId int NULL CONSTRAINT FK_PriceRecords_Tenders_TenderId REFERENCES Tenders(Id)",
+            "IF COL_LENGTH('PriceRecords','ContractId') IS NULL ALTER TABLE PriceRecords ADD ContractId int NULL CONSTRAINT FK_PriceRecords_Contracts_ContractId REFERENCES Contracts(Id)",
+            "IF COL_LENGTH('PriceRecords','Region') IS NULL ALTER TABLE PriceRecords ADD Region nvarchar(100) NULL",
+            "IF COL_LENGTH('PriceRecords','Note') IS NULL ALTER TABLE PriceRecords ADD Note nvarchar(1000) NULL",
+            "IF COL_LENGTH('PriceRecords','UpdatedAt') IS NULL ALTER TABLE PriceRecords ADD UpdatedAt datetime2 NULL",
+            // giá cũ chỉ có một đơn giá: coi là đơn giá vật tư, tiền Việt
+            "UPDATE PriceRecords SET MaterialPrice = UnitPrice WHERE MaterialPrice = 0 AND ServicePrice = 0 AND UnitPrice > 0",
+            "UPDATE PriceRecords SET Currency = 'VND' WHERE Currency IS NULL",
+            // BOQ: cơ cấu đơn giá (vật liệu / nhân công / máy) và cơ cấu chi phí của gói
+            "IF COL_LENGTH('BoqItems','MaterialPrice') IS NULL ALTER TABLE BoqItems ADD MaterialPrice decimal(18,0) NOT NULL CONSTRAINT DF_BoqItems_Mat DEFAULT 0",
+            "IF COL_LENGTH('BoqItems','LaborPrice') IS NULL ALTER TABLE BoqItems ADD LaborPrice decimal(18,0) NOT NULL CONSTRAINT DF_BoqItems_Lab DEFAULT 0",
+            "IF COL_LENGTH('BoqItems','MachinePrice') IS NULL ALTER TABLE BoqItems ADD MachinePrice decimal(18,0) NOT NULL CONSTRAINT DF_BoqItems_Mac DEFAULT 0",
+            "IF COL_LENGTH('ProcurementPackages','BoqOverheadPercent') IS NULL ALTER TABLE ProcurementPackages ADD BoqOverheadPercent decimal(5,2) NOT NULL CONSTRAINT DF_Pkg_Ovh DEFAULT 0",
+            "IF COL_LENGTH('ProcurementPackages','BoqProfitPercent') IS NULL ALTER TABLE ProcurementPackages ADD BoqProfitPercent decimal(5,2) NOT NULL CONSTRAINT DF_Pkg_Prf DEFAULT 0",
+            "IF COL_LENGTH('ProcurementPackages','BoqContingencyPercent') IS NULL ALTER TABLE ProcurementPackages ADD BoqContingencyPercent decimal(5,2) NOT NULL CONSTRAINT DF_Pkg_Cnt DEFAULT 0",
+            "IF COL_LENGTH('ProcurementPackages','BoqVatPercent') IS NULL ALTER TABLE ProcurementPackages ADD BoqVatPercent decimal(5,2) NOT NULL CONSTRAINT DF_Pkg_Vat DEFAULT 10",
+            // Thanh toán theo khối lượng nghiệm thu BOQ (khóa ngoại tới BoqAcceptances do script bảng mới tạo)
+            "IF COL_LENGTH('Payments','AcceptanceId') IS NULL ALTER TABLE Payments ADD AcceptanceId int NULL",
+            // Giao diện riêng của người dùng
+            "IF COL_LENGTH('Users','UiPrefs') IS NULL ALTER TABLE Users ADD UiPrefs nvarchar(1000) NULL",
+            // Thiết lập: cấu hình dài (mẫu email), phân cấp nhóm hàng
+            "IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'Value' AND max_length <> -1) ALTER TABLE AppSettings ALTER COLUMN Value nvarchar(max) NULL",
+            "IF COL_LENGTH('Categories','ParentId') IS NULL ALTER TABLE Categories ADD ParentId int NULL CONSTRAINT FK_Categories_Categories_ParentId REFERENCES Categories(Id)",
+            "IF COL_LENGTH('Categories','SortOrder') IS NULL ALTER TABLE Categories ADD SortOrder int NOT NULL CONSTRAINT DF_Categories_SortOrder DEFAULT 0",
+            "IF COL_LENGTH('Categories','Description') IS NULL ALTER TABLE Categories ADD Description nvarchar(500) NULL",
+            "IF COL_LENGTH('Categories','IsActive') IS NULL ALTER TABLE Categories ADD IsActive bit NOT NULL CONSTRAINT DF_Categories_IsActive DEFAULT 1",
+            "IF COL_LENGTH('Tenders','IsInternational') IS NULL ALTER TABLE Tenders ADD IsInternational bit NOT NULL CONSTRAINT DF_Tenders_IsInternational DEFAULT 0",
+            "IF COL_LENGTH('Contracts','RetentionPercent') IS NULL ALTER TABLE Contracts ADD RetentionPercent decimal(5,2) NOT NULL CONSTRAINT DF_Contracts_RetentionPercent DEFAULT 0",
+            "IF COL_LENGTH('Contracts','RetentionCapPercent') IS NULL ALTER TABLE Contracts ADD RetentionCapPercent decimal(5,2) NOT NULL CONSTRAINT DF_Contracts_RetentionCapPercent DEFAULT 5",
+            "IF COL_LENGTH('Contracts','AdvanceRecoveryStartPercent') IS NULL ALTER TABLE Contracts ADD AdvanceRecoveryStartPercent decimal(5,2) NOT NULL CONSTRAINT DF_Contracts_AdvRecStart DEFAULT 0",
+            "IF COL_LENGTH('Contracts','AdvanceRecoveryEndPercent') IS NULL ALTER TABLE Contracts ADD AdvanceRecoveryEndPercent decimal(5,2) NOT NULL CONSTRAINT DF_Contracts_AdvRecEnd DEFAULT 100",
+            "IF COL_LENGTH('Contracts','WarrantyEndDate') IS NULL ALTER TABLE Contracts ADD WarrantyEndDate datetime2 NULL",
+            "IF COL_LENGTH('Payments','RetentionAmount') IS NULL ALTER TABLE Payments ADD RetentionAmount decimal(18,0) NOT NULL CONSTRAINT DF_Payments_RetentionAmount DEFAULT 0",
+            "IF COL_LENGTH('Payments','SettlementId') IS NULL ALTER TABLE Payments ADD SettlementId int NULL CONSTRAINT FK_Payments_ContractSettlements_SettlementId REFERENCES ContractSettlements(Id)",
+            "IF COL_LENGTH('Payments','PriceAdjustmentId') IS NULL ALTER TABLE Payments ADD PriceAdjustmentId int NULL CONSTRAINT FK_Payments_ContractPriceAdjustments_PriceAdjustmentId REFERENCES ContractPriceAdjustments(Id)",
+            "IF COL_LENGTH('Tenders','AllowJointVenture') IS NULL ALTER TABLE Tenders ADD AllowJointVenture bit NOT NULL CONSTRAINT DF_Tenders_AllowJV DEFAULT 1",
+            "IF COL_LENGTH('Tenders','MaxSubcontractPercent') IS NULL ALTER TABLE Tenders ADD MaxSubcontractPercent decimal(5,2) NULL",
+            "IF COL_LENGTH('Tenders','DomesticPreferencePercent') IS NULL ALTER TABLE Tenders ADD DomesticPreferencePercent decimal(5,2) NOT NULL CONSTRAINT DF_Tenders_DomPref DEFAULT 0",
+            "IF COL_LENGTH('TenderBidders','DomesticPreferred') IS NULL ALTER TABLE TenderBidders ADD DomesticPreferred bit NOT NULL CONSTRAINT DF_TenderBidders_DomPref DEFAULT 0",
+            "IF COL_LENGTH('TenderBidders','PreferenceNote') IS NULL ALTER TABLE TenderBidders ADD PreferenceNote nvarchar(300) NULL",
+            "IF COL_LENGTH('BoqItems','Norms') IS NULL ALTER TABLE BoqItems ADD Norms nvarchar(max) NULL",
+            "IF COL_LENGTH('ProcurementPackages','RiskChecklist') IS NULL ALTER TABLE ProcurementPackages ADD RiskChecklist nvarchar(300) NULL",
+            "IF COL_LENGTH('ProcurementPackages','RiskMitigation') IS NULL ALTER TABLE ProcurementPackages ADD RiskMitigation nvarchar(1000) NULL",
+            "IF COL_LENGTH('ProcurementPackages','RiskAssessedAt') IS NULL ALTER TABLE ProcurementPackages ADD RiskAssessedAt datetime2 NULL",
+            "IF COL_LENGTH('ProcurementPackages','RiskAssessedById') IS NULL ALTER TABLE ProcurementPackages ADD RiskAssessedById int NULL",
+            "IF COL_LENGTH('CriteriaItems','IsSustainability') IS NULL ALTER TABLE CriteriaItems ADD IsSustainability bit NOT NULL CONSTRAINT DF_CriteriaItems_IsSust DEFAULT 0",
             // Dữ liệu cũ: chứng từ đã đi qua RFQ coi là chào hàng cạnh tranh
             "UPDATE PurchaseRequests SET Method = 3 WHERE Method IS NULL AND Id IN (SELECT PurchaseRequestId FROM Rfqs WHERE PurchaseRequestId IS NOT NULL)",
             "UPDATE PurchaseOrders SET Method = 3 WHERE Method IS NULL AND RfqId IS NOT NULL"
         };
         foreach (var sql in statements) await db.Database.ExecuteSqlRawAsync(sql);
+        if (schemaOnly) return; // nâng cấp CSDL cũ: chỉ phần lược đồ; phần dữ liệu chạy sau khi migration xong
+        await EProcurement.Web.Infrastructure.Packages.EnsureLegacyAsync(db);
+        await EProcurement.Web.Infrastructure.StandardPrices.SyncReferenceAsync(db); // bảng giá tiêu chuẩn tới ngày hiệu lực // PR đã chọn hình thức trước khi có gói → sinh gói + KHLCNT tương ứng
+        await EProcurement.Web.Infrastructure.Catalogs.EnsureAsync(db); // danh mục dùng chung: nạp mặc định + giá trị đang dùng
+        await EProcurement.Web.Infrastructure.Packages.BackfillFieldsAsync(db); // gói cũ chưa có lĩnh vực: suy ra từ nhóm hàng / tên gói
+        await EProcurement.Web.Infrastructure.OrgUnits.EnsureAsync(db); // cơ cấu tổ chức: khởi tạo từ phòng ban đang dùng, đồng bộ danh mục Phòng ban
+        await EProcurement.Web.Infrastructure.CriteriaSeed.EnsureAsync(db); // thư viện bộ tiêu chí mẫu
+        await EProcurement.Web.Infrastructure.ClauseSeed.EnsureAsync(db);   // thư viện điều khoản chuẩn
+        await EProcurement.Web.Infrastructure.LegalSeed.EnsureAsync(db);   // khung thư viện văn bản pháp lý
     }
 
     /// <summary>
     /// Tạo các bảng mới (có trong model nhưng chưa có trong database cũ) bằng chính script EF sinh ra,
     /// kèm các index của những bảng đó. Bảng đã tồn tại không bị đụng tới.
     /// </summary>
+    /// <summary>Bảng do migration sở hữu: cơ chế cũ không được tự tạo (tránh xung đột với migration)</summary>
+    private static readonly HashSet<string> MigrationOwned = new(StringComparer.OrdinalIgnoreCase) { "AuditLogs", "BackupLogs" };
+
     private static async Task CreateMissingTablesAsync(EProcDbContext db)
     {
         var existing = (await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM sys.tables").ToListAsync())
@@ -298,7 +434,7 @@ public static class DbSeeder
             var table = System.Text.RegularExpressions.Regex.Match(sql, @"^CREATE TABLE \[(\w+)\]");
             if (table.Success)
             {
-                if (existing.Contains(table.Groups[1].Value)) continue;
+                if (existing.Contains(table.Groups[1].Value) || MigrationOwned.Contains(table.Groups[1].Value)) continue;
                 await db.Database.ExecuteSqlRawAsync(sql);
                 created.Add(table.Groups[1].Value);
                 continue;

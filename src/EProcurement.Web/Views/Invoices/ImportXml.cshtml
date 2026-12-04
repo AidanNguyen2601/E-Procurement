@@ -1,0 +1,29 @@
+@model EProcurement.Web.Controllers.XmlImportModel
+@{
+    var d = Model.Data; var po = Model.Po; var poLines = po.Lines.OrderBy(l => l.SortOrder).ToList();
+}
+<div class="toolbar"><a asp-action="Create" asp-route-poId="@po.Id" class="btn btn-outline-secondary">← @L["Nhập tay"]</a></div>
+<h5>@L["Nhập hóa đơn từ XML"] – PO @po.Number <span class="text-muted small">@po.Vendor?.Name</span></h5>
+@if (Model.Errors.Any()) { <div class="alert alert-danger py-2 small"><b>@L["Không nhập được:"]</b><ul class="mb-0">@foreach (var e in Model.Errors) { <li>@e</li> }</ul></div> }
+@if (Model.Warnings.Any()) { <div class="alert alert-warning py-2 small"><b>@L["Lưu ý:"]</b><ul class="mb-0">@foreach (var w in Model.Warnings) { <li>@w</li> }</ul></div> }
+<div class="card mb-3"><div class="card-body small"><div class="row g-2">
+    <div class="col-md-2">@L["Ký hiệu"]<div class="fw-semibold">@d.FormCode @d.Series</div></div><div class="col-md-2">@L["Số hóa đơn"]<div class="fw-semibold">@d.No</div></div>
+    <div class="col-md-2">@L["Ngày lập"]<div class="fw-semibold">@d.Date.ToDate()</div></div>
+    <div class="col-md-3">@L["Người bán"]<div class="fw-semibold">@d.SellerName</div><div class="text-muted">MST @d.SellerTax</div></div>
+    <div class="col-md-3">@L["Tiền hàng / thuế / tổng"]<div class="fw-semibold">@d.SubTotal.ToMoney() / @d.Vat.ToMoney() / @d.Total.ToMoney()</div></div>
+</div></div></div>
+<form asp-action="ConfirmXml" method="post">
+    <input type="hidden" name="poId" value="@po.Id" /><input type="hidden" name="xml" value="@Model.XmlBase64" /><input type="hidden" name="fileName" value="@Model.FileName" />
+    <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+        <thead><tr><th>#</th><th>@L["Dòng trên hóa đơn"]</th><th class="money">@L["SL"]</th><th class="money">@L["Đơn giá"]</th><th class="money">@L["Thành tiền"]</th><th style="min-width:280px">@L["Dòng PO tương ứng"]</th></tr></thead><tbody>
+        @for (var i = 0; i < d.Lines.Count; i++)
+        {
+            var l = d.Lines[i];
+            <tr><td>@(i + 1)</td><td>@l.Name <span class="text-muted">@l.Unit</span></td><td class="money">@l.Quantity.ToQty()</td><td class="money">@l.UnitPrice.ToMoney()</td><td class="money">@l.Amount.ToMoney()</td>
+                <td><select name="map" class="form-select form-select-sm"><option value="0">@L["-- bỏ qua dòng này --"]</option>
+                    @foreach (var p in poLines) { <option value="@p.Id" selected="@(Model.Map[i] == p.Id)">@p.Description (@L["SL"] @p.Quantity.ToQty() × @p.UnitPrice.ToMoney())</option> }</select></td></tr>
+        }
+        </tbody></table></div></div>
+    <button class="btn btn-primary" @(Model.Errors.Any() ? "" : "")>@L["Tạo hóa đơn & đối chiếu 3 bên"]</button>
+    <span class="small text-muted ms-2">@L["Hóa đơn được tạo qua luồng đối chiếu sẵn có (số lượng ≤ đã nhận đạt, đơn giá ≤ giá PO, thuế đúng) – file XML được lưu kèm."]</span>
+</form>

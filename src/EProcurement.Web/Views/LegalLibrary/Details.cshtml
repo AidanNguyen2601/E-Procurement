@@ -1,0 +1,71 @@
+@model LegalDocument
+@{
+    var rels = (List<LegalRelation>)ViewBag.Relations; dynamic others = ViewBag.Others; bool edit = User.IsPurchasing();
+    var lapsed = Model.Status == LegalStatus.InForce && Model.ExpiryDate.HasValue && Model.ExpiryDate.Value.Date < DateTime.Today;
+}
+<div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Thư viện"]</a>
+    @if (edit) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">@L["Sửa"]</a>
+        <form asp-action="Verify" asp-route-id="@Model.Id" method="post" class="d-inline"><button class="btn btn-success" data-confirm="@L["Xác nhận đã đối chiếu nội dung với văn bản gốc?"]">@L["Đã đối chiếu nguồn"]</button></form> }
+</div>
+<h5>@Model.Number – @Model.Title</h5>
+@if (lapsed) { <div class="alert alert-danger small py-2">@L["Văn bản đã quá ngày hết hiệu lực nhưng tình trạng vẫn là \"Còn hiệu lực\" – cập nhật lại."]</div> }
+@if (!Model.VerifiedAt.HasValue) { <div class="alert alert-warning small py-2">@L["Chưa đối chiếu với văn bản gốc – nội dung chỉ mang tính tham khảo."]</div> }
+<div class="row g-3">
+<div class="col-lg-8">
+    <div class="card mb-3"><div class="card-body small"><div class="row g-2">
+        <div class="col-md-4">@L["Loại"]<div class="fw-semibold">@Model.Type.GetDisplayName()</div></div>
+        <div class="col-md-4">@L["Tình trạng"]<div class="fw-semibold">@Model.Status.GetDisplayName()</div></div>
+        <div class="col-md-4">@L["Cơ quan ban hành"]<div class="fw-semibold">@(Model.Issuer ?? "–")</div></div>
+        <div class="col-12">@L["Lĩnh vực áp dụng"]<div class="fw-semibold">@(Model.Fields.Any() ? string.Join(" · ", Model.Fields.Select(f => f.Field).OrderBy(x => x)) : L["Chung (mọi lĩnh vực)"].ToString())</div></div>
+        <div class="col-md-4">@L["Ngày ban hành"]<div class="fw-semibold">@(Model.IssueDate?.ToDate() ?? "–")</div></div>
+        <div class="col-md-4">@L["Có hiệu lực"]<div class="fw-semibold">@(Model.EffectiveDate?.ToDate() ?? "–")</div></div>
+        <div class="col-md-4">@L["Hết hiệu lực"]<div class="fw-semibold">@(Model.ExpiryDate?.ToDate() ?? "–")</div></div>
+        @if (!string.IsNullOrWhiteSpace(Model.Summary)) { <div class="col-12">@L["Tóm tắt"]<div style="white-space:pre-line">@Model.Summary</div></div> }
+        @if (!string.IsNullOrWhiteSpace(Model.Note)) { <div class="col-12">@L["Ghi chú áp dụng"]<div style="white-space:pre-line">@Model.Note</div></div> }
+        @if (!string.IsNullOrWhiteSpace(Model.SourceUrl)) { <div class="col-12">@L["Nguồn"]: <a href="@Model.SourceUrl" target="_blank" rel="noopener noreferrer">@Model.SourceUrl</a></div> }
+        <div class="col-12 text-muted">@(Model.VerifiedAt.HasValue ? L["Đối chiếu nguồn"] + ": " + Model.VerifiedBy?.FullName + " – " + Model.VerifiedAt.Value.ToDateTime() : L["Chưa đối chiếu nguồn"])</div>
+    </div></div></div>
+
+    <div class="card mb-3"><div class="card-header">@L["Điều khoản trích dẫn"] (@Model.Provisions.Count)</div>
+    @foreach (var p in Model.Provisions.OrderBy(p => p.SortOrder))
+    {
+        <div class="border-top p-3 small"><div class="d-flex justify-content-between"><b>@p.Label@(string.IsNullOrWhiteSpace(p.Title) ? "" : ". " + p.Title)</b>
+            @if (edit) { <form asp-action="RemoveProvision" asp-route-id="@Model.Id" method="post"><input type="hidden" name="provisionId" value="@p.Id" /><button class="btn btn-sm btn-link text-danger p-0" data-confirm="@L["Xóa điều khoản này?"]">@L["Xóa"]</button></form> }</div>
+            <div style="white-space:pre-line">@p.Content</div></div>
+    }
+    @if (!Model.Provisions.Any()) { <div class="p-3 text-muted small border-top">@L["Chưa có điều khoản trích dẫn. Thêm các điều cần tra cứu nhanh (nhập từ văn bản gốc)."]</div> }
+    @if (edit)
+    {
+        <div class="card-body border-top"><form asp-action="AddProvision" asp-route-id="@Model.Id" method="post" class="row g-2">
+            <div class="col-md-3"><input name="label" class="form-control form-control-sm" placeholder="@L["Điều 45, khoản 2"]" maxlength="80" /></div>
+            <div class="col-md-9"><input name="title" class="form-control form-control-sm" placeholder="@L["Tiêu đề (không bắt buộc)"]" maxlength="300" /></div>
+            <div class="col-12"><textarea name="content" class="form-control form-control-sm" rows="4" placeholder="@L["Nội dung (chép từ văn bản gốc)"]" maxlength="8000"></textarea></div>
+            <div class="col-12"><button class="btn btn-outline-primary btn-sm">@L["Thêm điều khoản"]</button></div></form></div>
+    }</div>
+</div>
+<div class="col-lg-4">
+    <div class="card mb-3"><div class="card-header">@L["Tệp văn bản"] (@Model.Files.Count)</div><ul class="list-group list-group-flush small">
+        @foreach (var f in Model.Files)
+        {
+            <li class="list-group-item d-flex justify-content-between"><span><a asp-action="File" asp-route-id="@Model.Id" asp-route-fileId="@f.Id">@f.FileName</a> <span class="text-muted">@((f.Size / 1024m).ToString("N0")) KB</span></span>
+                @if (edit) { <form asp-action="RemoveFile" asp-route-id="@Model.Id" method="post"><input type="hidden" name="fileId" value="@f.Id" /><button class="btn btn-sm btn-link text-danger p-0" data-confirm="@L["Xóa file?"]">@L["Xóa"]</button></form> }</li>
+        }
+        @if (!Model.Files.Any()) { <li class="list-group-item text-muted">@L["Chưa có tệp."]</li> }</ul>
+        @if (edit) { <div class="card-body border-top"><form asp-action="Upload" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="d-flex gap-2"><input type="file" name="file" class="form-control form-control-sm" /><button class="btn btn-outline-primary btn-sm">@L["Tải lên"]</button></form></div> }</div>
+    <div class="card"><div class="card-header">@L["Văn bản liên quan"]</div><ul class="list-group list-group-flush small">
+        @foreach (var r in rels)
+        {
+            var out_ = r.FromId == Model.Id; var o = out_ ? r.To! : r.From!;
+            <li class="list-group-item d-flex justify-content-between"><span>@(out_ ? r.Kind.GetDisplayName() : L["Bị"] + " " + r.Kind.GetDisplayName().ToLower() + " " + L["bởi"]) <a asp-action="Details" asp-route-id="@o.Id">@o.Number</a></span>
+                @if (edit) { <form asp-action="RemoveRelation" asp-route-id="@Model.Id" method="post"><input type="hidden" name="relationId" value="@r.Id" /><button class="btn btn-sm btn-link text-danger p-0">@L["Bỏ"]</button></form> }</li>
+        }
+        @if (!rels.Any()) { <li class="list-group-item text-muted">@L["Chưa có liên kết."]</li> }</ul>
+        @if (edit)
+        {
+            <div class="card-body border-top"><form asp-action="AddRelation" asp-route-id="@Model.Id" method="post" class="row g-2">
+                <div class="col-5"><select name="kind" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<LegalRelationKind>()"></select></div>
+                <div class="col-7"><select name="otherId" class="form-select form-select-sm">@foreach (var o in others) { <option value="@o.Id">@o.Number</option> }</select></div>
+                <div class="col-12"><button class="btn btn-outline-primary btn-sm">@L["Thêm liên kết"]</button> <span class="text-muted">@L["(văn bản này … văn bản chọn)"]</span></div></form></div>
+        }</div>
+</div>
+</div>

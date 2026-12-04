@@ -1,0 +1,21 @@
+@model LegalEntity
+<div class="card" style="max-width:760px"><div class="card-body">
+<form asp-action="Save" method="post">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-md-3"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control text-uppercase" maxlength="10" /><span asp-validation-for="Code" class="text-danger small"></span></div>
+        <div class="col-md-9"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /><span asp-validation-for="Name" class="text-danger small"></span></div>
+        <div class="col-md-4"><label asp-for="TaxCode" class="form-label"></label><input asp-for="TaxCode" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" /></div>
+        <div class="col-md-4"><label asp-for="Representative" class="form-label"></label><input asp-for="Representative" class="form-control" /></div>
+        <div class="col-12"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
+        <div class="col-12"><label asp-for="Note" class="form-label"></label><input asp-for="Note" class="form-control" /></div>
+        <div class="col-md-4 form-check ms-2"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
+        <div class="col-md-4 form-check"><input asp-for="IsHolding" class="form-check-input" /><label asp-for="IsHolding" class="form-check-label"></label></div>
+        <div class="col-12 form-check ms-2"><input asp-for="UseCodeInNumber" class="form-check-input" /><label asp-for="UseCodeInNumber" class="form-check-label"></label>
+            <div class="form-text">@L["Bật: số chứng từ mới có mã pháp nhân đứng đầu (ví dụ ABC-PR-2026-0001) để không trùng giữa các pháp nhân. Pháp nhân gốc giữ số cũ."]</div></div>
+    </div>
+    <div class="mt-4"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a></div>
+</form></div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

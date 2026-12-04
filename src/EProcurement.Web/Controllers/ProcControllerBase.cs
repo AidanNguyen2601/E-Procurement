@@ -23,8 +23,83 @@ public abstract class ProcControllerBase : Controller
 
     protected int Me => User.GetUserId();
 
-    protected void Log(DocType type, int id, string action, string? comment = null) =>
-        Db.ApprovalHistories.Add(new ApprovalHistory { DocumentType = type, DocumentId = id, UserId = Me, Action = action, Comment = comment, CreatedAt = DateTime.Now });
+    /// <summary>Khoản chi bị tạm giữ vì NCC vừa đổi tài khoản ngân hàng (null = được chi)</summary>
+    protected string? BankHoldBlock(Vendor? v) =>
+        BankChangeRules.HoldUntil(v?.BankChangedAt, Settings.BankChangeHoldDays) is DateTime hold && hold > DateTime.Now
+            ? I18n.T("Tài khoản NCC {0} vừa đổi – tạm giữ chi đến {1:dd/MM/yyyy HH:mm}.", v!.Name, hold) : null;
+
+    /// <summary>Kiểm tra phân tách nhiệm vụ (chế độ Chặn): thông báo lỗi nếu người dùng nằm trong nhóm xung khắc, null nếu được phép</summary>
+    protected async Task<string?> SodGuardAsync(string rule, IEnumerable<int?> conflicting, string what) =>
+        Sod.Guard(await Sod.SettingsAsync(HttpContext.RequestServices.GetRequiredService<SettingsStore>()), rule, Me, conflicting, what);
+
+    /// <summary>Chặn xử lý chứng từ của NCC mà người dùng đã khai báo quan hệ lợi ích (null = được xử lý)</summary>
+    protected Task<string?> ConflictBlockAsync(params int?[] vendorIds) => ConflictRules.BlockAsync(Db, Me, vendorIds);
+
+    private ApprovalMatrix? _matrix;
+    protected ApprovalMatrix Matrix => _matrix ??= HttpContext.RequestServices.GetRequiredService<ApprovalMatrix>();
+
+    protected void Log(DocType type, int id, string action, string? comment = null)
+    {
+        if (User.DelegationNote(action) is string note) comment = string.IsNullOrWhiteSpace(comment) ? note : comment + " " + note;
+        // Cột Action tối đa 100 ký tự, Comment 1000: phần thừa của Action chuyển sang Comment thay vì làm lỗi lưu
+        if (action.Length > 100)
+        {
+            comment = string.IsNullOrWhiteSpace(comment) ? "…" + action[99..] : "…" + action[99..] + " | " + comment;
+            action = action[..99] + "…";
+        }
+        if (comment?.Length > 1000) comment = comment[..999] + "…";
+        var h = new ApprovalHistory { DocumentType = type, DocumentId = id, UserId = Me, Action = action, Comment = comment, CreatedAt = DateTime.Now };
+        Db.ApprovalHistories.Add(h);
+        _logged.Add(h);
+    }
+
+    private readonly List<ApprovalHistory> _logged = new();
+
+    /// <summary>Action đã lưu ít nhất một bước nghiệp vụ (dùng để chỉ ký khi quyết định thực sự được ghi nhận)</summary>
+    public bool HasSavedLog => _logged.Any(h => h.Id > 0);
+
+    /// <summary>Sau mỗi action: các dòng nhật ký đã lưu thành công → sinh thông báo cho người liên quan</summary>
+    public override async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
+    {
+        var executed = await next();
+        if (executed.Exception != null && !executed.ExceptionHandled) return;
+        var saved = _logged.Where(h => h.Id > 0 && Db.Entry(h).State == EntityState.Unchanged)
+            .Select(h => new DocEvent(h.DocumentType, h.DocumentId, h.UserId, h.Action, h.Comment)).ToList();
+        if (saved.Count == 0) return;
+        try { await HttpContext.RequestServices.GetRequiredService<NotificationService>().OnEventsAsync(saved); }
+        catch (Exception ex)
+        {
+            // Thông báo lỗi không được làm hỏng nghiệp vụ đã lưu
+            HttpContext.RequestServices.GetRequiredService<ILogger<ProcControllerBase>>().LogWarning(ex, "Không tạo được thông báo");
+        }
+    }
+
+    /// <summary>
+    /// Gói mua sắm dùng để lập hồ sơ theo hình thức <paramref name="method"/>. Nhận packageId, hoặc prId (lấy gói của PR).
+    /// Trả về gói + lỗi (PR chưa thuộc gói, gói chưa được duyệt trong KHLCNT, sai hình thức, đã có hồ sơ đang xử lý).
+    /// </summary>
+    protected async Task<(ProcurementPackage? Package, string? Error)> PackageForAsync(int? packageId, int? prId, ProcurementMethod method)
+    {
+        if (packageId == null && prId.HasValue)
+        {
+            packageId = await Db.PurchaseRequests.Where(p => p.Id == prId).Select(p => p.PackageId).FirstOrDefaultAsync();
+            if (packageId == null) return (null, "Đề nghị chưa thuộc gói mua sắm. Lập gói mua sắm và trình KHLCNT trước khi lập hồ sơ lựa chọn NCC.");
+        }
+        if (packageId == null) return (null, null);
+        var p = await Packages.LoadAsync(Db, packageId.Value);
+        if (p == null) return (null, "Không tìm thấy gói mua sắm.");
+        if (Packages.ExecuteProblem(p, method) is string err) return (p, err);
+        if (await Packages.HasActiveDocumentAsync(Db, p.Id)) return (p, $"Gói {p.Number} đã có hồ sơ lựa chọn NCC / đơn hàng đang xử lý.");
+        ViewBag.Package = p;
+        return (p, null);
+    }
+
+    protected IActionResult BackToPackage(ProcurementPackage? p, int? prId, string msg)
+    {
+        TempData["Error"] = msg;
+        return p != null ? RedirectToAction("Details", "Packages", new { id = p.Id })
+            : prId.HasValue ? RedirectToAction("Details", "PurchaseRequests", new { id = prId }) : RedirectToAction("Index", "Packages");
+    }
 
     protected Task<List<ApprovalHistory>> HistoryAsync(DocType type, int id) =>
         Db.ApprovalHistories.Include(h => h.User).Where(h => h.DocumentType == type && h.DocumentId == id)
@@ -34,7 +109,7 @@ public abstract class ProcControllerBase : Controller
     protected async Task<AttachmentPanel> AttachmentPanelAsync(DocType type, int id, bool canEdit) =>
         new(type, id, canEdit,
             await Db.Attachments.AsNoTracking().Where(a => a.DocumentType == type && a.DocumentId == id).OrderBy(a => a.UploadedAt)
-                .Select(a => new AttachmentInfo(a.Id, a.FileName, a.Size, a.Note, a.UploadedBy!.FullName, a.UploadedAt)).ToListAsync(),
+                .Select(a => new AttachmentInfo(a.Id, a.FileName, a.Size, a.Note, a.UploadedBy!.FullName, a.UploadedAt, a.IsPublic)).ToListAsync(),
             Request.Path + Request.QueryString);
 
     /// <summary>Danh mục hàng hóa (JSON) cho bộ soạn dòng chứng từ</summary>
@@ -48,11 +123,11 @@ public abstract class ProcControllerBase : Controller
     protected List<LineInput> CleanLines(List<LineInput> lines, string prefix = "Lines")
     {
         var result = lines.Where(l => l.ItemId.HasValue || !string.IsNullOrWhiteSpace(l.Description)).ToList();
-        if (result.Count == 0) ModelState.AddModelError(string.Empty, "Chứng từ cần ít nhất một dòng hàng hóa / dịch vụ.");
+        if (result.Count == 0) ModelState.AddModelError(string.Empty, I18n.T("Chứng từ cần ít nhất một dòng hàng hóa / dịch vụ."));
         foreach (var l in result)
         {
-            if (string.IsNullOrWhiteSpace(l.Description)) ModelState.AddModelError(string.Empty, "Mỗi dòng cần có diễn giải.");
-            if (l.Quantity <= 0) ModelState.AddModelError(string.Empty, $"Số lượng dòng \"{l.Description}\" phải lớn hơn 0.");
+            if (string.IsNullOrWhiteSpace(l.Description)) ModelState.AddModelError(string.Empty, I18n.T("Mỗi dòng cần có diễn giải."));
+            if (l.Quantity <= 0) ModelState.AddModelError(string.Empty, I18n.T("Số lượng dòng \"{0}\" phải lớn hơn 0.", l.Description));
         }
         return result;
     }

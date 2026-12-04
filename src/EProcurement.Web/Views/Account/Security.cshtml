@@ -1,0 +1,59 @@
+@model AppUser
+@{
+    bool required = ViewBag.Required;
+    var setup = ViewBag.SetupSecret as string;
+    var recovery = ViewBag.Recovery as List<string>;
+    int left = ViewBag.RecoveryLeft;
+}
+<h5 class="mb-3">@L["Bảo mật tài khoản"]</h5>
+<div class="row g-3"><div class="col-lg-7">
+<div class="card mb-3"><div class="card-header d-flex align-items-center">@L["Xác thực hai lớp (2FA)"]
+    <span class="ms-auto badge @(Model.TwoFactorEnabled ? "bg-success" : "bg-secondary")">@(Model.TwoFactorEnabled ? L["Đang bật"] : L["Chưa bật"])</span></div>
+<div class="card-body small">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    @if (recovery != null)
+    {
+        <div class="alert alert-warning"><b>@L["Lưu các mã khôi phục này ở nơi an toàn."]</b> @L["Mỗi mã dùng một lần khi mất điện thoại; mã chỉ hiển thị lúc này."]
+            <div class="row mt-2 font-monospace fs-6">@foreach (var c in recovery) { <div class="col-6">@c</div> }</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="window.print()">@L["In"]</button></div>
+    }
+    @if (Model.TwoFactorEnabled)
+    {
+        <p>@L["Bật từ"] @Model.TwoFactorEnabledAt.ToDateTime(). @L["Còn"] <b>@left</b> @L["mã khôi phục."]
+            @if (required) { <span class="text-muted">@L["Vai trò của bạn bắt buộc 2FA nên không thể tắt."]</span> }</p>
+        <form asp-action="RegenerateRecoveryCodes" method="post" class="d-flex gap-2 mb-3">
+            <input name="code" class="form-control form-control-sm" style="max-width:160px" placeholder="@L["Mã 6 số"]" autocomplete="one-time-code" />
+            <button class="btn btn-sm btn-outline-secondary">@L["Tạo bộ mã khôi phục mới"]</button></form>
+        @if (!required)
+        {
+            <form asp-action="DisableTwoFactor" method="post" class="row g-2 align-items-end border-top pt-3" data-confirm="@L["Tắt xác thực hai lớp?"]">
+                <div class="col-md-4"><label class="form-label">@L["Mật khẩu"]</label><input name="password" type="password" class="form-control form-control-sm" autocomplete="current-password" /></div>
+                <div class="col-md-4"><label class="form-label">@L["Mã xác thực"]</label><input name="code" class="form-control form-control-sm" autocomplete="one-time-code" /></div>
+                <div class="col-md-4"><button class="btn btn-sm btn-outline-danger w-100">@L["Tắt 2FA"]</button></div></form>
+        }
+    }
+    else if (setup != null)
+    {
+        <p>@L["1. Mở ứng dụng xác thực và quét mã QR (hoặc nhập khóa bên dưới). 2. Nhập mã 6 số đang hiển thị để xác nhận."]</p>
+        <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
+            <div id="qr" style="width:180px;height:180px"></div>
+            <div><div class="text-muted">@L["Khóa thiết lập"]</div><div class="font-monospace fs-6 user-select-all">@setup</div>
+                <a href="@ViewBag.OtpUri" class="small">@L["Mở bằng ứng dụng trên điện thoại"]</a></div>
+        </div>
+        <form asp-action="ConfirmTwoFactor" method="post" class="d-flex gap-2">
+            <input name="code" class="form-control form-control-sm" style="max-width:160px" placeholder="@L["Mã 6 số"]" autocomplete="one-time-code" inputmode="numeric" maxlength="7" autofocus />
+            <button class="btn btn-sm btn-primary">@L["Xác nhận & bật"]</button></form>
+        <form asp-action="CancelTwoFactorSetup" method="post" class="mt-2"><button class="btn btn-sm btn-link p-0">@L["Hủy"]</button></form>
+        <script src="~/lib/qrcode/qrcode.min.js"></script>
+        <script>(function () { try { var q = qrcode(0, 'M'); q.addData(@Html.Raw(System.Text.Json.JsonSerializer.Serialize((string?)ViewBag.OtpUri))); q.make(); document.getElementById('qr').innerHTML = q.createSvgTag(4, 0); var s = document.querySelector('#qr svg'); if (s) { s.setAttribute('width', 180); s.setAttribute('height', 180); } } catch (e) { } })();</script>
+    }
+    else
+    {
+        <p>@L["Thêm một lớp bảo vệ: ngoài mật khẩu, đăng nhập cần mã 6 số từ điện thoại của bạn."]
+            @if (required) { <b class="text-danger">@L["Vai trò của bạn bắt buộc bật 2FA."]</b> }</p>
+        <form asp-action="StartTwoFactor" method="post"><button class="btn btn-primary btn-sm">@L["Bật xác thực hai lớp"]</button></form>
+    }
+</div></div></div>
+<div class="col-lg-5"><div class="card"><div class="card-header">@L["Tài khoản"]</div><div class="card-body small">
+    <div>@Model.FullName (@Model.Username)</div><div class="text-muted">@Model.Department · @AppRoles.DisplayName(Model.Role)</div>
+    <a asp-action="ChangePassword" class="btn btn-sm btn-outline-secondary mt-2">@L["Đổi mật khẩu"]</a></div></div></div></div>

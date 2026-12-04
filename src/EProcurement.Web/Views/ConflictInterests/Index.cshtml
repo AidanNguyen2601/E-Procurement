@@ -1,0 +1,19 @@
+@model List<ConflictInterest>
+@{ ViewData["Title"] = L["Khai báo quan hệ lợi ích"]; bool all = ViewBag.All, manager = ViewBag.Manager; }
+<div class="alert alert-info small py-2">@L["Nếu bạn có quan hệ (người thân, sở hữu / góp vốn, đang hoặc từng làm việc, lợi ích tài chính) với một nhà cung cấp, hãy khai báo. Hệ thống sẽ không cho bạn chấm thầu, chọn NCC hay duyệt đơn hàng, thanh toán, đổi tài khoản của nhà cung cấp đó."]</div>
+<div class="d-flex gap-2 mb-3">
+    <a asp-action="Create" class="btn btn-primary">@L["Khai báo mới"]</a>
+    @if (manager) { <a asp-action="Index" asp-route-all="@(!all)" class="btn btn-outline-secondary">@(all ? L["Chỉ của tôi"] : L["Xem toàn bộ"])</a> }
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Nhân sự"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Quan hệ"]</th><th>@L["Nguồn"]</th><th>@L["Ngày"]</th><th>@L["Hiệu lực"]</th><th></th></tr></thead><tbody>
+    @foreach (var c in Model)
+    {
+        <tr class="@(c.IsActive ? "" : "text-muted")">
+            <td>@c.User?.FullName</td><td>@c.Vendor?.Name</td><td>@c.Relation.GetDisplayName()<div class="text-muted">@c.Description</div></td><td>@c.Source</td><td>@c.DeclaredAt.ToString("dd/MM/yyyy")</td>
+            <td>@(c.IsActive ? L["Đang hiệu lực"] : L["Đã chấm dứt"] + " " + c.EndedAt?.ToString("dd/MM/yyyy") + " – " + c.EndedNote)</td>
+            <td>@if (manager && c.IsActive) { <form asp-action="End" asp-route-id="@c.Id" method="post" class="d-flex gap-1"><input name="note" class="form-control form-control-sm" placeholder="@L["Lý do chấm dứt"]" required /><button class="btn btn-sm btn-outline-danger">@L["Chấm dứt"]</button></form> }</td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có khai báo."]</td></tr> }
+</tbody></table></div></div>

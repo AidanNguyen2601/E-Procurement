@@ -1,0 +1,51 @@
+@model VendorBankChange
+@{
+    ViewData["Title"] = L["Đổi tài khoản NCC"] + " " + Model.Vendor?.Code;
+    bool canVerify = ViewBag.CanVerify, canDecide = ViewBag.CanDecide;
+}
+<div class="row g-3">
+<div class="col-lg-7">
+    <div class="card mb-3"><div class="card-header">@Model.Vendor?.Name · @Model.Status.GetDisplayName()</div><div class="card-body">
+        <dl class="row small mb-0">
+            <dt class="col-4">@L["Tài khoản hiện tại"]</dt><dd class="col-8">@(string.IsNullOrEmpty(Model.OldBankAccount) ? "—" : Model.OldBankAccount + " – " + Model.OldBankName)</dd>
+            <dt class="col-4">@L["Tài khoản mới"]</dt><dd class="col-8 fw-bold">@Model.NewBankAccount – @Model.NewBankName</dd>
+            <dt class="col-4">@L["Lý do"]</dt><dd class="col-8">@Model.Reason</dd>
+            <dt class="col-4">@L["Người đề nghị"]</dt><dd class="col-8">@(Model.RequestedBy?.FullName ?? (Model.RequestedByVendorUser?.FullName + " (" + L["NCC qua cổng"] + ")")) · @Model.RequestedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt class="col-4">@L["Giấy xác nhận ngân hàng"]</dt><dd class="col-8"><a asp-action="Letter" asp-route-id="@Model.Id">@Model.FileName</a></dd>
+            @if (Model.VerifiedAt.HasValue) { <dt class="col-4">@L["Xác minh"]</dt><dd class="col-8">@Model.VerifiedBy?.FullName · @Model.VerifiedAt.Value.ToString("dd/MM/yyyy HH:mm")<div class="pre">@Model.VerifyNote</div></dd> }
+            @if (Model.DecidedAt.HasValue) { <dt class="col-4">@L["Quyết định"]</dt><dd class="col-8">@Model.DecidedBy?.FullName · @Model.DecidedAt.Value.ToString("dd/MM/yyyy HH:mm")<div class="pre">@Model.DecisionNote</div></dd> }
+        </dl>
+        @if (!string.IsNullOrEmpty(Model.DuplicateWarning)) { <div class="alert alert-danger mt-3 mb-0 py-2 small">⚠ @Model.DuplicateWarning</div> }
+        @if (Model.Status == BankChangeStatus.Approved) { <div class="alert alert-info mt-3 mb-0 py-2 small">@L["Khoản chi cho NCC này bị tạm giữ"] @ViewBag.HoldDays @L["ngày kể từ lúc áp dụng."]</div> }
+    </div></div>
+</div>
+<div class="col-lg-5">
+    @if (canVerify)
+    {
+        <div class="card mb-3 border-warning"><div class="card-header">@L["Bước 2 – Gọi lại xác minh"]</div><div class="card-body">
+            <p class="small">@L["Gọi tới số điện thoại đã có trong hồ sơ NCC (không dùng số ghi trong đề nghị). Hỏi người nghe máy có đúng NCC đề nghị đổi tài khoản không, ghi lại họ tên và kết quả."]
+               <br />@L["Điện thoại hồ sơ"]: <b>@Model.Vendor?.Phone</b> · @Model.Vendor?.ContactPerson @Model.Vendor?.ContactPhone</p>
+            <form asp-action="Verify" asp-route-id="@Model.Id" method="post">
+                <textarea name="note" rows="3" class="form-control mb-2" placeholder="@L["Đã gọi … , nghe máy …, xác nhận đúng / sai…"]" required minlength="10"></textarea>
+                <button class="btn btn-warning">@L["Xác nhận đã xác minh"]</button>
+            </form>
+        </div></div>
+    }
+    @if (canDecide)
+    {
+        <div class="card mb-3 border-primary"><div class="card-header">@L["Bước 3 – Phê duyệt"]</div><div class="card-body">
+            <form asp-action="Decide" asp-route-id="@Model.Id" method="post">
+                <textarea name="note" rows="2" class="form-control mb-2" placeholder="@L["Ý kiến (bắt buộc khi từ chối hoặc khi trùng tài khoản NCC khác)"]"></textarea>
+                <button class="btn btn-success" name="approve" value="true" data-confirm="@L["Áp dụng tài khoản mới cho NCC?"]">@L["Duyệt & áp dụng"]</button>
+                <button class="btn btn-outline-danger" name="approve" value="false">@L["Từ chối"]</button>
+            </form>
+        </div></div>
+    }
+    @if (Model.Status is BankChangeStatus.Requested or BankChangeStatus.Verified && (User.IsAdmin() || Model.RequestedById == User.GetUserId()))
+    {
+        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="mb-3"><button class="btn btn-sm btn-outline-secondary" data-confirm="@L["Hủy đề nghị?"]">@L["Hủy đề nghị"]</button></form>
+    }
+    <div class="card mb-3"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" />@await Component.InvokeAsync("Signatures", new { type = DocType.BankChange, id = Model.Id })</div></div>
+    <a asp-action="Index" class="btn btn-light">@L["Quay lại"]</a>
+</div>
+</div>

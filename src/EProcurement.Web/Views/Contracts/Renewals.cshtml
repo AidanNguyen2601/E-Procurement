@@ -1,0 +1,30 @@
+@{
+    var rows = (List<(Contract Contract, RenewalState State, List<KpiSummary> Kpi, int Late)>)ViewBag.Rows; int days = ViewBag.Days;
+    var can = User.IsPurchasing() || User.IsInRole(AppRoles.Director);
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h5 class="mb-0">@L["Gia hạn hợp đồng"]</h5>
+    <form method="get" class="d-flex gap-1 ms-auto"><select name="days" class="form-select form-select-sm" onchange="this.form.submit()">@foreach (var d in new[] { 60, 90, 180, 365 }) { <option value="@d" selected="@(days == d)">@L["Hết hạn trong {0} ngày"] @d</option> }</select></form>
+</div>
+<div class="small text-muted mb-3">@L["Hợp đồng đang thực hiện sắp hết hạn. Đến ngày báo trước (đặt cho từng hợp đồng), hệ thống nhắc người phụ trách và Giám đốc quyết định gia hạn, mời thầu lại hay kết thúc – căn cứ kết quả thực hiện (KPI, nghĩa vụ trễ)."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Hợp đồng"]</th><th>@L["Nhà cung cấp"]</th><th class="money">@L["Giá trị"]</th><th>@L["Hết hạn"]</th><th>@L["Phải quyết định từ"]</th><th>@L["Thực hiện"]</th><th>@L["Tình trạng"]</th><th>@L["Quyết định"]</th></tr></thead><tbody>
+    @foreach (var r in rows)
+    {
+        var c = r.Contract; var failed = r.Kpi.Sum(k => k.Failed);
+        <tr class="@(r.State.Level is "Khẩn" or "Đã hết hạn" ? "table-danger" : r.State.NeedsDecision ? "table-warning" : "")">
+            <td><a asp-action="Manage" asp-route-id="@c.Id">@c.Number</a><div class="text-muted">@c.Title</div></td><td>@c.Vendor?.Name</td><td class="money">@c.Value.ToShortMoney()</td>
+            <td class="text-nowrap">@c.EndDate.ToDate()<div class="text-muted">@(r.State.DaysLeft >= 0 ? L["còn {0} ngày", r.State.DaysLeft] : L["quá {0} ngày", -r.State.DaysLeft])</div></td>
+            <td class="text-nowrap">@r.State.NoticeDate.ToDate()</td>
+            <td>@if (r.Kpi.Count > 0) { <div class="@(failed > 0 ? "text-danger" : "text-success")">KPI: @failed/@r.Kpi.Sum(k => k.Periods) @L["kỳ không đạt"]</div> }@if (r.Late > 0) { <div class="text-danger">@L["{0} nghĩa vụ trễ", r.Late]</div> }@if (r.Kpi.Count == 0 && r.Late == 0) { <span class="text-muted">—</span> }</td>
+            <td>@L[r.State.Level]</td>
+            <td>@if (can)
+                {
+                    <form asp-action="SetRenewal" asp-route-id="@c.Id" method="post" class="d-flex gap-1"><input type="hidden" name="back" value="renewals" /><input type="hidden" name="noticeDays" value="@c.RenewalNoticeDays" />
+                        <select name="decision" class="form-select form-select-sm" style="width:150px">@foreach (var d in Enum.GetValues<RenewalDecision>()) { <option value="@((int)d)" selected="@(c.RenewalDecision == d)">@d.GetDisplayName()</option> }</select>
+                        <input name="note" value="@c.RenewalNote" class="form-control form-control-sm" style="width:170px" placeholder="@L["Căn cứ"]" /><button class="btn btn-sm btn-outline-primary">@L["Lưu"]</button></form>
+                }
+                else { @c.RenewalDecision.GetDisplayName() }</td></tr>
+    }
+    @if (!rows.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Không có hợp đồng sắp hết hạn trong kỳ này."]</td></tr> }
+</tbody></table></div></div>

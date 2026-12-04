@@ -1,0 +1,5 @@
+@inject EProcurement.Web.Infrastructure.CurrentEntity Cur
+@if (Cur.Resolved && Cur.All && Cur.Allowed.Count > 1)
+{
+    <div class="alert alert-info py-2 small mb-3 no-print">@Icon.Svg("building", 14) @L["Đang xem hợp nhất tất cả pháp nhân. Chứng từ tạo mới thuộc pháp nhân mặc định của bạn – chọn pháp nhân ở góc trên để làm việc trong một pháp nhân."]</div>
+}

@@ -1,0 +1,35 @@
+@model List<Tender>
+@{
+    ViewData["Title"] = "Đấu thầu rộng rãi";
+    var status = ViewBag.Status as TenderStatus?;
+    var items = Html.GetEnumSelectList<TenderStatus>().ToList();
+    foreach (var i in items) i.Selected = status.HasValue && i.Value == ((int)status.Value).ToString();
+}
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Số, tên gói thầu"]" /></div>
+    <div><label class="form-label small mb-1">@L["Trạng thái"]</label><select name="status" class="form-select" asp-items="items"><option value="">@L["-- Mọi trạng thái --"]</option></select></div>
+    <partial name="_DateFilter" model="(DateRange)ViewBag.Range" />
+    <div><label class="form-label small mb-1">@L["Nhà thầu trúng"]</label><select name="vendorId" class="form-select" style="max-width:220px"><option value="">@L["-- Tất cả --"]</option>@foreach (var v in (List<KeyValuePair<int, string>>)ViewBag.Vendors) { <option value="@v.Key" selected="@(ViewBag.VendorId == v.Key)">@v.Value</option> }</select></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+    <a asp-controller="Packages" asp-action="ActualsSummary" asp-route-method="OpenTender" class="btn btn-sm btn-outline-secondary">@L["Dự toán – thực tế"]</a>
+    <a asp-action="Public" target="_blank" class="btn btn-sm btn-outline-secondary ms-auto">@L["Trang thông báo mời thầu công khai ↗"]</a>
+</form>
+<div class="card"><div class="card-body p-0"><table class="table mb-0">
+    <thead><tr><th>@L["Số"]</th><th>@L["Gói thầu"]</th><th>@L["Đề nghị"]</th><th class="money">@L["Giá gói thầu"]</th><th>@L["Đóng thầu"]</th><th class="money">@L["Nhà thầu"]</th><th>@L["Trúng thầu"]</th><th>@L["Trạng thái"]</th></tr></thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@t.Id" class="fw-semibold">@t.Number</a></td>
+            <td>@t.Title<br /><small class="text-muted">@t.EnvelopeMethod.GetDisplayName()</small></td>
+            <td>@t.PurchaseRequest?.Number</td>
+            <td class="money">@t.PackageBudget.ToMoney()</td>
+            <td class="@(t.Status == TenderStatus.Published && t.ClosingAt < DateTime.Now ? "text-danger" : "")">@t.ClosingAt.ToDateTime()</td>
+            <td class="money">@t.Bidders.Count(b => b.Submitted)/@t.Bidders.Count</td>
+            <td>@(t.Status >= TenderStatus.Awarded && t.Status != TenderStatus.Cancelled ? t.AwardedVendor?.Name : "")</td>
+            <td><partial name="_Badge" model="t.Status" /></td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Chưa có gói thầu nào. Lập gói thầu từ đề nghị mua hàng đã duyệt (hình thức Đấu thầu rộng rãi)."]</td></tr> }
+    </tbody>
+</table></div></div>

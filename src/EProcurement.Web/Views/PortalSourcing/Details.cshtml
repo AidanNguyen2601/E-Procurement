@@ -1,0 +1,29 @@
+@model SourcingEvent
+@{ Layout = "_PortalLayout"; }
+@{
+    var me = Model.Invitees.First(); var qs = Model.Questions.OrderBy(q => q.SortOrder).ToList();
+    var editable = Model.Status == SourcingStatus.Open && Model.Deadline.Date >= DateTime.Today;
+}
+<div class="mb-2"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Danh sách"]</a></div>
+<h5>@Model.Number – @Model.Title <partial name="_Badge" model="Model.Status" /></h5>
+<div class="small text-muted mb-2">@Model.Kind.GetDisplayName() · @L["Hạn phản hồi"] @Model.Deadline.ToDate() · @Model.Buyer?.FullName</div>
+@if (!string.IsNullOrWhiteSpace(Model.Description)) { <div class="mb-3" style="white-space:pre-line">@Model.Description</div> }
+@if (!editable) { <div class="alert alert-secondary small">@L["Không còn nhận phản hồi."]</div> }
+<form asp-action="Respond" asp-route-id="@Model.Id" method="post">
+    @foreach (var q in qs)
+    {
+        var a = me.Answers.FirstOrDefault(x => x.QuestionId == q.Id);
+        <div class="card mb-2"><div class="card-body"><label class="form-label fw-semibold">@q.SortOrder. @q.Text @if (q.Required) { <span class="text-danger">*</span> }</label>
+            <textarea name="answers[@q.Id]" class="form-control" rows="3" maxlength="4000" disabled="@(!editable)">@a?.Text</textarea></div></div>
+    }
+    @if (Model.Kind == SourcingKind.Rfp)
+    {
+        <div class="card mb-3"><div class="card-body"><label class="form-label fw-semibold">@L["Giá đề xuất sơ bộ (đồng, chưa VAT)"] <span class="text-danger">*</span></label>
+            <input name="proposedPrice" class="form-control" style="max-width:300px" value="@me.ProposedPrice?.ToString("0")" disabled="@(!editable)" /></div></div>
+    }
+    @if (editable)
+    {
+        <button class="btn btn-primary">@(me.Responded ? L["Cập nhật phản hồi"] : L["Gửi phản hồi"])</button>
+        <button class="btn btn-outline-secondary" formaction="@Url.Action("Decline", new { id = Model.Id })" formnovalidate data-confirm="@L["Từ chối tham gia đợt này?"]">@L["Từ chối tham gia"]</button>
+    }
+</form>

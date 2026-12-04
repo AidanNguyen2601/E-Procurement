@@ -1,0 +1,25 @@
+@model List<EProcurement.Web.Controllers.ForecastRow>
+@{
+    ViewData["Title"] = L["Dự báo nhu cầu"]; var m0 = (DateTime)ViewBag.Month0; int skipped = ViewBag.Skipped; bool buyer = User.IsPurchasing();
+}
+<div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Tồn kho"]</a></div>
+<h5>@L["Dự báo nhu cầu theo tháng"]</h5>
+<div class="small text-muted mb-3">@L["Chuỗi nhu cầu theo tháng lấy từ xuất kho (nếu mặt hàng đã theo dõi tồn kho và đủ dữ liệu), nếu không thì từ số lượng đặt trên đơn mua hàng đã duyệt. Hệ thống thử bình quân trượt, san bằng mũ và Holt rồi chọn phương pháp sai số thấp nhất khi kiểm chứng ngược. Cần ít nhất 4 tháng có dữ liệu; đây là dự báo thống kê đơn giản, không tính mùa vụ hay kế hoạch dự án."]
+    @if (skipped > 0) { <span> · @skipped @L["mặt hàng chưa đủ dữ liệu."]</span> }</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Hàng hóa"]</th><th>@L["Nguồn"]</th><th>@L["Chuỗi tháng (cũ → mới)"]</th><th>@L["Phương pháp"]</th><th class="money">@L["Sai số TB"]</th>
+        @for (var k = 1; k <= 3; k++) { <th class="money">T+@k</th> }<th class="money">@L["Điểm đặt lại đề xuất"]</th><th class="money">@L["Tồn an toàn đề xuất"]</th><th></th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td><a asp-action="Item" asp-route-id="@r.Item.Id" class="fw-semibold">@r.Item.Name</a><div class="text-muted">@r.Item.Code</div></td><td>@r.Source</td>
+            <td class="text-muted">@string.Join(" · ", r.Series.Select(v => v.ToQty()))</td><td>@r.Result.Method</td><td class="money">@r.Result.Mae.ToQty()</td>
+            @foreach (var f in r.Result.Forecast) { <td class="money fw-semibold">@f.ToQty()</td> }
+            <td class="money">@r.SuggestedReorderPoint.ToQty()</td><td class="money">@r.SuggestedSafety.ToQty()</td>
+            <td>@if (buyer && r.Policy != null)
+                {
+                    <form asp-action="ApplySuggestion" method="post"><input type="hidden" name="itemId" value="@r.Item.Id" /><input type="hidden" name="reorderPoint" value="@r.SuggestedReorderPoint.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" /><input type="hidden" name="safetyStock" value="@r.SuggestedSafety.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <button class="btn btn-sm btn-outline-primary" data-confirm="@L["Áp dụng điểm đặt hàng lại và tồn an toàn đề xuất?"]">@L["Áp dụng"]</button></form>
+                }</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="11" class="text-center text-muted p-4">@L["Chưa đủ dữ liệu để dự báo."]</td></tr> }
+    </tbody></table></div></div>

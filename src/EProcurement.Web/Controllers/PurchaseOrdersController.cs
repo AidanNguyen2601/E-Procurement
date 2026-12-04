@@ -14,14 +14,19 @@ namespace EProcurement.Web.Controllers;
 /// Đơn mua hàng (PO). Nháp → (vượt ngưỡng: chờ Giám đốc duyệt) → Đã duyệt → Gửi NCC
 /// → Nhận một phần / Nhận đủ (qua phiếu nhận hàng) → Đánh giá NCC.
 /// </summary>
-[Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director)]
+[Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director + "," + AppRoles.Accountant)]
 public class PurchaseOrdersController : ProcControllerBase
 {
     public PurchaseOrdersController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false)
+    public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, ProcurementMethod? method = null)
     {
-        var q = Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).AsNoTracking();
+        var range = DateFilter.Resolve(year, from, to);
+        var q = Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).AsNoTracking().Between(p => p.OrderDate, range);
+        if (vendorId.HasValue) q = q.Where(p => p.VendorId == vendorId);
+        if (method.HasValue) q = q.Where(p => p.Method == method);
+        ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Method = method;
+        ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(p => p.Status == status);
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || (p.Vendor != null && p.Vendor.Name.Contains(keyword)));
         if (late) q = q.Where(p => (p.Status == PoStatus.Issued || p.Status == PoStatus.PartiallyReceived) && p.DeliveryDate < DateTime.Today);
@@ -36,7 +41,9 @@ public class PurchaseOrdersController : ProcControllerBase
         ViewBag.History = await HistoryAsync(DocType.PO, id);
         ViewBag.Receipts = await Db.GoodsReceipts.Include(g => g.ReceivedBy).Include(g => g.Lines).Where(g => g.PurchaseOrderId == id).OrderBy(g => g.ReceiptDate).ToListAsync();
         ViewBag.Evaluation = await Db.VendorEvaluations.Include(e => e.Evaluator).FirstOrDefaultAsync(e => e.PurchaseOrderId == id);
-        ViewBag.Threshold = Settings.PoApprovalThreshold;
+        ViewBag.Shipments = await Db.PoShipments.Include(s => s.VendorUser).Where(s => s.PurchaseOrderId == id).OrderBy(s => s.CreatedAt).ToListAsync();
+        ViewBag.Threshold = await Matrix.PoDirectorAsync(po.PurchaseRequest?.Department);
+        ViewBag.OverCeiling = await OverCeilingAsync(po);
         return View(po);
     }
 
@@ -50,17 +57,18 @@ public class PurchaseOrdersController : ProcControllerBase
     [Authorize(Roles = AppRoles.Purchasing)]
     /// <param name="prId">Lập từ đề nghị (bắt buộc PR đã chọn hình thức Mua sắm trực tiếp)</param>
     /// <param name="refPoId">PO tham chiếu cho mua sắm trực tiếp; để trống → hiện danh sách để chọn</param>
-    public async Task<IActionResult> Create(int? prId, int? refPoId)
+    public async Task<IActionResult> Create(int? prId, int? packageId, int? refPoId)
     {
-        var vm = new PoFormViewModel { Number = "(tự sinh khi lưu)", DeliveryAddress = Settings.DefaultDeliveryAddress, PurchaseRequestId = prId };
-        if (prId.HasValue)
+        var vm = new PoFormViewModel { Number = "(tự sinh khi lưu)", DeliveryAddress = Settings.DefaultDeliveryAddress };
+        if (prId.HasValue || packageId.HasValue)
         {
-            var pr = await Db.PurchaseRequests.Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == prId);
-            if (pr == null) return NotFound();
-            IActionResult BackToPr(string msg) { TempData["Error"] = msg; return RedirectToAction("Details", "PurchaseRequests", new { id = prId }); }
-            if (pr.Status is not (PrStatus.Approved or PrStatus.Processing)) return BackToPr("Chỉ lập PO cho đề nghị đã được duyệt.");
-            if (pr.Method == ProcurementMethod.CompetitiveQuotation) return BackToPr("Đề nghị theo hình thức Chào hàng cạnh tranh: PO được sinh từ RFQ sau khi chọn NCC.");
-            if (pr.Method != ProcurementMethod.DirectPurchase) return BackToPr("Chọn hình thức lựa chọn NCC cho đề nghị trước khi lập PO.");
+            // Mua sắm trực tiếp theo gói đã duyệt trong KHLCNT (các hình thức khác: PO sinh từ hồ sơ lựa chọn NCC)
+            var (pkg, err) = await PackageForAsync(packageId, prId, ProcurementMethod.DirectPurchase);
+            if (err != null || pkg == null) return BackToPackage(pkg, prId, err ?? "Không tìm thấy gói mua sắm.");
+            var pr = Packages.Synthetic(pkg);
+            var lead = Packages.Lead(pkg);
+            vm.PurchaseRequestId = lead.Id; vm.PackageId = pkg.Id;
+            pr.Id = lead.Id; pr.Number = pkg.Number; pr.NeededDate = pkg.PurchaseRequests.Min(r => r.NeededDate);
 
             var refs = await ProcurementRules.FindReferencesAsync(Db, pr, Settings);
             var chosen = refs.FirstOrDefault(r => r.Po.Id == refPoId);
@@ -93,17 +101,18 @@ public class PurchaseOrdersController : ProcControllerBase
         if (po == null) return NotFound();
         if (po.Status != PoStatus.Draft)
         {
-            TempData["Error"] = "Chỉ sửa được PO ở trạng thái Nháp.";
+            TempData["Error"] = I18n.T("Chỉ sửa được PO ở trạng thái Nháp.");
             return RedirectToAction(nameof(Details), new { id });
         }
         var vm = new PoFormViewModel
         {
-            Id = po.Id, Number = po.Number, VendorId = po.VendorId, PurchaseRequestId = po.PurchaseRequestId, RfqId = po.RfqId,
+            Id = po.Id, Number = po.Number, VendorId = po.VendorId, PurchaseRequestId = po.PurchaseRequestId, PackageId = po.PackageId, RfqId = po.RfqId,
             OrderDate = po.OrderDate, DeliveryDate = po.DeliveryDate, DeliveryAddress = po.DeliveryAddress, PaymentTerms = po.PaymentTerms,
-            VatPercent = Math.Round(po.VatPercent, 0), Notes = po.Notes, ReferencePoId = po.ReferencePoId, PriceDeviationReason = po.PriceDeviationReason,
+            VatPercent = Math.Round(po.VatPercent, 0), Notes = po.Notes, ReferencePoId = po.ReferencePoId, PriceDeviationReason = po.PriceDeviationReason, StandardPriceReason = po.StandardPriceReason, OrderType = po.OrderType,
             Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new LineInput { ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity, Price = l.UnitPrice }).ToList()
         };
         await LoadFormAsync(vm);
+        ViewData["RowVersion"] = Concurrency.Token(po);
         return View("Form", vm);
     }
 
@@ -112,26 +121,39 @@ public class PurchaseOrdersController : ProcControllerBase
     public async Task<IActionResult> Save(PoFormViewModel vm, bool submit = false)
     {
         vm.Lines = CleanLines(vm.Lines);
-        if (vm.DeliveryDate < vm.OrderDate) ModelState.AddModelError(nameof(vm.DeliveryDate), "Ngày giao hàng phải sau ngày đặt hàng");
+        if (vm.DeliveryDate < vm.OrderDate) ModelState.AddModelError(nameof(vm.DeliveryDate), I18n.T("Ngày giao hàng phải sau ngày đặt hàng"));
         var vendor = vm.VendorId.HasValue ? await Db.Vendors.FindAsync(vm.VendorId) : null;
         if (vendor != null && vendor.Status != VendorStatus.Approved)
-            ModelState.AddModelError(nameof(vm.VendorId), $"NCC đang ở trạng thái \"{vendor.Status.GetDisplayName()}\", không được đặt hàng.");
+            ModelState.AddModelError(nameof(vm.VendorId), I18n.T("NCC đang ở trạng thái \"{0}\", không được đặt hàng.", vendor.Status.GetDisplayName()));
 
         // Hình thức + PO tham chiếu: khi sửa lấy theo PO đã lưu, khi tạo mới lấy theo PR (không tin dữ liệu form)
         var existing = vm.Id == 0 ? null : await Db.PurchaseOrders.AsNoTracking().FirstOrDefaultAsync(p => p.Id == vm.Id);
         ProcurementMethod? method;
-        if (existing != null) { method = existing.Method; vm.ReferencePoId = existing.ReferencePoId; }
-        else if (vm.PurchaseRequestId.HasValue)
+        ProcurementPackage? pkg = null;
+        if (existing != null) { method = existing.Method; vm.ReferencePoId = existing.ReferencePoId; vm.PurchaseRequestId = existing.PurchaseRequestId; vm.PackageId = existing.PackageId; }
+        else if (vm.PurchaseRequestId.HasValue || vm.PackageId.HasValue)
         {
-            method = await Db.PurchaseRequests.Where(p => p.Id == vm.PurchaseRequestId).Select(p => p.Method).FirstOrDefaultAsync();
-            if (method != ProcurementMethod.DirectPurchase)
-                ModelState.AddModelError(string.Empty, "Đề nghị không theo hình thức Mua sắm trực tiếp, không lập PO trực tiếp từ đề nghị được.");
+            // Lập từ đề nghị = mua sắm trực tiếp theo gói đã duyệt
+            method = ProcurementMethod.DirectPurchase;
+            (pkg, var perr) = await PackageForAsync(vm.PackageId, vm.PurchaseRequestId, ProcurementMethod.DirectPurchase);
+            if (perr != null) ModelState.AddModelError(string.Empty, perr);
+            if (pkg != null) { vm.PackageId = pkg.Id; vm.PurchaseRequestId = Packages.Lead(pkg).Id; }
         }
         else { method = null; vm.ReferencePoId = null; }
 
         var priceDeviation = false;
         if (method == ProcurementMethod.DirectPurchase)
             priceDeviation = await ValidateDirectPurchaseAsync(vm);
+
+        // Bảng giá tiêu chuẩn: đơn lập tay có dòng vượt giá trần phải nêu lý do (đơn sinh từ hồ sơ lựa chọn NCC: lý do tự ghi khi trình)
+        var sourced = vm.RfqId.HasValue || existing?.DirectAwardId != null || existing?.ContractId != null;
+        if (!sourced && string.IsNullOrWhiteSpace(vm.StandardPriceReason))
+        {
+            var ids = vm.Lines.Where(l => l.ItemId.HasValue).Select(l => l.ItemId!.Value).Distinct().ToList();
+            var std = await StandardPrices.CurrentAsync(Db, ids, vm.OrderDate);
+            foreach (var o in StandardPrices.Exceeding(vm.Lines.Select(l => (l.ItemId, l.Description, l.Price)), std))
+                ModelState.AddModelError(nameof(vm.StandardPriceReason), I18n.T("\"{0}\": {1} vượt giá trần {2} ({3}) – nhập lý do vượt giá trần.", o.Description, o.Price.ToMoney(), o.Std.Ceiling.ToMoney(), o.Std.ListNumber));
+        }
 
         if (!ModelState.IsValid)
         {
@@ -146,7 +168,7 @@ public class PurchaseOrdersController : ProcControllerBase
             po = new PurchaseOrder
             {
                 Number = await DocNumbers.NextAsync(Db.PurchaseOrders.Select(p => p.Number), "PO"),
-                BuyerId = Me, PurchaseRequestId = vm.PurchaseRequestId, CreatedAt = DateTime.Now,
+                BuyerId = Me, PurchaseRequestId = vm.PurchaseRequestId, PackageId = vm.PackageId, CreatedAt = DateTime.Now,
                 Method = method, ReferencePoId = method == ProcurementMethod.DirectPurchase ? vm.ReferencePoId : null
             };
             Db.PurchaseOrders.Add(po);
@@ -161,6 +183,8 @@ public class PurchaseOrdersController : ProcControllerBase
         po.VendorId = vm.VendorId; po.OrderDate = vm.OrderDate; po.DeliveryDate = vm.DeliveryDate; po.DeliveryAddress = vm.DeliveryAddress;
         po.PaymentTerms = vm.PaymentTerms ?? vendor?.PaymentTerms; po.VatPercent = vm.VatPercent; po.Notes = vm.Notes;
         po.PriceDeviationReason = priceDeviation ? vm.PriceDeviationReason!.Trim() : null;
+        po.StandardPriceReason = string.IsNullOrWhiteSpace(vm.StandardPriceReason) ? null : vm.StandardPriceReason.Trim();
+        po.OrderType = string.IsNullOrWhiteSpace(vm.OrderType) ? null : vm.OrderType.Trim();
         var s = 1;
         foreach (var l in vm.Lines)
             po.Lines.Add(new PurchaseOrderLine { ItemId = l.ItemId, Description = l.Description.Trim(), Unit = l.Unit, Quantity = l.Quantity, UnitPrice = l.Price, SortOrder = s++ });
@@ -171,15 +195,16 @@ public class PurchaseOrdersController : ProcControllerBase
         {
             Log(DocType.PO, po.Id, po.Method == ProcurementMethod.DirectPurchase ? "Tạo đơn mua sắm trực tiếp" : "Tạo đơn mua hàng",
                 po.ReferencePoId.HasValue ? "Căn cứ: " + await Db.PurchaseOrders.Where(p => p.Id == po.ReferencePoId).Select(p => p.Number).FirstAsync() : null);
-            if (po.PurchaseRequestId.HasValue)
+            if (pkg != null)
             {
-                var pr = await Db.PurchaseRequests.FindAsync(po.PurchaseRequestId);
-                if (pr is { Status: PrStatus.Approved }) { pr.Status = PrStatus.Processing; Log(DocType.PR, pr.Id, $"Mua hàng lập {po.Number}"); }
+                foreach (var r in pkg.PurchaseRequests.Where(r => r.Status == PrStatus.Approved)) Log(DocType.PR, r.Id, $"Mua hàng lập {po.Number} (gói {pkg.Number})");
+                Log(DocType.Package, pkg.Id, $"Lập đơn mua sắm trực tiếp {po.Number}");
+                await Packages.StartAsync(Db, pkg.Id);
             }
             await Db.SaveChangesAsync();
         }
         if (submit) return await Submit(po.Id);
-        TempData["Success"] = $"Đã lưu {po.Number}.";
+        TempData["Success"] = I18n.T("Đã lưu {0}.", po.Number);
         return RedirectToAction(nameof(Details), new { id = po.Id });
     }
 
@@ -192,16 +217,46 @@ public class PurchaseOrdersController : ProcControllerBase
         if (po == null) return NotFound();
         if (po.Status != PoStatus.Draft) return BadRequest();
         var award = po.DirectAwardId.HasValue ? await Db.DirectAwards.FindAsync(po.DirectAwardId) : null;
-        if (award is { Status: DirectAwardStatus.Approved } && po.Total <= award.NegotiatedGrandTotal)
+        var poLimit = await Matrix.PoDirectorAsync(po.PurchaseRequestId == null ? null
+            : await Db.PurchaseRequests.Where(p => p.Id == po.PurchaseRequestId).Select(p => p.Department).FirstOrDefaultAsync());
+        var contract = po.ContractId.HasValue ? await Db.Contracts.FindAsync(po.ContractId) : null;
+        var contractUsed = contract == null ? 0 : await Db.PurchaseOrders
+            .Where(p => p.ContractId == contract.Id && p.Id != po.Id && p.Status != PoStatus.Cancelled).SumAsync(p => (decimal?)p.SubTotal) ?? 0;
+        // Bảng giá tiêu chuẩn: dòng vượt giá trần → bắt buộc lý do + Giám đốc duyệt (kể cả dưới ngưỡng / theo hợp đồng / chỉ định)
+        var over = await OverCeilingAsync(po);
+        if (over.Count > 0 && string.IsNullOrWhiteSpace(po.StandardPriceReason))
+        {
+            var source = po.ContractId.HasValue ? "hợp đồng " + contract?.Number : po.DirectAwardId.HasValue ? "hồ sơ chỉ định " + award?.Number
+                : po.RfqId.HasValue ? "chào giá cạnh tranh " + await Db.Rfqs.Where(r => r.Id == po.RfqId).Select(r => r.Number).FirstOrDefaultAsync() : null;
+            if (source == null)
+            {
+                TempData["Error"] = I18n.T("Có dòng vượt giá trần bảng giá tiêu chuẩn – sửa đơn, nhập lý do vượt giá trần trước khi trình.");
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            po.StandardPriceReason = $"Đơn giá theo kết quả lựa chọn NCC ({source})";
+        }
+        if (over.Count > 0 && !User.IsAdmin())
+        {
+            po.Status = PoStatus.PendingApproval;
+            Log(DocType.PO, id, "Trình Giám đốc duyệt – vượt giá trần tiêu chuẩn",
+                string.Join("; ", over.Select(o => $"{o.Description}: {o.Price.ToMoney()} > trần {o.Std.Ceiling.ToMoney()} ({o.Std.ListNumber})")) + ". Lý do: " + po.StandardPriceReason);
+        }
+        else if (contract is { Status: ContractStatus.Active } && contractUsed + po.SubTotal <= contract.Value)
+        {
+            // Kết quả đấu thầu và hợp đồng đã được Giám đốc phê duyệt → đặt hàng trong giá trị hợp đồng không duyệt lại
+            po.Status = PoStatus.Approved;
+            Log(DocType.PO, id, $"Duyệt theo hợp đồng {contract.Number} (đã thực hiện {(contractUsed + po.SubTotal).ToMoney()}/{contract.Value.ToMoney()} đ)");
+        }
+        else if (award is { Status: DirectAwardStatus.Approved } && po.Total <= award.NegotiatedGrandTotal)
         {
             // Giám đốc đã duyệt đúng NCC và giá trên tờ trình chỉ định → không duyệt lại
             po.Status = PoStatus.Approved;
             Log(DocType.PO, id, $"Duyệt theo tờ trình chỉ định {award.Number} đã được Giám đốc phê duyệt");
         }
-        else if (po.Total > Settings.PoApprovalThreshold && !User.IsAdmin())
+        else if (po.Total > poLimit && !User.IsAdmin())
         {
             po.Status = PoStatus.PendingApproval;
-            Log(DocType.PO, id, "Trình Giám đốc duyệt", $"Giá trị {po.Total.ToMoney()} vượt ngưỡng {Settings.PoApprovalThreshold.ToMoney()}");
+            Log(DocType.PO, id, "Trình Giám đốc duyệt", $"Giá trị {po.Total.ToMoney()} vượt ngưỡng {poLimit.ToMoney()}");
         }
         else if (po.PriceDeviationReason != null && !User.IsAdmin())
         {
@@ -220,20 +275,23 @@ public class PurchaseOrdersController : ProcControllerBase
 
     [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     [HttpPost, ValidateAntiForgeryToken]
+    [RequireSignature(DocType.PO)]
     public async Task<IActionResult> Decide(int id, bool approve, string? comment, string? returnUrl)
     {
         var po = await Db.PurchaseOrders.FindAsync(id);
         if (po == null) return NotFound();
         if (po.Status != PoStatus.PendingApproval) return BadRequest();
+        if (await ConflictBlockAsync(po.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
+        if (approve && await SodGuardAsync(Sod.PoApprove, new int?[] { await Sod.PoCreatorAsync(Db, id) }, I18n.T("người lập PO không được tự duyệt PO đó")) is string sod) { TempData["Error"] = sod; return RedirectToAction(nameof(Details), new { id }); }
         if (!approve && string.IsNullOrWhiteSpace(comment))
         {
-            TempData["Error"] = "Vui lòng nhập lý do trả lại.";
+            TempData["Error"] = I18n.T("Vui lòng nhập lý do trả lại.");
             return RedirectToAction(nameof(Details), new { id });
         }
         po.Status = approve ? PoStatus.Approved : PoStatus.Draft;
         Log(DocType.PO, id, approve ? "Giám đốc duyệt" : "Giám đốc trả lại", comment);
         await Db.SaveChangesAsync();
-        TempData["Success"] = approve ? $"Đã duyệt {po.Number}." : $"Đã trả lại {po.Number} để chỉnh sửa.";
+        TempData["Success"] = approve ? I18n.T("Đã duyệt {0}.", po.Number) : I18n.T("Đã trả lại {0} để chỉnh sửa.", po.Number);
         return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
     }
 
@@ -249,7 +307,7 @@ public class PurchaseOrdersController : ProcControllerBase
         po.IssuedAt = DateTime.Now;
         Log(DocType.PO, id, "Gửi NCC");
         await Db.SaveChangesAsync();
-        TempData["Success"] = $"Đã gửi {po.Number} cho nhà cung cấp. Dùng nút In để xuất đơn đặt hàng.";
+        TempData["Success"] = I18n.T("Đã gửi {0} cho nhà cung cấp. Dùng nút In để xuất đơn đặt hàng.", po.Number);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -261,18 +319,18 @@ public class PurchaseOrdersController : ProcControllerBase
         if (po == null) return NotFound();
         if (po.Status is PoStatus.Received or PoStatus.Cancelled || po.Lines.Any(l => l.ReceivedQuantity > 0))
         {
-            TempData["Error"] = "Không thể hủy PO đã nhận hàng.";
+            TempData["Error"] = I18n.T("Không thể hủy PO đã nhận hàng.");
             return RedirectToAction(nameof(Details), new { id });
         }
         if (string.IsNullOrWhiteSpace(reason))
         {
-            TempData["Error"] = "Vui lòng nhập lý do hủy.";
+            TempData["Error"] = I18n.T("Vui lòng nhập lý do hủy.");
             return RedirectToAction(nameof(Details), new { id });
         }
         po.Status = PoStatus.Cancelled;
         Log(DocType.PO, id, "Hủy đơn mua hàng", reason);
         await Db.SaveChangesAsync();
-        TempData["Success"] = $"Đã hủy {po.Number}.";
+        TempData["Success"] = I18n.T("Đã hủy {0}.", po.Number);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -286,7 +344,7 @@ public class PurchaseOrdersController : ProcControllerBase
         if (po.Status != PoStatus.Received) return BadRequest();
         if (await Db.VendorEvaluations.AnyAsync(e => e.PurchaseOrderId == id))
         {
-            TempData["Error"] = "Đơn hàng này đã được đánh giá.";
+            TempData["Error"] = I18n.T("Đơn hàng này đã được đánh giá.");
             return RedirectToAction(nameof(Details), new { id });
         }
         int Clamp(int v) => Math.Clamp(v, 1, 5);
@@ -301,8 +359,18 @@ public class PurchaseOrdersController : ProcControllerBase
         var vendor = await Db.Vendors.FindAsync(po.VendorId);
         if (vendor != null) vendor.Rating = Math.Round(evals.Average(e => e.Average), 2);
         await Db.SaveChangesAsync();
-        TempData["Success"] = $"Đã đánh giá nhà cung cấp. Điểm trung bình mới: {vendor?.Rating:0.00}/5.";
+        TempData["Success"] = I18n.T("Đã đánh giá nhà cung cấp. Điểm trung bình mới: {0:0.00}/5.", vendor?.Rating);
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>Các dòng của PO vượt giá trần bảng giá tiêu chuẩn đang hiệu lực tại ngày đặt hàng</summary>
+    private async Task<List<(string Description, decimal Price, StandardPrice Std)>> OverCeilingAsync(PurchaseOrder po)
+    {
+        var lines = await Db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == po.Id).Select(l => new { l.ItemId, l.Description, l.UnitPrice }).ToListAsync();
+        var ids = lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).Distinct().ToList();
+        if (ids.Count == 0) return new();
+        var std = await StandardPrices.CurrentAsync(Db, ids, po.OrderDate);
+        return StandardPrices.Exceeding(lines.Select(l => (l.ItemId, l.Description, l.UnitPrice)), std);
     }
 
     /// <summary>
@@ -315,13 +383,13 @@ public class PurchaseOrdersController : ProcControllerBase
         var refPo = vm.ReferencePoId.HasValue
             ? await Db.PurchaseOrders.Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == vm.ReferencePoId)
             : null;
-        if (refPo == null) { ModelState.AddModelError(string.Empty, "Mua sắm trực tiếp cần có PO tham chiếu."); return false; }
+        if (refPo == null) { ModelState.AddModelError(string.Empty, I18n.T("Mua sắm trực tiếp cần có PO tham chiếu.")); return false; }
         if (refPo.Status != PoStatus.Received)
-            ModelState.AddModelError(string.Empty, $"PO tham chiếu {refPo.Number} chưa nhận đủ hàng.");
+            ModelState.AddModelError(string.Empty, I18n.T("PO tham chiếu {0} chưa nhận đủ hàng.", refPo.Number));
         if (vm.Id == 0 && refPo.OrderDate < ProcurementRules.ReferenceCutoff(Settings))
-            ModelState.AddModelError(string.Empty, $"PO tham chiếu {refPo.Number} đã quá {Settings.DirectPurchaseMonths} tháng.");
+            ModelState.AddModelError(string.Empty, I18n.T("PO tham chiếu {0} đã quá {1} tháng.", refPo.Number, Settings.DirectPurchaseMonths));
         if (vm.VendorId != refPo.VendorId)
-            ModelState.AddModelError(nameof(vm.VendorId), $"Mua sắm trực tiếp phải đặt cùng NCC với PO tham chiếu {refPo.Number}.");
+            ModelState.AddModelError(nameof(vm.VendorId), I18n.T("Mua sắm trực tiếp phải đặt cùng NCC với PO tham chiếu {0}.", refPo.Number));
 
         var c = await ProcurementRules.BuildCandidateAsync(Db, refPo, Settings, excludePoId: vm.Id == 0 ? null : vm.Id);
         var deviation = false;
@@ -330,23 +398,23 @@ public class PurchaseOrdersController : ProcControllerBase
             var name = g.First().Description;
             if (!g.Key.HasValue || !c.RemainingByItem.TryGetValue(g.Key.Value, out var remaining))
             {
-                ModelState.AddModelError(string.Empty, $"\"{name}\" không có trong PO tham chiếu {refPo.Number}, không được mua trực tiếp.");
+                ModelState.AddModelError(string.Empty, I18n.T("\"{0}\" không có trong PO tham chiếu {1}, không được mua trực tiếp.", name, refPo.Number));
                 continue;
             }
             var qty = g.Sum(l => l.Quantity);
             if (qty > remaining)
-                ModelState.AddModelError(string.Empty, $"\"{name}\": đặt {qty.ToQty()}, vượt khối lượng còn được mua trực tiếp ({remaining.ToQty()} = {Settings.DirectPurchaseMaxQuantityPercent:0}% PO tham chiếu trừ phần đã mua).");
+                ModelState.AddModelError(string.Empty, I18n.T("\"{0}\": đặt {1}, vượt khối lượng còn được mua trực tiếp ({2} = {3:0}% PO tham chiếu trừ phần đã mua).", name, qty.ToQty(), remaining.ToQty(), Settings.DirectPurchaseMaxQuantityPercent));
             if (g.Any(l => l.Price > c.PriceByItem[g.Key.Value])) deviation = true;
         }
         if (deviation && string.IsNullOrWhiteSpace(vm.PriceDeviationReason))
-            ModelState.AddModelError(nameof(vm.PriceDeviationReason), "Có dòng đơn giá cao hơn PO tham chiếu: nhập lý do (đơn sẽ phải trình Giám đốc duyệt).");
+            ModelState.AddModelError(nameof(vm.PriceDeviationReason), I18n.T("Có dòng đơn giá cao hơn PO tham chiếu: nhập lý do (đơn sẽ phải trình Giám đốc duyệt)."));
         return deviation;
     }
 
     private async Task<PurchaseOrder?> LoadPoAsync(int id)
     {
         var po = await Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest).Include(p => p.Rfq)
-            .Include(p => p.ReferencePo).Include(p => p.DirectAward).Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+            .Include(p => p.ReferencePo).Include(p => p.DirectAward).Include(p => p.Contract).Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
         if (po != null) po.Lines = po.Lines.OrderBy(l => l.SortOrder).ToList();
         return po;
     }

@@ -1,0 +1,38 @@
+@model Vendor
+@{
+    var live = (RiskResult)ViewBag.Live; var hist = (List<VendorRiskSnapshot>)ViewBag.History; var fins = (List<VendorFinancial>)ViewBag.Financials; var inp = (RiskInput)ViewBag.Input;
+    bool canVerify = User.IsPurchasing() || User.IsInRole(AppRoles.Accountant);
+}
+<div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Rủi ro nhà cung cấp"]</a><a asp-controller="Vendors" asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-primary">@L["Hồ sơ NCC"]</a></div>
+<h5>@Model.Name <span class="text-muted small">@Model.Code</span></h5>
+<div class="row g-3">
+<div class="col-lg-6">
+    <div class="card mb-3"><div class="card-body"><div class="d-flex align-items-center gap-3"><div class="display-5 fw-bold">@live.Score.ToString("0.#")</div><div><partial name="_Badge" model="live.Level" /><div class="small text-muted">@L["Điểm rủi ro hiện tại (0–100)"]</div></div></div></div></div>
+    <div class="card mb-3"><div class="card-header">@L["Yếu tố cấu thành"]</div><ul class="list-group list-group-flush small">
+        @foreach (var f in live.Factors.OrderByDescending(x => x.Points)) { <li class="list-group-item d-flex justify-content-between"><span><b>@f.Label</b><div class="text-muted">@f.Detail</div></span><span class="fw-semibold">+@f.Points.ToString("0.#")</span></li> }
+        @if (!live.Factors.Any()) { <li class="list-group-item text-success">@L["Không có yếu tố rủi ro."]</li> }</ul></div>
+    <div class="card"><div class="card-header">@L["Số liệu nền"]</div><ul class="list-group list-group-flush small">
+        <li class="list-group-item">@L["Đánh giá trung bình"]: @(inp.EvalAverage?.ToString("0.0") ?? "–") / 5 (@inp.EvalCount @L["lượt"])</li>
+        <li class="list-group-item">@L["Nhận hàng trễ 12 tháng"]: @inp.LateReceipts / @inp.Receipts</li>
+        <li class="list-group-item">@L["Tỷ trọng chi tiêu 12 tháng"]: @Math.Round(inp.SpendShare * 100, 1)%</li>
+        <li class="list-group-item">@L["Hồ sơ pháp lý"]: @inp.Documents.Count</li></ul></div>
+</div>
+<div class="col-lg-6">
+    <div class="card mb-3"><div class="card-header">@L["Báo cáo tài chính (NCC kê khai)"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+        <thead><tr><th>@L["Năm"]</th><th class="money">@L["Doanh thu"]</th><th class="money">@L["LNST"]</th><th class="money">@L["Vốn CSH"]</th><th class="money">@L["Nợ phải trả"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+        @foreach (var f in fins)
+        {
+            <tr><td>@f.Year</td><td class="money">@f.Revenue.ToMoney()</td><td class="money">@f.ProfitAfterTax.ToMoney()</td><td class="money">@f.Equity.ToMoney()</td><td class="money">@f.TotalDebt.ToMoney()</td><td><partial name="_Badge" model="f.Status" /></td>
+                <td>@if (canVerify && f.Status == VendorFinancialStatus.Declared)
+                    {
+                        <form asp-action="VerifyFinancial" asp-route-id="@Model.Id" method="post" class="d-flex gap-1"><input type="hidden" name="financialId" value="@f.Id" /><input name="note" class="form-control form-control-sm" placeholder="@L["Lý do (nếu từ chối)"]" style="width:120px" />
+                            <button class="btn btn-sm btn-success" name="accept" value="true">@L["Xác minh"]</button><button class="btn btn-sm btn-outline-danger" name="accept" value="false">@L["Từ chối"]</button></form>
+                    }</td></tr>
+        }
+        @if (!fins.Any()) { <tr><td colspan="7" class="text-muted p-3">@L["NCC chưa kê khai chỉ tiêu tài chính."]</td></tr> }</tbody></table></div></div>
+    <div class="card"><div class="card-header">@L["Lịch sử điểm rủi ro"]</div><div class="table-responsive"><table class="table table-sm mb-0 small">
+        <thead><tr><th>@L["Ngày"]</th><th class="money">@L["Điểm"]</th><th>@L["Mức"]</th></tr></thead><tbody>
+        @foreach (var h in hist) { <tr><td>@h.ComputedAt.ToString("dd/MM/yyyy HH:mm")</td><td class="money">@h.Score.ToString("0.#")</td><td><partial name="_Badge" model="h.Level" /></td></tr> }
+        @if (!hist.Any()) { <tr><td colspan="3" class="text-muted p-3">@L["Chưa có lịch sử."]</td></tr> }</tbody></table></div></div>
+</div>
+</div>

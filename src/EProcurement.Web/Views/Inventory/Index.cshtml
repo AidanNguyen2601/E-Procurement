@@ -1,0 +1,38 @@
+@model List<StockRow>
+@{
+    ViewData["Title"] = L["Tồn kho & đặt hàng lại"];
+    var counts = (Dictionary<StockState, int>)ViewBag.Counts; var state = ViewBag.State as StockState?; var untracked = (List<Item>)ViewBag.Untracked; bool buyer = User.IsPurchasing();
+}
+<div class="row g-3 mb-3">
+@foreach (var s in new[] { StockState.Critical, StockState.Reorder, StockState.Ok })
+{
+    <div class="col-6 col-md-3"><a asp-action="Index" asp-route-state="@s" class="card stat text-decoration-none text-reset @(state == s ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@s.GetDisplayName()</div><div class="fs-4 fw-bold">@counts.GetValueOrDefault(s)</div></div></a></div>
+}
+</div>
+<div class="toolbar">
+    @if (state.HasValue) { <a asp-action="Index" class="btn btn-link">@L["Bỏ lọc"]</a> }
+    <a asp-action="Forecast" class="btn btn-outline-primary ms-auto">@L["Dự báo nhu cầu"]</a>
+    <a asp-action="Index" asp-route-state="@state" asp-route-xlsx="true" class="btn btn-outline-secondary">@L["Xuất Excel"]</a>
+</div>
+<div class="small text-muted mb-2">@L["Tồn = tồn đầu kỳ + nhập kho (số lượng đạt trên phiếu nhận hàng từ ngày bắt đầu theo dõi) − xuất kho ± điều chỉnh kiểm kê. Cần đặt khi (tồn + đang về) ≤ điểm đặt hàng lại; dưới tồn an toàn là nghiêm trọng. Một kho chung cho toàn công ty."]</div>
+<form asp-action="CreateRequest" method="post">
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr>@if (buyer) { <th style="width:28px"></th> }<th>@L["Hàng hóa"]</th><th class="money">@L["Tồn"]</th><th class="money">@L["Đang về"]</th><th class="money">@L["Điểm đặt lại"]</th><th class="money">@L["Tồn an toàn"]</th><th class="money">@L["Đủ dùng (ngày)"]</th><th>@L["Trạng thái"]</th><th class="money">@L["Đề xuất đặt"]</th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        var css = r.State == StockState.Critical ? "table-danger" : r.State == StockState.Reorder ? "table-warning" : "";
+        <tr class="@css">@if (buyer) { <td>@if (r.Suggested > 0) { <input type="checkbox" name="ids" value="@r.Item.Id" class="form-check-input" checked /> }</td> }
+            <td><a asp-action="Item" asp-route-id="@r.Item.Id" class="fw-semibold">@r.Item.Name</a><div class="text-muted">@r.Item.Code · @r.Item.Unit</div></td>
+            <td class="money fw-semibold">@r.OnHand.ToQty()</td><td class="money">@r.OnOrder.ToQty()</td><td class="money">@r.Policy.ReorderPoint.ToQty()</td><td class="money">@r.Policy.SafetyStock.ToQty()</td>
+            <td class="money">@(r.DaysCover?.ToString("0") ?? "–")</td><td>@r.State.GetDisplayName()</td><td class="money">@(r.Suggested > 0 ? r.Suggested.ToQty() : "")</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="9" class="text-center text-muted p-4">@L["Chưa có mặt hàng nào được theo dõi tồn kho. Chọn mặt hàng bên dưới để bắt đầu."]</td></tr> }
+    </tbody></table></div></div>
+@if (buyer && Model.Any(r => r.Suggested > 0)) { <button class="btn btn-primary mt-2" data-confirm="@L["Lập đề nghị mua nháp cho các mặt hàng đã chọn?"]">@L["Lập đề nghị mua bổ sung"]</button> }
+</form>
+@if (buyer)
+{
+    <div class="card mt-3"><div class="card-header">@L["Bắt đầu theo dõi mặt hàng"]</div><div class="card-body"><div class="d-flex flex-wrap gap-2">
+        @foreach (var i in untracked.Take(60)) { <a asp-action="Item" asp-route-id="@i.Id" class="badge text-bg-light border text-decoration-none">@i.Name</a> }
+        @if (!untracked.Any()) { <span class="text-muted small">@L["Tất cả mặt hàng đã được theo dõi."]</span> }</div></div></div>
+}

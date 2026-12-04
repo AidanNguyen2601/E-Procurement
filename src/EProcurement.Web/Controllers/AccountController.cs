@@ -12,15 +12,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EProcurement.Web.Controllers;
 
-public class AccountController : Controller
+public partial class AccountController : Controller
 {
     private readonly EProcDbContext _db;
     private readonly IPasswordHasher<AppUser> _hasher;
+    private readonly TwoFactorService _tf;
 
-    public AccountController(EProcDbContext db, IPasswordHasher<AppUser> hasher)
+    public AccountController(EProcDbContext db, IPasswordHasher<AppUser> hasher, TwoFactorService tf)
     {
         _db = db;
         _hasher = hasher;
+        _tf = tf;
     }
 
     [AllowAnonymous]
@@ -28,6 +30,7 @@ public class AccountController : Controller
     public IActionResult Login(string? returnUrl = null)
     {
         if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Home");
+        ViewBag.Sso = Sso;
         return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
@@ -38,33 +41,45 @@ public class AccountController : Controller
         if (!ModelState.IsValid) return View(vm);
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == vm.Username);
-
-        if (user == null || !user.IsActive ||
-            _hasher.VerifyHashedPassword(user, user.PasswordHash, vm.Password) == PasswordVerificationResult.Failed)
+        ViewBag.Sso = Sso;
+        if (Sso.Enabled && !Sso.AllowLocalLogin && (user == null || user.Role != AppRoles.Admin))
         {
-            ModelState.AddModelError(string.Empty, "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
+            ModelState.AddModelError(string.Empty, I18n.T("Đăng nhập bằng mật khẩu đã tắt – dùng đăng nhập SSO."));
             return View(vm);
         }
 
-        var claims = new List<Claim>
+        if (user != null && LoginGuard.IsLocked(user.LockoutEnd))
         {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.Username),
-            new(ClaimTypes.Role, user.Role),
-            new(ClaimsExtensions.FullNameClaim, user.FullName),
-            new(ClaimsExtensions.DepartmentClaim, user.Department)
-        };
-
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
-            new AuthenticationProperties { IsPersistent = vm.RememberMe });
-
+            ModelState.AddModelError(string.Empty, LoginGuard.LockedMessage(user.LockoutEnd!.Value));
+            return View(vm);
+        }
+        if (user == null || !user.IsActive ||
+            _hasher.VerifyHashedPassword(user, user.PasswordHash, vm.Password) == PasswordVerificationResult.Failed)
+        {
+            if (user != null)
+            {
+                int failed = user.FailedLogins; DateTime? until = user.LockoutEnd;
+                var locked = LoginGuard.Fail(ref failed, ref until);
+                user.FailedLogins = failed; user.LockoutEnd = until;
+                await _db.SaveChangesAsync();
+                if (locked) { ModelState.AddModelError(string.Empty, LoginGuard.LockedMessage(until!.Value)); return View(vm); }
+            }
+            ModelState.AddModelError(string.Empty, I18n.T("Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa."));
+            return View(vm);
+        }
+        user.FailedLogins = 0; user.LockoutEnd = null;
+        if (user.TwoFactorEnabled)
+        {
+            // Mật khẩu đúng nhưng chưa đăng nhập: chờ mã xác thực hai lớp (cookie ký, hết hạn sau 5 phút)
+            await _db.SaveChangesAsync();
+            Response.Cookies.Append(TwoFactorService.PendingCookie, _tf.ProtectPending(new TwoFactorService.Pending(user.Id, vm.RememberMe, vm.ReturnUrl)),
+                new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps, MaxAge = TimeSpan.FromMinutes(5), IsEssential = true });
+            return RedirectToAction(nameof(TwoFactor));
+        }
+        await SignInAsync(user, vm.RememberMe);
         user.LastLoginAt = DateTime.Now;
         await _db.SaveChangesAsync();
-
-        if (!string.IsNullOrEmpty(vm.ReturnUrl) && Url.IsLocalUrl(vm.ReturnUrl))
-            return Redirect(vm.ReturnUrl);
-        return RedirectToAction("Index", "Home");
+        return LocalOrHome(vm.ReturnUrl);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -87,13 +102,13 @@ public class AccountController : Controller
 
         if (_hasher.VerifyHashedPassword(user, user.PasswordHash, vm.CurrentPassword) == PasswordVerificationResult.Failed)
         {
-            ModelState.AddModelError(nameof(vm.CurrentPassword), "Mật khẩu hiện tại không đúng");
+            ModelState.AddModelError(nameof(vm.CurrentPassword), I18n.T("Mật khẩu hiện tại không đúng"));
             return View(vm);
         }
 
         user.PasswordHash = _hasher.HashPassword(user, vm.NewPassword);
         await _db.SaveChangesAsync();
-        TempData["Success"] = "Đổi mật khẩu thành công.";
+        TempData["Success"] = I18n.T("Đổi mật khẩu thành công.");
         return RedirectToAction("Index", "Home");
     }
 

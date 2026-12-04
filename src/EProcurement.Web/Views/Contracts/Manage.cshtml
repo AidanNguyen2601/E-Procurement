@@ -1,0 +1,154 @@
+@model Contract
+@{
+    var library = (List<ClauseTemplate>)ViewBag.Library; var issues = (ClauseIssues)ViewBag.Issues; decimal penalty = ViewBag.Penalty; bool can = ViewBag.CanManage;
+    var users = ((IEnumerable<dynamic>)ViewBag.Users).ToList();
+    var today = DateTime.Today; var rs = ContractLifecycle.Renewal(Model, today);
+    var have = Model.Clauses.Where(c => c.TemplateId.HasValue).Select(c => c.TemplateId!.Value).ToHashSet();
+    string OblClass(string s) => s == "Quá hạn" ? "text-danger fw-semibold" : s == "Sắp đến hạn" ? "text-warning" : "";
+}
+<div class="toolbar">
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">← @L["Hợp đồng"] @Model.Number</a>
+    <a asp-action="Settlement" asp-route-id="@Model.Id" class="btn btn-outline-secondary">@L["Quyết toán & thanh lý"]</a>
+    <a asp-action="Renewals" class="btn btn-outline-secondary">@L["Sổ gia hạn"]</a>
+</div>
+<h5>@L["Điều khoản, nghĩa vụ & KPI"] – @Model.Title <span class="text-muted small">(@Model.Vendor?.Name)</span></h5>
+
+@* ---------------- gia hạn ---------------- *@
+<div class="card mb-3 @(rs.NeedsDecision ? "border-warning" : "")"><div class="card-header d-flex align-items-center">@L["Hết hạn & gia hạn"]
+    <span class="ms-auto badge @(rs.Level is "Khẩn" or "Đã hết hạn" ? "bg-danger" : rs.NeedsDecision ? "bg-warning text-dark" : "bg-secondary")">@L[rs.Level]</span></div>
+<div class="card-body small">
+    <div class="mb-2">@L["Hết hạn"] <b>@Model.EndDate.ToDate()</b> (@(rs.DaysLeft >= 0 ? L["còn {0} ngày", rs.DaysLeft] : L["quá {0} ngày", -rs.DaysLeft])) · @L["phải quyết định từ"] <b>@rs.NoticeDate.ToDate()</b></div>
+    @if (can && Model.Status == ContractStatus.Active)
+    {
+        <form asp-action="SetRenewal" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+            <div class="col-md-2"><label class="form-label">@L["Báo trước (ngày)"]</label><input name="noticeDays" type="number" min="0" max="365" value="@Model.RenewalNoticeDays" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><label class="form-label">@L["Quyết định"]</label><select name="decision" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<RenewalDecision>()"></select></div>
+            <div class="col-md-5"><label class="form-label">@L["Căn cứ"]</label><input name="note" value="@Model.RenewalNote" maxlength="500" class="form-control form-control-sm" placeholder="@L["Hiệu quả thực hiện, nhu cầu, giá thị trường…"]" /></div>
+            <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">@L["Lưu"]</button></div>
+        </form>
+        <script>document.querySelector('select[name=decision]').value = '@((int)Model.RenewalDecision)';</script>
+    }
+    else { <div>@L["Quyết định:"] <b>@Model.RenewalDecision.GetDisplayName()</b> @Model.RenewalNote</div> }
+</div></div>
+
+@* ---------------- ngoại tệ ---------------- *@
+<div class="card mb-3"><div class="card-header d-flex align-items-center">@L["Ngoại tệ"]<a asp-controller="ExchangeRates" asp-action="Index" class="ms-auto small">@L["Tỷ giá & rủi ro ngoại tệ"]</a></div><div class="card-body small">
+    @if (Model.ForeignCurrency != null)
+    {
+        <div>@L["Giá trị hợp đồng"] <b>@Model.ForeignAmount?.ToString("N2") @Model.ForeignCurrency</b> × @L["tỷ giá khi ký"] <b>@Model.ExchangeRateAtSigning?.ToString("N2")</b> = <b>@Fx.ToVnd(Model.ForeignAmount ?? 0, Model.ExchangeRateAtSigning ?? 0).ToMoney() đ</b>
+            <span class="text-muted">(@L["giá trị VND của hợp đồng"] @Model.Value.ToMoney() đ)</span></div>
+    }
+    else { <div class="text-muted mb-1">@L["Hợp đồng bằng VND. Nếu hợp đồng tính theo ngoại tệ, khai báo để theo dõi rủi ro tỷ giá."]</div> }
+    @if (can)
+    {
+        <form asp-action="SetForeign" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end mt-1">
+            <div class="col-md-2"><input name="currency" maxlength="3" value="@Model.ForeignCurrency" class="form-control form-control-sm text-uppercase" placeholder="USD" /></div>
+            <div class="col-md-3"><input name="foreignAmount" type="number" step="0.01" min="0" value="@Model.ForeignAmount?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm text-end" placeholder="@L["Giá trị ngoại tệ"]" /></div>
+            <div class="col-md-3"><input name="rate" type="number" step="0.0001" min="0" value="@Model.ExchangeRateAtSigning?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm text-end" placeholder="@L["Tỷ giá khi ký (để trống: lấy theo ngày ký)"]" /></div>
+            <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">@L["Lưu"]</button></div>
+            @if (Model.ForeignCurrency != null) { <div class="col-md-2"><button name="clear" value="true" class="btn btn-sm btn-link text-danger">@L["Bỏ ngoại tệ"]</button></div> }
+        </form>
+    }
+</div></div>
+
+@* ---------------- điều khoản ---------------- *@
+<div class="card mb-3"><div class="card-header d-flex align-items-center">@L["Điều khoản hợp đồng"] (@Model.Clauses.Count)
+    <a asp-controller="Clauses" asp-action="Index" class="ms-auto small">@L["Thư viện điều khoản chuẩn"]</a></div><div class="card-body small">
+    @if (issues.MissingMandatory.Any()) { <div class="alert alert-warning py-2">@L["Thiếu điều khoản bắt buộc:"] @string.Join("; ", issues.MissingMandatory.Select(t => t.Title))</div> }
+    @if (issues.HighRiskDeviations.Any()) { <div class="alert alert-danger py-2">@L["Điều khoản rủi ro cao bị sửa khác bản chuẩn – cần pháp chế xem xét:"] @string.Join("; ", issues.HighRiskDeviations.Select(c => c.Title))</div> }
+    @if (!issues.MissingMandatory.Any() && Model.Clauses.Any()) { <div class="text-success mb-2">✓ @L["Đủ điều khoản bắt buộc"]</div> }
+    @foreach (var c in Model.Clauses.OrderBy(x => x.SortOrder))
+    {
+        var tpl = library.FirstOrDefault(t => t.Id == c.TemplateId);
+        <div class="border rounded p-2 mb-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center"><b>@c.Title</b>
+                @if (c.Deviates) { <span class="badge bg-warning text-dark">@(tpl == null ? L["Điều khoản riêng"] : L["Khác bản chuẩn"])</span> }
+                @if (tpl != null && tpl.Version > c.TemplateVersion) { <span class="badge bg-info-subtle text-info-emphasis">@L["Bản chuẩn đã có phiên bản mới"]</span> }
+                @if (can) { <form asp-action="RemoveClause" asp-route-id="@Model.Id" method="post" class="ms-auto" data-confirm="@L["Gỡ điều khoản này khỏi hợp đồng?"]"><input type="hidden" name="clauseId" value="@c.Id" /><button class="btn btn-sm btn-link text-danger p-0">@L["Gỡ"]</button></form> }</div>
+            @if (can)
+            {
+                <details><summary class="text-muted">@(c.Text.Length > 140 ? c.Text[..140] + "…" : c.Text)</summary>
+                    <form asp-action="EditClause" asp-route-id="@Model.Id" method="post" class="mt-1"><input type="hidden" name="clauseId" value="@c.Id" />
+                        <textarea name="text" rows="4" class="form-control form-control-sm mb-1">@c.Text</textarea>
+                        <div class="d-flex gap-2"><input name="reason" class="form-control form-control-sm" placeholder="@L["Lý do sửa đổi (bắt buộc nếu khác bản chuẩn)"]" /><button class="btn btn-sm btn-outline-primary text-nowrap">@L["Lưu"]</button></div></form></details>
+            }
+            else { <div class="pre">@c.Text</div> }
+        </div>
+    }
+    @if (can)
+    {
+        <form asp-action="AddClauses" asp-route-id="@Model.Id" method="post" class="border-top pt-2">
+            <div class="fw-semibold mb-1">@L["Chèn điều khoản chuẩn"]</div>
+            <div class="row g-1">@foreach (var t in library.Where(t => !have.Contains(t.Id)))
+            {
+                <div class="col-md-6"><label class="d-flex gap-2"><input type="checkbox" name="templateIds" value="@t.Id" class="form-check-input mt-1" /><span>@t.Title @if (t.IsMandatory) { <span class="badge bg-danger-subtle text-danger">@L["bắt buộc"]</span> }
+                    <span class="badge @(t.Risk == ClauseRisk.High ? "bg-danger-subtle text-danger" : "bg-secondary-subtle text-secondary")">@t.Risk.GetDisplayName()</span></span></label></div>
+            }</div>
+            <button class="btn btn-sm btn-outline-primary mt-2">@L["Chèn các điều khoản đã chọn"]</button>
+        </form>
+        <details class="mt-2"><summary>@L["Thêm điều khoản riêng"]</summary>
+            <form asp-action="AddCustomClause" asp-route-id="@Model.Id" method="post" class="mt-1"><input name="title" maxlength="200" class="form-control form-control-sm mb-1" placeholder="@L["Tên điều khoản"]" /><textarea name="text" rows="3" class="form-control form-control-sm mb-1" placeholder="@L["Nội dung"]"></textarea><button class="btn btn-sm btn-outline-secondary">@L["Thêm"]</button></form></details>
+    }
+</div></div>
+
+@* ---------------- nghĩa vụ ---------------- *@
+<div class="card mb-3"><div class="card-header">@L["Nghĩa vụ & cột mốc"]</div><div class="table-responsive"><table class="table table-sm small mb-0 align-middle">
+    <thead><tr><th>@L["Nghĩa vụ"]</th><th>@L["Bên"]</th><th>@L["Hạn"]</th><th>@L["Phụ trách"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+    @foreach (var o in Model.Obligations.OrderBy(x => x.Status).ThenBy(x => x.DueDate))
+    {
+        var st = ContractLifecycle.ObligationState(o, today);
+        <tr><td>@o.Title @if (o.RepeatMonths > 0) { <span class="badge bg-light text-dark border">@L["lặp {0} tháng", o.RepeatMonths]</span> }@if (!string.IsNullOrEmpty(o.Note)) { <div class="text-muted">@o.Note</div> }</td>
+            <td>@o.Party.GetDisplayName()</td><td class="text-nowrap">@o.DueDate.ToDate()</td><td>@o.Owner?.FullName</td><td class="@OblClass(st)">@L[st]</td>
+            <td class="text-end text-nowrap">@if (o.Status == ObligationStatus.Open && can)
+                {
+                    <form asp-action="CompleteObligation" asp-route-id="@Model.Id" method="post" class="d-inline-flex gap-1"><input type="hidden" name="obligationId" value="@o.Id" /><input name="note" class="form-control form-control-sm py-0" style="width:130px" placeholder="@L["Ghi chú"]" />
+                        <button class="btn btn-sm btn-success py-0">@L["Hoàn thành"]</button><button name="waive" value="true" class="btn btn-sm btn-outline-secondary py-0">@L["Miễn"]</button></form>
+                }</td></tr>
+    }
+    @if (!Model.Obligations.Any()) { <tr><td colspan="6" class="text-muted">@L["Chưa có nghĩa vụ nào được theo dõi."]</td></tr> }
+</tbody></table></div>
+@if (can)
+{
+    <div class="card-body border-top small"><form asp-action="AddObligation" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+        <div class="col-md-4"><input name="title" maxlength="250" class="form-control form-control-sm" required placeholder="@L["VD: Nhà cung cấp nộp báo cáo bảo trì quý"]" /></div>
+        <div class="col-md-2"><select name="party" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ObligationParty>()"></select></div>
+        <div class="col-md-2"><input type="date" name="dueDate" class="form-control form-control-sm" required /></div>
+        <div class="col-md-1"><input name="repeatMonths" type="number" min="0" max="60" value="0" class="form-control form-control-sm" title="@L["Lặp lại (tháng)"]" /></div>
+        <div class="col-md-2"><select name="ownerId" class="form-select form-select-sm"><option value="">@L["-- Phụ trách --"]</option>@foreach (var u in users) { <option value="@u.Id">@u.FullName</option> }</select></div>
+        <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">@L["Thêm"]</button></div></form></div>
+}
+</div>
+
+@* ---------------- KPI ---------------- *@
+<div class="card mb-3"><div class="card-header d-flex align-items-center">@L["Chỉ tiêu dịch vụ (KPI / SLA)"]
+    @if (penalty > 0) { <span class="ms-auto text-danger small">@L["Phạt đề xuất theo các kỳ không đạt:"] <b>@penalty.ToMoney() đ</b></span> }</div><div class="card-body small">
+    @foreach (var k in Model.Kpis)
+    {
+        var sm = ContractLifecycle.Summary(k, Model.Value);
+        <div class="border rounded p-2 mb-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center"><b>@k.Name</b><span class="text-muted">@L["mục tiêu"] @(k.HigherIsBetter ? "≥" : "≤") @k.Target.ToString("0.##") @k.Unit</span>
+                @if (k.PenaltyPercent > 0) { <span class="text-muted">· @L["phạt"] @k.PenaltyPercent.ToString("0.##")%@L["/kỳ"]</span> }
+                <span class="badge @(sm.LastMet == false ? "bg-danger" : sm.LastMet == true ? "bg-success" : "bg-secondary")">@(sm.LastMet == null ? L["chưa đo"] : sm.LastMet == true ? L["kỳ gần nhất đạt"] : L["kỳ gần nhất không đạt"])</span>
+                <span class="text-muted">@sm.Failed/@sm.Periods @L["kỳ không đạt"]@(sm.Penalty > 0 ? " · " + sm.Penalty.ToMoney() + " đ" : "")</span>
+                @if (can) { <form asp-action="DeleteKpi" asp-route-id="@Model.Id" method="post" class="ms-auto" data-confirm="@L["Xóa chỉ tiêu và kết quả đo?"]"><input type="hidden" name="kpiId" value="@k.Id" /><button class="btn btn-sm btn-link text-danger p-0">@L["Xóa"]</button></form> }</div>
+            <div class="mt-1">@foreach (var r in k.Readings.OrderBy(x => x.Period, StringComparer.Ordinal)) { <span class="badge @(ContractLifecycle.Met(k, r.Value) ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger") me-1" title="@r.Note">@r.Period: @r.Value.ToString("0.##")</span> }</div>
+            @if (can)
+            {
+                <form asp-action="AddReading" asp-route-id="@Model.Id" method="post" class="d-flex gap-1 mt-1"><input type="hidden" name="kpiId" value="@k.Id" />
+                    <input name="period" class="form-control form-control-sm" style="width:130px" placeholder="@L["Kỳ (2026-11)"]" /><input name="value" type="number" step="any" class="form-control form-control-sm" style="width:110px" placeholder="@L["Kết quả"]" required />
+                    <input name="note" class="form-control form-control-sm" placeholder="@L["Ghi chú"]" /><button class="btn btn-sm btn-outline-primary text-nowrap">@L["Ghi nhận kỳ"]</button></form>
+            }
+        </div>
+    }
+    @if (!Model.Kpis.Any()) { <div class="text-muted mb-2">@L["Chưa thiết lập chỉ tiêu."]</div> }
+    @if (can)
+    {
+        <form asp-action="AddKpi" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end border-top pt-2">
+            <div class="col-md-4"><input name="name" maxlength="200" class="form-control form-control-sm" required placeholder="@L["VD: Thời gian xử lý sự cố ≤ 4 giờ"]" /></div>
+            <div class="col-md-1"><input name="unit" maxlength="30" class="form-control form-control-sm" placeholder="@L["ĐV"]" /></div>
+            <div class="col-md-2"><input name="target" type="number" step="any" class="form-control form-control-sm" placeholder="@L["Mục tiêu"]" required /></div>
+            <div class="col-md-2"><select name="higherIsBetter" class="form-select form-select-sm"><option value="true">@L["Càng cao càng tốt"]</option><option value="false">@L["Càng thấp càng tốt"]</option></select></div>
+            <div class="col-md-2"><input name="penaltyPercent" type="number" step="0.01" min="0" max="100" value="0" class="form-control form-control-sm" title="@L["Phạt mỗi kỳ không đạt (% giá trị HĐ)"]" /></div>
+            <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">@L["Thêm"]</button></div></form>
+    }
+</div></div>

@@ -1,0 +1,31 @@
+@model List<LegalDocument>
+@{
+    ViewData["Title"] = L["Thư viện văn bản pháp lý"];
+    var type = ViewBag.Type as LegalDocType?; var status = ViewBag.Status as LegalStatus?; var topics = (List<string>)ViewBag.Topics; bool all = ViewBag.All;
+    var types = Html.GetEnumSelectList<LegalDocType>().ToList(); foreach (var i in types) i.Selected = type.HasValue && i.Value == ((int)type.Value).ToString();
+    var sts = Html.GetEnumSelectList<LegalStatus>().ToList(); foreach (var i in sts) i.Selected = status.HasValue && i.Value == ((int)status.Value).ToString();
+    var today = DateTime.Today;
+}
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="q" value="@ViewBag.Q" class="form-control" placeholder="@L["Số hiệu, trích yếu, nội dung điều khoản…"]" style="min-width:260px" /></div>
+    <div><label class="form-label small mb-1">@L["Loại"]</label><select name="type" class="form-select" asp-items="types"><option value="">@L["-- Tất cả --"]</option></select></div>
+    <div><label class="form-label small mb-1">@L["Tình trạng"]</label><select name="status" class="form-select" asp-items="sts"><option value="">@L["-- Tất cả --"]</option></select></div>
+    <div><label class="form-label small mb-1">@L["Lĩnh vực áp dụng"]</label><select name="topic" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var t in topics) { <option value="@t" selected="@(t == (string?)ViewBag.Topic)">@t</option> }</select></div>
+    <div class="form-check ms-2 mt-4"><input type="checkbox" name="all" value="true" class="form-check-input" @(all ? "checked" : "") /><label class="form-check-label small">@L["Gồm văn bản đã ẩn"]</label></div>
+    <div class="mt-4"><button class="btn btn-outline-secondary">@L["Lọc"]</button></div>
+    @if (User.IsPurchasing()) { <a class="btn btn-primary ms-auto mt-4" asp-action="Create">@L["+ Thêm văn bản"]</a> }
+</form>
+<div class="small text-muted mb-2">@L["Thư viện do bộ phận mua hàng cập nhật. Hệ thống không tự đồng bộ với cổng văn bản của Nhà nước: kiểm tra tình trạng hiệu lực với nguồn chính thức trước khi áp dụng."]
+    @if ((int)ViewBag.Unverified > 0) { <b class="text-warning-emphasis"> · @ViewBag.Unverified / @ViewBag.Total @L["văn bản chưa được đối chiếu với văn bản gốc."]</b> }</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Số hiệu"]</th><th>@L["Trích yếu"]</th><th>@L["Loại"]</th><th>@L["Ban hành"]</th><th>@L["Hiệu lực"]</th><th>@L["Tình trạng"]</th><th>@L["Đối chiếu"]</th></tr></thead><tbody>
+    @foreach (var d in Model)
+    {
+        var lapsed = d.Status == LegalStatus.InForce && d.ExpiryDate.HasValue && d.ExpiryDate.Value.Date < today;
+        <tr class="@(d.IsActive ? "" : "text-muted")"><td class="text-nowrap"><a asp-action="Details" asp-route-id="@d.Id" class="fw-semibold">@d.Number</a></td><td>@d.Title <div class="text-muted">@string.Join(" · ", d.Fields.Select(f => f.Field).OrderBy(x => x))</div></td><td>@d.Type.GetDisplayName()</td>
+            <td class="text-nowrap">@(d.IssueDate?.ToDate())<div class="text-muted">@d.Issuer</div></td><td class="text-nowrap">@(d.EffectiveDate?.ToDate())@if (d.ExpiryDate.HasValue) { <div class="text-muted">→ @d.ExpiryDate.Value.ToDate()</div> }</td>
+            <td><span class="badge @(d.Status == LegalStatus.InForce && !lapsed ? "bg-success" : d.Status == LegalStatus.PartlyExpired ? "bg-warning text-dark" : d.Status == LegalStatus.NotYetEffective ? "bg-info text-dark" : "bg-dark")">@(lapsed ? LegalStatus.Expired.GetDisplayName() : d.Status.GetDisplayName())</span>@if (lapsed) { <div class="text-danger">@L["Quá ngày hết hiệu lực – cập nhật tình trạng"]</div> }@if (!d.IsActive) { <div>@L["Đã ẩn"]</div> }</td>
+            <td>@if (d.VerifiedAt.HasValue) { <span class="text-success">✓ @d.VerifiedAt.Value.ToDate()</span> } else { <span class="text-warning-emphasis">@L["Chưa đối chiếu"]</span> }</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Không có văn bản phù hợp."]</td></tr> }
+    </tbody></table></div></div>

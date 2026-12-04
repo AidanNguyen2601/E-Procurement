@@ -1,0 +1,44 @@
+@* Bộ lọc thời gian dùng chung: Năm, Từ ngày, Đến ngày + chọn nhanh. Model: DateRange. Đặt trong <form method="get"> của trang danh sách. ViewData["compact"] = true: ô nhỏ, không nhãn. *@
+@model DateRange
+@{
+    var id = "df" + Guid.NewGuid().ToString("N")[..6];
+    var sm = ViewData["compact"] as bool? == true;
+    string sel = sm ? "form-select form-select-sm" : "form-select", inp = sm ? "form-control form-control-sm" : "form-control";
+}
+<div>@if (!sm) { <label class="form-label small mb-1">@L["Năm"]</label> }
+    <select name="year" class="@sel" style="min-width:110px; width:auto" id="@id-y" title="@L["Năm"]">
+        <option value="">@L["-- Mọi năm --"]</option>
+        @foreach (var y in DateFilter.Years()) { <option value="@y" selected="@(Model.Year == y)">@y</option> }
+    </select></div>
+<div>@if (!sm) { <label class="form-label small mb-1">@L["Từ ngày"]</label> }<input type="date" name="from" value="@Model.InputFrom?.ToString("yyyy-MM-dd")" class="@inp" style="width:auto" title="@L["Từ ngày"]" id="@id-f" /></div>
+<div>@if (!sm) { <label class="form-label small mb-1">@L["Đến ngày"]</label> }<input type="date" name="to" value="@Model.InputTo?.ToString("yyyy-MM-dd")" class="@inp" style="width:auto" title="@L["Đến ngày"]" id="@id-t" /></div>
+<div>@if (!sm) { <label class="form-label small mb-1">@L["Chọn nhanh"]</label> }
+    <select class="@sel" id="@id-p" style="min-width:130px; width:auto" title="@L["Chọn nhanh"]">
+        <option value="">@L["Khoảng thời gian…"]</option>
+        <option value="today">@L["Hôm nay"]</option><option value="7">@L["7 ngày qua"]</option><option value="30">@L["30 ngày qua"]</option><option value="90">@L["90 ngày qua"]</option>
+        <option value="month">@L["Tháng này"]</option><option value="lastmonth">@L["Tháng trước"]</option><option value="quarter">@L["Quý này"]</option><option value="ytd">@L["Từ đầu năm"]</option><option value="clear">@L["Xóa lọc thời gian"]</option>
+    </select></div>
+@if (!string.IsNullOrEmpty(Model.Notice)) { <div class="small text-warning-emphasis align-self-end">@Model.Notice</div> }
+<script>
+(function () {
+    const y = document.getElementById('@id-y'), f = document.getElementById('@id-f'), t = document.getElementById('@id-t'), p = document.getElementById('@id-p');
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    y.addEventListener('change', () => { if (y.value) { f.value = ''; t.value = ''; } });
+    [f, t].forEach(e => e.addEventListener('change', () => { if (e.value) y.value = ''; }));
+    p.addEventListener('change', () => {
+        const n = new Date(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()); let a = null, b = null;
+        switch (p.value) {
+            case 'today': a = b = d0; break;
+            case '7': case '30': case '90': a = new Date(d0); a.setDate(a.getDate() - (+p.value - 1)); b = d0; break;
+            case 'month': a = new Date(n.getFullYear(), n.getMonth(), 1); b = new Date(n.getFullYear(), n.getMonth() + 1, 0); break;
+            case 'lastmonth': a = new Date(n.getFullYear(), n.getMonth() - 1, 1); b = new Date(n.getFullYear(), n.getMonth(), 0); break;
+            case 'quarter': { const q = Math.floor(n.getMonth() / 3) * 3; a = new Date(n.getFullYear(), q, 1); b = new Date(n.getFullYear(), q + 3, 0); break; }
+            case 'ytd': a = new Date(n.getFullYear(), 0, 1); b = d0; break;
+            case 'clear': y.value = ''; f.value = ''; t.value = ''; break;
+            default: return;
+        }
+        if (a) { y.value = ''; f.value = iso(a); t.value = iso(b); }
+        p.form.submit();
+    });
+})();
+</script>

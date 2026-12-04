@@ -35,8 +35,21 @@ public class AppUser
 
     [Display(Name = "Kích hoạt")]
     public bool IsActive { get; set; } = true;
+    [Display(Name = "Cấp tập đoàn (xem hợp nhất mọi pháp nhân)")] public bool IsGroupLevel { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
+    [Display(Name = "Nhận thông báo qua email")] public bool EmailNotifications { get; set; } = true;
+    /// <summary>Tùy chọn giao diện riêng (JSON: vị trí menu, màu, font, cỡ chữ); null = theo mặc định hệ thống</summary>
+    [StringLength(1000)] public string? UiPrefs { get; set; }
+    public int FailedLogins { get; set; }
+    [Display(Name = "Tạm khóa đến")] public DateTime? LockoutEnd { get; set; }
+    /// <summary>Xác thực hai lớp (TOTP, RFC 6238): bí mật được mã hóa bằng Data Protection; mã khôi phục lưu dạng băm</summary>
+    public bool TwoFactorEnabled { get; set; }
+    [StringLength(400)] public string? TwoFactorSecret { get; set; }
+    [StringLength(1000)] public string? TwoFactorRecovery { get; set; }
+    /// <summary>Bước thời gian TOTP đã dùng gần nhất – chống dùng lại cùng một mã</summary>
+    public long? TwoFactorLastStep { get; set; }
+    public DateTime? TwoFactorEnabledAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
@@ -47,22 +60,26 @@ public static class AppRoles
     public const string Approver = "Approver";
     public const string Buyer = "Buyer";
     public const string Requester = "Requester";
+    public const string Accountant = "Accountant";
+    /// <summary>Nhận hóa đơn, đối chiếu, đề nghị và ghi nhận thanh toán</summary>
+    public const string Finance = Admin + "," + Accountant;
 
     /// <summary>Bộ phận mua hàng (quản lý NCC, RFQ, PO, nhận hàng)</summary>
     public const string Purchasing = Admin + "," + Buyer;
     /// <summary>Người duyệt chứng từ</summary>
     public const string Approvers = Admin + "," + Director + "," + Approver;
 
-    public static readonly string[] All = { Admin, Director, Approver, Buyer, Requester };
+    public static readonly string[] All = { Admin, Director, Approver, Buyer, Accountant, Requester };
 
-    public static string DisplayName(string role) => role switch
+    public static string DisplayName(string role) => EProcurement.Web.Infrastructure.I18n.T(role switch
     {
         Admin => "Quản trị hệ thống",
         Director => "Ban Giám đốc",
         Approver => "Trưởng bộ phận",
         Buyer => "Nhân viên mua hàng",
+        Accountant => "Kế toán",
         _ => "Người đề nghị"
-    };
+    });
 }
 
 // =====================================================================
@@ -80,12 +97,21 @@ public class Category
     [Required(ErrorMessage = "Nhập tên nhóm"), StringLength(150)]
     [Display(Name = "Tên nhóm")]
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Nhóm cấp trên (phân cấp hàng hóa dịch vụ); null = nhóm gốc</summary>
+    [Display(Name = "Nhóm cấp trên")] public int? ParentId { get; set; }
+    public Category? Parent { get; set; }
+    public ICollection<Category> Children { get; set; } = new List<Category>();
+    [Display(Name = "Thứ tự")] public int SortOrder { get; set; }
+    [StringLength(500)][Display(Name = "Mô tả")] public string? Description { get; set; }
+    [Display(Name = "Đang sử dụng")] public bool IsActive { get; set; } = true;
 }
 
 /// <summary>Hàng hóa / vật tư / dịch vụ</summary>
-public class Item
+public class Item : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required(ErrorMessage = "Nhập mã hàng"), StringLength(30)]
     [Display(Name = "Mã hàng")]
@@ -113,14 +139,18 @@ public class Item
     [Display(Name = "Quy cách / thông số")]
     public string? Specification { get; set; }
 
+    [StringLength(100)][Display(Name = "Xuất xứ")] public string? Origin { get; set; }
+    [StringLength(100)][Display(Name = "Thương hiệu")] public string? Brand { get; set; }
+
     [Display(Name = "Đang sử dụng")]
     public bool IsActive { get; set; } = true;
 }
 
 /// <summary>Nhà cung cấp</summary>
-public class Vendor
+public class Vendor : IVersioned
 {
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required(ErrorMessage = "Nhập mã NCC"), StringLength(20)]
     [Display(Name = "Mã NCC")]
@@ -162,9 +192,14 @@ public class Vendor
     [Display(Name = "Ngân hàng")]
     public string? BankName { get; set; }
 
+    /// <summary>Lần cuối tài khoản ngân hàng được đổi qua quy trình xác minh (dùng để tạm giữ chi sau khi đổi)</summary>
+    public DateTime? BankChangedAt { get; set; }
+
     [StringLength(200)]
     [Display(Name = "Điều khoản thanh toán")]
     public string? PaymentTerms { get; set; }
+
+    [StringLength(200)][Display(Name = "Lĩnh vực kinh doanh")] public string? BusinessSector { get; set; }
 
     [Display(Name = "Trạng thái")]
     public VendorStatus Status { get; set; } = VendorStatus.Pending;
@@ -195,9 +230,12 @@ public class VendorCategory
 // =====================================================================
 //  ĐỀ NGHỊ MUA HÀNG (PR)
 // =====================================================================
-public class PurchaseRequest
+public class PurchaseRequest : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required, StringLength(30)]
     [Display(Name = "Số PR")]
@@ -247,6 +285,14 @@ public class PurchaseRequest
     [Display(Name = "Lý do chọn hình thức")]
     public string? MethodReason { get; set; }
 
+    /// <summary>Đặt hàng theo hợp đồng khung (chọn từ catalog hợp đồng)</summary>
+    [Display(Name = "Hợp đồng khung")] public int? ContractId { get; set; }
+    public Contract? Contract { get; set; }
+
+    /// <summary>Gói mua sắm chứa đề nghị này (hình thức lựa chọn NCC xác định ở gói)</summary>
+    [Display(Name = "Gói mua sắm")] public int? PackageId { get; set; }
+    public ProcurementPackage? Package { get; set; }
+
     public ICollection<PurchaseRequestLine> Lines { get; set; } = new List<PurchaseRequestLine>();
 
     public void Recalculate()
@@ -274,9 +320,12 @@ public class PurchaseRequestLine
 // =====================================================================
 //  YÊU CẦU BÁO GIÁ (RFQ) & BÁO GIÁ NCC
 // =====================================================================
-public class Rfq
+public class Rfq : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required, StringLength(30)]
     [Display(Name = "Số RFQ")]
@@ -289,6 +338,8 @@ public class Rfq
     [Display(Name = "Từ đề nghị")]
     public int? PurchaseRequestId { get; set; }
     public PurchaseRequest? PurchaseRequest { get; set; }
+    [Display(Name = "Gói mua sắm")] public int? PackageId { get; set; }
+    public ProcurementPackage? Package { get; set; }
 
     [Display(Name = "Người phụ trách")]
     public int BuyerId { get; set; }
@@ -396,9 +447,12 @@ public class VendorQuoteLine
 // =====================================================================
 //  ĐƠN MUA HÀNG (PO)
 // =====================================================================
-public class PurchaseOrder
+public class PurchaseOrder : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
 
     [Required, StringLength(30)]
     [Display(Name = "Số PO")]
@@ -413,6 +467,8 @@ public class PurchaseOrder
     public Rfq? Rfq { get; set; }
     [Display(Name = "Từ đề nghị")] public int? PurchaseRequestId { get; set; }
     public PurchaseRequest? PurchaseRequest { get; set; }
+    [Display(Name = "Gói mua sắm")] public int? PackageId { get; set; }
+    public ProcurementPackage? Package { get; set; }
 
     [Display(Name = "Người lập")] public int BuyerId { get; set; }
     public AppUser? Buyer { get; set; }
@@ -423,9 +479,15 @@ public class PurchaseOrder
     public PurchaseOrder? ReferencePo { get; set; }
     /// <summary>Mua sắm trực tiếp: lý do khi đơn giá cao hơn PO tham chiếu (bắt buộc Giám đốc duyệt)</summary>
     [StringLength(1000)][Display(Name = "Lý do vượt giá tham chiếu")] public string? PriceDeviationReason { get; set; }
+    /// <summary>Lý do đặt mua vượt giá trần bảng giá tiêu chuẩn (bắt buộc Giám đốc duyệt)</summary>
+    [StringLength(1000)][Display(Name = "Lý do vượt giá trần tiêu chuẩn")] public string? StandardPriceReason { get; set; }
+    [StringLength(100)][Display(Name = "Loại đơn hàng")] public string? OrderType { get; set; }
     /// <summary>Chỉ định thầu: tờ trình đã được Giám đốc duyệt</summary>
     [Display(Name = "Tờ trình chỉ định")] public int? DirectAwardId { get; set; }
     public DirectAward? DirectAward { get; set; }
+    /// <summary>Đấu thầu: PO đặt hàng theo hợp đồng đã ký</summary>
+    [Display(Name = "Hợp đồng")] public int? ContractId { get; set; }
+    public Contract? Contract { get; set; }
 
     [DataType(DataType.Date)][Display(Name = "Ngày đặt hàng")] public DateTime OrderDate { get; set; } = DateTime.Today;
     [DataType(DataType.Date)][Display(Name = "Ngày giao hàng")] public DateTime DeliveryDate { get; set; } = DateTime.Today.AddDays(7);
@@ -442,6 +504,12 @@ public class PurchaseOrder
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? IssuedAt { get; set; }
+
+    // ----- Phản hồi của NCC trên cổng -----
+    [Display(Name = "NCC xác nhận lúc")] public DateTime? VendorConfirmedAt { get; set; }
+    [DataType(DataType.Date)][Display(Name = "NCC cam kết giao")] public DateTime? VendorPromisedDate { get; set; }
+    [Display(Name = "NCC từ chối lúc")] public DateTime? VendorRejectedAt { get; set; }
+    [StringLength(1000)][Display(Name = "Phản hồi của NCC")] public string? VendorResponse { get; set; }
 
     public ICollection<PurchaseOrderLine> Lines { get; set; } = new List<PurchaseOrderLine>();
 
@@ -465,7 +533,7 @@ public class PurchaseOrderLine
     public Item? Item { get; set; }
     [Required, StringLength(300)] public string Description { get; set; } = string.Empty;
     [StringLength(30)] public string? Unit { get; set; }
-    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; } = 1;
+    [Column(TypeName = "decimal(18,3)")] public decimal Quantity { get; set; } = 1;
     [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
     [Column(TypeName = "decimal(18,0)")] public decimal Amount { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal ReceivedQuantity { get; set; }
@@ -478,14 +546,19 @@ public class PurchaseOrderLine
 //  CHỈ ĐỊNH THẦU
 // =====================================================================
 /// <summary>Tờ trình chỉ định thầu: chọn 1 NCC không qua cạnh tranh, có căn cứ + thương thảo giá, luôn cần Giám đốc duyệt</summary>
-public class DirectAward
+public class DirectAward : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số tờ trình")] public string Number { get; set; } = string.Empty;
     [Required(ErrorMessage = "Nhập tiêu đề"), StringLength(200)][Display(Name = "Tiêu đề")] public string Title { get; set; } = string.Empty;
 
     [Display(Name = "Từ đề nghị")] public int PurchaseRequestId { get; set; }
     public PurchaseRequest? PurchaseRequest { get; set; }
+    [Display(Name = "Gói mua sắm")] public int? PackageId { get; set; }
+    public ProcurementPackage? Package { get; set; }
     [Display(Name = "Nhà cung cấp được chỉ định")] public int VendorId { get; set; }
     public Vendor? Vendor { get; set; }
     [Display(Name = "Người lập")] public int BuyerId { get; set; }
@@ -507,6 +580,12 @@ public class DirectAward
 
     /// <summary>Cảnh báo nghi chia nhỏ gói để né hạn mức (ghi lại lúc trình duyệt)</summary>
     [StringLength(1000)][Display(Name = "Cảnh báo chia nhỏ gói")] public string? SplitWarning { get; set; }
+
+    // ----- Yêu cầu báo giá gửi NCC được chỉ định qua cổng NCC -----
+    [Display(Name = "Gửi yêu cầu báo giá lúc")] public DateTime? QuoteRequestedAt { get; set; }
+    [Display(Name = "Hạn nộp báo giá")] public DateTime? QuoteDeadline { get; set; }
+    [StringLength(2000)][Display(Name = "Yêu cầu đối với báo giá")] public string? QuoteRequirements { get; set; }
+    [Display(Name = "Mở báo giá lúc")] public DateTime? QuoteOpenedAt { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? SubmittedAt { get; set; }
@@ -556,6 +635,8 @@ public class Attachment
     public long Size { get; set; }
     public byte[] Data { get; set; } = Array.Empty<byte>();
     [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Gói thầu: file thuộc HSMT, nhà thầu tải được trên cổng NCC. HSDT mở niêm phong không bao giờ công khai.</summary>
+    public bool IsPublic { get; set; }
     public int UploadedById { get; set; }
     public AppUser? UploadedBy { get; set; }
     public DateTime UploadedAt { get; set; } = DateTime.Now;
@@ -564,9 +645,12 @@ public class Attachment
 // =====================================================================
 //  NHẬN HÀNG (GRN) & ĐÁNH GIÁ NCC
 // =====================================================================
-public class GoodsReceipt
+public class GoodsReceipt : IVersioned, IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số phiếu nhận")] public string Number { get; set; } = string.Empty;
     [Display(Name = "Đơn mua hàng")] public int PurchaseOrderId { get; set; }
     public PurchaseOrder? PurchaseOrder { get; set; }
@@ -591,8 +675,10 @@ public class GoodsReceiptLine
     [StringLength(300)] public string? Note { get; set; }
 }
 
-public class VendorEvaluation
+public class VendorEvaluation : IEntityScoped
 {
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
     public int Id { get; set; }
     public int VendorId { get; set; }
     public Vendor? Vendor { get; set; }
@@ -605,6 +691,8 @@ public class VendorEvaluation
     [Range(1, 5)][Display(Name = "Giá cả")] public int Price { get; set; } = 4;
     [Range(1, 5)][Display(Name = "Dịch vụ hỗ trợ")] public int Service { get; set; } = 4;
     [StringLength(1000)][Display(Name = "Nhận xét")] public string? Comment { get; set; }
+    /// <summary>Đánh giá định kỳ (không gắn PO): kỳ đánh giá, vd "2026-Q4"</summary>
+    [StringLength(20)][Display(Name = "Kỳ đánh giá")] public string? Period { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     [NotMapped] public decimal Average => (Quality + Delivery + Price + Service) / 4m;
 }
@@ -620,4 +708,450 @@ public class ApprovalHistory
     public AppUser? User { get; set; }
     [StringLength(1000)] public string? Comment { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+// =====================================================================
+//  BÁO CÁO ĐỘNG – thiết kế đã lưu
+// =====================================================================
+public class ReportDefinition
+{
+    public int Id { get; set; }
+    [Required(ErrorMessage = "Đặt tên báo cáo"), StringLength(150)][Display(Name = "Tên báo cáo")] public string Name { get; set; } = string.Empty;
+    [StringLength(500)][Display(Name = "Mô tả")] public string? Description { get; set; }
+    [Required, StringLength(50)] public string Dataset { get; set; } = string.Empty;
+    /// <summary>Thiết kế dạng JSON (ReportDesign)</summary>
+    [Required] public string DesignJson { get; set; } = "{}";
+    [Display(Name = "Chia sẻ cho mọi người")] public bool IsShared { get; set; }
+    public int OwnerId { get; set; }
+    public AppUser? Owner { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
+}
+
+// =====================================================================
+//  DANH MỤC DÙNG CHUNG
+// =====================================================================
+public class CatalogEntry
+{
+    public int Id { get; set; }
+    [Display(Name = "Danh mục")] public CatalogType Type { get; set; }
+    [StringLength(30)][Display(Name = "Mã")] public string? Code { get; set; }
+    [Required(ErrorMessage = "Nhập tên / giá trị"), StringLength(300)][Display(Name = "Tên / giá trị")] public string Name { get; set; } = string.Empty;
+    [StringLength(500)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    [Display(Name = "Thứ tự")] public int SortOrder { get; set; }
+    [Display(Name = "Đang sử dụng")] public bool IsActive { get; set; } = true;
+}
+
+// =====================================================================
+//  THÔNG BÁO
+// =====================================================================
+public class Notification
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public AppUser? User { get; set; }
+    public NotificationKind Kind { get; set; } = NotificationKind.Info;
+    [Required, StringLength(200)] public string Title { get; set; } = string.Empty;
+    [StringLength(1000)] public string? Message { get; set; }
+    [StringLength(300)] public string? Url { get; set; }
+    public DocType? DocumentType { get; set; }
+    public int? DocumentId { get; set; }
+    /// <summary>Khóa chống trùng: cùng người + cùng khóa chỉ tạo một lần</summary>
+    [StringLength(150)] public string? Key { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? ReadAt { get; set; }
+    public DateTime? EmailedAt { get; set; }
+}
+
+// =====================================================================
+//  NGÂN SÁCH MUA SẮM
+// =====================================================================
+/// <summary>Ngân sách năm của một phòng ban (cho một nhóm hàng, hoặc mọi nhóm hàng khi CategoryId = null). Giá trị trước VAT.</summary>
+public class Budget : IVersioned, IEntityScoped
+{
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    [Range(2000, 2100)][Display(Name = "Năm")] public int Year { get; set; } = DateTime.Today.Year;
+    [Required(ErrorMessage = "Chọn phòng ban"), StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
+    [Display(Name = "Nhóm hàng")] public int? CategoryId { get; set; }
+    public Category? Category { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Range(0, 1_000_000_000_000)][Display(Name = "Ngân sách (trước VAT)")] public decimal Amount { get; set; }
+    [StringLength(500)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
+}
+
+// =====================================================================
+//  MA TRẬN PHÊ DUYỆT & ỦY QUYỀN
+// =====================================================================
+/// <summary>Hạn mức duyệt; Department = null là mức mặc định toàn công ty (ghi đè cấu hình appsettings)</summary>
+public class ApprovalLimit
+{
+    public int Id { get; set; }
+    /// <summary>0 = hạn mức mặc định của tập đoàn; khác 0 = ghi đè riêng của pháp nhân</summary>
+    public int CompanyId { get; set; }
+    [Display(Name = "Loại hạn mức")] public ApprovalLimitType Type { get; set; }
+    [StringLength(100)][Display(Name = "Phòng ban")] public string? Department { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Range(0, 1_000_000_000_000)][Display(Name = "Hạn mức (đ)")] public decimal Amount { get; set; }
+    [StringLength(500)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Ủy quyền phê duyệt tạm thời: người nhận có thêm vai trò duyệt của người ủy quyền trong khoảng thời gian</summary>
+public class ApprovalDelegation
+{
+    public int Id { get; set; }
+    [Display(Name = "Người ủy quyền")] public int FromUserId { get; set; }
+    public AppUser? FromUser { get; set; }
+    [Display(Name = "Người nhận ủy quyền")] public int ToUserId { get; set; }
+    public AppUser? ToUser { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Từ ngày")] public DateTime StartDate { get; set; } = DateTime.Today;
+    [DataType(DataType.Date)][Display(Name = "Đến ngày")] public DateTime EndDate { get; set; } = DateTime.Today.AddDays(7);
+    [Required(ErrorMessage = "Nhập lý do"), StringLength(500)][Display(Name = "Lý do")] public string Reason { get; set; } = string.Empty;
+    public int CreatedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? RevokedAt { get; set; }
+    [NotMapped] public bool IsActive => RevokedAt == null && StartDate.Date <= DateTime.Today && EndDate.Date >= DateTime.Today;
+}
+
+// =====================================================================
+//  CỔNG NHÀ CUNG CẤP
+// =====================================================================
+/// <summary>Tài khoản đăng nhập cổng NCC (tách biệt tài khoản nội bộ)</summary>
+public class VendorUser
+{
+    public int Id { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    [Required, StringLength(150), EmailAddress][Display(Name = "Email đăng nhập")] public string Email { get; set; } = string.Empty;
+    [Required, StringLength(150)][Display(Name = "Họ và tên")] public string FullName { get; set; } = string.Empty;
+    [StringLength(20)][Display(Name = "Điện thoại")] public string? Phone { get; set; }
+    [StringLength(100)][Display(Name = "Chức vụ")] public string? Position { get; set; }
+    [Required, StringLength(500)] public string PasswordHash { get; set; } = string.Empty;
+    /// <summary>Tài khoản đăng ký vào NCC đã có trên hệ thống phải được mua hàng xác nhận</summary>
+    [Display(Name = "Đã được xác nhận")] public bool IsApproved { get; set; }
+    [Display(Name = "Kích hoạt")] public bool IsActive { get; set; } = true;
+    public int FailedLogins { get; set; }
+    public DateTime? LockoutEnd { get; set; }
+    public DateTime? LastLoginAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Hồ sơ pháp lý / năng lực NCC tự tải lên, mua hàng xác minh; cảnh báo khi hết hạn</summary>
+public class VendorDocument
+{
+    public int Id { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    [Display(Name = "Loại hồ sơ")] public VendorDocumentType Type { get; set; }
+    [StringLength(100)][Display(Name = "Số hiệu")] public string? Number { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Ngày cấp")] public DateTime? IssueDate { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Hiệu lực đến")] public DateTime? ExpiryDate { get; set; }
+    [Required, StringLength(260)] public string FileName { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string ContentType { get; set; } = "application/octet-stream";
+    public long Size { get; set; }
+    public byte[] Data { get; set; } = Array.Empty<byte>();
+    [Display(Name = "Trạng thái")] public VendorDocumentStatus Status { get; set; } = VendorDocumentStatus.Pending;
+    [StringLength(500)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    public int? UploadedByVendorUserId { get; set; }
+    public DateTime UploadedAt { get; set; } = DateTime.Now;
+    public int? VerifiedById { get; set; }
+    public AppUser? VerifiedBy { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+}
+
+/// <summary>
+/// Báo giá / HSDT nộp online: nội dung được mã hóa (niêm phong) đến thời điểm mở; lưu mã băm SHA-256 làm bằng chứng
+/// thời điểm và nội dung nộp. Mỗi lần nộp lại tạo bản mới, chỉ bản cuối cùng trước hạn có hiệu lực.
+/// </summary>
+public class VendorSubmission
+{
+    public int Id { get; set; }
+    public SubmissionKind Kind { get; set; }
+    public int? RfqVendorId { get; set; }
+    public RfqVendor? RfqVendor { get; set; }
+    public int? TenderBidderId { get; set; }
+    public TenderBidder? TenderBidder { get; set; }
+    /// <summary>Báo giá cho tờ trình chỉ định thầu</summary>
+    public int? DirectAwardId { get; set; }
+    public DirectAward? DirectAward { get; set; }
+    public int VendorUserId { get; set; }
+    public VendorUser? VendorUser { get; set; }
+    public int Revision { get; set; } = 1;
+    public DateTime SubmittedAt { get; set; } = DateTime.Now;
+    /// <summary>Nội dung niêm phong (Data Protection)</summary>
+    [Required] public string SealedPayload { get; set; } = string.Empty;
+    [Required, StringLength(64)] public string Sha256 { get; set; } = string.Empty;
+    [StringLength(260)] public string? FileName { get; set; }
+    public long FileSize { get; set; }
+    public bool IsLatest { get; set; } = true;
+    public bool IsWithdrawn { get; set; }
+    public DateTime? UnsealedAt { get; set; }
+}
+
+/// <summary>Thông báo giao hàng của NCC cho một PO</summary>
+public class PoShipment
+{
+    public int Id { get; set; }
+    public int PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Ngày xuất hàng")] public DateTime ShipDate { get; set; } = DateTime.Today;
+    [DataType(DataType.Date)][Display(Name = "Dự kiến giao")] public DateTime ExpectedDate { get; set; } = DateTime.Today.AddDays(1);
+    [StringLength(100)][Display(Name = "Số phiếu xuất / vận đơn")] public string? Reference { get; set; }
+    [StringLength(1000)][Display(Name = "Nội dung / ghi chú")] public string? Note { get; set; }
+    public int VendorUserId { get; set; }
+    public VendorUser? VendorUser { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+// =====================================================================
+//  HÓA ĐƠN – ĐỐI CHIẾU 3 BÊN – THANH TOÁN
+// =====================================================================
+public class Invoice : IVersioned, IEntityScoped
+{
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    [Required, StringLength(30)][Display(Name = "Số chứng từ")] public string Number { get; set; } = string.Empty;
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    [Display(Name = "Đơn mua hàng")] public int PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+    [Required(ErrorMessage = "Nhập số hóa đơn"), StringLength(30)][Display(Name = "Số hóa đơn")] public string InvoiceNo { get; set; } = string.Empty;
+    [StringLength(20)][Display(Name = "Ký hiệu")] public string? Series { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Ngày hóa đơn")] public DateTime InvoiceDate { get; set; } = DateTime.Today;
+    [DataType(DataType.Date)][Display(Name = "Hạn thanh toán")] public DateTime DueDate { get; set; } = DateTime.Today.AddDays(30);
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Tiền hàng")] public decimal SubTotal { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế GTGT")] public decimal VatAmount { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Tổng thanh toán")] public decimal Total { get; set; }
+    [Display(Name = "Trạng thái")] public InvoiceStatus Status { get; set; } = InvoiceStatus.Received;
+    [StringLength(2000)][Display(Name = "Kết quả đối chiếu")] public string? MatchNote { get; set; }
+    [StringLength(1000)][Display(Name = "Lý do chấp nhận / từ chối")] public string? DecisionNote { get; set; }
+    [Display(Name = "NCC gửi qua cổng")] public bool FromPortal { get; set; }
+    [StringLength(260)] public string? FileName { get; set; }
+    [StringLength(100)] public string? ContentType { get; set; }
+    public byte[]? FileData { get; set; }
+    public int? CreatedById { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public int? VendorUserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public ICollection<InvoiceLine> Lines { get; set; } = new List<InvoiceLine>();
+}
+
+public class InvoiceLine
+{
+    public int Id { get; set; }
+    public int InvoiceId { get; set; }
+    public Invoice? Invoice { get; set; }
+    public int PurchaseOrderLineId { get; set; }
+    public PurchaseOrderLine? PurchaseOrderLine { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal Amount { get; set; }
+}
+
+/// <summary>Đề nghị thanh toán / phiếu chi (gồm VAT): tạm ứng, theo hóa đơn, theo đợt hợp đồng</summary>
+public class Payment : IVersioned, IEntityScoped
+{
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    [Required, StringLength(30)][Display(Name = "Số đề nghị")] public string Number { get; set; } = string.Empty;
+    [Display(Name = "Loại")] public PaymentType Type { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    public int? InvoiceId { get; set; }
+    public Invoice? Invoice { get; set; }
+    public int? ContractId { get; set; }
+    public Contract? Contract { get; set; }
+    public int? MilestoneId { get; set; }
+    public ContractMilestone? Milestone { get; set; }
+    public int? AcceptanceId { get; set; }
+    public BoqAcceptance? Acceptance { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Số tiền đề nghị")] public decimal Amount { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Phạt chậm giao")] public decimal PenaltyAmount { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Khấu trừ tạm ứng")] public decimal AdvanceDeduction { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Giữ lại bảo hành")] public decimal RetentionAmount { get; set; }
+    public int? SettlementId { get; set; }
+    public ContractSettlement? Settlement { get; set; }
+    public int? PriceAdjustmentId { get; set; }
+    public ContractPriceAdjustment? PriceAdjustment { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Thực chi")] public decimal NetAmount { get; set; }
+    [StringLength(1000)][Display(Name = "Diễn giải")] public string? Note { get; set; }
+    [Display(Name = "Trạng thái")] public PaymentStatus Status { get; set; } = PaymentStatus.Requested;
+    public int RequestedById { get; set; }
+    public AppUser? RequestedBy { get; set; }
+    public DateTime RequestedAt { get; set; } = DateTime.Now;
+    public int? ApprovedById { get; set; }
+    public AppUser? ApprovedBy { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public int? PaidById { get; set; }
+    public AppUser? PaidBy { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Ngày chi")] public DateTime? PaidAt { get; set; }
+    [StringLength(100)][Display(Name = "Số chứng từ chi / UNC")] public string? PaymentRef { get; set; }
+    [StringLength(1000)] public string? RejectReason { get; set; }
+}
+
+// =====================================================================
+//  HỢP ĐỒNG NÂNG CAO
+// =====================================================================
+/// <summary>Phụ lục hợp đồng: điều chỉnh giá trị / gia hạn – có hiệu lực khi Giám đốc duyệt</summary>
+public class ContractAmendment : IVersioned
+{
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    public int ContractId { get; set; }
+    public Contract? Contract { get; set; }
+    [Required, StringLength(30)][Display(Name = "Số phụ lục")] public string Number { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Nhập nội dung"), StringLength(2000)][Display(Name = "Nội dung điều chỉnh")] public string Description { get; set; } = string.Empty;
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Tăng / giảm giá trị (trước VAT)")] public decimal ValueChange { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Gia hạn đến")] public DateTime? NewEndDate { get; set; }
+    [Display(Name = "Trạng thái")] public AmendmentStatus Status { get; set; } = AmendmentStatus.Pending;
+    public int CreatedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public int? DecidedById { get; set; }
+    public AppUser? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    [StringLength(1000)] public string? DecisionNote { get; set; }
+    /// <summary>Điều chỉnh khối lượng BOQ kèm theo (nếu có)</summary>
+    public ICollection<ContractAmendmentLine> Lines { get; set; } = new List<ContractAmendmentLine>();
+}
+
+/// <summary>Một điều chỉnh khối lượng trong phụ lục: sửa khối lượng dòng hiện có hoặc thêm dòng phát sinh (ContractLineId = null)</summary>
+public class ContractAmendmentLine
+{
+    public int Id { get; set; }
+    public int AmendmentId { get; set; }
+    public ContractAmendment? Amendment { get; set; }
+    public int? ContractLineId { get; set; }
+    public ContractLine? ContractLine { get; set; }
+    [Required, StringLength(300)] public string Description { get; set; } = string.Empty;
+    [StringLength(30)] public string? Unit { get; set; }
+    [StringLength(30)] public string? BoqCode { get; set; }
+    [StringLength(500)] public string? BoqPath { get; set; }
+    [Column(TypeName = "decimal(18,3)")] public decimal OldQuantity { get; set; }
+    [Column(TypeName = "decimal(18,3)")] public decimal NewQuantity { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
+    /// <summary>Giá trị tăng / giảm (trước VAT) của dòng này</summary>
+    public decimal Delta => Math.Round((NewQuantity - OldQuantity) * UnitPrice, 0, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>Lịch thanh toán của hợp đồng (tạm ứng, các đợt)</summary>
+public class ContractMilestone
+{
+    public int Id { get; set; }
+    public int ContractId { get; set; }
+    public Contract? Contract { get; set; }
+    [Required, StringLength(200)][Display(Name = "Đợt")] public string Name { get; set; } = string.Empty;
+    [Display(Name = "Loại")] public PaymentType Type { get; set; } = PaymentType.Milestone;
+    [Column(TypeName = "decimal(5,2)")][Range(0, 100)][Display(Name = "% giá trị HĐ")] public decimal Percent { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Số tiền (gồm VAT)")] public decimal Amount { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Dự kiến")] public DateTime? DueDate { get; set; }
+    [StringLength(500)][Display(Name = "Điều kiện thanh toán")] public string? Condition { get; set; }
+    public int SortOrder { get; set; }
+}
+
+/// <summary>Bảo lãnh hợp đồng ngoài bảo lãnh thực hiện chính (tạm ứng, bảo hành…)</summary>
+public class ContractGuarantee
+{
+    public int Id { get; set; }
+    public int ContractId { get; set; }
+    public Contract? Contract { get; set; }
+    [Display(Name = "Loại bảo lãnh")] public GuaranteeType Type { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Giá trị")] public decimal Amount { get; set; }
+    [StringLength(100)][Display(Name = "Số bảo lãnh")] public string? Reference { get; set; }
+    [StringLength(100)][Display(Name = "Ngân hàng phát hành")] public string? Bank { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Hiệu lực đến")] public DateTime ExpiryDate { get; set; }
+    [Display(Name = "Đã giải tỏa")] public DateTime? ReleasedAt { get; set; }
+    [StringLength(500)] public string? Note { get; set; }
+}
+
+// =====================================================================
+//  TÍCH HỢP – API KEY
+// =====================================================================
+public class ApiClient
+{
+    public int Id { get; set; }
+    [Required(ErrorMessage = "Nhập tên hệ thống"), StringLength(100)][Display(Name = "Hệ thống tích hợp")] public string Name { get; set; } = string.Empty;
+    /// <summary>SHA-256 của key (không lưu key gốc)</summary>
+    [Required, StringLength(64)] public string KeyHash { get; set; } = string.Empty;
+    [Required, StringLength(12)] public string KeyPrefix { get; set; } = string.Empty;
+    [Required, StringLength(200)][Display(Name = "Phạm vi")] public string Scopes { get; set; } = "read";
+    public bool IsActive { get; set; } = true;
+    public int CreatedById { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
+// =====================================================================
+//  KẾ HOẠCH MUA SẮM NĂM
+// =====================================================================
+/// <summary>Kế hoạch mua sắm năm của một phòng ban – được Giám đốc duyệt, mua hàng gom thành gói</summary>
+public class ProcurementPlan : IVersioned, IEntityScoped
+{
+    /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    [Range(2000, 2100)][Display(Name = "Năm")] public int Year { get; set; }
+    [Required, StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
+    [Display(Name = "Trạng thái")] public PlanStatus Status { get; set; } = PlanStatus.Draft;
+    [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    public int CreatedById { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? SubmittedAt { get; set; }
+    public int? ApprovedById { get; set; }
+    public AppUser? ApprovedBy { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    [StringLength(1000)] public string? DecisionNote { get; set; }
+    public ICollection<ProcurementPlanLine> Lines { get; set; } = new List<ProcurementPlanLine>();
+    [NotMapped] public decimal Total => Lines.Sum(l => l.Quantity * l.EstimatedPrice);
+}
+
+public class ProcurementPlanLine
+{
+    public int Id { get; set; }
+    public int PlanId { get; set; }
+    public ProcurementPlan? Plan { get; set; }
+    public int? ItemId { get; set; }
+    public Item? Item { get; set; }
+    [Required, StringLength(300)] public string Description { get; set; } = string.Empty;
+    [StringLength(30)] public string? Unit { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal EstimatedPrice { get; set; }
+    [Range(1, 4)][Display(Name = "Quý cần hàng")] public int Quarter { get; set; } = 1;
+    [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Đã được gom vào đề nghị mua hàng</summary>
+    public int? PurchaseRequestId { get; set; }
+    public PurchaseRequest? PurchaseRequest { get; set; }
+}
+
+// =====================================================================
+//  KÝ XÁC NHẬN PHÊ DUYỆT (chữ ký điện tử nội bộ)
+// =====================================================================
+/// <summary>
+/// Chữ ký phê duyệt: người duyệt xác thực lại bằng mật khẩu; lưu mã băm nội dung chứng từ tại thời điểm ký và
+/// giá trị chữ ký được bảo vệ bằng khóa của hệ thống → phát hiện chữ ký giả mạo và nội dung bị sửa sau khi ký.
+/// </summary>
+public class DocumentSignature
+{
+    public int Id { get; set; }
+    public DocType DocumentType { get; set; }
+    public int DocumentId { get; set; }
+    [Required, StringLength(200)] public string Action { get; set; } = string.Empty;
+    public int UserId { get; set; }
+    public AppUser? User { get; set; }
+    public DateTime SignedAt { get; set; } = DateTime.Now;
+    [Required, StringLength(64)] public string ContentHash { get; set; } = string.Empty;
+    [Required] public string SignatureValue { get; set; } = string.Empty;
+    [StringLength(50)] public string Method { get; set; } = "Mật khẩu";
+    [StringLength(50)] public string? IpAddress { get; set; }
+    [StringLength(300)] public string? UserAgent { get; set; }
 }

@@ -1,0 +1,178 @@
+# Vận hành E-Procurement
+
+Tài liệu cho người triển khai / quản trị hệ thống. Phạm vi: nâng cấp CSDL, sao lưu – phục hồi, giám sát, bảo mật đăng nhập.
+
+## 1. Thay đổi cơ sở dữ liệu (migration)
+
+Lược đồ CSDL quản lý bằng **EF Core migration** (`src/EProcurement.Web/Data/Migrations`). Ứng dụng tự áp migration còn thiếu khi khởi động.
+
+| Tình huống khi khởi động | Hành vi |
+|---|---|
+| CSDL chưa có | Tạo mới đủ bảng bằng migration, nạp dữ liệu nền |
+| CSDL tạo **trước** khi có migration (CSDL cũ) | Tự sao lưu → nâng cấp lần cuối bằng cơ chế SQL cũ → ghi mốc `Baseline` → áp migration mới |
+| CSDL đã theo migration, còn migration chờ | Tự sao lưu → áp migration |
+
+**Quy tắc cho lập trình viên:** mọi bảng / cột mới tạo bằng migration, **không** thêm vào `DbSeeder.UpgradeSchemaAsync` (cơ chế cũ đã đóng băng).
+
+```powershell
+dotnet tool restore                                   # lần đầu (công cụ dotnet-ef nằm trong dotnet-tools.json)
+dotnet tool run dotnet-ef migrations add TenMigration --project src/EProcurement.Web --output-dir Data/Migrations
+dotnet tool run dotnet-ef migrations script --idempotent --project src/EProcurement.Web   # xem / xuất script SQL để DBA rà soát
+```
+
+Cấu hình (`appsettings` hoặc biến môi trường `Database__...`):
+
+| Khóa | Mặc định | Ý nghĩa |
+|---|---|---|
+| `Database:BackupBeforeMigrate` | `true` | Sao lưu trước khi nâng cấp CSDL đang có dữ liệu |
+| `Database:RequireBackupBeforeMigrate` | `false` (compose: `true`) | `true`: không nâng cấp nếu sao lưu thất bại |
+| `Database:BackupPath` | `/var/opt/mssql/backup` | Thư mục **trên máy chủ SQL Server** |
+| `Database:AutoBackup` | `false` (compose: `true`) | Sao lưu hằng ngày sau `AutoBackupHour` (mặc định 2h) |
+| `Database:AutoDrill` | `true` | Chủ nhật: tự diễn tập phục hồi sau khi sao lưu |
+
+## 2. Sao lưu và phục hồi
+
+- **Tự động:** mỗi ngày một bản, tên theo thứ (`EPROC_DB_daily_Monday.bak`…) → luôn có 7 bản cuốn chiếu, không cần dọn.
+- **Thủ công / xem lịch sử / diễn tập:** *Thiết lập › Sao lưu & phục hồi* (chỉ Quản trị).
+- **Diễn tập phục hồi:** phục hồi bản sao lưu vào CSDL tạm `EPROC_DB_DRILL`, đối chiếu số dòng 13 bảng chính với lúc sao lưu, xóa CSDL tạm. Không đụng dữ liệu đang chạy. Thất bại → thông báo Quản trị và `/health/ready` báo *Degraded*.
+- **Bản sao ngoài máy chủ (bắt buộc cho sản xuất):** tệp trên volume `eproc-backup` cùng máy với CSDL nên **không** thay thế sao lưu ngoài.
+
+```powershell
+.\scripts\backup.ps1 -Dest D:\Backups\eproc -KeepDays 30           # sao lưu + chép ra ngoài + SHA256 + dọn bản cũ
+.\scripts\restore.ps1 -File D:\Backups\eproc\EPROC_DB_offsite_....bak            # phục hồi vào CSDL kiểm tra EPROC_DB_RESTORETEST
+.\scripts\restore.ps1 -File D:\Backups\eproc\EPROC_DB_offsite_....bak -Live -Force   # PHỤC HỒI ĐÈ CSDL ĐANG CHẠY (mất dữ liệu sau bản sao lưu)
+```
+
+Khuyến nghị: lên lịch `backup.ps1` bằng Windows Task Scheduler mỗi đêm; lưu sang ổ / máy khác; kiểm tra trang *Sao lưu & phục hồi* hằng tuần.
+
+## 3. Giám sát
+
+| Điểm | Dùng để |
+|---|---|
+| `GET /health/live` | Tiến trình còn sống (Docker healthcheck, load balancer) |
+| `GET /health/ready` | CSDL kết nối được, không còn migration chờ, sao lưu ≤ 36 giờ, diễn tập gần nhất đạt. `Unhealthy` = 503, `Degraded` = 200 kèm cảnh báo |
+| Log JSON (`Logging__Json=true`) | Mỗi dòng một sự kiện; có `CorrelationId`. Cảnh báo yêu cầu chậm (`Logging:SlowRequestMs`, mặc định 3000 ms) và 5xx |
+| Header `X-Correlation-Id` | Cùng mã với trang lỗi và cột *CorrelationId* của nhật ký thay đổi – tra một sự cố xuyên suốt |
+
+Gợi ý: cho công cụ giám sát (Uptime Kuma, Zabbix, Prometheus blackbox…) gọi `/health/ready` mỗi phút.
+
+## 4. Bảo mật đăng nhập
+
+**Xác thực hai lớp (TOTP)** – người dùng bật tại *menu người dùng › Bảo mật tài khoản* (quét QR bằng Google / Microsoft Authenticator…, có 10 mã khôi phục). Quản trị bắt buộc theo vai trò tại *Thiết lập › Bảo mật đăng nhập*; khuyến nghị tối thiểu cho Quản trị, Giám đốc, Kế toán. Mất điện thoại và mã khôi phục: Quản trị bấm *Đặt lại 2FA* trong màn hình sửa người dùng. Cổng nhà cung cấp chưa áp dụng 2FA.
+
+**Đăng nhập một lần (SSO, OpenID Connect)** – tắt mặc định. Bật bằng cấu hình:
+
+```json
+"Sso": {
+  "Enabled": true,
+  "Authority": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+  "ClientId": "<application-id>", "ClientSecret": "<secret>",
+  "AllowLocalLogin": true, "TrustIdpMfa": true,
+  "AutoProvision": false, "AllowedDomains": ["congty.vn"]
+}
+```
+
+Đăng ký ứng dụng ở nhà cung cấp danh tính với **Redirect URI** `https://<tên-miền>/signin-oidc`. Người dùng được khớp theo **email** với tài khoản đã có trong hệ thống (không tự cấp quyền; `AutoProvision` chỉ tạo tài khoản vai trò thấp, không bao giờ Quản trị / Giám đốc). `AllowLocalLogin=false` ẩn form mật khẩu, chỉ tài khoản Quản trị còn đăng nhập mật khẩu được (qua `/Account/Login?local=1`) khi SSO sự cố. **Chưa kiểm thử đăng nhập trọn vẹn với nhà cung cấp danh tính thật** (đã kiểm tra nút, chuyển hướng, PKCE, khớp tài khoản bằng test) – xem biên bản nghiệm thu mục F.
+
+**Nhật ký thay đổi dữ liệu** – *Báo cáo › Nhật ký thay đổi dữ liệu* (Quản trị, Giám đốc): từng trường đổi, giá trị cũ / mới, người thực hiện, lọc, xuất CSV. Trường nhạy cảm (mật khẩu, khóa 2FA) chỉ ghi "đã thay đổi". Bảng tăng dần theo thời gian – cần chính sách lưu / lưu trữ nhật ký theo quy định của tổ chức.
+
+**Kiểm soát ghi đồng thời** – hai người cùng sửa một chứng từ: người lưu sau nhận thông báo và quay lại form với dữ liệu mới nhất, không ghi đè. Áp dụng cho 21 loại chứng từ chính (PR, PO, gói, gói thầu, hợp đồng, thanh toán, hóa đơn…); form sửa của PR, PO, gói thầu, gói mua sắm, chỉ định thầu, KHLCNT, NCC, hàng hóa mang sẵn khóa phiên bản, các thao tác duyệt / chuyển trạng thái được bảo vệ tự động.
+
+## 5. Biến môi trường Docker (tóm tắt)
+
+`EPROC_SA_PASSWORD` (trong `.env`, không commit) · `EPROC_WEB_PORT` · `Database__*` · `Sso__*` · `Logging__Json` · `DataProtection__KeysPath` (volume `eproc-keys` – mất volume này thì mọi phiên đăng nhập và bí mật 2FA không giải mã được: **sao lưu volume khóa cùng CSDL**).
+
+## 6. Nhóm tính năng giá trị kinh doanh (ưu tiên B)
+
+| Mục | Màn hình | Ghi chú vận hành |
+|---|---|---|
+| Theo dõi tiết kiệm | Báo cáo → Theo dõi tiết kiệm | Tự đồng bộ từ gói đã chọn nhà thầu; Kế toán xác nhận đường cơ sở; khoản chuyển "đã thực hiện" khi gói hoàn tất. Chỉ tiêu năm lưu trong cấu hình `savings`. |
+| Phân tích chi tiêu | Báo cáo → Phân tích chi tiêu | Đọc từ PO đã duyệt trở lên; không ghi dữ liệu. HHI, ABC, đuôi chi tiêu, chi ngoài hợp đồng. |
+| Điều khoản, nghĩa vụ, KPI, gia hạn | Hợp đồng → Quản lý (Điều khoản, nghĩa vụ & KPI), Sổ gia hạn, Thư viện điều khoản | Hai cảnh báo mới trong Thiết lập → Cảnh báo: `contract-renewal`, `obligation-due`. Thư viện 12 điều khoản chuẩn được nạp tự động khi chưa có. |
+| Đa tiền tệ | Thiết lập → Tỷ giá ngoại tệ | Giá trị hợp đồng luôn VND; ngoại tệ chỉ để theo dõi vị thế. Hóa đơn XML chỉ nhận VND. |
+| Hóa đơn điện tử XML | Hóa đơn → Nhập hóa đơn từ XML | Đọc cấu trúc HDon/DLHDon; kiểm tra MST (độ dài + chữ số kiểm tra), trùng hóa đơn, đối chiếu 3 bên. **Chữ ký số KHÔNG được xác thực** – tra cứu trên cổng cơ quan thuế. |
+| Chi theo lô | Thanh toán → Chi theo lô | Xuất CSV/Excel cho ngân hàng điện tử (nội dung không dấu ≤ 140 ký tự); không kết nối trực tiếp ngân hàng. Ghi nhận đã chi theo lô dùng cùng logic ghi nhận chi từng đề nghị. |
+| Webhook gửi ra | Thiết lập → Webhook tích hợp (Admin) | POST JSON ký HMAC-SHA256 (`X-EProc-Signature`, `X-EProc-Timestamp`, `X-EProc-Event`); thử lại 1/5/15/60/240 phút; 10 lần lỗi liên tiếp tự tạm ngưng. Chỉ https; chặn địa chỉ nội bộ (cả khi tên miền phân giải ra IP nội bộ). Khóa ký mã hóa bằng Data Protection, chỉ hiển thị một lần. |
+
+Cấu hình: `Webhooks__Enabled` (mặc định true), `Webhooks__AllowPrivateNetworks` (mặc định false – chỉ bật khi thử nghiệm với receiver nội bộ / http).
+
+Sao lưu: migration `BusinessValue` thêm 9 bảng; hệ thống tự sao lưu trước khi áp (mục 1). Dữ liệu mẫu cho nhóm này nạp cùng "Dữ liệu mẫu" (tỷ giá, điều khoản / nghĩa vụ / KPI, tiết kiệm đã xác nhận, một hợp đồng USD).
+
+## 7. Nguồn cung nâng cao (ưu tiên C)
+
+| Mục | Màn hình | Ghi chú vận hành |
+|---|---|---|
+| Đấu giá ngược | Lựa chọn NCC → Nguồn cung nâng cao → Đấu giá ngược; cổng NCC → Đấu giá ngược | NCC chỉ thấy hạng và giá của mình (và giá tốt nhất nếu phiên cho phép), không thấy tên đối thủ. Giờ đóng tính theo đồng hồ máy chủ; phiên tự gia hạn khi có giá chào trong N phút cuối (tối đa M lần). Phiên quá giờ tự chuyển "đã kết thúc" khi có người mở trang (không cần tiến trình nền). Chọn NCC trúng ghi nhận tiết kiệm = giá khởi điểm − giá trúng vào Theo dõi tiết kiệm. Chỉ đấu giá trên **tổng giá** cho phạm vi cố định; chưa hỗ trợ đấu giá theo từng dòng hàng. |
+| RFI / RFP | Lựa chọn NCC → Nguồn cung nâng cao → RFI / RFP; cổng NCC → RFI / RFP | Bộ câu hỏi có trọng số; NCC sửa được phản hồi đến hạn (sửa nội dung thì điểm cũ bị xóa, phải chấm lại). Điểm tổng 0–100 = Σ trọng số × điểm/10. Danh sách rút gọn chuyển thành RFQ nháp (một dòng giữ chỗ – người mua bổ sung dòng hàng). |
+| Rủi ro NCC liên tục | Nguồn cung → Rủi ro nhà cung cấp; cổng NCC → Chỉ tiêu tài chính | Điểm 0–100 từ: trạng thái, hồ sơ pháp lý, đánh giá hiệu quả, giao hàng trễ 12 tháng, mức phụ thuộc, tài chính **đã xác minh**. Mức: <20 thấp, <40 trung bình, <65 cao, còn lại nghiêm trọng; danh sách đen = 100. Chấm lại mỗi lần quét cảnh báo (cảnh báo `vendor-risk` trong Thiết lập → Cảnh báo) và khi bấm "Chấm lại ngay"; lưu ảnh chụp khi điểm đổi hoặc quá 7 ngày. Chỉ tiêu tài chính do NCC tự kê khai – chỉ tính vào điểm sau khi bộ phận mua hàng / kế toán xác minh với báo cáo tài chính. Điểm là công cụ hỗ trợ, **không thay quyết định** đưa NCC vào danh sách đen. |
+
+## 8. Tồn kho, dự báo nhu cầu và kênh thông báo ngoài (ưu tiên D)
+
+| Mục | Màn hình | Ghi chú vận hành |
+|---|---|---|
+| Tồn kho & đặt hàng lại | Nguồn cung → Tồn kho & đặt hàng lại | **Một kho chung**, chỉ cho mặt hàng được bật theo dõi. Tồn = tồn đầu kỳ + nhập (số lượng đạt trên phiếu nhận hàng kể từ ngày bắt đầu theo dõi, lấy tự động – không nhập tay) − xuất kho ± điều chỉnh kiểm kê. Cần đặt khi (tồn + PO đang về) ≤ điểm đặt hàng lại; tồn ≤ tồn an toàn là nghiêm trọng. Nút "Lập đề nghị mua bổ sung" tạo PR nháp. Không có kho nhiều điểm, lô / hạn dùng hay giá vốn. Cảnh báo `stock-reorder` (Thiết lập → Cảnh báo) báo bộ phận mua hàng mỗi tuần một lần cho mỗi mặt hàng. |
+| Dự báo nhu cầu | Tồn kho → Dự báo nhu cầu | Chuỗi tháng từ xuất kho (nếu ≥ 4 tháng có dữ liệu) hoặc từ số lượng trên PO đã duyệt. Thử bình quân trượt, san bằng mũ, Holt; chọn sai số kiểm chứng ngược thấp nhất. Điểm đặt lại đề xuất = nhu cầu trong thời gian giao hàng + tồn an toàn (mức phục vụ ~95%). **Không tính mùa vụ, khuyến mại hay kế hoạch dự án** – xem là tham khảo, người dùng bấm "Áp dụng" mới đổi chính sách. |
+| Teams / Zalo | Thiết lập → Kênh thông báo ngoài (Admin) | Đẩy thông báo "Cần xử lý" và "Cảnh báo" (tùy chọn thêm "Nhắc hạn") mỗi ~30 giây. Teams: một thẻ Adaptive Card vào kênh qua Workflows / Incoming Webhook; địa chỉ phải thuộc tên miền Microsoft. Zalo OA: tin riêng cho từng người đã gắn Zalo user id. Địa chỉ webhook và token mã hóa bằng Data Protection. Lần đầu bật chỉ gửi thông báo mới, không gửi lại lịch sử. **Token Zalo OA hết hạn nhanh và phải cấp lại thủ công**; Zalo chỉ cho nhắn người đã tương tác với OA trong 48 giờ. Gửi lỗi được ghi nhật ký, không tự thử lại. |
+
+Cấu hình: `Channels__Enabled` (mặc định true), `Channels__AllowAnyHost` (mặc định false – chỉ bật khi thử với máy chủ nhận nội bộ). Migration `InventoryAndChannels` thêm 3 bảng (tự sao lưu trước khi áp). Dữ liệu mẫu: 6 mặt hàng có chính sách tồn kho (một dưới tồn an toàn, một tới điểm đặt lại) và xuất kho 8 tháng để dự báo.
+
+Migration `AdvancedSourcing` thêm 9 bảng (tự sao lưu trước khi áp). Dữ liệu mẫu: 2 phiên đấu giá, 1 RFI, 1 RFP đã chấm điểm, chỉ tiêu tài chính 4 NCC (một NCC yếu) và lịch sử điểm rủi ro.
+
+## 9. Thư viện văn bản pháp lý
+
+Danh mục → Thư viện văn bản pháp lý: mọi người dùng nội bộ tra cứu (theo số hiệu, trích yếu, nội dung điều khoản, loại, tình trạng, lĩnh vực); bộ phận mua hàng thêm / sửa văn bản, điều khoản trích dẫn, tệp đính kèm (tối đa 20 MB) và quan hệ giữa văn bản (thay thế, sửa đổi, hướng dẫn).
+- **Không tự đồng bộ với cổng văn bản của Nhà nước.** Tình trạng hiệu lực do người dùng cập nhật; văn bản quá ngày hết hiệu lực mà vẫn "Còn hiệu lực" bị cảnh báo đỏ.
+- Mỗi văn bản có dấu "đã đối chiếu nguồn" (ai, khi nào). **Sửa nội dung văn bản hoặc thêm điều khoản sẽ xóa dấu này.**
+- **Cơ quan ban hành** chọn từ danh mục "Cơ quan ban hành văn bản"; **lĩnh vực áp dụng** chọn nhiều giá trị từ danh mục "Lĩnh vực mua sắm" (bỏ trống = chung mọi lĩnh vực). Giá trị không có trong danh mục bị từ chối; quản trị viên thêm vào Danh mục dùng chung trước.
+- Dữ liệu khởi tạo chỉ có 3 văn bản nền tảng (Luật Đấu thầu 22/2023/QH15, Nghị định 24/2024/NĐ-CP, Luật cũ 43/2013/QH13), **không kèm nội dung điều khoản và đều chưa đối chiếu**. Cần bổ sung các nghị định, thông tư hiện hành khác và đối chiếu với nguồn chính thức.
+- Migration `LegalLibrary` thêm 4 bảng, `LegalDocumentFields` thêm bảng lĩnh vực (chép giá trị cũ rồi bỏ cột Topic); tự sao lưu trước khi áp.
+
+## 10. Gói có nhiều lĩnh vực
+
+Gói mua sắm có **một lĩnh vực chính** (quyết định bộ hạn mức & thời gian thực hiện, danh mục "Lĩnh vực mua sắm") và có thể thêm **các lĩnh vực khác** (gói hỗn hợp).
+- Lọc theo lĩnh vực ở danh sách gói, tiến độ gói, dự toán – thực tế khớp cả lĩnh vực chính lẫn lĩnh vực bổ sung.
+- **Thời gian chuẩn bị HSDT tối thiểu theo luật** (khi lập HSMT, bản kiểm tra khi đăng, sửa đổi HSMT, báo cáo vi phạm mốc thời gian) lấy lĩnh vực **chặt nhất** trong các lĩnh vực của gói.
+- **Hạn mức & thời gian thực hiện gói (tiến độ), phân tích chi tiêu, tiết kiệm và chấm rủi ro gói vẫn tính theo lĩnh vực chính.** Muốn áp bộ hạn mức khác cho gói hỗn hợp, đổi lĩnh vực chính.
+- Migration `PackageFields` thêm bảng lĩnh vực bổ sung (tự sao lưu trước khi áp); giá trị đang dùng cũng được nạp vào danh mục "Lĩnh vực mua sắm".
+
+Lưu ý đổi tên: danh mục "Lĩnh vực gói (loại mua sắm)" nay có tên **"Lĩnh vực mua sắm"** (giá trị không đổi). **Nguồn vốn, Loại hợp đồng, Tổ triển khai** của gói nay chọn từ danh mục dùng chung (không còn gõ tự do); giá trị đang dùng trên gói hiện có được tự nạp vào danh mục khi khởi động. Giá trị ngoài danh mục bị từ chối khi lưu gói; muốn dùng giá trị mới, thêm vào Danh mục dùng chung trước.
+
+## 11. Lĩnh vực mua sắm theo loại hình của luật
+
+Danh mục "Lĩnh vực mua sắm" chỉ gồm 5 loại hình theo Luật Đấu thầu: **Hàng hóa, Xây lắp, Dịch vụ tư vấn, Dịch vụ phi tư vấn, Hỗn hợp**. Lĩnh vực quyết định bộ hạn mức & thời gian thực hiện và mốc thời gian theo luật, nên phải bám đúng loại hình luật. **Loại hàng cụ thể (thiết bị CNTT, văn phòng phẩm, vật tư…) thuộc "Hàng hóa & nhóm hàng"**, dùng cho phân tích chi tiêu, không thêm vào lĩnh vực.
+- Gợi ý lĩnh vực khi lập gói: xây dựng / thi công → Xây lắp; tư vấn / thiết kế / giám sát → Dịch vụ tư vấn; dịch vụ, bảo trì, sửa chữa, vệ sinh, bảo vệ, thuê → Dịch vụ phi tư vấn; còn lại → Hàng hóa. Gói gồm nhiều loại hình: chọn lĩnh vực chính + lĩnh vực khác (hoặc "Hỗn hợp" cho EPC).
+- Hai mục cũ "Thiết bị & phần mềm CNTT" và "Bảo trì, sửa chữa" đã bỏ khỏi danh mục; 22 gói đã chuyển (18 gói CNTT → Hàng hóa, trong đó bản quyền Microsoft 365 thuê bao hằng năm → Dịch vụ phi tư vấn; 4 gói bảo trì, sửa chữa → Dịch vụ phi tư vấn). Nhóm hàng "Bảo trì, sửa chữa" đã thêm dưới "Dịch vụ & phần mềm". Môi trường khác đang dùng hai mục cũ cần chuyển gói tương tự trước khi bỏ mục khỏi danh mục.
+
+## 12. Dữ liệu mẫu khối lượng lớn
+
+Trang Dữ liệu mẫu (Quản trị) có nút **Nạp thêm dữ liệu khối lượng lớn** (dùng sau khi nạp bộ mẫu chính): thêm 40 nhà cung cấp (mã `NCC-B…`, MST hợp lệ, hồ sơ pháp lý, một số NCC chờ thẩm định / tạm ngưng / chứng chỉ sắp hết hạn), 87 hàng hóa (mã `MB-…`, thêm 2 nhóm hàng Vật tư điện – nước và An toàn – PCCC) và khoảng 500 đơn hàng trong 18 tháng kèm đề nghị, phiếu nhận hàng (có hàng lỗi, nhận một phần), hóa đơn (một số lệch giá), đề nghị thanh toán ở đủ trạng thái, đánh giá NCC, giá lịch sử và xuất kho 11 tháng cho 18 mặt hàng. Chứng từ đánh số `MAU-…-B…` nên bị gỡ cùng "Gỡ dữ liệu mẫu"; NCC / hàng hóa `NCC-B…` / `MB-…` cũng được gỡ theo. Số liệu sinh ngẫu nhiên cố định (cùng kết quả mỗi lần nạp), chỉ để thử tải và báo cáo, **không dùng làm số liệu thật**. Sau khi nạp nên bấm "Chấm lại ngay" ở Rủi ro nhà cung cấp.
+
+## 13. Bộ lọc thời gian dùng chung
+
+Các danh sách chính có bộ lọc: **Năm**, **Từ ngày – Đến ngày** (một đầu để trống = không giới hạn; "Đến ngày" tính trọn ngày), và **Chọn nhanh** (hôm nay, 7 / 30 / 90 ngày qua, tháng này, tháng trước, quý này, từ đầu năm, xóa lọc). Nhập khoảng ngày thì bỏ qua năm; từ ngày lớn hơn đến ngày thì tự đổi chỗ và báo. Ngày dùng để lọc: PR – ngày đề nghị; PO – ngày đặt hàng; RFQ – ngày phát hành; gói mua sắm, gói thầu, KHLCNT, RFI/RFP – ngày tạo; hợp đồng – ngày ký; phiếu nhận hàng – ngày nhận; hóa đơn – ngày hóa đơn; thanh toán – ngày đề nghị; nghiệm thu – ngày nghiệm thu; đấu giá – giờ bắt đầu. Kèm bộ lọc theo ngữ cảnh: nhà cung cấp, hình thức, phòng ban, mức độ, người phụ trách, loại thanh toán, từ khóa. Trang đề nghị mua hàng giữ điều kiện lọc khi chuyển trang. **Chưa áp dụng:** Theo dõi tiết kiệm và Tờ trình chỉ định (đã lọc theo năm, vì chỉ tiêu / báo cáo tính theo năm); trên trang Hóa đơn và Thanh toán, bấm nút / thẻ trạng thái sẽ đặt lại điều kiện thời gian; ngược lại, lọc thời gian sau khi đã chọn trạng thái thì vẫn giữ trạng thái đó.
+
+## 14. Số dòng mỗi trang
+
+Mọi danh sách đều chọn được số dòng mỗi trang. Bảng phân trang phía trình duyệt (hầu hết danh sách) có ô chọn 10 / 25 / 50 / 100 / Tất cả ở chân bảng, được nhớ theo từng bảng trong trình duyệt. Hai danh sách phân trang phía máy chủ (**Đề nghị mua hàng**, **Thông báo**) có ô "Hiển thị … dòng / trang" (10, 15, 25, 30, 50, 100), hiển thị khoảng đang xem ("101–150 / 611"), nhảy trang có rút gọn (1 2 3 … 13) và **nhớ lựa chọn bằng cookie** `eproc.pagesize` (1 năm); giá trị ngoài danh sách trên URL bị bỏ qua, trang vượt quá tự về trang cuối. Mặc định: đề nghị mua hàng 15 dòng, thông báo 30 dòng.
+
+## 15. Xuất Excel cho bảng
+
+Mọi bảng danh sách trên màn hình nội bộ có nút **Xuất Excel** cạnh nút "Cột". File xuất đúng như đang thấy: **các cột đang hiện, theo thứ tự đang sắp, và mọi dòng** (kể cả dòng ở trang khác của phân trang phía trình duyệt), kèm dòng tổng ở chân bảng. Trình duyệt gửi chữ hiển thị tới `POST /Export/Table` (có chống giả mạo yêu cầu, tối đa 50.000 dòng × 80 cột); máy chủ dựng file `.xlsx` và **nhận kiểu**: cột mà mọi ô đều là ngày (dd/MM/yyyy), phần trăm hoặc số (định dạng Việt "1.234.567,5" hay Anh "1,234,567.5", bỏ đuôi đ / VND / %) được ghi đúng kiểu để tính toán và sắp xếp trong Excel; mã có số 0 đứng đầu (MST, số điện thoại, số tài khoản) và chuỗi số dài giữ nguyên là chữ; không bao giờ ghi công thức. **Đề nghị mua hàng** phân trang phía máy chủ nên có nút **Xuất Excel** riêng xuất toàn bộ kết quả lọc (mọi trang, tối đa 20.000 dòng, có dòng tổng). Bảng tắt xuất bằng `data-export="off"`; cổng nhà cung cấp không có nút này.
+
+## 16. Sổ tay hướng dẫn sử dụng
+
+Trang **Sổ tay hướng dẫn** (tên của bạn → Sổ tay hướng dẫn, hoặc Thiết lập → Sổ tay hướng dẫn; địa chỉ `/Guide`) dành cho mọi người dùng nội bộ: 12 chương theo thứ tự làm việc (bắt đầu, thao tác chung, đề nghị mua hàng, kế hoạch & gói, lựa chọn nhà cung cấp, hợp đồng, đặt hàng – thanh toán, nhà cung cấp & giá, cổng nhà cung cấp, báo cáo, quản trị, hỏi đáp). Mỗi mục có: ai làm, mục đích, các bước đánh số, lưu ý, ảnh chụp màn hình (bấm để phóng to) và nút mở thẳng chức năng. Có ô tìm kiếm lọc theo nội dung, nút **In / lưu PDF**. Nội dung sổ tay hiện bằng tiếng Việt (khung giao diện có bản tiếng Anh).
+
+**Cập nhật nội dung:** sửa `Infrastructure/GuideContent.cs` (chữ `**đậm**`, mỗi mục khai ảnh bằng tên tệp không đuôi). **Cập nhật ảnh:** ảnh nằm ở `wwwroot/guide/*.png`, chụp từ dữ liệu mẫu (MAU-…) ở độ phân giải 1366×820 bằng Edge chạy chế độ headless trên bản HTML đã đăng nhập; chụp lại khi giao diện đổi. Bộ kiểm thử `GuideContentTests` bảo đảm khóa không trùng, dấu đậm cân đối, liên kết nội bộ và mọi ảnh được tham chiếu đều có tệp.
+
+**Bản chi tiết (lần 2):** sổ tay có 15 chương (gồm chương Holding – nhiều pháp nhân), thêm *Tổng quan quy trình và quy tắc hệ thống* (chuỗi nghiệp vụ, việc hằng ngày từng vai trò, bảng ngưỡng mặc định, cách đọc số chứng từ, bảng trạng thái mọi loại chứng từ, in ấn / xuất file) và *Tình huống mẫu theo giá trị* (mua nhỏ, chào hàng cạnh tranh, đấu thầu, khẩn cấp / độc quyền, hợp đồng khung, bổ sung tồn kho). Mỗi mục có thêm: **bảng trường và nút trên màn hình** (tên – ý nghĩa – quy tắc), **bảng trạng thái** (ý nghĩa – bước tiếp theo), **quy tắc hệ thống tự kiểm tra**, **ví dụ làm từng bước** và **sự cố thường gặp**; ảnh chính có **số đỏ chú thích** khớp với danh sách bên dưới ảnh. Phần chi tiết nằm ở `GuideExtras.cs`, `GuideExtras2.cs` (định dạng chuỗi "Tên|Ý nghĩa|Quy tắc"; trạng thái "Trạng thái|Ý nghĩa|Bước tiếp"; sự cố "Triệu chứng|Cách xử lý"). Số liệu ngưỡng ghi theo cấu hình mặc định; nếu đổi cấu hình (appsettings, Ma trận phê duyệt, Mốc thời gian theo luật) thì cập nhật lại các mục này. Ảnh có số đỏ được chụp bằng cách chèn chú thích vào bản HTML trước khi chụp (Edge headless).
+
+## 17. Holding nhiều pháp nhân
+
+Hệ thống phục vụ nhiều pháp nhân trong một tập đoàn (bảng `LegalEntities`). **Tách theo pháp nhân:** đề nghị, kế hoạch năm, ngân sách, gói, KHLCNT, chào giá / chỉ định / đấu thầu / sơ tuyển / đấu giá / RFI, hợp đồng, nghiệm thu, quyết toán, đơn hàng, nhận hàng, hóa đơn, thanh toán, cơ cấu tổ chức, tồn kho, tiết kiệm – mỗi bảng có cột `CompanyId` (giao diện `IEntityScoped`), bộ lọc truy vấn toàn cục của `EProcDbContext` chỉ trả chứng từ của pháp nhân đang chọn, `SaveChanges` tự gán `CompanyId` cho chứng từ mới và **chặn sửa / xóa** chứng từ pháp nhân khác. **Dùng chung:** nhà cung cấp, hàng hóa, danh mục, thư viện pháp lý, điều khoản chuẩn, tỷ giá, ngân hàng giá, tiêu chí, tài khoản người dùng.
+
+**Pháp nhân đang làm việc** do `EntityContextMiddleware` xác định mỗi yêu cầu từ cookie `eproc.entity` đối chiếu bảng `UserEntities` (người dùng – pháp nhân, có pháp nhân mặc định) và cờ `Users.IsGroupLevel` (cấp tập đoàn: xem hợp nhất `all` và chuyển sang bất kỳ pháp nhân nào). Không có ngữ cảnh pháp nhân (tác vụ nền, cổng nhà cung cấp, kiểm thử) thì không lọc. Chứng từ tạo khi xem hợp nhất thuộc pháp nhân mặc định của người dùng.
+
+**Cấu hình:** `SettingsStore` đọc khóa `key@{id pháp nhân}` trước rồi mới tới `key` (mặc định tập đoàn); lưu khi đứng trong một pháp nhân thì ghi đè riêng, lưu ở chế độ hợp nhất thì đặt mặc định. Mã tự sinh luôn dùng chung. Hạn mức phê duyệt (`ApprovalLimits.CompanyId`, 0 = mặc định tập đoàn) tra theo thứ tự pháp nhân + phòng ban → pháp nhân → tập đoàn + phòng ban → tập đoàn → appsettings. **Số chứng từ:** pháp nhân bật "thêm mã pháp nhân" có số dạng `ABC-PR-2026-0001` (đếm riêng); pháp nhân gốc `HQ` (Id 1) giữ số cũ.
+
+**Nâng cấp:** migration `LegalEntities` tạo pháp nhân gốc Id 1, gán mọi chứng từ và người dùng hiện có vào đó, đặt `admin`, `director` là cấp tập đoàn. **Quản trị:** Thiết lập → Pháp nhân của tập đoàn (thêm / sửa / ngừng, xóa cấu hình riêng, nạp dữ liệu mẫu ABC, XYZ), Phân quyền người dùng (gán pháp nhân, mặc định, cấp tập đoàn), Báo cáo → Báo cáo hợp nhất theo pháp nhân. **Chưa có:** mua bán nội bộ giữa pháp nhân, gói / hợp đồng khung dùng chung nhiều pháp nhân, cổng API ERP gắn theo pháp nhân (API hiện không lọc). Ghi chú kỹ thuật: lọc chạy trên các bảng gốc; bảng dòng chi tiết đi theo chứng từ cha; `FindAsync` vẫn qua bộ lọc nên truy cập trực tiếp theo Id của chứng từ pháp nhân khác trả về không tìm thấy.

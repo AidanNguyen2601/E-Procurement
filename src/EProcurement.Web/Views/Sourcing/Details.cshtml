@@ -1,0 +1,97 @@
+@model SourcingEvent
+@{
+    var vendors = (List<Vendor>)ViewBag.Vendors; var history = (List<ApprovalHistory>)ViewBag.History;
+    bool buyer = User.IsPurchasing(); var draft = Model.Status == SourcingStatus.Draft;
+    var qs = Model.Questions.OrderBy(q => q.SortOrder).ToList(); var rfp = Model.Kind == SourcingKind.Rfp;
+    var canScore = buyer && Model.Status is SourcingStatus.Open or SourcingStatus.Closed;
+}
+<div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Danh sách"]</a>
+    @if (buyer && draft) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">@L["Sửa"]</a>
+        <form asp-action="Issue" asp-route-id="@Model.Id" method="post" class="d-inline"><button class="btn btn-success" data-confirm="@L["Phát hành cho các NCC được mời?"]">@L["Phát hành"]</button></form> }
+    @if (buyer && Model.Status == SourcingStatus.Open) { <form asp-action="CloseEvent" asp-route-id="@Model.Id" method="post" class="d-inline"><button class="btn btn-warning" data-confirm="@L["Đóng nhận phản hồi?"]">@L["Đóng nhận phản hồi"]</button></form> }
+    @if (canScore) { <form asp-action="ConvertToRfq" asp-route-id="@Model.Id" method="post" class="d-inline"><button class="btn btn-primary" data-confirm="@L["Tạo RFQ nháp mời các NCC trong danh sách rút gọn?"]">@L["Chuyển danh sách rút gọn thành RFQ"]</button></form>
+        <form asp-action="Complete" asp-route-id="@Model.Id" method="post" class="d-inline"><button class="btn btn-outline-secondary" data-confirm="@L["Hoàn tất mà không chuyển RFQ?"]">@L["Hoàn tất"]</button></form> }
+</div>
+<h5>@Model.Number – @Model.Title <partial name="_Badge" model="Model.Status" /></h5>
+<div class="small text-muted mb-3">@Model.Kind.GetDisplayName() · @L["Hạn phản hồi"] @Model.Deadline.ToDate() · @Model.Buyer?.FullName
+    @if (Model.Package != null) { <span> · <a asp-controller="Packages" asp-action="Details" asp-route-id="@Model.PackageId">@Model.Package.Number</a></span> }
+    @if (Model.Rfq != null) { <span> · RFQ <a asp-controller="Rfqs" asp-action="Details" asp-route-id="@Model.RfqId">@Model.Rfq.Number</a></span> }</div>
+@if (!string.IsNullOrWhiteSpace(Model.Description)) { <div class="mb-3" style="white-space:pre-line">@Model.Description</div> }
+<div class="row g-3">
+<div class="col-lg-8">
+    <div class="card mb-3"><div class="card-header">@L["Bộ câu hỏi"] (@qs.Count) @if (rfp) { <span class="small text-muted">– @L["tổng trọng số"] @qs.Sum(q => q.Weight)</span> }</div>
+        <ul class="list-group list-group-flush small">
+        @foreach (var q in qs)
+        {
+            <li class="list-group-item d-flex justify-content-between"><span>@q.SortOrder. @q.Text <span class="text-muted">(@L["trọng số"] @q.Weight@(q.Required ? ", " + L["bắt buộc"] : ""))</span></span>
+                @if (buyer && draft) { <form asp-action="RemoveQuestion" asp-route-id="@Model.Id" method="post"><input type="hidden" name="questionId" value="@q.Id" /><button class="btn btn-sm btn-link text-danger p-0">@L["Xóa"]</button></form> }</li>
+        }
+        @if (!qs.Any()) { <li class="list-group-item text-muted">@L["Chưa có câu hỏi."]</li> }
+        </ul>
+        @if (buyer && draft)
+        {
+            <div class="card-body border-top"><form asp-action="AddQuestion" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+                <div class="col-md-7"><input name="text" class="form-control form-control-sm" placeholder="@L["Nội dung câu hỏi"]" maxlength="1000" /></div>
+                <div class="col-md-2"><input name="weight" type="number" min="0" max="100" value="10" class="form-control form-control-sm" title="@L["Trọng số"]" /></div>
+                <div class="col-md-2 form-check ms-2"><input type="checkbox" name="required" value="true" checked class="form-check-input" /><input type="hidden" name="required" value="false" /><label class="form-check-label small">@L["Bắt buộc"]</label></div>
+                <div class="col-md-1"><button class="btn btn-outline-primary btn-sm">@L["Thêm"]</button></div></form></div>
+        }
+    </div>
+
+    @if (!draft)
+    {
+        <div class="card mb-3"><div class="card-header">@L["Phản hồi của nhà cung cấp"]</div>
+        @foreach (var i in Model.Invitees.OrderByDescending(x => x.TotalScore ?? -1).ThenBy(x => x.Vendor?.Name))
+        {
+            <div class="border-top p-3 small">
+                <div class="d-flex justify-content-between"><b>@i.Vendor?.Name</b>
+                    <span>@if (i.Declined) { <span class="badge bg-secondary">@L["Từ chối tham gia"]</span> } else if (i.Responded) { <span class="badge bg-success">@L["Đã phản hồi"] @i.RespondedAt?.ToString("dd/MM HH:mm")</span> } else { <span class="badge bg-light text-dark border">@L["Chưa phản hồi"]</span> }
+                        @if (i.TotalScore.HasValue) { <span class="badge bg-primary">@i.TotalScore.Value.ToString("0.0")/100</span> }
+                        @if (i.Shortlisted) { <span class="badge bg-warning text-dark">@L["Rút gọn"]</span> }</span></div>
+                @if (i.Responded)
+                {
+                    @if (rfp && i.ProposedPrice.HasValue) { <div class="mb-1">@L["Giá đề xuất sơ bộ"]: <b>@i.ProposedPrice.Value.ToMoney() đ</b></div> }
+                    <form asp-action="Score" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" name="inviteeId" value="@i.Id" />
+                        @foreach (var q in qs)
+                        {
+                            var a = i.Answers.FirstOrDefault(x => x.QuestionId == q.Id);
+                            <div class="mb-2"><div class="text-muted">@q.Text</div><div style="white-space:pre-line">@(string.IsNullOrWhiteSpace(a?.Text) ? "–" : a!.Text)</div>
+                                @if (canScore) { <div class="mt-1"><label class="me-1">@L["Điểm (0–10)"]</label><input type="number" step="0.5" min="0" max="10" name="scores[@q.Id]" value="@a?.Score" class="form-control form-control-sm d-inline-block" style="width:90px" /></div> }
+                                else if (a?.Score != null) { <div>@L["Điểm"]: @a.Score</div> }</div>
+                        }
+                        @if (canScore)
+                        {
+                            <div class="row g-2 align-items-end"><div class="col-md-7"><input name="note" value="@i.ReviewNote" class="form-control form-control-sm" placeholder="@L["Nhận xét"]" /></div>
+                                <div class="col-md-3 form-check ms-2"><input type="checkbox" name="shortlisted" value="true" class="form-check-input" @(i.Shortlisted ? "checked" : "") /><input type="hidden" name="shortlisted" value="false" /><label class="form-check-label">@L["Vào danh sách rút gọn"]</label></div>
+                                <div class="col-md-1"><button class="btn btn-primary btn-sm">@L["Lưu điểm"]</button></div></div>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(i.ReviewNote)) { <div class="text-muted">@i.ReviewNote</div> }
+                    </form>
+                }
+            </div>
+        }
+        </div>
+    }
+    @if (buyer && Model.Status is not (SourcingStatus.Converted or SourcingStatus.Completed or SourcingStatus.Cancelled))
+    {
+        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="row g-2 mb-3"><div class="col-md-8"><input name="reason" class="form-control form-control-sm" placeholder="@L["Lý do hủy"]" /></div><div class="col-md-4"><button class="btn btn-outline-danger btn-sm" data-confirm="@L["Hủy phiên này?"]">@L["Hủy"]</button></div></form>
+    }
+</div>
+<div class="col-lg-4">
+    <div class="card mb-3"><div class="card-header">@L["Nhà cung cấp được mời"] (@Model.Invitees.Count)</div><ul class="list-group list-group-flush small">
+        @foreach (var i in Model.Invitees)
+        {
+            <li class="list-group-item d-flex justify-content-between">@i.Vendor?.Name
+                @if (buyer && draft) { <form asp-action="Uninvite" asp-route-id="@Model.Id" method="post"><input type="hidden" name="inviteeId" value="@i.Id" /><button class="btn btn-sm btn-link text-danger p-0">@L["Bỏ"]</button></form> }</li>
+        }
+        @if (!Model.Invitees.Any()) { <li class="list-group-item text-muted">@L["Chưa mời NCC nào."]</li> }</ul>
+        @if (buyer && Model.Status is SourcingStatus.Draft or SourcingStatus.Open)
+        {
+            <div class="card-body"><form asp-action="Invite" asp-route-id="@Model.Id" method="post"><select name="vendorIds" multiple class="form-select form-select-sm mb-2" size="6">
+                @foreach (var v in vendors.Where(v => Model.Invitees.All(i => i.VendorId != v.Id))) { <option value="@v.Id">@v.Name</option> }</select><button class="btn btn-outline-primary btn-sm">@L["Mời"]</button></form></div>
+        }
+    </div>
+    <div class="card"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="history" /></div></div>
+</div>
+</div>

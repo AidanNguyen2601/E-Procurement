@@ -1,0 +1,20 @@
+@model List<VendorFinancial>
+@{ Layout = "_PortalLayout"; }
+@{ ViewData["Title"] = "Chỉ tiêu tài chính"; }
+<div class="small text-muted mb-3">@L["Kê khai các chỉ tiêu chính từ báo cáo tài chính hằng năm. Bộ phận mua hàng xác minh với báo cáo tài chính quý công ty tải lên ở mục hồ sơ; chỉ tiêu đã xác minh được dùng để đánh giá năng lực tài chính khi mời thầu."]</div>
+<div class="row g-3">
+<div class="col-lg-7"><div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>@L["Năm"]</th><th class="text-end">@L["Doanh thu"]</th><th class="text-end">@L["LNST"]</th><th class="text-end">@L["Vốn CSH"]</th><th class="text-end">@L["Nợ phải trả"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
+    @foreach (var f in Model) { <tr><td>@f.Year</td><td class="text-end">@f.Revenue.ToMoney()</td><td class="text-end">@f.ProfitAfterTax.ToMoney()</td><td class="text-end">@f.Equity.ToMoney()</td><td class="text-end">@f.TotalDebt.ToMoney()</td><td><partial name="_Badge" model="f.Status" />@if (f.Status == VendorFinancialStatus.Rejected) { <div class="small text-danger">@f.Note</div> }</td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-muted p-3">@L["Chưa kê khai."]</td></tr> }</tbody></table></div></div></div>
+<div class="col-lg-5"><div class="card"><div class="card-header">@L["Kê khai / cập nhật năm tài chính"]</div><div class="card-body">
+    <form asp-action="Save" method="post" class="row g-2">
+        <div class="col-12"><label class="form-label small">@L["Năm tài chính"]</label><input name="year" type="number" class="form-control form-control-sm" value="@(DateTime.Today.Year - 1)" /></div>
+        <div class="col-6"><label class="form-label small">@L["Doanh thu (đồng)"]</label><input name="revenue" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label small">@L["Lợi nhuận sau thuế"]</label><input name="profitAfterTax" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label small">@L["Tổng tài sản"]</label><input name="totalAssets" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label small">@L["Vốn chủ sở hữu"]</label><input name="equity" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label small">@L["Nợ phải trả"]</label><input name="totalDebt" class="form-control form-control-sm" /></div>
+        <div class="col-12"><button class="btn btn-primary btn-sm">@L["Gửi kê khai"]</button></div>
+    </form></div></div></div>
+</div>

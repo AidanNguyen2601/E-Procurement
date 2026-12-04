@@ -1,0 +1,32 @@
+@model List<SodViolation>
+@{
+    ViewData["Title"] = L["Phân tách nhiệm vụ (SoD)"];
+    var settings = (SodSettings)ViewBag.Settings; var counts = (Dictionary<string, int>)ViewBag.Counts; bool admin = ViewBag.IsAdmin; string? rule = ViewBag.Rule;
+}
+<div class="alert alert-info small py-2">@L["Một người không được giữ hai khâu xung khắc của cùng một giao dịch. Chế độ \"Chặn\" ngăn thao tác ngay; \"Cảnh báo\" chỉ ghi vào báo cáo này để kiểm toán nội bộ rà soát."]</div>
+<form asp-action="Save" method="post" class="card mb-3"><div class="card-header">@L["Ma trận quy tắc"]</div><div class="card-body p-0"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Quy tắc"]</th><th>@L["Vi phạm"]</th><th style="width:240px">@L["Chế độ"]</th></tr></thead><tbody>
+    @foreach (var d in Sod.Defs)
+    {
+        <tr><td><a asp-action="Index" asp-route-rule="@d.Key" asp-route-months="@ViewBag.Months" class="fw-semibold">@L[d.Label]</a><div class="text-muted">@L[d.Description]</div></td>
+            <td>@(counts.TryGetValue(d.Key, out var n) ? n : 0)</td>
+            <td>@if (admin) { <select name="modes[@d.Key]" class="form-select form-select-sm">@foreach (var m in Enum.GetValues<SodMode>().Where(m => m != SodMode.Block || d.CanBlock)) { <option value="@((int)m)" selected="@(settings.Mode(d.Key) == m)">@m.GetDisplayName()</option> }</select> }
+                else { @settings.Mode(d.Key).GetDisplayName() }</td></tr>
+    }
+</tbody></table></div>@if (admin) { <div class="card-footer"><button class="btn btn-primary btn-sm">@L["Lưu ma trận"]</button></div> }</form>
+<form method="get" class="toolbar">
+    <input type="hidden" name="rule" value="@rule" />
+    <div><select name="months" class="form-select">@foreach (var m in new[] { 3, 6, 12, 24, 60 }) { <option value="@m" selected="@(m == (int)ViewBag.Months)">@m @L["tháng gần nhất"]</option> }</select></div>
+    <div><button class="btn btn-outline-secondary">@L["Lọc"]</button> @if (!string.IsNullOrEmpty(rule)) { <a asp-action="Index" class="btn btn-link">@L["Bỏ lọc quy tắc"]</a> }</div>
+    <div class="ms-auto"><a class="btn btn-outline-primary" asp-action="Index" asp-route-months="@ViewBag.Months" asp-route-rule="@rule" asp-route-xlsx="true">@L["Xuất Excel"]</a></div>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Ngày"]</th><th>@L["Quy tắc"]</th><th>@L["Chứng từ"]</th><th>@L["Người vi phạm"]</th><th>@L["Chi tiết"]</th></tr></thead><tbody>
+    @foreach (var v in Model)
+    {
+        var url = Notifications_UrlOf(v);
+        <tr><td>@v.At.ToString("dd/MM/yyyy")</td><td>@L[Sod.Def(v.Rule)?.Label ?? v.Rule]</td><td><a href="@url">@v.DocNumber</a></td><td>@v.UserName</td><td>@L[v.Detail]</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Không phát hiện vi phạm trong kỳ."]</td></tr> }
+</tbody></table></div></div>
+@functions { static string Notifications_UrlOf(SodViolation v) => NotificationService.UrlOf(v.Type, v.DocId); }

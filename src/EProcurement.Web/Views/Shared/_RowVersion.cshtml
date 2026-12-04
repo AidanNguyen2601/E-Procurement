@@ -1,0 +1,6 @@
+@* Mang khóa phiên bản của chứng từ đang sửa: lấy từ ViewData["RowVersion"] (lúc mở form) hoặc từ giá trị đã gửi (khi hiện lại form báo lỗi) *@
+@{
+    var rv = ViewData["RowVersion"] as string;
+    if (string.IsNullOrEmpty(rv) && Context.Request.HasFormContentType) rv = Context.Request.Form["RowVersion"].ToString();
+}
+@if (!string.IsNullOrEmpty(rv)) { <input type="hidden" name="RowVersion" value="@rv" /> }

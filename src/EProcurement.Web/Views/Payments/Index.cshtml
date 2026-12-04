@@ -1,0 +1,31 @@
+@model List<Payment>
+@{ var counts = (Dictionary<PaymentStatus, (int N, decimal S)>)ViewBag.Counts; var st = (PaymentStatus?)ViewBag.Status; }
+@if (User.IsInRole(AppRoles.Finance)) { <div class="mb-2"><a asp-action="Bank" class="btn btn-outline-primary btn-sm">@L["Chi theo lô / xuất file ngân hàng"]</a></div> }
+<div class="row g-3 mb-3">
+    @foreach (var s in Enum.GetValues<PaymentStatus>())
+    {
+        var c = counts.GetValueOrDefault(s);
+        <div class="col-6 col-md-3"><a asp-action="Index" asp-route-status="@s" class="card stat text-decoration-none text-reset @(st == s ? "border-primary" : "")">
+            <div class="label">@s.GetDisplayName()</div><div class="value">@c.N</div><div class="small text-muted">@c.S.ToShortMoney() đ</div></a></div>
+    }
+</div>
+<form method="get" class="toolbar">
+    <input type="hidden" name="status" value="@(st.HasValue ? ((int)st.Value).ToString() : "")" />
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Số đề nghị, số UNC, nội dung"]" /></div>
+    <div class="small text-muted align-self-end pb-2">@L["Ngày đề nghị"]:</div>
+    <partial name="_DateFilter" model="(DateRange)ViewBag.Range" />
+    <div><label class="form-label small mb-1">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select" style="max-width:220px"><option value="">@L["-- Tất cả --"]</option>@foreach (var v in (List<KeyValuePair<int, string>>)ViewBag.Vendors) { <option value="@v.Key" selected="@(ViewBag.VendorId == v.Key)">@v.Value</option> }</select></div>
+    <div><label class="form-label small mb-1">@L["Loại"]</label><select name="type" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var t in Enum.GetValues<PaymentType>()) { <option value="@((int)t)" selected="@(ViewBag.Type == t)">@t.GetDisplayName()</option> }</select></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+</form>
+<div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+    <thead><tr><th>@L["Số"]</th><th>@L["Loại"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Căn cứ"]</th><th class="money">@L["Thực chi"]</th><th>@L["Đề nghị lúc"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
+    @foreach (var p in Model)
+    {
+        <tr><td><a asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a></td><td class="small">@p.Type.GetDisplayName()</td><td class="small">@p.Vendor?.Name</td>
+            <td class="small">@if (p.Invoice != null) { <a asp-controller="Invoices" asp-action="Details" asp-route-id="@p.InvoiceId">@L["HĐ"] @p.Invoice.InvoiceNo</a> } @if (p.Contract != null) { <a asp-controller="Contracts" asp-action="Details" asp-route-id="@p.ContractId">@p.Contract.Number</a> }</td>
+            <td class="money">@p.NetAmount.ToMoney()</td><td class="small">@p.RequestedAt.ToDateTime()</td>
+            <td><span class="badge @(p.Status switch { PaymentStatus.Requested => "bg-warning text-dark", PaymentStatus.Approved => "bg-primary", PaymentStatus.Paid => "bg-success", _ => "bg-secondary" })">@p.Status.GetDisplayName()</span></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-muted p-3">@L["Chưa có đề nghị thanh toán."]</td></tr> }
+</tbody></table></div></div></div>

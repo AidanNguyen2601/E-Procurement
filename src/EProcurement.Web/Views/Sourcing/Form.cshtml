@@ -1,0 +1,16 @@
+@model SourcingEvent
+@{ ViewData["Title"] = Model.Id == 0 ? L["Lập RFI / RFP"] : L["Sửa RFI / RFP"]; }
+<div class="card" style="max-width:800px"><div class="card-body">
+<form asp-action="Save" method="post">
+    <partial name="_RowVersion" />
+    <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="Number" /><input type="hidden" asp-for="PackageId" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-md-4"><label asp-for="Kind" class="form-label"></label><select asp-for="Kind" class="form-select" asp-items="Html.GetEnumSelectList<SourcingKind>()"></select></div>
+        <div class="col-md-8"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger small"></span></div>
+        <div class="col-12"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" rows="4"></textarea></div>
+        <div class="col-md-4"><label asp-for="Deadline" class="form-label"></label><input asp-for="Deadline" type="date" class="form-control" /></div>
+    </div>
+    <div class="small text-muted mt-3">@L["Sau khi lưu, thêm bộ câu hỏi (có trọng số) và mời nhà cung cấp ở trang chi tiết, rồi phát hành."]</div>
+    <div class="mt-3"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-outline-secondary">@L["Hủy"]</a></div>
+</form></div></div>

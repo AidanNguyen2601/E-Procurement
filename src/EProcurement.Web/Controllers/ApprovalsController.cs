@@ -29,6 +29,12 @@ public class ApprovalsController : ProcControllerBase
             vm.Requests = await prQ.Where(p => p.Status == PrStatus.Submitted && p.Department == dept && p.RequesterId != Me).ToListAsync();
         }
         vm.Requests = vm.Requests.OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).ToList();
+        var budgets = HttpContext.RequestServices.GetRequiredService<BudgetService>();
+        var flags = new Dictionary<int, string>();
+        if (!string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase))
+            foreach (var p in vm.Requests)
+                if (BudgetService.Problem(await budgets.CheckAsync(p)) is string problem) flags[p.Id] = problem;
+        ViewBag.BudgetFlags = flags;
 
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
             vm.Orders = await Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest)
@@ -39,8 +45,30 @@ public class ApprovalsController : ProcControllerBase
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
             vm.DirectAwards = await Db.DirectAwards.Include(d => d.Vendor).Include(d => d.Buyer).Include(d => d.PurchaseRequest)
                 .Where(d => d.Status == DirectAwardStatus.PendingApproval).OrderBy(d => d.SubmittedAt).ToListAsync();
+        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
+        {
+            var tenders = await Db.Tenders.Include(t => t.PurchaseRequest).Include(t => t.Buyer).Include(t => t.AwardedVendor).Include(t => t.Committee)
+                .Where(t => t.Status == TenderStatus.PendingPlanApproval || t.Status == TenderStatus.PendingResultApproval).OrderBy(t => t.CreatedAt).ToListAsync();
+            vm.TenderPlans = tenders.Where(t => t.Status == TenderStatus.PendingPlanApproval).ToList();
+            vm.TenderResults = tenders.Where(t => t.Status == TenderStatus.PendingResultApproval).ToList();
+            vm.Complaints = await Db.TenderComplaints.Include(c => c.Tender).Include(c => c.Vendor)
+                .Where(c => c.ResolvedAt == null && c.Tender!.Status == TenderStatus.Awarded).OrderBy(c => c.ReceivedAt).ToListAsync();
+        }
 
-        ViewBag.PrThreshold = Settings.PrDirectorThreshold;
+        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
+            vm.SelectionPlans = await Db.SelectionPlans.Include(p => p.CreatedBy).Include(p => p.Packages)
+                .Where(p => p.Status == SelectionPlanStatus.Submitted).OrderBy(p => p.SubmittedAt).ToListAsync();
+        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
+        {
+            vm.Prequalifications = await Db.Prequalifications.Include(p => p.Category).Include(p => p.Applications)
+                .Where(p => p.Status == PrequalificationStatus.PendingApproval).ToListAsync();
+            vm.StandardPriceLists = await Db.StandardPriceLists.Include(p => p.Lines).Include(p => p.CreatedBy)
+                .Where(p => p.Status == StandardPriceStatus.Submitted).OrderBy(p => p.SubmittedAt).ToListAsync();
+        }
+        vm.Appraisals = await Db.TenderAppraisals.Include(a => a.Tender)
+            .Where(a => a.AppraiserId == Me && !a.IsVoid && a.CompletedAt == null && a.Tender!.Status == TenderStatus.PendingResultApproval).ToListAsync();
+
+        ViewBag.PrThreshold = await Matrix.PrDirectorAsync(User.GetDepartment());
         return View(vm);
     }
 }

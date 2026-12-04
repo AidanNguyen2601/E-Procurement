@@ -13,6 +13,14 @@ public class ProcurementSettings
     public decimal PrDirectorThreshold { get; set; } = 50_000_000;
     /// <summary>PO có tổng giá trị vượt ngưỡng này phải được Giám đốc duyệt trước khi gửi NCC</summary>
     public decimal PoApprovalThreshold { get; set; } = 100_000_000;
+    /// <summary>Kiểm soát ngân sách khi gửi / duyệt PR: Off = tắt, Warn = cảnh báo (người duyệt phải ghi ý kiến khi duyệt vượt), Block = chặn</summary>
+    public string BudgetControl { get; set; } = "Warn";
+    /// <summary>Sau khi đổi tài khoản ngân hàng NCC, tạm giữ chi (file chi ngân hàng) trong N ngày để kịp phát hiện giả mạo; 0 = không giữ</summary>
+    public int BankChangeHoldDays { get; set; } = 3;
+    /// <summary>Cảnh báo khi ngân sách đã dùng từ mức này (%)</summary>
+    public int BudgetWarnPercent { get; set; } = 90;
+    /// <summary>Quyết định phê duyệt phải ký xác nhận bằng mật khẩu (chữ ký điện tử nội bộ)</summary>
+    public bool RequireSignature { get; set; } = true;
     /// <summary>Số NCC tối thiểu mời báo giá cho mỗi RFQ</summary>
     public int MinVendorsPerRfq { get; set; } = 3;
     /// <summary>Số báo giá hợp lệ (đủ dòng, đạt kỹ thuật) tối thiểu; ít hơn → kết quả phải trình Giám đốc duyệt</summary>
@@ -33,27 +41,43 @@ public class ProcurementSettings
     public int DirectAwardSplitWindowDays { get; set; } = 90;
     /// <summary>Dung lượng tối đa mỗi file đính kèm (MB)</summary>
     public int MaxAttachmentMb { get; set; } = 10;
+    // ----- Đấu thầu rộng rãi -----
+    /// <summary>Thời gian tối thiểu từ phát hành HSMT đến đóng thầu (ngày)</summary>
+    public int TenderMinBiddingDays { get; set; } = 10;
+    /// <summary>Sửa đổi HSMT phải trước thời điểm đóng thầu tối thiểu N ngày; nếu không phải gia hạn</summary>
+    public int TenderAmendmentMinDays { get; set; } = 3;
+    /// <summary>Bảng giá tiêu chuẩn: giá trần mặc định = giá tiêu chuẩn + N%</summary>
+    public decimal StandardPriceCeilingPercent { get; set; } = 10;
+    /// <summary>Đấu thầu: bắt buộc báo cáo thẩm định (đồng ý) trước khi Giám đốc phê duyệt kết quả lựa chọn nhà thầu</summary>
+    public bool TenderAppraisalRequired { get; set; } = true;
+    /// <summary>Nhà thầu gửi đề nghị làm rõ HSMT qua cổng NCC chậm nhất N ngày trước thời điểm đóng thầu</summary>
+    public int TenderQuestionMinDays { get; set; } = 3;
+    /// <summary>Số thành viên tổ chuyên gia tối thiểu</summary>
+    public int TenderMinCommittee { get; set; } = 3;
+    /// <summary>Thời gian nhà thầu được kiến nghị kết quả (ngày) – chưa hết hạn / còn kiến nghị chưa giải quyết thì chưa ký HĐ</summary>
+    public double TenderComplaintDays { get; set; } = 5;
 }
 
 public static class FormatExtensions
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
     public static string ToMoney(this decimal value) => value.ToString("N0", Vi);
-    public static string ToQty(this decimal value) => value.ToString("0.##", Vi);
+    public static string ToQty(this decimal value) => value.ToString("0.###", Vi);
     public static string ToShortMoney(this decimal value) =>
-        value >= 1_000_000_000 ? (value / 1_000_000_000m).ToString("0.##", Vi) + " tỷ"
-        : value >= 1_000_000 ? (value / 1_000_000m).ToString("0.#", Vi) + " tr"
+        value >= 1_000_000_000 ? (value / 1_000_000_000m).ToString("0.##", Vi) + I18n.T(" tỷ")
+        : value >= 1_000_000 ? (value / 1_000_000m).ToString("0.#", Vi) + I18n.T(" tr")
         : value.ToString("N0", Vi);
     public static string ToDate(this DateTime value) => value.ToString("dd/MM/yyyy");
     public static string ToDate(this DateTime? value) => value?.ToString("dd/MM/yyyy") ?? "";
     public static string ToDateTime(this DateTime value) => value.ToString("dd/MM/yyyy HH:mm");
+    public static string ToDateTime(this DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "";
     public static string GetDisplayName(this Enum value)
     {
         var member = value.GetType().GetMember(value.ToString()).FirstOrDefault();
-        return member?.GetCustomAttribute<DisplayAttribute>()?.GetName() ?? value.ToString();
+        return I18n.T(member?.GetCustomAttribute<DisplayAttribute>()?.GetName() ?? value.ToString());
     }
     public static string Stars(this decimal rating) =>
-        rating <= 0 ? "Chưa đánh giá" : new string('★', (int)Math.Round(rating)) + new string('☆', 5 - (int)Math.Round(rating)) + $" {rating:0.0}";
+        rating <= 0 ? I18n.T("Chưa đánh giá") : new string('★', (int)Math.Round(rating)) + new string('☆', 5 - (int)Math.Round(rating)) + $" {rating:0.0}";
 }
 
 public static class ClaimsExtensions
@@ -77,3 +101,48 @@ public class PagedList<T>
     public PagedList(IReadOnlyList<T> items, int totalCount, int page, int pageSize)
     { Items = items; TotalCount = totalCount; Page = page; PageSize = pageSize; }
 }
+
+/// <summary>Chống dò mật khẩu: khóa tạm sau N lần sai liên tiếp (dùng cho tài khoản nội bộ và tài khoản NCC)</summary>
+public static class LoginGuard
+{
+    public const int MaxFailed = 5;
+    public static readonly TimeSpan LockFor = TimeSpan.FromMinutes(15);
+
+    public static bool IsLocked(DateTime? lockoutEnd) => lockoutEnd.HasValue && lockoutEnd > DateTime.Now;
+
+    /// <summary>Ghi nhận một lần sai; trả về true nếu tài khoản vừa bị khóa</summary>
+    public static bool Fail(ref int failed, ref DateTime? lockoutEnd)
+    {
+        failed++;
+        if (failed < MaxFailed) return false;
+        failed = 0; lockoutEnd = DateTime.Now.Add(LockFor);
+        return true;
+    }
+
+    public static string LockedMessage(DateTime lockoutEnd) =>
+        $"Tài khoản tạm khóa do nhập sai mật khẩu {MaxFailed} lần, thử lại sau {lockoutEnd:HH:mm}.";
+}
+
+/// <summary>Số dòng mỗi trang cho các danh sách phân trang phía máy chủ: người dùng chọn, được nhớ bằng cookie</summary>
+public static class PageSizes
+{
+    public static readonly int[] Options = { 10, 15, 25, 30, 50, 100 };
+    private const string Cookie = "eproc.pagesize";
+
+    /// <summary>Thứ tự ưu tiên: giá trị chọn trên URL (và lưu lại) → giá trị đã nhớ → mặc định của trang. Giá trị ngoài danh sách bị bỏ qua.</summary>
+    public static int Resolve(Microsoft.AspNetCore.Http.HttpContext http, int? requested, int fallback)
+    {
+        if (requested.HasValue && Options.Contains(requested.Value))
+        {
+            http.Response.Cookies.Append(Cookie, requested.Value.ToString(), new Microsoft.AspNetCore.Http.CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), HttpOnly = true, SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax, IsEssential = true });
+            return requested.Value;
+        }
+        return int.TryParse(http.Request.Cookies[Cookie], out var c) && Options.Contains(c) ? c : fallback;
+    }
+
+    /// <summary>Số trang tối đa hợp lệ (đưa trang vượt quá về trang cuối)</summary>
+    public static int ClampPage(int page, int total, int size) => Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(total / (double)size)));
+}
+
+/// <summary>Dữ liệu cho _Pager: Url(trang, số dòng/trang) trả về liên kết giữ nguyên điều kiện lọc</summary>
+public record PagerModel(int Page, int TotalPages, int TotalCount, int PageSize, Func<int, int, string> Url);

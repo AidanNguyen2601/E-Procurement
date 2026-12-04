@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using EProcurement.Web.Models.Entities;
 using EProcurement.Web.Infrastructure;
+using EProcurement.Web.Infrastructure.Reporting;
 
 namespace EProcurement.Web.ViewModels;
 
@@ -50,6 +51,7 @@ public class LineInput
     [StringLength(30)] public string? Unit { get; set; }
     [Range(0, 10_000_000)] public decimal Quantity { get; set; } = 1;
     [Range(0, 100_000_000_000)] public decimal Price { get; set; }
+    [Range(1, 4)] public int Quarter { get; set; } = 1;
 }
 
 public class PrFormViewModel
@@ -70,6 +72,8 @@ public class PoFormViewModel
     [Display(Name = "Số PO")] public string Number { get; set; } = string.Empty;
     [Required(ErrorMessage = "Chọn nhà cung cấp")][Display(Name = "Nhà cung cấp")] public int? VendorId { get; set; }
     public int? PurchaseRequestId { get; set; }
+    /// <summary>Gói mua sắm (đã duyệt trong KHLCNT) – hồ sơ lập theo gói</summary>
+    public int? PackageId { get; set; }
     public int? RfqId { get; set; }
     [DataType(DataType.Date)][Display(Name = "Ngày đặt hàng")] public DateTime OrderDate { get; set; } = DateTime.Today;
     [DataType(DataType.Date)][Display(Name = "Ngày giao hàng")] public DateTime DeliveryDate { get; set; } = DateTime.Today.AddDays(7);
@@ -80,12 +84,16 @@ public class PoFormViewModel
     /// <summary>Mua sắm trực tiếp: PO tham chiếu (chỉ dùng khi tạo mới; khi sửa lấy theo PO đã lưu)</summary>
     public int? ReferencePoId { get; set; }
     [StringLength(1000)][Display(Name = "Lý do đơn giá cao hơn PO tham chiếu")] public string? PriceDeviationReason { get; set; }
+    [StringLength(1000)][Display(Name = "Lý do vượt giá trần bảng giá tiêu chuẩn")] public string? StandardPriceReason { get; set; }
+    [StringLength(100)][Display(Name = "Loại đơn hàng")] public string? OrderType { get; set; }
     public List<LineInput> Lines { get; set; } = new();
 }
 
 public class RfqCreateViewModel
 {
     public int? PurchaseRequestId { get; set; }
+    /// <summary>Gói mua sắm (đã duyệt trong KHLCNT) – hồ sơ lập theo gói</summary>
+    public int? PackageId { get; set; }
     public PurchaseRequest? PurchaseRequest { get; set; }
     [Required(ErrorMessage = "Nhập tiêu đề"), StringLength(200)][Display(Name = "Tiêu đề")] public string Title { get; set; } = string.Empty;
     [DataType(DataType.Date)][Display(Name = "Hạn nộp báo giá")] public DateTime Deadline { get; set; } = DateTime.Today.AddDays(7);
@@ -182,6 +190,14 @@ public class ApprovalInboxViewModel
     public List<PurchaseOrder> Orders { get; set; } = new();
     public List<Rfq> Rfqs { get; set; } = new();
     public List<DirectAward> DirectAwards { get; set; } = new();
+    public List<Tender> TenderPlans { get; set; } = new();
+    public List<Tender> TenderResults { get; set; } = new();
+    public List<TenderComplaint> Complaints { get; set; } = new();
+    public List<SelectionPlan> SelectionPlans { get; set; } = new();
+    /// <summary>Thẩm định kết quả LCNT được giao cho người dùng</summary>
+    public List<TenderAppraisal> Appraisals { get; set; } = new();
+    public List<Prequalification> Prequalifications { get; set; } = new();
+    public List<StandardPriceList> StandardPriceLists { get; set; } = new();
 }
 
 public class UserFormViewModel
@@ -197,6 +213,9 @@ public class UserFormViewModel
     public string? Password { get; set; }
     [Required][Display(Name = "Vai trò")] public string Role { get; set; } = AppRoles.Requester;
     [Display(Name = "Kích hoạt")] public bool IsActive { get; set; } = true;
+    [Display(Name = "Cấp tập đoàn (xem hợp nhất mọi pháp nhân)")] public bool IsGroupLevel { get; set; }
+    public List<int> EntityIds { get; set; } = new();
+    [Display(Name = "Pháp nhân mặc định")] public int DefaultEntityId { get; set; }
 }
 
 public class DirectAwardFormViewModel
@@ -204,6 +223,8 @@ public class DirectAwardFormViewModel
     public int Id { get; set; }
     [Display(Name = "Số tờ trình")] public string Number { get; set; } = string.Empty;
     public int PurchaseRequestId { get; set; }
+    /// <summary>Gói mua sắm (đã duyệt trong KHLCNT) – hồ sơ lập theo gói</summary>
+    public int? PackageId { get; set; }
     public PurchaseRequest? PurchaseRequest { get; set; }
     [Required(ErrorMessage = "Nhập tiêu đề"), StringLength(200)][Display(Name = "Tiêu đề")] public string Title { get; set; } = string.Empty;
     [Required(ErrorMessage = "Chọn nhà cung cấp")][Display(Name = "Nhà cung cấp được chỉ định")] public int? VendorId { get; set; }
@@ -231,7 +252,134 @@ public class DirectAwardLineInput
 }
 
 /// <summary>File đính kèm hiển thị (không nạp nội dung file)</summary>
-public record AttachmentInfo(int Id, string FileName, long Size, string? Note, string UploadedBy, DateTime UploadedAt);
+public record AttachmentInfo(int Id, string FileName, long Size, string? Note, string UploadedBy, DateTime UploadedAt, bool IsPublic = false);
 
 /// <summary>Model cho partial _Attachments</summary>
 public record AttachmentPanel(DocType DocumentType, int DocumentId, bool CanEdit, List<AttachmentInfo> Files, string ReturnUrl);
+
+// ===================== ĐẤU THẦU RỘNG RÃI =====================
+public class TenderFormViewModel
+{
+    public int Id { get; set; }
+    [Display(Name = "Số gói thầu")] public string Number { get; set; } = string.Empty;
+    public int PurchaseRequestId { get; set; }
+    /// <summary>Gói mua sắm (đã duyệt trong KHLCNT) – hồ sơ lập theo gói</summary>
+    public int? PackageId { get; set; }
+    public PurchaseRequest? PurchaseRequest { get; set; }
+    [Required(ErrorMessage = "Nhập tên gói thầu"), StringLength(200)][Display(Name = "Tên gói thầu")] public string Title { get; set; } = string.Empty;
+    [Range(1, 1_000_000_000_000, ErrorMessage = "Nhập giá gói thầu")][Display(Name = "Giá gói thầu (trước VAT)")] public decimal PackageBudget { get; set; }
+    [Display(Name = "Phương thức")] public EnvelopeMethod EnvelopeMethod { get; set; } = EnvelopeMethod.OneEnvelope;
+    [StringLength(100)][Display(Name = "Loại hợp đồng")] public string? ContractType { get; set; } = "Trọn gói";
+    [Range(1, 3650)][Display(Name = "Thời gian thực hiện HĐ (ngày)")] public int ContractDurationDays { get; set; } = 30;
+    [Display(Name = "Hợp đồng khung (đặt hàng nhiều đợt)")] public bool IsFramework { get; set; }
+    [Display(Name = "Đấu thầu quốc tế")] public bool IsInternational { get; set; }
+    [Display(Name = "Cho phép liên danh")] public bool AllowJointVenture { get; set; } = true;
+    [Range(0, 100)][Display(Name = "Thầu phụ tối đa (%)")] public decimal? MaxSubcontractPercent { get; set; }
+    [Range(0, 50)][Display(Name = "Ưu đãi trong nước (%)")] public decimal DomesticPreferencePercent { get; set; }
+    [Required(ErrorMessage = "Nhập yêu cầu kỹ thuật"), StringLength(4000)][Display(Name = "Yêu cầu kỹ thuật")] public string TechnicalRequirements { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Nhập tiêu chí năng lực, kinh nghiệm"), StringLength(4000)][Display(Name = "Tiêu chí năng lực, kinh nghiệm")] public string QualificationCriteria { get; set; } = string.Empty;
+    [StringLength(4000)][Display(Name = "Điều kiện hợp đồng")] public string? ContractTerms { get; set; }
+    [Display(Name = "Phương pháp đánh giá")] public TenderEvaluationMethod EvaluationMethod { get; set; } = TenderEvaluationMethod.LowestEvaluatedPrice;
+    [Range(0, 100)][Display(Name = "Điểm kỹ thuật tối thiểu")] public int MinTechnicalScore { get; set; } = 70;
+    [Range(0, 100)][Display(Name = "Trọng số kỹ thuật (%)")] public int TechnicalWeight { get; set; } = 30;
+    [Range(0, 100)][Display(Name = "Trọng số giá (%)")] public int PriceWeight { get; set; } = 70;
+    [Range(0, 100_000_000_000)][Display(Name = "Bảo đảm dự thầu (đ)")] public decimal BidSecurityAmount { get; set; }
+    [Range(1, 365)][Display(Name = "Hiệu lực HSDT (ngày)")] public int BidValidityDays { get; set; } = 60;
+    [Range(0, 30)][Display(Name = "Bảo đảm thực hiện HĐ (%)")] public decimal PerformanceSecurityPercent { get; set; } = 5;
+    [Display(Name = "Thời điểm đóng thầu")] public DateTime ClosingAt { get; set; } = DateTime.Today.AddDays(15).AddHours(9);
+}
+
+public class BidEntryViewModel
+{
+    public int TenderBidderId { get; set; }
+    public TenderBidder? Bidder { get; set; }
+    [Range(0, 100)][Display(Name = "Giảm giá (%)")] public decimal DiscountPercent { get; set; }
+    [Range(0, 100)][Display(Name = "VAT (%)")] public decimal VatPercent { get; set; } = 10;
+    [Range(0, 3650)][Display(Name = "Thời gian giao (ngày)")] public int? LeadTimeDays { get; set; }
+    [Required(ErrorMessage = "Nhập hiệu lực HSDT")][Range(0, 365)][Display(Name = "Hiệu lực HSDT (ngày)")] public int? ValidityDays { get; set; }
+    [Range(0, 100_000_000_000)][Display(Name = "Bảo đảm dự thầu (đ)")] public decimal BidSecurityAmount { get; set; }
+    [StringLength(100)][Display(Name = "Số bảo lãnh / chứng từ")] public string? BidSecurityRef { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Bảo lãnh hiệu lực đến")] public DateTime? BidSecurityExpiry { get; set; }
+    [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    public List<QuoteEntryLine> Lines { get; set; } = new();
+}
+
+/// <summary>Đánh giá hợp lệ + năng lực từng HSDT</summary>
+public class BidScreeningViewModel
+{
+    public int TenderId { get; set; }
+    public Tender? Tender { get; set; }
+    public List<BidScreeningLine> Lines { get; set; } = new();
+}
+
+public class BidScreeningLine
+{
+    public int TenderBidderId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public bool? Valid { get; set; }
+    [StringLength(500)] public string? ValidNote { get; set; }
+    public bool? Qualified { get; set; }
+    [StringLength(500)] public string? QualifiedNote { get; set; }
+}
+
+/// <summary>Thành viên tổ chuyên gia chấm kỹ thuật (độc lập)</summary>
+public class TenderScoringViewModel
+{
+    public int TenderId { get; set; }
+    public Tender? Tender { get; set; }
+    public bool Complete { get; set; }
+    public List<TenderScoringLine> Lines { get; set; } = new();
+}
+
+public class TenderScoringLine
+{
+    public int TenderBidderId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    [Range(0, 100, ErrorMessage = "Điểm từ 0 đến 100")] public int? Score { get; set; }
+    [StringLength(500)] public string? Comment { get; set; }
+}
+
+public class ContractFormViewModel
+{
+    public int TenderId { get; set; }
+    public Tender? Tender { get; set; }
+    [Required, StringLength(200)][Display(Name = "Tên hợp đồng")] public string Title { get; set; } = string.Empty;
+    [DataType(DataType.Date)][Display(Name = "Ngày ký")] public DateTime SignedDate { get; set; } = DateTime.Today;
+    [DataType(DataType.Date)][Display(Name = "Hiệu lực từ")] public DateTime StartDate { get; set; } = DateTime.Today;
+    [DataType(DataType.Date)][Display(Name = "Hiệu lực đến")] public DateTime EndDate { get; set; } = DateTime.Today.AddMonths(1);
+    [Range(0, 100_000_000_000)][Display(Name = "Bảo đảm thực hiện (đ)")] public decimal PerformanceSecurityAmount { get; set; }
+    [Required(ErrorMessage = "Nhập số bảo lãnh thực hiện HĐ"), StringLength(100)][Display(Name = "Số bảo lãnh thực hiện")] public string? PerformanceSecurityRef { get; set; }
+    [Required(ErrorMessage = "Nhập hạn bảo lãnh")][DataType(DataType.Date)][Display(Name = "Bảo lãnh hiệu lực đến")] public DateTime? PerformanceSecurityExpiry { get; set; }
+    [StringLength(200)][Display(Name = "Điều khoản thanh toán")] public string? PaymentTerms { get; set; }
+    [StringLength(4000)][Display(Name = "Điều khoản khác")] public string? Terms { get; set; }
+}
+
+/// <summary>Đặt hàng một đợt theo hợp đồng khung</summary>
+public class ContractPoViewModel
+{
+    public int ContractId { get; set; }
+    public Contract? Contract { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Ngày giao hàng")] public DateTime DeliveryDate { get; set; } = DateTime.Today.AddDays(7);
+    public List<ContractPoLine> Lines { get; set; } = new();
+}
+
+public class ContractPoLine
+{
+    public int ContractLineId { get; set; }
+    [Range(0, 10_000_000)] public decimal Quantity { get; set; }
+}
+
+/// <summary>Trình thiết kế báo cáo động</summary>
+public class DesignerViewModel
+{
+    public int? Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsShared { get; set; }
+    /// <summary>Người xem là chủ sở hữu (hoặc quản trị) – được ghi đè thiết kế đã lưu</summary>
+    public bool CanEdit { get; set; } = true;
+    public ReportDesign Design { get; set; } = new();
+    public DynamicResult? Result { get; set; }
+    public List<string> Errors { get; set; } = new();
+    public string? Sql { get; set; }
+}

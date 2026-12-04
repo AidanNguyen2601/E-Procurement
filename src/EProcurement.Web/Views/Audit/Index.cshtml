@@ -1,0 +1,33 @@
+@model List<AuditLog>
+@{
+    ViewData["Title"] = L["Nhật ký thay đổi dữ liệu"];
+    var types = (List<string>)ViewBag.Types;
+    string D(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "";
+    int total = ViewBag.Total;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h5 class="mb-0">@L["Nhật ký thay đổi dữ liệu"]</h5>
+    <span class="small text-muted">@L["Ai đổi trường nào, từ giá trị nào sang giá trị nào – chứng từ, người dùng, cấu hình, bảo lãnh, giá dự thầu…"]</span>
+</div>
+<form method="get" class="row g-2 mb-3 small">
+    <div class="col-md-2"><select name="entityType" class="form-select form-select-sm"><option value="">@L["-- Mọi đối tượng --"]</option>@foreach (var t in types) { <option value="@t" selected="@((string?)ViewBag.EntityType == t)">@t</option> }</select></div>
+    <div class="col-md-1"><input name="entityId" type="number" min="1" value="@ViewBag.EntityId" class="form-control form-control-sm" placeholder="@L["Mã"]" /></div>
+    <div class="col-md-2"><input name="user" value="@ViewBag.User" class="form-control form-control-sm" placeholder="@L["Người thực hiện"]" /></div>
+    <div class="col-md-2"><input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="@L["Số chứng từ, trường, giá trị…"]" /></div>
+    <div class="col-md-2"><input type="date" name="from" value="@D(ViewBag.From)" class="form-control form-control-sm" title="@L["Từ ngày"]" /></div>
+    <div class="col-md-2"><input type="date" name="to" value="@D(ViewBag.To)" class="form-control form-control-sm" title="@L["Đến ngày"]" /></div>
+    <div class="col-md-1 d-flex gap-1"><button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button></div>
+</form>
+<div class="small text-muted mb-2">@(total > Model.Count ? L["Hiện {0} dòng mới nhất trên tổng {1}.", Model.Count, total] : L["{0} dòng.", total])
+    <a asp-action="Index" asp-all-route-data="@(new Dictionary<string, string?> { ["entityType"] = (string?)ViewBag.EntityType, ["entityId"] = ViewBag.EntityId?.ToString(), ["user"] = (string?)ViewBag.User, ["q"] = (string?)ViewBag.Q, ["from"] = D(ViewBag.From), ["to"] = D(ViewBag.To), ["csv"] = "true" })" class="ms-2">@L["Xuất CSV"]</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Thời điểm"]</th><th>@L["Người thực hiện"]</th><th>@L["Đối tượng"]</th><th>@L["Số / tên"]</th><th>@L["Hành động"]</th><th>@L["Trường"]</th><th>@L["Giá trị cũ"]</th><th>@L["Giá trị mới"]</th></tr></thead><tbody>
+    @foreach (var a in Model)
+    {
+        <tr><td class="text-nowrap">@a.At.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@a.UserName</td>
+            <td><a asp-action="Index" asp-route-entityType="@a.EntityType" asp-route-entityId="@a.EntityId" title="@L["Xem toàn bộ lịch sử đối tượng này"]">@a.EntityType #@a.EntityId</a></td><td>@a.EntityLabel</td>
+            <td><span class="badge @(a.Action == AuditAction.Delete ? "bg-danger" : a.Action == AuditAction.Insert ? "bg-success" : "bg-secondary")">@(a.Action == AuditAction.Delete ? L["Xóa"] : a.Action == AuditAction.Insert ? L["Tạo mới"] : L["Sửa"])</span></td>
+            <td>@a.Field</td><td class="text-muted">@a.OldValue</td><td class="fw-semibold">@a.NewValue</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Chưa có thay đổi nào được ghi nhận."]</td></tr> }
+</tbody></table></div></div>
