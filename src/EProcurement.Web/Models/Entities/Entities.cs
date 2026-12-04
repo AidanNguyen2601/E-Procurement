@@ -192,6 +192,9 @@ public class Vendor : IVersioned
     [Display(Name = "Ngân hàng")]
     public string? BankName { get; set; }
 
+    /// <summary>Lần cuối tài khoản ngân hàng được đổi qua quy trình xác minh (dùng để tạm giữ chi sau khi đổi)</summary>
+    public DateTime? BankChangedAt { get; set; }
+
     [StringLength(200)]
     [Display(Name = "Điều khoản thanh toán")]
     public string? PaymentTerms { get; set; }

@@ -281,6 +281,8 @@ public class PurchaseOrdersController : ProcControllerBase
         var po = await Db.PurchaseOrders.FindAsync(id);
         if (po == null) return NotFound();
         if (po.Status != PoStatus.PendingApproval) return BadRequest();
+        if (await ConflictBlockAsync(po.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
+if (approve && await SodGuardAsync(Sod.PoApprove, new int?[] { await Sod.PoCreatorAsync(Db, id) }, I18n.T("người lập PO không được tự duyệt PO đó")) is string sod) { TempData["Error"] = sod; return RedirectToAction(nameof(Details), new { id }); }
         if (!approve && string.IsNullOrWhiteSpace(comment))
         {
             TempData["Error"] = I18n.T("Vui lòng nhập lý do trả lại.");

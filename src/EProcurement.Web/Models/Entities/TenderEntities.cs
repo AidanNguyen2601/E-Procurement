@@ -127,6 +127,9 @@ public class TenderBidder
     /// <summary>Thuộc đối tượng được hưởng ưu đãi (hàng hóa sản xuất trong nước / nhà thầu trong nước…)</summary>
     [Display(Name = "Được hưởng ưu đãi")] public bool DomesticPreferred { get; set; }
     [StringLength(300)][Display(Name = "Căn cứ ưu đãi")] public string? PreferenceNote { get; set; }
+    /// <summary>Mã người dùng (cách nhau dấu phẩy) của thành viên tổ chuyên gia đã khai báo xung đột lợi ích với nhà thầu này – không chấm điểm HSDT này</summary>
+    [StringLength(200)] public string? RecusedMemberIds { get; set; }
+    public bool IsRecused(int userId) => !string.IsNullOrEmpty(RecusedMemberIds) && RecusedMemberIds.Split(',').Contains(userId.ToString());
     public ICollection<TenderBidderPartner> Partners { get; set; } = new List<TenderBidderPartner>();
     public ICollection<TenderBidderCapability> Capabilities { get; set; } = new List<TenderBidderCapability>();
 

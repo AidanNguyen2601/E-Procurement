@@ -287,6 +287,7 @@ public partial class ContractsController : ProcControllerBase
         var c = await Db.Contracts.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
         var a = await Db.ContractAmendments.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == amendmentId && x.ContractId == id && x.Status == AmendmentStatus.Pending);
         if (c == null || a == null) return NotFound();
+        if (await ConflictBlockAsync(c.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do không duyệt."); return RedirectToAction(nameof(Details), new { id }); }
         if (approve && a.Lines.Count > 0)
         {

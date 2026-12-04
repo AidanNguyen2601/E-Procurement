@@ -19,7 +19,7 @@ public class SettingsStore
     private static string Key(string key, int? scope) => scope == null ? key : key + "@" + scope;
 
     public const string Alerts = "alerts", Email = "email", Templates = "notify.templates", Numbering = "numbering",
-        Permissions = "permissions", SupplierCriteria = "supplier.criteria", Print = "print", PackageTiers = "package.tiers", LegalTimelines = "legal.timelines", Security = "security", Savings = "savings", Channels = "channels";
+        Permissions = "permissions", SupplierCriteria = "supplier.criteria", Print = "print", PackageTiers = "package.tiers", LegalTimelines = "legal.timelines", Security = "security", Savings = "savings", Channels = "channels", Sod = "sod";
 
     /// <summary>Đọc cấu hình; chưa lưu → giá trị mặc định do <paramref name="fallback"/> tạo</summary>
     public async Task<T> GetAsync<T>(string key, Func<T> fallback) where T : class

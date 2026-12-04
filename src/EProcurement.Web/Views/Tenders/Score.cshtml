@@ -12,7 +12,21 @@
         <p class="small mb-2">@L["Tôi cam kết không có quan hệ sở hữu, góp vốn, gia đình, công tác hoặc lợi ích nào với các nhà thầu tham dự gói thầu"]
             <b>@t.Number – @t.Title</b>: @string.Join(", ", t.Bidders.Where(b => b.Submitted).Select(b => b.Vendor?.Name)).
             Tôi sẽ đánh giá độc lập, khách quan và bảo mật thông tin trong quá trình đánh giá.</p>
-        <form asp-action="DeclareConflict" asp-route-id="@t.Id" method="post"><button class="btn btn-warning">@L["Tôi cam kết"]</button></form>
+        @{ var registered = (HashSet<int>)(ViewBag.RegisteredVendors ?? new HashSet<int>()); }
+        <form asp-action="DeclareConflict" asp-route-id="@t.Id" method="post">
+            <div class="small fw-semibold mb-1">@L["Tôi CÓ quan hệ lợi ích với nhà thầu (đánh dấu – tôi sẽ không chấm HSDT của nhà thầu này):"]</div>
+            @foreach (var b in t.Bidders.Where(x => x.Submitted).OrderBy(x => x.Vendor!.Name))
+            {
+                var reg = registered.Contains(b.VendorId);
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="conflictBidderIds" value="@b.Id" id="cb@(b.Id)" checked="@reg" disabled="@reg" />
+                    <label class="form-check-label" for="cb@(b.Id)">@b.Vendor?.Name @if (reg) { <span class="badge bg-danger">@L["đã khai báo trong sổ lợi ích – tự động không chấm"]</span> }</label></div>
+            }
+            <div class="row g-2 mt-1">
+                <div class="col-md-5"><select name="relation" class="form-select form-select-sm">@foreach (var r in Enum.GetValues<ConflictRelation>()) { <option value="@((int)r)">@r.GetDisplayName()</option> }</select></div>
+                <div class="col-md-7"><input name="description" class="form-control form-control-sm" placeholder="@L["Mô tả quan hệ (bắt buộc nếu đánh dấu nhà thầu)"]" /></div>
+            </div>
+            <button class="btn btn-warning mt-2">@L["Xác nhận khai báo & cam kết"]</button>
+        </form>
     </div></div>
 }
 else if (t.Status != TenderStatus.Opened)

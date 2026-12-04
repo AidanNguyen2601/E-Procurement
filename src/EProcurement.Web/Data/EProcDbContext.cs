@@ -119,6 +119,9 @@ public class EProcDbContext : DbContext
     public DbSet<SourcingAnswer> SourcingAnswers => Set<SourcingAnswer>();
     public DbSet<VendorFinancial> VendorFinancials => Set<VendorFinancial>();
     public DbSet<VendorRiskSnapshot> VendorRiskSnapshots => Set<VendorRiskSnapshot>();
+    public DbSet<VendorBankChange> VendorBankChanges => Set<VendorBankChange>();
+    public DbSet<ConflictInterest> ConflictInterests => Set<ConflictInterest>();
+    public DbSet<AnomalyReview> AnomalyReviews => Set<AnomalyReview>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
@@ -207,6 +210,9 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<SourcingAnswer>().HasIndex(x => new { x.InviteeId, x.QuestionId }).IsUnique();
         modelBuilder.Entity<VendorFinancial>().HasIndex(x => new { x.VendorId, x.Year }).IsUnique();
         modelBuilder.Entity<VendorRiskSnapshot>().HasIndex(x => new { x.VendorId, x.ComputedAt });
+        modelBuilder.Entity<VendorBankChange>().HasIndex(x => new { x.VendorId, x.Status });
+        modelBuilder.Entity<AnomalyReview>().HasIndex(x => x.Key).IsUnique();
+        modelBuilder.Entity<ConflictInterest>().HasIndex(x => new { x.UserId, x.VendorId, x.IsActive });
         modelBuilder.Entity<SavingsEntry>().HasIndex(x => new { x.PackageId, x.Type });
         modelBuilder.Entity<BoqAcceptance>().HasMany(x => x.Lines).WithOne(l => l.Acceptance).HasForeignKey(l => l.AcceptanceId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BoqAcceptanceLine>().HasIndex(x => new { x.AcceptanceId, x.ContractLineId }).IsUnique();

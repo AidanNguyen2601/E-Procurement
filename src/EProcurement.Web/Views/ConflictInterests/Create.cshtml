@@ -1,0 +1,14 @@
+@{ ViewData["Title"] = L["Khai báo quan hệ lợi ích"]; var vendors = (System.Collections.IEnumerable)ViewBag.Vendors; }
+<form method="post" class="row g-3" style="max-width:720px">
+    @Html.AntiForgeryToken()
+    @if (ViewBag.Users != null)
+    {
+        <div class="col-12"><label class="form-label">@L["Khai báo cho nhân sự"]</label><select name="userId" class="form-select"><option value="">@L["— chính tôi —"]</option>
+            @foreach (dynamic u in (System.Collections.IEnumerable)ViewBag.Users) { <option value="@u.Id">@u.FullName</option> }</select></div>
+    }
+    <div class="col-12"><label class="form-label">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select" required><option value="">@L["— chọn —"]</option>
+        @foreach (dynamic v in vendors) { <option value="@v.Id">@v.Code – @v.Name</option> }</select></div>
+    <div class="col-12"><label class="form-label">@L["Loại quan hệ"]</label><select name="relation" class="form-select">@foreach (var r in Enum.GetValues<ConflictRelation>()) { <option value="@((int)r)">@r.GetDisplayName()</option> }</select></div>
+    <div class="col-12"><label class="form-label">@L["Mô tả"]</label><textarea name="description" rows="3" class="form-control" required minlength="5" placeholder="@L["VD: anh ruột là giám đốc công ty; nắm 10% cổ phần…"]"></textarea></div>
+    <div class="col-12"><button class="btn btn-primary">@L["Ghi nhận"]</button> <a asp-action="Index" class="btn btn-light">@L["Quay lại"]</a></div>
+</form>

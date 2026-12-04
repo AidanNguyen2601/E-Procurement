@@ -10,11 +10,30 @@
                 <div class="col-md-6"><label class="form-label small mb-0">@L["Email công ty"]</label><input name="email" type="email" value="@Model.Email" class="form-control form-control-sm" /></div>
                 <div class="col-md-6"><label class="form-label small mb-0">@L["Người liên hệ"]</label><input name="contactPerson" value="@Model.ContactPerson" class="form-control form-control-sm" /></div>
                 <div class="col-md-6"><label class="form-label small mb-0">@L["SĐT người liên hệ"]</label><input name="contactPhone" value="@Model.ContactPhone" class="form-control form-control-sm" /></div>
-                <div class="col-md-6"><label class="form-label small mb-0">@L["Ngân hàng"]</label><input name="bankName" value="@Model.BankName" class="form-control form-control-sm" list="dl-bank" />@await Catalog.DatalistAsync(CatalogType.Bank)</div>
-                <div class="col-md-6"><label class="form-label small mb-0">@L["Số tài khoản"]</label><input name="bankAccount" value="@Model.BankAccount" class="form-control form-control-sm" /></div>
+                <div class="col-12"><label class="form-label small mb-0">@L["Tài khoản ngân hàng (chỉ đổi qua đề nghị có xác minh)"]</label><div class="form-control form-control-sm bg-light">@(string.IsNullOrEmpty(Model.BankAccount) ? L["Chưa có"] : Model.BankAccount + " – " + Model.BankName)</div></div>
                 <div class="col-12"><label class="form-label small mb-0">@L["Điều khoản thanh toán mong muốn"]</label><input name="paymentTerms" value="@Model.PaymentTerms" class="form-control form-control-sm" /></div>
                 <div class="col-12"><button class="btn btn-sm btn-primary">@L["Lưu"]</button></div>
             </form>
+        </div></div>
+        @{ var bankChanges = (List<VendorBankChange>)ViewBag.BankChanges; var openChange = bankChanges.Any(c => c.Status is BankChangeStatus.Requested or BankChangeStatus.Verified); }
+        <div class="card mb-3" id="bank"><div class="card-header">@L["Đổi tài khoản ngân hàng"]</div><div class="card-body small">
+            <div class="alert alert-warning py-2">@L["Để phòng giả mạo, tài khoản nhận tiền chỉ được đổi sau khi bộ phận mua hàng gọi lại số điện thoại đã đăng ký để xác minh và Giám đốc / Kế toán phê duyệt. Sau khi đổi, các khoản chi có thể bị tạm giữ vài ngày."]</div>
+            @if (!openChange)
+            {
+                <form asp-action="RequestBankChange" method="post" enctype="multipart/form-data" class="row g-2 mb-3">
+                    <div class="col-md-6"><label class="form-label small mb-0">@L["Ngân hàng mới"]</label><input name="bankName" class="form-control form-control-sm" list="dl-bank" required />@await Catalog.DatalistAsync(CatalogType.Bank)</div>
+                    <div class="col-md-6"><label class="form-label small mb-0">@L["Số tài khoản mới"]</label><input name="bankAccount" class="form-control form-control-sm" required /></div>
+                    <div class="col-12"><label class="form-label small mb-0">@L["Lý do"]</label><input name="reason" class="form-control form-control-sm" /></div>
+                    <div class="col-12"><label class="form-label small mb-0">@L["Giấy xác nhận tài khoản của ngân hàng (bắt buộc)"]</label><input name="file" type="file" class="form-control form-control-sm" required /></div>
+                    <div class="col-12"><button class="btn btn-sm btn-primary">@L["Gửi đề nghị"]</button></div>
+                </form>
+            }
+            else { <div class="alert alert-info py-2">@L["Bạn có một đề nghị đang chờ xử lý."]</div> }
+            @if (bankChanges.Any())
+            {
+                <table class="table table-sm mb-0"><thead><tr><th>@L["Ngày"]</th><th>@L["Tài khoản đề nghị"]</th><th>@L["Trạng thái"]</th></tr></thead>
+                @foreach (var c in bankChanges) { <tr><td>@c.RequestedAt.ToString("dd/MM/yyyy")</td><td>@c.NewBankAccount – @c.NewBankName</td><td>@c.Status.GetDisplayName()@(string.IsNullOrEmpty(c.DecisionNote) ? "" : " – " + c.DecisionNote)</td></tr> }</table>
+            }
         </div></div>
         <div class="card" id="password"><div class="card-header">@L["Tài khoản & mật khẩu"]</div><div class="card-body">
             <table class="table table-sm small">@foreach (var u in users) { <tr><td>@u.FullName</td><td>@u.Email</td><td>@(u.IsApproved ? L["đã xác nhận"] : L["chờ xác nhận"])</td></tr> }</table>

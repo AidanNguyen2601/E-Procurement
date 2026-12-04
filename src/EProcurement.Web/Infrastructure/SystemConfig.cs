@@ -29,6 +29,7 @@ public class AlertSettings
         new("guarantee-expiry", "Bảo lãnh tạm ứng / bảo hành", "Cảnh báo bảo lãnh sắp hết hiệu lực", "ngày trước hạn", 30, 1, 365),
         new("contract-renewal", "Hợp đồng cần quyết định gia hạn", "Báo người phụ trách và Giám đốc khi tới ngày phải quyết định gia hạn / mời thầu lại (số ngày báo trước đặt riêng cho từng hợp đồng)", "", 0, 0, 0),
         new("obligation-due", "Nghĩa vụ hợp đồng", "Nhắc người phụ trách nghĩa vụ trong hợp đồng sắp đến hạn / quá hạn", "ngày trước hạn", 7, 0, 60),
+        new("anomaly", "Dấu hiệu bất thường mới", "Báo Giám đốc và Kế toán khi hệ thống phát hiện dấu hiệu nghiêm trọng mới (chia nhỏ đơn hàng, NCC dùng chung thông tin, giá chào giống nhau…) chưa được rà soát", "", 0, 0, 0),
         new("vendor-risk", "Rủi ro nhà cung cấp tăng", "Báo bộ phận mua hàng và Giám đốc khi một NCC chuyển lên mức rủi ro Cao / Nghiêm trọng (chấm lại mỗi lần quét)", "", 0, 0, 0),
         new("stock-reorder", "Hàng tồn kho cần đặt", "Báo bộ phận mua hàng khi mặt hàng được theo dõi tồn kho chạm điểm đặt hàng lại hoặc xuống dưới tồn an toàn", "", 0, 0, 0),
         new("invoice-due", "Hạn thanh toán hóa đơn", "Nhắc kế toán hóa đơn sắp đến hạn / quá hạn thanh toán", "ngày trước hạn", 3, 0, 60),

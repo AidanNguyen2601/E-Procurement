@@ -175,6 +175,7 @@ public partial class InvoicesController : ProcControllerBase
     public async Task<IActionResult> Decide(int id, bool accept, string? reason)
     {
         var inv = await Db.Invoices.FindAsync(id);
+        if (inv != null && await ConflictBlockAsync(inv.VendorId) is string cbInv) { TempData["Error"] = cbInv; return RedirectToAction(nameof(Details), new { id }); }
         if (inv == null) return NotFound();
         if (accept && !(User.IsAdmin() || User.IsInRole(AppRoles.Director))) return Forbid();
         if (!accept && !(User.IsInRole(AppRoles.Accountant) || User.IsAdmin() || User.IsInRole(AppRoles.Director))) return Forbid();
@@ -258,6 +259,8 @@ public partial class PaymentsController : ProcControllerBase
         if (p == null) return NotFound();
         if (p.Status != PaymentStatus.Requested) return BadRequest();
         if (p.RequestedById == Me && !User.IsAdmin()) return Forbid(); // không tự đề nghị – tự duyệt
+        if (await ConflictBlockAsync(p.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
+if (approve)        {            var receivers = p.Invoice == null ? new List<int?>() : await Db.GoodsReceipts.Where(g => g.PurchaseOrderId == p.Invoice.PurchaseOrderId).Select(g => (int?)g.ReceivedById).ToListAsync();            var sodErr = await SodGuardAsync(Sod.ReceivePay, receivers, I18n.T("người nhận hàng của đơn không được duyệt thanh toán đơn đó"))                ?? await SodGuardAsync(Sod.PayRequestApprove, new int?[] { p.RequestedById }, I18n.T("không tự đề nghị – tự duyệt thanh toán"));            if (sodErr != null) { TempData["Error"] = sodErr; return RedirectToAction(nameof(Details), new { id }); }        }
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do từ chối."); return RedirectToAction(nameof(Details), new { id }); }
         if (approve) { p.Status = PaymentStatus.Approved; p.ApprovedById = Me; p.ApprovedAt = DateTime.Now; }
         else { p.Status = PaymentStatus.Rejected; p.RejectReason = comment!.Trim(); if (p.Invoice != null) p.Invoice.Status = InvoiceStatus.Matched; }
@@ -274,6 +277,7 @@ public partial class PaymentsController : ProcControllerBase
         var p = await Db.Payments.Include(x => x.Invoice).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
         if (p.Status != PaymentStatus.Approved) { TempData["Error"] = I18n.T("Chỉ ghi nhận chi cho đề nghị đã được duyệt."); return RedirectToAction(nameof(Details), new { id }); }
+if (await SodGuardAsync(Sod.PayApproveRelease, new int?[] { p.ApprovedById }, I18n.T("người duyệt thanh toán không được trực tiếp ghi nhận chi")) is string sod) { TempData["Error"] = sod; return RedirectToAction(nameof(Details), new { id }); }
         if (string.IsNullOrWhiteSpace(paymentRef)) { TempData["Error"] = I18n.T("Nhập số chứng từ chi / ủy nhiệm chi."); return RedirectToAction(nameof(Details), new { id }); }
         if (paidAt.Date > DateTime.Today) { TempData["Error"] = I18n.T("Ngày chi không được ở tương lai."); return RedirectToAction(nameof(Details), new { id }); }
         p.Status = PaymentStatus.Paid; p.PaidAt = paidAt.Date; p.PaidById = Me; p.PaymentRef = paymentRef.Trim();

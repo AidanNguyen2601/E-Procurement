@@ -37,7 +37,7 @@
                 <dt class="col-5">@L["Điện thoại"]</dt><dd class="col-7">@Model.Phone</dd>
                 <dt class="col-5">Email</dt><dd class="col-7">@Model.Email</dd>
                 <dt class="col-5">@L["Người liên hệ"]</dt><dd class="col-7">@Model.ContactPerson – @Model.ContactPhone</dd>
-                <dt class="col-5">@L["Tài khoản"]</dt><dd class="col-7">@Model.BankAccount – @Model.BankName</dd>
+                <dt class="col-5">@L["Tài khoản"]</dt><dd class="col-7">@Model.BankAccount – @Model.BankName @if (User.IsPurchasing()) { <a asp-controller="VendorBankChanges" asp-action="Create" asp-route-vendorId="@Model.Id" class="small">@L["Đổi"]</a> }</dd>
                 <dt class="col-5">@L["Thanh toán"]</dt><dd class="col-7">@Model.PaymentTerms</dd>
                 @if (!string.IsNullOrEmpty(Model.BusinessSector)) { <dt class="col-5">@L["Lĩnh vực kinh doanh"]</dt><dd class="col-7">@Model.BusinessSector</dd> }
             </dl>

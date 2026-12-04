@@ -244,20 +244,50 @@ public class PortalController : PortalControllerBase
             { Id = d.Id, Type = d.Type, Number = d.Number, IssueDate = d.IssueDate, ExpiryDate = d.ExpiryDate, FileName = d.FileName, Size = d.Size, Status = d.Status, Note = d.Note, UploadedAt = d.UploadedAt })
             .ToListAsync();
         ViewBag.Users = await Db.VendorUsers.AsNoTracking().Where(u => u.VendorId == MyVendor.Id).OrderBy(u => u.CreatedAt).ToListAsync();
+        ViewBag.BankChanges = await Db.VendorBankChanges.AsNoTracking().Where(c => c.VendorId == MyVendor.Id).OrderByDescending(c => c.RequestedAt).Take(10)
+            .Select(c => new VendorBankChange { Id = c.Id, NewBankName = c.NewBankName, NewBankAccount = c.NewBankAccount, Status = c.Status, RequestedAt = c.RequestedAt, DecisionNote = c.Status == BankChangeStatus.Rejected ? c.DecisionNote : null }).ToListAsync();
         ViewData["Title"] = "Hồ sơ công ty";
         return View(MyVendor);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Profile(string? address, string? phone, string? email, string? contactPerson, string? contactPhone, string? bankName, string? bankAccount, string? paymentTerms)
+    public async Task<IActionResult> Profile(string? address, string? phone, string? email, string? contactPerson, string? contactPhone, string? paymentTerms)
     {
         string? T(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
         var v = MyVendor;
         v.Address = T(address, 300); v.Phone = T(phone, 20); v.ContactPerson = T(contactPerson, 150); v.ContactPhone = T(contactPhone, 20);
-        v.BankName = T(bankName, 100); v.BankAccount = T(bankAccount, 30); v.PaymentTerms = T(paymentTerms, 200);
+        v.PaymentTerms = T(paymentTerms, 200); // Tài khoản ngân hàng chỉ đổi qua RequestBankChange (có xác minh)
         if (email != null && new EmailAddressAttribute().IsValid(email)) v.Email = T(email, 150);
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã cập nhật thông tin công ty.");
+        return RedirectToAction(nameof(Profile));
+    }
+
+    /// <summary>NCC đề nghị đổi tài khoản ngân hàng: không áp ngay – bộ phận mua hàng gọi lại xác minh, Giám đốc / Kế toán phê duyệt</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> RequestBankChange(string? bankName, string? bankAccount, string? reason, IFormFile? file)
+    {
+        var v = MyVendor;
+        var err = BankChangeRules.ValidateRequest(v.BankName, v.BankAccount, bankName, bankAccount, file != null && file.Length > 0);
+        if (err == null && CheckFile(file) is string fe) err = fe;
+        if (err == null && await Db.VendorBankChanges.AnyAsync(c => c.VendorId == v.Id && (c.Status == BankChangeStatus.Requested || c.Status == BankChangeStatus.Verified)))
+            err = "Bạn đang có một đề nghị đổi tài khoản chưa xử lý xong.";
+        if (err != null) { TempData["Error"] = I18n.T(err); return RedirectToAction(nameof(Profile)); }
+        string? Cut(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
+        var c = new VendorBankChange
+        {
+            VendorId = v.Id, OldBankName = v.BankName, OldBankAccount = v.BankAccount, NewBankName = Cut(bankName, 100)!, NewBankAccount = Cut(bankAccount, 30)!,
+            Reason = Cut(reason, 500), RequestedByVendorUserId = Me.Id, RequestedAt = DateTime.Now,
+            FileName = Path.GetFileName(file!.FileName), ContentType = file.ContentType ?? "application/octet-stream", Size = file.Length, Data = await ReadAsync(file)
+        };
+        var dups = await BankChangeRules.DuplicatesAsync(Db, v.Id, c.NewBankAccount);
+        if (dups.Count > 0) c.DuplicateWarning = Cut("Tài khoản đang được NCC khác sử dụng: " + string.Join(", ", dups.Select(d => d.Code + " – " + d.Name)), 500);
+        Db.VendorBankChanges.Add(c);
+        await Db.SaveChangesAsync();
+        var buyers = await Db.Users.Where(u => u.IsActive && (u.Role == AppRoles.Buyer || u.Role == AppRoles.Admin)).Select(u => u.Id).ToListAsync();
+        await NotifyBuyersAsync(buyers, $"{v.Name} đề nghị đổi tài khoản ngân hàng", "Chờ gọi lại xác minh", $"/VendorBankChanges/Details/{c.Id}");
+        TempData["Success"] = I18n.T("Đã gửi đề nghị đổi tài khoản. Tài khoản cũ vẫn được dùng cho đến khi đề nghị được xác minh và phê duyệt; bộ phận mua hàng có thể gọi lại số điện thoại đã đăng ký để xác nhận.");
         return RedirectToAction(nameof(Profile));
     }
 

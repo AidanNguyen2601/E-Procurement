@@ -15,6 +15,8 @@ public class ProcurementSettings
     public decimal PoApprovalThreshold { get; set; } = 100_000_000;
     /// <summary>Kiểm soát ngân sách khi gửi / duyệt PR: Off = tắt, Warn = cảnh báo (người duyệt phải ghi ý kiến khi duyệt vượt), Block = chặn</summary>
     public string BudgetControl { get; set; } = "Warn";
+    /// <summary>Sau khi đổi tài khoản ngân hàng NCC, tạm giữ chi (file chi ngân hàng) trong N ngày để kịp phát hiện giả mạo; 0 = không giữ</summary>
+    public int BankChangeHoldDays { get; set; } = 3;
     /// <summary>Cảnh báo khi ngân sách đã dùng từ mức này (%)</summary>
     public int BudgetWarnPercent { get; set; } = 90;
     /// <summary>Quyết định phê duyệt phải ký xác nhận bằng mật khẩu (chữ ký điện tử nội bộ)</summary>

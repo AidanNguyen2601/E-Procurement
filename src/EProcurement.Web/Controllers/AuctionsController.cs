@@ -173,6 +173,7 @@ public class AuctionsController : ProcControllerBase
         if (rank.Count == 0) { TempData["Error"] = I18n.T("Phiên không có giá chào nào."); return RedirectToAction(nameof(Details), new { id }); }
         var pick = vendorId.HasValue ? rank.FirstOrDefault(r => r.VendorId == vendorId) : rank[0];
         if (pick == null) { TempData["Error"] = I18n.T("NCC không có giá chào trong phiên."); return RedirectToAction(nameof(Details), new { id }); }
+        if (await ConflictBlockAsync(pick.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         if (pick.Rank != 1 && string.IsNullOrWhiteSpace(note)) { TempData["Error"] = I18n.T("Chọn NCC không phải hạng 1 phải nêu lý do."); return RedirectToAction(nameof(Details), new { id }); }
         a.AwardedVendorId = pick.VendorId; a.AwardedAmount = pick.Amount; a.AwardNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim(); a.Status = AuctionStatus.Awarded;
         var v = a.Invitees.First(i => i.VendorId == pick.VendorId).Vendor;

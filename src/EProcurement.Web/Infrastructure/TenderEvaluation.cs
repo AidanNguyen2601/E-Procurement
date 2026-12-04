@@ -40,9 +40,11 @@ public static class TenderEvaluation
             if (r.Responsive)
             {
                 if (r.ScoreCount > 0) r.TechnicalAverage = Math.Round((decimal)b.Scores.Average(s => s.TechnicalScore), 2);
-                if (r.ScoreCount < committee) r.Issues.Add(I18n.T("Mới có {0}/{1} thành viên chấm kỹ thuật", r.ScoreCount, committee));
-                else if (r.TechnicalAverage < t.MinTechnicalScore) r.Issues.Add(I18n.T("Điểm kỹ thuật {0:0.##} < tối thiểu {1}", r.TechnicalAverage, t.MinTechnicalScore));
-                r.TechnicalPass = committee > 0 && r.ScoreCount >= committee && r.TechnicalAverage >= t.MinTechnicalScore;
+                var expected = t.Committee.Count(m => !b.IsRecused(m.UserId)); // thành viên xung đột lợi ích với nhà thầu này không chấm
+                if (expected < committee) r.Issues.Add(I18n.T("{0} thành viên không chấm HSDT này do xung đột lợi ích; còn {1} thành viên độc lập chấm", committee - expected, expected));
+                if (r.ScoreCount < expected) r.Issues.Add(I18n.T("Mới có {0}/{1} thành viên chấm kỹ thuật", r.ScoreCount, expected));
+                if (r.ScoreCount >= expected && r.TechnicalAverage < t.MinTechnicalScore) r.Issues.Add(I18n.T("Điểm kỹ thuật {0:0.##} < tối thiểu {1}", r.TechnicalAverage, t.MinTechnicalScore));
+                r.TechnicalPass = expected > 0 && r.ScoreCount >= expected && r.TechnicalAverage >= t.MinTechnicalScore;
             }
             return r;
         }).ToList();

@@ -61,6 +61,7 @@ public class GoodsReceiptsController : ProcControllerBase
         var po = await Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == vm.PurchaseOrderId);
         if (po == null) return NotFound();
         if (po.Status is not (PoStatus.Issued or PoStatus.PartiallyReceived)) return BadRequest();
+if (await SodGuardAsync(Sod.PoReceive, new int?[] { await Sod.PoCreatorAsync(Db, po.Id) }, I18n.T("người lập PO không được nhận hàng cho chính PO đó")) is string sod) { TempData["Error"] = sod; return RedirectToAction("Details", "PurchaseOrders", new { id = po.Id }); }
 
         foreach (var l in vm.Lines)
         {

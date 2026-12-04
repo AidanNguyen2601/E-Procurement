@@ -237,6 +237,7 @@ public class DirectAwardsController : ProcControllerBase
         var d = await Db.DirectAwards.Include(x => x.Lines).Include(x => x.Vendor).FirstOrDefaultAsync(x => x.Id == id);
         if (d == null) return NotFound();
         if (d.Status != DirectAwardStatus.PendingApproval) return BadRequest();
+        if (await ConflictBlockAsync(d.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         IActionResult Back() => !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
         if (!approve)
         {

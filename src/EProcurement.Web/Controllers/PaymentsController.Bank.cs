@@ -17,7 +17,7 @@ public partial class PaymentsController
     public async Task<IActionResult> Bank()
     {
         var list = await ApprovedQuery().AsNoTracking().OrderBy(p => p.Number).ToListAsync();
-        var (rows, problems) = BankFile.Build(list);
+        var (rows, problems) = BankFile.Build(list, Settings.BankChangeHoldDays);
         ViewBag.Rows = rows; ViewBag.Problems = problems; ViewBag.Payments = list.ToDictionary(p => p.Id);
         ViewData["Title"] = "Chi theo lô";
         return View();
@@ -29,7 +29,7 @@ public partial class PaymentsController
     {
         if (ids == null || ids.Count == 0) { TempData["Error"] = I18n.T("Chọn ít nhất một đề nghị."); return RedirectToAction(nameof(Bank)); }
         var list = await ApprovedQuery().Where(p => ids.Contains(p.Id)).ToListAsync();
-        var (rows, problems) = BankFile.Build(list);
+        var (rows, problems) = BankFile.Build(list, Settings.BankChangeHoldDays);
         if (rows.Count == 0) { TempData["Error"] = I18n.T("Không có đề nghị nào đủ điều kiện xuất file: ") + string.Join("; ", problems.Select(p => $"{p.PaymentNumber} ({p.Reason})")); return RedirectToAction(nameof(Bank)); }
         foreach (var r in rows) Log(DocType.Payment, r.PaymentId, I18n.T("Đưa vào file chi ngân hàng"), $"{r.Amount.ToMoney()} đ → {r.Account}");
         await Db.SaveChangesAsync();
@@ -58,6 +58,7 @@ public partial class PaymentsController
         if (paidAt.Date > DateTime.Today) return Back(I18n.T("Ngày chi không được ở tương lai."));
         var list = await ApprovedQuery().Where(p => ids.Contains(p.Id)).ToListAsync();
         if (list.Count == 0) return Back(I18n.T("Không có đề nghị đã duyệt trong danh sách chọn."));
+foreach (var x in list) if (await SodGuardAsync(Sod.PayApproveRelease, new int?[] { x.ApprovedById }, I18n.T("người duyệt thanh toán không được trực tiếp ghi nhận chi") + " (" + x.Number + ")") is string sod) return Back(sod);
         foreach (var p in list)
         {
             p.Status = PaymentStatus.Paid; p.PaidAt = paidAt.Date; p.PaidById = Me; p.PaymentRef = batchRef.Trim();

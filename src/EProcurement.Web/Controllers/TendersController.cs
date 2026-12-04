@@ -555,18 +555,37 @@ public partial class TendersController : ProcControllerBase
         return RedirectToAction(nameof(Details), new { id = t.Id });
     }
 
-    /// <summary>Thành viên tổ chuyên gia cam kết không xung đột lợi ích với các nhà thầu</summary>
+    /// <summary>
+    /// Thành viên tổ chuyên gia khai báo quan hệ lợi ích với từng nhà thầu rồi mới được chấm. Nhà thầu có quan hệ (đã có trong sổ khai báo
+    /// hoặc khai báo mới) → thành viên không chấm HSDT đó, Giám đốc được báo; khai báo được ghi vào sổ khai báo lợi ích.
+    /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeclareConflict(int id)
+    public async Task<IActionResult> DeclareConflict(int id, List<int>? conflictBidderIds, ConflictRelation relation = ConflictRelation.Other, string? description = null)
     {
         var m = await Db.TenderCommitteeMembers.Include(x => x.Tender).FirstOrDefaultAsync(x => x.TenderId == id && x.UserId == Me);
         if (m == null) return Forbid();
-        if (m.ConflictDeclaredAt == null)
+        if (m.ConflictDeclaredAt != null) return RedirectToAction(nameof(Score), new { id });
+        var bidders = await Db.TenderBidders.Include(b => b.Vendor).Where(b => b.TenderId == id && b.Submitted).ToListAsync();
+        var posted = (conflictBidderIds ?? new()).ToHashSet();
+        if (posted.Count > 0 && (string.IsNullOrWhiteSpace(description) || description.Trim().Length < 5))
+        { TempData["Error"] = I18n.T("Mô tả quan hệ lợi ích với nhà thầu đã chọn (ít nhất 5 ký tự)."); return RedirectToAction(nameof(Score), new { id }); }
+        var registered = await ConflictRules.ActiveAsync(Db, Me, bidders.Select(b => (int?)b.VendorId));
+        var names = new List<string>();
+        foreach (var b in bidders)
         {
-            m.ConflictDeclaredAt = DateTime.Now;
-            Log(DocType.Tender, id, "Cam kết không xung đột lợi ích", User.GetFullName());
-            await Db.SaveChangesAsync();
+            if (registered.ContainsKey(b.VendorId)) { b.RecusedMemberIds = ConflictRules.AddRecused(b.RecusedMemberIds, Me); names.Add(b.Vendor!.Name); }
+            else if (posted.Contains(b.Id))
+            {
+                await ConflictRules.DeclareAsync(Db, Me, b.VendorId, relation, description!, "Gói thầu " + m.Tender!.Number, Me);
+                b.RecusedMemberIds = ConflictRules.AddRecused(b.RecusedMemberIds, Me); names.Add(b.Vendor!.Name);
+            }
         }
+        m.ConflictDeclaredAt = DateTime.Now;
+        Log(DocType.Tender, id, names.Count == 0 ? "Cam kết không xung đột lợi ích" : "Khai báo xung đột lợi ích", User.GetFullName() + (names.Count == 0 ? "" : " – không chấm: " + string.Join(", ", names)));
+        if (names.Count > 0)
+            foreach (var uid in await Db.Users.Where(u => u.IsActive && u.Role == AppRoles.Director).Select(u => u.Id).ToListAsync())
+                Db.Notifications.Add(new Notification { UserId = uid, Kind = NotificationKind.Warning, Title = $"Xung đột lợi ích tại gói thầu {m.Tender!.Number}", Message = $"{User.GetFullName()} khai báo quan hệ với: {string.Join(", ", names)} – thành viên không chấm HSDT này.", Url = $"/Tenders/Details/{id}", CreatedAt = DateTime.Now });
+        await Db.SaveChangesAsync();
         return RedirectToAction(nameof(Score), new { id });
     }
 
@@ -578,7 +597,8 @@ public partial class TendersController : ProcControllerBase
         var me = t.Committee.FirstOrDefault(m => m.UserId == Me);
         if (me == null) return Forbid();
         ViewBag.Member = me;
-        var responsive = t.Bidders.Where(b => b.Submitted && b.Valid == true && b.Qualified == true).OrderBy(b => b.Vendor!.Name).ToList();
+ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.Select(b => (int?)b.VendorId))).Keys.ToHashSet();
+        var responsive = t.Bidders.Where(b => b.Submitted && b.Valid == true && b.Qualified == true && !b.IsRecused(Me)).OrderBy(b => b.Vendor!.Name).ToList();
         return View(new TenderScoringViewModel
         {
             TenderId = id, Tender = t, Complete = me.ScoringCompletedAt.HasValue,
@@ -598,7 +618,7 @@ public partial class TendersController : ProcControllerBase
         if (me.ConflictDeclaredAt == null) { TempData["Error"] = I18n.T("Ký cam kết không xung đột lợi ích trước khi chấm."); return RedirectToAction(nameof(Score), new { id = t.Id }); }
         if (t.Bidders.Any(b => b.Submitted && b.Valid == null)) { TempData["Error"] = I18n.T("Chờ bên mời thầu đánh giá hợp lệ & năng lực trước."); return RedirectToAction(nameof(Score), new { id = t.Id }); }
         // Chỉ nhận dòng của HSDT đạt hợp lệ + năng lực; dựng lại danh sách theo dữ liệu thật (không tin form)
-        var responsive = t.Bidders.Where(b => b.Submitted && b.Valid == true && b.Qualified == true).OrderBy(b => b.Vendor!.Name).ToList();
+        var responsive = t.Bidders.Where(b => b.Submitted && b.Valid == true && b.Qualified == true && !b.IsRecused(Me)).OrderBy(b => b.Vendor!.Name).ToList();
         var posted = vm.Lines.Where(l => l.TenderBidderId > 0).GroupBy(l => l.TenderBidderId).ToDictionary(g => g.Key, g => g.First());
         vm.Lines = responsive.Select(b => posted.TryGetValue(b.Id, out var p)
             ? new TenderScoringLine { TenderBidderId = b.Id, VendorName = b.Vendor!.Name, Score = p.Score, Comment = p.Comment }
@@ -609,7 +629,7 @@ public partial class TendersController : ProcControllerBase
         if (!ModelState.IsValid) { vm.Tender = t; ViewBag.Member = me; return View(vm); }
         foreach (var l in vm.Lines)
         {
-            var b = t.Bidders.FirstOrDefault(x => x.Id == l.TenderBidderId && x.Valid == true && x.Qualified == true);
+            var b = t.Bidders.FirstOrDefault(x => x.Id == l.TenderBidderId && x.Valid == true && x.Qualified == true && !x.IsRecused(Me));
             if (b == null) continue;
             var s = b.Scores.FirstOrDefault(x => x.MemberUserId == Me);
             if (l.Score == null) { if (s != null) { Db.TenderScores.Remove(s); } continue; }
@@ -681,6 +701,8 @@ public partial class TendersController : ProcControllerBase
         var t = await Db.Tenders.Include(x => x.Appraisals).ThenInclude(a => a.Appraiser).Include(x => x.Negotiations).FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (t.Status != TenderStatus.PendingResultApproval) return BadRequest();
+        var bidderVendorIds = await Db.TenderBidders.Where(b => b.TenderId == id && b.Submitted).Select(b => (int?)b.VendorId).ToArrayAsync();
+        if (await ConflictBlockAsync(bidderVendorIds) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         IActionResult Back() => !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
         if (approve && TenderEvaluation.ApprovalBlocker(t, Settings.TenderAppraisalRequired) is string blocker)
         { TempData["Error"] = blocker; return RedirectToAction(nameof(Details), new { id }); }

@@ -90,6 +90,7 @@ public partial class ContractsController
         var c = await Db.Contracts.FindAsync(id);
         var s = await Db.ContractSettlements.FirstOrDefaultAsync(x => x.Id == settlementId && x.ContractId == id && x.Status == SettlementStatus.Pending);
         if (c == null || s == null) return NotFound();
+        if (await ConflictBlockAsync(c.VendorId) is string cb) return ToSettlement(id, cb);
         if (!approve && string.IsNullOrWhiteSpace(comment)) return ToSettlement(id, I18n.T("Nhập lý do trả lại."));
         if (approve)
         {
@@ -262,6 +263,7 @@ public partial class ContractsController
     {
         var a = await Db.ContractPriceAdjustments.FirstOrDefaultAsync(x => x.Id == adjustmentId && x.ContractId == id && x.Status == SettlementStatus.Pending);
         if (a == null) return NotFound();
+        if (await ConflictBlockAsync(await Db.Contracts.Where(x => x.Id == id).Select(x => (int?)x.VendorId).FirstOrDefaultAsync()) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(PriceAdjustment), new { id }); }
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do trả lại."); return RedirectToAction(nameof(PriceAdjustment), new { id }); }
         a.Status = approve ? SettlementStatus.Approved : SettlementStatus.Rejected; a.DecidedById = Me; a.DecidedAt = DateTime.Now; a.DecisionNote = comment?.Trim();
         Log(DocType.Contract, id, approve ? I18n.T("Giám đốc duyệt điều chỉnh giá {0}: {1} đ", a.Number, a.Amount.ToMoney()) : I18n.T("Giám đốc trả lại điều chỉnh giá {0}", a.Number), comment);

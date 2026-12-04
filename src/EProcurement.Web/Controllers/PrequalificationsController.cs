@@ -290,6 +290,7 @@ public class PrequalificationsController : ProcControllerBase
         var p = await Db.Prequalifications.Include(x => x.Applications).ThenInclude(a => a.Vendor).ThenInclude(v => v!.Categories).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
         if (p.Status != PrequalificationStatus.PendingApproval) return BadRequest();
+        if (await ConflictBlockAsync(p.Applications.Select(a => (int?)a.VendorId).ToArray()) is string cbPq) return Fail(id, cbPq);
         if (!approve && string.IsNullOrWhiteSpace(comment)) return Fail(id, I18n.T("Nhập lý do trả lại."));
         p.DecidedById = Me; p.DecidedAt = DateTime.Now; p.DecisionNote = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
         if (!approve)

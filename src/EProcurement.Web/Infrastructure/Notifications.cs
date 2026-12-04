@@ -105,6 +105,7 @@ public class NotificationService
         DocType.StandardPriceList => $"/StandardPrices/Details/{id}",
         DocType.Auction => $"/Auctions/Details/{id}",
         DocType.Sourcing => $"/Sourcing/Details/{id}",
+        DocType.BankChange => $"/VendorBankChanges/Details/{id}",
         _ => "/"
     };
 
@@ -355,6 +356,15 @@ public class NotificationService
                 R(new[] { o.OwnerUserId ?? o.Contract!.CreatedById }, o.DueDate.Date < today ? NotificationKind.Warning : NotificationKind.Reminder,
                     (o.DueDate.Date < today ? "Quá hạn nghĩa vụ: " : "Sắp đến hạn nghĩa vụ: ") + $"{o.Title} – HĐ {o.Contract!.Number} ({o.DueDate.ToDate()})",
                     o.Party.GetDisplayName(), DocType.Contract, o.ContractId, $"rem:OB:{o.Id}:{(o.DueDate.Date < today ? "past" : "soon")}");
+        }
+
+        if (a.On("anomaly"))
+        {
+            var watchers = await UsersAsync(u => u.Role == AppRoles.Director || u.Role == AppRoles.Accountant);
+            var reviewedKeys = (await _db.AnomalyReviews.AsNoTracking().Select(r => r.Key).ToListAsync()).ToHashSet();
+            var data = await AnomalyRules.LoadAsync(_db, today.AddMonths(-3), _p.PoApprovalThreshold);
+            foreach (var an in AnomalyRules.Detect(data).Where(x => x.Severity == AnomalySeverity.High && !reviewedKeys.Contains(x.Key)))
+                created += Add(watchers, NotificationKind.Warning, "Dấu hiệu bất thường: " + an.Title, an.Detail, null, "rem:AN:" + an.Key, an.Url ?? "/Anomalies");
         }
 
         if (a.On("vendor-risk"))

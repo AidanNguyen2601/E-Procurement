@@ -31,7 +31,7 @@ public static class BankFile
     }
 
     /// <summary>Tách các đề nghị đủ điều kiện chi và các đề nghị phải xử lý trước (thiếu tài khoản, số tiền ≤ 0, chưa duyệt)</summary>
-    public static (List<BankRow> Rows, List<BankProblem> Problems) Build(IEnumerable<Payment> payments)
+    public static (List<BankRow> Rows, List<BankProblem> Problems) Build(IEnumerable<Payment> payments, int holdDays = 0, DateTime? now = null)
     {
         var rows = new List<BankRow>(); var problems = new List<BankProblem>();
         foreach (var p in payments.OrderBy(p => p.Number))
@@ -39,6 +39,7 @@ public static class BankFile
             var v = p.Vendor?.Name ?? "";
             if (p.Status != PaymentStatus.Approved) { problems.Add(new(p.Id, p.Number, v, I18n.T("Chưa ở trạng thái đã duyệt"))); continue; }
             if (p.NetAmount <= 0) { problems.Add(new(p.Id, p.Number, v, I18n.T("Số tiền thực chi ≤ 0"))); continue; }
+            if (BankChangeRules.HoldUntil(p.Vendor?.BankChangedAt, holdDays) is DateTime hold && hold > (now ?? DateTime.Now)) { problems.Add(new(p.Id, p.Number, v, I18n.T("Tài khoản NCC vừa đổi – tạm giữ chi đến {0:dd/MM/yyyy HH:mm}", hold))); continue; }
             var acc = AccountOk(p.Vendor?.BankAccount);
             if (acc == "") { problems.Add(new(p.Id, p.Number, v, I18n.T("NCC chưa có số tài khoản hợp lệ"))); continue; }
             if (string.IsNullOrWhiteSpace(p.Vendor?.BankName)) { problems.Add(new(p.Id, p.Number, v, I18n.T("NCC chưa có tên ngân hàng"))); continue; }

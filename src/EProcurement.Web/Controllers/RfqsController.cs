@@ -372,6 +372,7 @@ public class RfqsController : ProcControllerBase
         var r = await LoadRfqAsync(id, track: true);
         if (r == null) return NotFound();
         if (r.Status != RfqStatus.Opened) return BadRequest();
+        if (await ConflictBlockAsync(vendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Compare), new { id }); }
         IActionResult Fail(string msg) { TempData["Error"] = msg; return RedirectToAction(nameof(Compare), new { id }); }
         if (string.IsNullOrWhiteSpace(reason)) return Fail(I18n.T("Nhập lý do chọn nhà cung cấp."));
         if (!RfqEvaluation.AllTechnicallyEvaluated(r)) return Fail(I18n.T("Đánh giá kỹ thuật tất cả báo giá trước khi đề xuất kết quả."));
@@ -413,6 +414,7 @@ public class RfqsController : ProcControllerBase
         var r = await LoadRfqAsync(id, track: true);
         if (r == null) return NotFound();
         if (r.Status != RfqStatus.PendingApproval || r.ProposedVendorId == null) return BadRequest();
+        if (await ConflictBlockAsync(r.ProposedVendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         if (!approve && string.IsNullOrWhiteSpace(comment))
         {
             TempData["Error"] = I18n.T("Nhập lý do trả lại.");

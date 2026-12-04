@@ -1,0 +1,12 @@
+@model Vendor
+@{ ViewData["Title"] = L["Đề nghị đổi tài khoản"] + " – " + Model.Name; }
+<div class="alert alert-warning small">@L["Tài khoản hiện tại"]: <b>@(string.IsNullOrEmpty(Model.BankAccount) ? L["chưa có"] : Model.BankAccount + " – " + Model.BankName)</b>. @L["Đề nghị phải kèm giấy xác nhận của ngân hàng. Người khác trong bộ phận mua hàng sẽ gọi lại xác minh, sau đó Giám đốc / Kế toán phê duyệt."]</div>
+<form method="post" enctype="multipart/form-data" class="row g-3" style="max-width:720px">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="vendorId" value="@Model.Id" />
+    <div class="col-md-6"><label class="form-label">@L["Ngân hàng mới"]</label><input name="bankName" class="form-control" list="dl-bank" required />@await Catalog.DatalistAsync(CatalogType.Bank)</div>
+    <div class="col-md-6"><label class="form-label">@L["Số tài khoản mới"]</label><input name="bankAccount" class="form-control" required /></div>
+    <div class="col-12"><label class="form-label">@L["Lý do thay đổi"]</label><input name="reason" class="form-control" /></div>
+    <div class="col-12"><label class="form-label">@L["Giấy xác nhận tài khoản của ngân hàng"]</label><input name="file" type="file" class="form-control" required /></div>
+    <div class="col-12"><button class="btn btn-primary">@L["Tạo đề nghị"]</button> <a asp-controller="Vendors" asp-action="Details" asp-route-id="@Model.Id" class="btn btn-light">@L["Quay lại"]</a></div>
+</form>

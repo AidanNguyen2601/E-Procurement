@@ -1,0 +1,29 @@
+@model List<VendorBankChange>
+@{
+    ViewData["Title"] = L["Đổi tài khoản ngân hàng NCC"];
+    var counts = (Dictionary<BankChangeStatus, int>)ViewBag.Counts; var status = ViewBag.Status as BankChangeStatus?;
+}
+<div class="alert alert-info small py-2">@L["Quy trình 3 bước độc lập: đề nghị → bộ phận mua hàng gọi lại số điện thoại đã có trong hồ sơ → Giám đốc / Kế toán phê duyệt. Sau khi đổi, khoản chi cho NCC bị tạm giữ"] <b>@ViewBag.HoldDays</b> @L["ngày."]</div>
+<div class="row g-3 mb-3">
+@foreach (var s in Enum.GetValues<BankChangeStatus>())
+{
+    <div class="col-6 col-md"><a asp-action="Index" asp-route-status="@s" class="card stat text-decoration-none text-reset @(status == s ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@s.GetDisplayName()</div><div class="fs-5 fw-bold">@(counts.TryGetValue(s, out var n) ? n : 0)</div></div></a></div>
+}
+</div>
+@if (status.HasValue) { <a asp-action="Index" class="btn btn-link mb-2">@L["Bỏ lọc"]</a> }
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Nhà cung cấp"]</th><th>@L["Tài khoản cũ"]</th><th>@L["Tài khoản mới"]</th><th>@L["Người đề nghị"]</th><th>@L["Ngày"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+    @foreach (var c in Model)
+    {
+        <tr>
+            <td>@c.Vendor?.Name<div class="text-muted">@c.Vendor?.Code</div></td>
+            <td>@c.OldBankAccount<div class="text-muted">@c.OldBankName</div></td>
+            <td class="fw-semibold">@c.NewBankAccount<div class="text-muted fw-normal">@c.NewBankName</div>@if (!string.IsNullOrEmpty(c.DuplicateWarning)) { <span class="badge bg-danger">@L["Trùng tài khoản NCC khác"]</span> }</td>
+            <td>@(c.RequestedBy?.FullName ?? (c.RequestedByVendorUser != null ? c.RequestedByVendorUser.FullName + " (NCC)" : ""))</td>
+            <td>@c.RequestedAt.ToString("dd/MM/yyyy HH:mm")</td>
+            <td>@c.Status.GetDisplayName()</td>
+            <td><a asp-action="Details" asp-route-id="@c.Id">@L["Xem"]</a></td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có đề nghị đổi tài khoản."]</td></tr> }
+</tbody></table></div></div>

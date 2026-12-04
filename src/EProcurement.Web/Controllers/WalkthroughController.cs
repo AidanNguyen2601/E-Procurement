@@ -264,6 +264,25 @@ public class WalkthroughController : Controller
                     new("Gói nhiều lĩnh vực", "buyer", "Chọn lĩnh vực chính (quyết định hạn mức) và các lĩnh vực khác; thời gian chuẩn bị HSDT tối thiểu theo luật lấy mức chặt nhất. Lọc gói theo bất kỳ lĩnh vực nào của gói.", multiPkg == null ? L(("Danh sách gói mua sắm", "/Packages")) : Doc(multiPkg.Number, $"/Packages/Details/{multiPkg.Id}", multiPkg.Title)),
                 }),
 
+            new("control", "19. Kiểm soát gian lận: đổi tài khoản NCC, lợi ích, phân tách nhiệm vụ, bất thường", "shield-check",
+                "Chặn giả mạo tài khoản nhận tiền của NCC, ngăn người có quan hệ lợi ích xử lý chứng từ của NCC, bắt buộc phân tách các khâu xung khắc và tự phát hiện giao dịch bất thường. Cần nạp \"Nạp bổ sung luồng mở rộng\" để có đề nghị đổi tài khoản, khai báo lợi ích và tình huống bất thường mẫu.",
+                new()
+                {
+                    new("NCC đề nghị đổi tài khoản", "NCC qua cổng (ncc1@ncc-mau.vn); buyer lập hộ", "Cổng NCC → Hồ sơ công ty → Đổi tài khoản ngân hàng: nhập ngân hàng, số tài khoản mới, đính kèm giấy xác nhận của ngân hàng. Số tài khoản trên hồ sơ không còn sửa trực tiếp; tài khoản cũ vẫn dùng cho tới khi đề nghị được duyệt.",
+                        L(("Cổng NCC – hồ sơ công ty", "/Portal/Profile#bank"), ("Danh sách đề nghị (chờ xác minh)", "/VendorBankChanges?status=Requested"))),
+                    new("Gọi lại xác minh", "buyer2 (khác người lập)", "Gọi tới số điện thoại đã có trong hồ sơ NCC (không dùng số trong đề nghị), ghi họ tên người nghe máy và kết quả. Người lập không tự xác minh được. Đề nghị có tài khoản trùng NCC khác được đánh dấu đỏ.",
+                        L(("Đề nghị chờ xác minh", "/VendorBankChanges?status=Requested"))),
+                    new("Phê duyệt có ký xác nhận", "director hoặc ketoan.tt", "Giám đốc / Kế toán (khác người lập và người xác minh) xem giấy ngân hàng, nhập lại mật khẩu để ký, duyệt hoặc từ chối. Chỉ khi duyệt, tài khoản mới được áp vào hồ sơ NCC.",
+                        L(("Đề nghị chờ phê duyệt", "/VendorBankChanges?status=Verified"), ("Đã áp dụng", "/VendorBankChanges?status=Approved"))),
+                    new("Tạm giữ chi sau khi đổi", "ketoan.tt", "Ở Chi theo lô, khoản chi cho NCC vừa đổi tài khoản bị tạm giữ vài ngày (cấu hình BankChangeHoldDays). Lý do hiện trong danh sách việc cần xử lý.",
+                        L(("Chi theo lô", "/Payments/Bank"))),
+                    new("Khai báo quan hệ lợi ích", "mọi người dùng; Quản trị, Giám đốc xem toàn bộ", "Khai báo quan hệ với NCC (người thân, cổ phần, làm việc, lợi ích tài chính). Người có khai báo bị chặn duyệt / chọn / xác minh chứng từ của NCC đó. Khi chấm thầu, thành viên tổ chuyên gia khai báo theo từng nhà thầu và tự bị loại khỏi phiếu chấm hồ sơ đó. Thử: đăng nhập buyer2 (đã khai báo với một NCC mẫu) và thử xử lý chứng từ của NCC đó.",
+                        L(("Sổ khai báo lợi ích", "/ConflictInterests"), ("Xem toàn bộ (Quản trị / Giám đốc)", "/ConflictInterests?all=true"))),
+                    new("Phân tách nhiệm vụ (SoD)", "admin cấu hình; director, ketoan.tt xem báo cáo", "Chọn Tắt / Cảnh báo / Chặn cho 6 quy tắc. Dữ liệu mẫu có sẵn vi phạm \"người lập PO cũng nhận hàng\". Chuyển một quy tắc sang Chặn rồi thử thao tác để thấy hệ thống từ chối; xuất báo cáo vi phạm ra Excel.",
+                        L(("Ma trận & báo cáo SoD", "/Sod"), ("Chỉ quy tắc nhận hàng", "/Sod?rule=po-receive"))),
+                    new("Phát hiện bất thường & rà soát", "buyer xem; director, ketoan.tt rà soát", "Hệ thống tự phát hiện: 3 PO chia nhỏ dưới ngưỡng duyệt, 2 NCC dùng chung điện thoại và tài khoản, NCC mới tạo nhận đơn lớn. Giám đốc ghi kết quả rà soát (không vi phạm / có vi phạm); dấu hiệu nghiêm trọng mới còn được báo qua thông báo nếu bật cảnh báo.",
+                        L(("Phát hiện bất thường", "/Anomalies"), ("Chỉ dấu hiệu nghiêm trọng", "/Anomalies?severity=High"), ("Bật cảnh báo định kỳ", "/Settings/Alerts"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)

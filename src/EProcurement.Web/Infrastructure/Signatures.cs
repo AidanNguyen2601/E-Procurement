@@ -79,6 +79,7 @@ public class SignatureService
                 Results = x.Applications.OrderBy(a => a.VendorId).Select(a => new { a.VendorId, a.Status, a.TotalScore }) }).FirstOrDefaultAsync(),
             DocType.StandardPriceList => await _db.StandardPriceLists.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.EffectiveFrom, x.EffectiveTo,
                 Lines = x.Lines.OrderBy(l => l.ItemId).Select(l => new { l.ItemId, l.StandardPrice, l.CeilingPrice }) }).FirstOrDefaultAsync(),
+            DocType.BankChange => await _db.VendorBankChanges.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.VendorId, x.OldBankAccount, x.NewBankName, x.NewBankAccount, x.RequestedById, x.VerifiedById }).FirstOrDefaultAsync(),
             _ => null
         };
         var json = JsonSerializer.Serialize(snap);

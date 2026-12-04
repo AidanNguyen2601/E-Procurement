@@ -23,6 +23,13 @@ public abstract class ProcControllerBase : Controller
 
     protected int Me => User.GetUserId();
 
+    /// <summary>Kiểm tra phân tách nhiệm vụ (chế độ Chặn): thông báo lỗi nếu người dùng nằm trong nhóm xung khắc, null nếu được phép</summary>
+    protected async Task<string?> SodGuardAsync(string rule, IEnumerable<int?> conflicting, string what) =>
+        Sod.Guard(await Sod.SettingsAsync(HttpContext.RequestServices.GetRequiredService<SettingsStore>()), rule, Me, conflicting, what);
+
+    /// <summary>Chặn xử lý chứng từ của NCC mà người dùng đã khai báo quan hệ lợi ích (null = được xử lý)</summary>
+    protected Task<string?> ConflictBlockAsync(params int?[] vendorIds) => ConflictRules.BlockAsync(Db, Me, vendorIds);
+
     private ApprovalMatrix? _matrix;
     protected ApprovalMatrix Matrix => _matrix ??= HttpContext.RequestServices.GetRequiredService<ApprovalMatrix>();
 
