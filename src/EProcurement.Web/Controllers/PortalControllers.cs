@@ -251,13 +251,13 @@ public class PortalController : PortalControllerBase
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Profile(string? address, string? phone, string? email, string? contactPerson, string? contactPhone, string? paymentTerms)
+    public async Task<IActionResult> Profile(string? address, string? contactPerson, string? paymentTerms)
     {
         string? T(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
         var v = MyVendor;
-        v.Address = T(address, 300); v.Phone = T(phone, 20); v.ContactPerson = T(contactPerson, 150); v.ContactPhone = T(contactPhone, 20);
+        // Điện thoại, SĐT liên hệ, email do bộ phận mua hàng quản lý: đây là kênh gọi lại xác minh đổi tài khoản nên NCC không tự sửa được
+        v.Address = T(address, 300); v.ContactPerson = T(contactPerson, 150);
         v.PaymentTerms = T(paymentTerms, 200); // Tài khoản ngân hàng chỉ đổi qua RequestBankChange (có xác minh)
-        if (email != null && new EmailAddressAttribute().IsValid(email)) v.Email = T(email, 150);
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã cập nhật thông tin công ty.");
         return RedirectToAction(nameof(Profile));
@@ -277,9 +277,9 @@ public class PortalController : PortalControllerBase
         string? Cut(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
         var c = new VendorBankChange
         {
-            VendorId = v.Id, OldBankName = v.BankName, OldBankAccount = v.BankAccount, NewBankName = Cut(bankName, 100)!, NewBankAccount = Cut(bankAccount, 30)!,
+            VendorId = v.Id, OldBankName = v.BankName, OldBankAccount = v.BankAccount, NewBankName = Cut(bankName, 100)!, NewBankAccount = BankFile.AccountOk(bankAccount),
             Reason = Cut(reason, 500), RequestedByVendorUserId = Me.Id, RequestedAt = DateTime.Now,
-            FileName = Path.GetFileName(file!.FileName), ContentType = file.ContentType ?? "application/octet-stream", Size = file.Length, Data = await ReadAsync(file)
+            FileName = Path.GetFileName(file!.FileName), ContentType = Cut(file.ContentType, 100) ?? "application/octet-stream", Size = file.Length, Data = await ReadAsync(file)
         };
         var dups = await BankChangeRules.DuplicatesAsync(Db, v.Id, c.NewBankAccount);
         if (dups.Count > 0) c.DuplicateWarning = Cut("Tài khoản đang được NCC khác sử dụng: " + string.Join(", ", dups.Select(d => d.Code + " – " + d.Name)), 500);

@@ -104,7 +104,12 @@ public static class Sod
     public static async Task<SodData> LoadAsync(EProcDbContext db, DateTime from)
     {
         var data = new SodData { Users = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.FullName) };
-        var pos = await db.PurchaseOrders.AsNoTracking().Where(p => p.CreatedAt >= from).Select(p => new { p.Id, p.Number, p.CreatedAt }).ToListAsync();
+        // Thanh toán trong kỳ có thể thuộc hóa đơn / PO lập trước kỳ → nạp cả PO, phiếu nhận, hóa đơn liên quan
+        var payments = await db.Payments.AsNoTracking().Where(p => p.RequestedAt >= from)
+            .Select(p => new SodData.Pay(p.Id, p.Number, p.InvoiceId, p.RequestedById, p.ApprovedById, p.PaidById, p.RequestedAt)).ToListAsync();
+        var payInvIds = payments.Select(p => p.InvoiceId).Distinct().ToList();
+        var payPoIds = await db.Invoices.AsNoTracking().Where(i => payInvIds.Contains(i.Id)).Select(i => i.PurchaseOrderId).ToListAsync();
+        var pos = await db.PurchaseOrders.AsNoTracking().Where(p => p.CreatedAt >= from || payPoIds.Contains(p.Id)).Select(p => new { p.Id, p.Number, p.CreatedAt }).ToListAsync();
         var ids = pos.Select(p => p.Id).ToList();
         var hist = await db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.PO && ids.Contains(h.DocumentId))
             .Select(h => new { h.Id, h.DocumentId, h.UserId, h.Action }).ToListAsync();
@@ -115,9 +120,7 @@ public static class Sod
         }).ToList();
         data.Receipts = await db.GoodsReceipts.AsNoTracking().Where(g => ids.Contains(g.PurchaseOrderId)).Select(g => new SodData.Grn(g.Id, g.Number, g.PurchaseOrderId, g.ReceivedById, g.CreatedAt)).ToListAsync();
         data.Invoices = await db.Invoices.AsNoTracking().Where(i => ids.Contains(i.PurchaseOrderId)).Select(i => new SodData.Inv(i.Id, i.Number, i.PurchaseOrderId, i.CreatedById, i.CreatedAt)).ToListAsync();
-        var invIds = data.Invoices.Select(i => i.Id).ToList();
-        data.Payments = await db.Payments.AsNoTracking().Where(p => p.RequestedAt >= from)
-            .Select(p => new SodData.Pay(p.Id, p.Number, p.InvoiceId, p.RequestedById, p.ApprovedById, p.PaidById, p.RequestedAt)).ToListAsync();
+        data.Payments = payments;
         return data;
     }
 

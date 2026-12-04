@@ -23,6 +23,11 @@ public abstract class ProcControllerBase : Controller
 
     protected int Me => User.GetUserId();
 
+    /// <summary>Khoản chi bị tạm giữ vì NCC vừa đổi tài khoản ngân hàng (null = được chi)</summary>
+    protected string? BankHoldBlock(Vendor? v) =>
+        BankChangeRules.HoldUntil(v?.BankChangedAt, Settings.BankChangeHoldDays) is DateTime hold && hold > DateTime.Now
+            ? I18n.T("Tài khoản NCC {0} vừa đổi – tạm giữ chi đến {1:dd/MM/yyyy HH:mm}.", v!.Name, hold) : null;
+
     /// <summary>Kiểm tra phân tách nhiệm vụ (chế độ Chặn): thông báo lỗi nếu người dùng nằm trong nhóm xung khắc, null nếu được phép</summary>
     protected async Task<string?> SodGuardAsync(string rule, IEnumerable<int?> conflicting, string what) =>
         Sod.Guard(await Sod.SettingsAsync(HttpContext.RequestServices.GetRequiredService<SettingsStore>()), rule, Me, conflicting, what);

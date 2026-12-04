@@ -289,10 +289,11 @@ public class ControlExtrasTests
     public void AnomalyKey_IsStableAndDistinguishesContent()
     {
         var a = new Anomaly("split-po", AnomalySeverity.High, "A → B: 2 PO", "x", null);
-        var same = new Anomaly("split-po", AnomalySeverity.Warning, "A → B: 2 PO", "khác chi tiết", "/x");
+        var same = new Anomaly("split-po", AnomalySeverity.Warning, "A → B: 2 PO", "khác chi tiết", null);
         var other = new Anomaly("split-po", AnomalySeverity.High, "A → B: 3 PO", "x", null);
         Assert.Equal(a.Key, same.Key);          // chi tiết / mức không đổi khóa
         Assert.NotEqual(a.Key, other.Key);      // nội dung đổi → dấu hiệu mới
+        Assert.NotEqual(a.Key, new Anomaly("split-po", AnomalySeverity.High, "A → B: 2 PO", "x", "/PurchaseOrders/Details/9").Key); // cùng tiêu đề, khác chứng từ
         Assert.True(a.Key.Length <= 40);
     }
 

@@ -6,11 +6,12 @@
             <div class="small mb-2"><b>@Model.Name</b> · @L["MST"] @Model.TaxCode · @L["Mã NCC"] @Model.Code · <span class="badge bg-light text-dark border">@Model.Status.GetDisplayName()</span></div>
             <form asp-action="Profile" method="post" class="row g-2">
                 <div class="col-12"><label class="form-label small mb-0">@L["Địa chỉ"]</label><input name="address" value="@Model.Address" class="form-control form-control-sm" /></div>
-                <div class="col-md-6"><label class="form-label small mb-0">@L["Điện thoại"]</label><input name="phone" value="@Model.Phone" class="form-control form-control-sm" /></div>
-                <div class="col-md-6"><label class="form-label small mb-0">@L["Email công ty"]</label><input name="email" type="email" value="@Model.Email" class="form-control form-control-sm" /></div>
+                <div class="col-md-6"><label class="form-label small mb-0">@L["Điện thoại"]</label><input value="@Model.Phone" class="form-control form-control-sm bg-light" readonly /></div>
+                <div class="col-md-6"><label class="form-label small mb-0">@L["Email công ty"]</label><input value="@Model.Email" class="form-control form-control-sm bg-light" readonly /></div>
                 <div class="col-md-6"><label class="form-label small mb-0">@L["Người liên hệ"]</label><input name="contactPerson" value="@Model.ContactPerson" class="form-control form-control-sm" /></div>
-                <div class="col-md-6"><label class="form-label small mb-0">@L["SĐT người liên hệ"]</label><input name="contactPhone" value="@Model.ContactPhone" class="form-control form-control-sm" /></div>
+                <div class="col-md-6"><label class="form-label small mb-0">@L["SĐT người liên hệ"]</label><input value="@Model.ContactPhone" class="form-control form-control-sm bg-light" readonly /></div>
                 <div class="col-12"><label class="form-label small mb-0">@L["Tài khoản ngân hàng (chỉ đổi qua đề nghị có xác minh)"]</label><div class="form-control form-control-sm bg-light">@(string.IsNullOrEmpty(Model.BankAccount) ? L["Chưa có"] : Model.BankAccount + " – " + Model.BankName)</div></div>
+                <div class="col-12 small text-muted">@L["Điện thoại và email dùng để xác minh khi đổi tài khoản ngân hàng nên chỉ bộ phận mua hàng cập nhật được – liên hệ bộ phận mua hàng nếu cần đổi."]</div>
                 <div class="col-12"><label class="form-label small mb-0">@L["Điều khoản thanh toán mong muốn"]</label><input name="paymentTerms" value="@Model.PaymentTerms" class="form-control form-control-sm" /></div>
                 <div class="col-12"><button class="btn btn-sm btn-primary">@L["Lưu"]</button></div>
             </form>

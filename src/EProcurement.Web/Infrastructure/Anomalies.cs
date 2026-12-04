@@ -14,7 +14,7 @@ public enum AnomalySeverity
 public record Anomaly(string Rule, AnomalySeverity Severity, string Title, string Detail, string? Url, DateTime? At = null, decimal? Amount = null)
 {
     /// <summary>Khóa ổn định theo loại + nội dung: dùng để ghi nhận đã rà soát và chống báo lặp</summary>
-    public string Key => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Rule + "|" + Title)))[..32].ToLowerInvariant();
+    public string Key => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Rule + "|" + Title + "|" + Url)))[..32].ToLowerInvariant();
 }
 
 /// <summary>Dữ liệu đầu vào cho bộ phát hiện bất thường (tách khỏi CSDL để test được)</summary>

@@ -58,7 +58,8 @@ public partial class PaymentsController
         if (paidAt.Date > DateTime.Today) return Back(I18n.T("Ngày chi không được ở tương lai."));
         var list = await ApprovedQuery().Where(p => ids.Contains(p.Id)).ToListAsync();
         if (list.Count == 0) return Back(I18n.T("Không có đề nghị đã duyệt trong danh sách chọn."));
-foreach (var x in list) if (await SodGuardAsync(Sod.PayApproveRelease, new int?[] { x.ApprovedById }, I18n.T("người duyệt thanh toán không được trực tiếp ghi nhận chi") + " (" + x.Number + ")") is string sod) return Back(sod);
+        foreach (var x in list) if (await SodGuardAsync(Sod.PayApproveRelease, new int?[] { x.ApprovedById }, I18n.T("người duyệt thanh toán không được trực tiếp ghi nhận chi") + " (" + x.Number + ")") is string sod) return Back(sod);
+        foreach (var x in list) if (BankHoldBlock(x.Vendor) is string hold) return Back(hold + " (" + x.Number + ")");
         foreach (var p in list)
         {
             p.Status = PaymentStatus.Paid; p.PaidAt = paidAt.Date; p.PaidById = Me; p.PaymentRef = batchRef.Trim();

@@ -72,8 +72,8 @@ public class VendorBankChangesController : ProcControllerBase
         var c = new VendorBankChange
         {
             VendorId = vendorId, OldBankName = v.BankName, OldBankAccount = v.BankAccount, NewBankName = bankName!.Trim()[..Math.Min(100, bankName.Trim().Length)],
-            NewBankAccount = bankAccount!.Trim()[..Math.Min(30, bankAccount.Trim().Length)], Reason = Cut(reason, 500), RequestedById = Me, RequestedAt = DateTime.Now,
-            FileName = Path.GetFileName(file.FileName), ContentType = file.ContentType ?? "application/octet-stream", Size = file.Length, Data = ms.ToArray()
+            NewBankAccount = BankFile.AccountOk(bankAccount), Reason = Cut(reason, 500), RequestedById = Me, RequestedAt = DateTime.Now,
+            FileName = Path.GetFileName(file.FileName), ContentType = (file.ContentType ?? "application/octet-stream")[..Math.Min(100, (file.ContentType ?? "application/octet-stream").Length)], Size = file.Length, Data = ms.ToArray()
         };
         await Flag(c);
         Db.VendorBankChanges.Add(c);
