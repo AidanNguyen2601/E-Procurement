@@ -1,0 +1,20 @@
+@using EProcurement.Web.Controllers
+@model CaPanelModel
+<div class="card mt-3"><div class="card-header d-flex align-items-center">@L["Chữ ký số CA"] <span class="badge bg-secondary ms-2">@Model.Items.Count</span>
+    <a asp-controller="CaSignatures" asp-action="Content" asp-route-type="@Model.Type" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm ms-auto">@L["Tải nội dung cần ký"]</a></div>
+    <div class="table-responsive"><table class="table table-sm mb-0 small align-middle"><tbody>
+    @foreach (var (s, st) in Model.Items)
+    {
+        <tr><td>@CaRules.CommonName(s.SignerSubject)<div class="text-muted">@s.Issuer</div></td><td>@s.UploadedAt.ToString("dd/MM/yyyy HH:mm")<div class="text-muted">@L["hiệu lực đến"] @s.NotAfter.ToString("dd/MM/yyyy")</div></td>
+            <td>@if (st == CaStatus.Valid) { <span class="badge bg-success">@L[CaRules.StatusText(st)]</span> } else if (st == CaStatus.Untrusted) { <span class="badge bg-warning text-dark">@L[CaRules.StatusText(st)]</span> } else { <span class="badge bg-danger">@L[CaRules.StatusText(st)]</span> }</td></tr>
+    }
+    @if (!Model.Items.Any()) { <tr><td class="text-muted p-3">@L["Chưa có chữ ký số CA."]</td></tr> }
+    </tbody></table></div>
+    @if (Model.CanUpload)
+    {
+        <form asp-controller="CaSignatures" asp-action="Upload" method="post" enctype="multipart/form-data" class="card-footer d-flex flex-wrap gap-2 align-items-center">
+            <input type="hidden" name="type" value="@Model.Type" /><input type="hidden" name="id" value="@Model.Id" />
+            <input type="file" name="file" accept=".p7s,.p7m,.sig,.cms" class="form-control form-control-sm w-auto" /><input name="note" maxlength="300" placeholder="@L["Ghi chú"]" class="form-control form-control-sm w-auto" />
+            <button class="btn btn-primary btn-sm">@L["Tải chữ ký lên"]</button></form>
+    }
+</div>

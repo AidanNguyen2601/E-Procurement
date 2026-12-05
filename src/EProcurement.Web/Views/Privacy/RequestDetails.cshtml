@@ -1,0 +1,27 @@
+@model DataSubjectRequest
+@{ ViewData["Title"] = Model.Number; var consents = (List<ConsentRecord>)ViewBag.Consents; var open = Model.Status is DsrStatus.Received or DsrStatus.Processing; var h = PrivacyRules.HoursLeft(Model.DueAt, DateTime.Now); }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><a asp-action="Requests" class="btn btn-outline-secondary btn-sm">← @L["Yêu cầu của chủ thể"]</a>
+    <a asp-action="ExportData" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm ms-auto">@L["Tải gói dữ liệu cá nhân (JSON)"]</a></div>
+<div class="card mb-3"><div class="card-header">@Model.Number · @Model.Kind.GetDisplayName() · @Model.Status.GetDisplayName()</div><div class="card-body small">
+    <dl class="row mb-0">
+        <dt class="col-sm-3">@L["Chủ thể"]</dt><dd class="col-sm-9">@Model.SubjectName (@Model.SubjectType.GetDisplayName())</dd>
+        <dt class="col-sm-3">@L["Nội dung"]</dt><dd class="col-sm-9">@(Model.Description ?? "—")</dd>
+        <dt class="col-sm-3">@L["Tiếp nhận"]</dt><dd class="col-sm-9">@Model.ReceivedAt.ToString("dd/MM/yyyy HH:mm") @L["bởi"] @Model.CreatedBy?.FullName</dd>
+        <dt class="col-sm-3">@L["Hạn xử lý"]</dt><dd class="col-sm-9 @(open && h < 0 ? "text-danger fw-semibold" : "")">@Model.DueAt.ToString("dd/MM/yyyy HH:mm") @if (open) { <span>(@(h < 0 ? L["quá hạn {0} giờ", Math.Abs(h)] : L["còn {0} giờ", h]))</span> }</dd>
+        @if (Model.CompletedAt != null) { <dt class="col-sm-3">@L["Hoàn tất"]</dt><dd class="col-sm-9">@Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") @L["bởi"] @Model.HandledBy?.FullName<div>@Model.ResultNote</div></dd> }
+    </dl></div></div>
+@if (open)
+{
+    <form asp-action="Process" method="post" class="card mb-3"><div class="card-header">@L["Xử lý"]</div><div class="card-body small"><input type="hidden" name="id" value="@Model.Id" />
+        @if (Model.Kind == DsrKind.Delete) { <div class="alert alert-warning py-2">@L["Hoàn thành yêu cầu xóa sẽ ẩn danh họ tên, email, tên đăng nhập và khóa tài khoản (chứng từ và lịch sử duyệt giữ nguyên theo nghĩa vụ lưu trữ). Không hoàn tác được."]</div> }
+        @if (Model.Kind == DsrKind.WithdrawConsent) { <div class="alert alert-info py-2">@L["Hoàn thành sẽ ghi nhận rút lại mọi sự đồng ý đang còn hiệu lực của chủ thể."]</div> }
+        <label class="form-label">@L["Kết quả xử lý / lý do từ chối"]</label><textarea name="note" rows="2" maxlength="900" class="form-control form-control-sm"></textarea></div>
+        <div class="card-footer d-flex gap-2">
+            @if (Model.Status == DsrStatus.Received) { <button name="to" value="Processing" class="btn btn-outline-primary btn-sm">@L["Bắt đầu xử lý"]</button> }
+            <button name="to" value="Completed" class="btn btn-success btn-sm" onclick="return confirm('@L["Xác nhận hoàn thành yêu cầu?"]')">@L["Hoàn thành"]</button>
+            <button name="to" value="Rejected" class="btn btn-outline-danger btn-sm">@L["Từ chối"]</button></div></form>
+}
+<div class="card"><div class="card-header">@L["Lịch sử đồng ý của chủ thể"]</div><div class="table-responsive"><table class="table table-sm mb-0 small"><tbody>
+    @foreach (var c in consents) { <tr><td>@c.RecordedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@c.Purpose</td><td>@(c.Granted ? L["Đồng ý"] : L["Rút lại"])</td></tr> }
+    @if (!consents.Any()) { <tr><td class="text-muted p-3">@L["Chưa có bản ghi đồng ý."]</td></tr> }
+</tbody></table></div></div>

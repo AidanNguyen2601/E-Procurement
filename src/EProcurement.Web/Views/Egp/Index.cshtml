@@ -1,0 +1,14 @@
+@model List<Tender>
+@{ ViewData["Title"] = L["Xuất dữ liệu đấu thầu (e-GP)"]; var checks = (Dictionary<int, List<string>>)ViewBag.Checks; }
+<div class="alert alert-warning small py-2">@L["Định dạng nội bộ chuẩn hóa để đối chiếu và nhập liệu. Chưa phải đặc tả chính thức và chưa được chứng nhận kết nối Hệ thống mạng đấu thầu quốc gia – cần đối chiếu đặc tả hiện hành của cơ quan quản lý trước khi dùng thật."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Gói thầu"]</th><th>@L["Trạng thái"]</th><th>@L["Giá gói thầu"]</th><th>@L["Kiểm tra dữ liệu"]</th><th></th></tr></thead><tbody>
+    @foreach (var t in Model)
+    {
+        var p = checks[t.Id];
+        <tr><td><a asp-controller="Tenders" asp-action="Details" asp-route-id="@t.Id">@t.Number</a> · @t.Title</td><td>@t.Status.GetDisplayName()</td><td class="text-end">@t.PackageBudget.ToString("N0")</td>
+            <td>@if (p.Count == 0) { <span class="badge bg-success">@L["Đủ điều kiện xuất"]</span> } else { foreach (var m in p) { <div class="text-danger">@L[m]</div> } }</td>
+            <td class="text-nowrap"><a asp-action="Download" asp-route-id="@t.Id" asp-route-format="json" class="btn btn-sm btn-outline-primary">JSON</a> <a asp-action="Download" asp-route-id="@t.Id" asp-route-format="xml" class="btn btn-sm btn-outline-primary">XML</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Chưa có gói thầu."]</td></tr> }
+</tbody></table></div></div>

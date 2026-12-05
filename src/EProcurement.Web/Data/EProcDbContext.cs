@@ -131,6 +131,12 @@ public class EProcDbContext : DbContext
     public DbSet<BudgetTransfer> BudgetTransfers => Set<BudgetTransfer>();
     public DbSet<WithholdingRule> WithholdingRules => Set<WithholdingRule>();
     public DbSet<ServiceEntry> ServiceEntries => Set<ServiceEntry>();
+    public DbSet<DataProcessingActivity> DataProcessingActivities => Set<DataProcessingActivity>();
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+    public DbSet<DataSubjectRequest> DataSubjectRequests => Set<DataSubjectRequest>();
+    public DbSet<DataBreach> DataBreaches => Set<DataBreach>();
+    public DbSet<CaSignature> CaSignatures => Set<CaSignature>();
+    public DbSet<TrustedCa> TrustedCas => Set<TrustedCa>();
     public DbSet<DocComment> DocComments => Set<DocComment>();
     public DbSet<DocWatch> DocWatches => Set<DocWatch>();
     public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
@@ -239,6 +245,12 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<BudgetTransfer>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<BudgetTransfer>().HasIndex(x => x.Status);
         modelBuilder.Entity<ServiceEntry>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<DataSubjectRequest>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<DataSubjectRequest>().HasIndex(x => new { x.Status, x.DueAt });
+        modelBuilder.Entity<DataBreach>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<ConsentRecord>().HasIndex(x => new { x.SubjectType, x.SubjectId });
+        modelBuilder.Entity<CaSignature>().HasIndex(x => new { x.DocumentType, x.DocumentId });
+        modelBuilder.Entity<TrustedCa>().HasIndex(x => x.Thumbprint).IsUnique();
         modelBuilder.Entity<ServiceEntry>().HasIndex(x => new { x.ContractId, x.Status });
         modelBuilder.Entity<DocComment>().HasIndex(x => new { x.DocumentType, x.DocumentId });
         modelBuilder.Entity<DocWatch>().HasIndex(x => new { x.UserId, x.DocumentType, x.DocumentId }).IsUnique();

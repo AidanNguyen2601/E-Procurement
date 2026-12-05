@@ -1,0 +1,21 @@
+@{ ViewData["Title"] = L["Bảo vệ dữ liệu cá nhân"]; var due = (List<DataSubjectRequest>)ViewBag.Due; }
+<div class="small text-muted mb-3">@L["Công cụ tuân thủ Nghị định 13/2023/NĐ-CP: sổ hoạt động xử lý, sự đồng ý, yêu cầu của chủ thể dữ liệu (xử lý trong 72 giờ) và sự cố vi phạm (thông báo trong 72 giờ). Hệ thống hỗ trợ ghi nhận và truy vết; việc đánh giá pháp lý do người phụ trách bảo vệ dữ liệu của doanh nghiệp quyết định."]</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Yêu cầu đang xử lý"]</div><div class="fs-3 fw-semibold">@ViewBag.OpenRequests</div><a asp-action="Requests" class="small">@L["Xem yêu cầu"] →</a></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Yêu cầu quá hạn 72 giờ"]</div><div class="fs-3 fw-semibold @((int)ViewBag.OverdueRequests > 0 ? "text-danger" : "")">@ViewBag.OverdueRequests</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Sự cố chưa thông báo"]</div><div class="fs-3 fw-semibold @((int)ViewBag.OverdueBreaches > 0 ? "text-danger" : "")">@ViewBag.OpenBreaches</div><a asp-action="Breaches" class="small">@L["Xem sự cố"] →</a>@if ((int)ViewBag.OverdueBreaches > 0) { <div class="small text-danger">@L["{0} sự cố quá hạn 72 giờ", ViewBag.OverdueBreaches]</div> }</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Hoạt động xử lý đang ghi sổ"]</div><div class="fs-3 fw-semibold">@ViewBag.Activities</div><a asp-action="Activities" class="small">@L["Mở sổ"] →</a>@if ((int)ViewBag.CrossBorder > 0) { <div class="small text-warning">@L["{0} hoạt động chuyển dữ liệu ra nước ngoài", ViewBag.CrossBorder]</div> }</div></div></div>
+</div>
+<div class="row g-3">
+    <div class="col-lg-7"><div class="card"><div class="card-header">@L["Yêu cầu sắp đến hạn"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+        <thead><tr><th>@L["Số"]</th><th>@L["Chủ thể"]</th><th>@L["Loại"]</th><th>@L["Còn lại"]</th></tr></thead><tbody>
+        @foreach (var r in due) { var h = PrivacyRules.HoursLeft(r.DueAt, DateTime.Now); <tr><td><a asp-action="RequestDetails" asp-route-id="@r.Id">@r.Number</a></td><td>@r.SubjectName</td><td>@r.Kind.GetDisplayName()</td><td class="@(h < 0 ? "text-danger fw-semibold" : h < 24 ? "text-warning" : "")">@(h < 0 ? L["Quá hạn {0} giờ", Math.Abs(h)] : L["{0} giờ", h])</td></tr> }
+        @if (!due.Any()) { <tr><td colspan="4" class="text-center text-muted p-3">@L["Không có yêu cầu đang chờ."]</td></tr> }
+    </tbody></table></div></div></div>
+    <div class="col-lg-5"><div class="card"><div class="card-body small">
+        <div class="mb-2"><b>@ViewBag.Consents</b> @L["bản ghi đồng ý"] · <b>@ViewBag.Anonymized</b> @L["chủ thể đã ẩn danh"]</div>
+        <a asp-action="Consents" class="btn btn-outline-secondary btn-sm me-1">@L["Sự đồng ý"]</a>
+        <a asp-action="Activities" class="btn btn-outline-secondary btn-sm me-1">@L["Sổ xử lý"]</a>
+        <a asp-action="Breaches" class="btn btn-outline-secondary btn-sm">@L["Sự cố"]</a>
+    </div></div></div>
+</div>

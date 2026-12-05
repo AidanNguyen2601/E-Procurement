@@ -52,7 +52,10 @@ public class SignatureService
     }
 
     /// <summary>Mã băm các nội dung chính của chứng từ (không gồm trạng thái / thời điểm xử lý)</summary>
-    public async Task<string> HashAsync(DocType type, int id)
+    public async Task<string> HashAsync(DocType type, int id) => CaRules.Hash(await ContentBytesAsync(type, id) ?? Encoding.UTF8.GetBytes("null"));
+
+    /// <summary>Nội dung chuẩn hóa (JSON UTF-8) của chứng từ – là dữ liệu được băm và được ký số CA; null nếu không tìm thấy hoặc loại chứng từ chưa hỗ trợ</summary>
+    public async Task<byte[]?> ContentBytesAsync(DocType type, int id)
     {
         object? snap = type switch
         {
@@ -82,8 +85,8 @@ public class SignatureService
             DocType.BankChange => await _db.VendorBankChanges.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.VendorId, x.OldBankAccount, x.NewBankName, x.NewBankAccount, x.RequestedById, x.VerifiedById }).FirstOrDefaultAsync(),
             _ => null
         };
-        var json = JsonSerializer.Serialize(snap);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
+        if (snap == null) return null;
+        return Encoding.UTF8.GetBytes(JsonSerializer.Serialize(snap));
     }
 }
 
