@@ -1,0 +1,30 @@
+@model EProcurement.Web.Controllers.BudgetsController.TransferPage
+@{ string Pool(Budget b) => b.Department + " · " + (b.Category?.Name ?? L["Tất cả nhóm hàng"]); }
+<div class="d-flex align-items-center gap-2 mb-3"><a asp-action="Index" asp-route-year="@Model.Year" class="btn btn-sm btn-outline-secondary">@L["← Ngân sách"]</a><span class="text-muted small">@L["Năm"] @Model.Year · @L["Chuyển ngân sách cần Giám đốc / Quản trị khác người đề nghị duyệt"]</span></div>
+@if (Model.CanRequest)
+{
+    <div class="card mb-3"><div class="card-header">@L["Đề nghị chuyển ngân sách"]</div><div class="card-body">
+    <form asp-action="RequestTransfer" method="post" class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label small">@L["Từ dòng (còn lại)"]</label><select name="fromId" class="form-select form-select-sm">
+            @foreach (var p in Model.Pools) { <option value="@p.Budget.Id">@Pool(p.Budget) (@p.Available.ToMoney())</option> }</select></div>
+        <div class="col-md-3"><label class="form-label small">@L["Sang dòng"]</label><select name="toId" class="form-select form-select-sm">
+            @foreach (var p in Model.Pools) { <option value="@p.Budget.Id">@Pool(p.Budget)</option> }</select></div>
+        <div class="col-md-2"><label class="form-label small">@L["Số tiền (trước VAT)"]</label><input name="amount" type="number" min="1" step="1" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label small">@L["Lý do"]</label><input name="reason" maxlength="500" class="form-control form-control-sm" /></div>
+        <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">@L["Gửi"]</button></div>
+    </form></div></div>
+}
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Số"]</th><th>@L["Từ"]</th><th>@L["Sang"]</th><th class="text-end">@L["Số tiền"]</th><th>@L["Lý do"]</th><th>@L["Người đề nghị"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+    @foreach (var t in Model.Items)
+    {
+        <tr><td class="fw-semibold">@t.Number</td><td>@Pool(t.FromBudget!)</td><td>@Pool(t.ToBudget!)</td><td class="text-end">@t.Amount.ToMoney()</td><td>@t.Reason</td><td>@t.RequestedBy?.FullName<div class="text-muted">@t.CreatedAt.ToString("dd/MM/yyyy")</div></td>
+            <td><span class="badge @(t.Status == BudgetTransferStatus.Approved ? "bg-success" : t.Status == BudgetTransferStatus.Rejected ? "bg-danger" : "bg-warning text-dark")">@t.Status.GetDisplayName()</span>@if (t.DecidedBy != null) { <div class="text-muted">@t.DecidedBy.FullName@(string.IsNullOrEmpty(t.DecisionNote) ? "" : " · " + t.DecisionNote)</div> }</td>
+            <td>@if (Model.CanDecide && t.Status == BudgetTransferStatus.Requested)
+                {
+                    <form asp-action="DecideTransfer" asp-route-id="@t.Id" method="post" class="d-flex gap-1"><input name="note" class="form-control form-control-sm" placeholder="@L["Ghi chú / lý do từ chối"]" />
+                        <button name="approve" value="true" class="btn btn-sm btn-success">@L["Duyệt"]</button><button name="approve" value="false" class="btn btn-sm btn-outline-danger">@L["Từ chối"]</button></form>
+                }</td></tr>
+    }
+    @if (!Model.Items.Any()) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa có đề nghị chuyển ngân sách."]</td></tr> }
+</tbody></table></div></div>

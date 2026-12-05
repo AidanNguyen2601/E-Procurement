@@ -81,6 +81,64 @@ public class BudgetsController : Controller
         return RedirectToAction(nameof(Index), new { year = b.Year });
     }
 
+    public class TransferPage { public int Year { get; set; } public List<BudgetTransfer> Items { get; set; } = new(); public List<BudgetStatus> Pools { get; set; } = new(); public bool CanDecide { get; set; } public bool CanRequest { get; set; } }
+
+    private bool CanRequestTransfer => User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Buyer);
+
+    /// <summary>Chuyển ngân sách giữa các dòng cùng năm, có duyệt</summary>
+    public async Task<IActionResult> Transfers(int? year)
+    {
+        var y = year ?? DateTime.Today.Year;
+        var items = await _db.BudgetTransfers.AsNoTracking().Include(t => t.FromBudget).ThenInclude(b => b!.Category).Include(t => t.ToBudget).ThenInclude(b => b!.Category)
+            .Include(t => t.RequestedBy).Include(t => t.DecidedBy).Where(t => t.FromBudget!.Year == y).OrderByDescending(t => t.Id).Take(200).ToListAsync();
+        ViewData["Title"] = "Chuyển ngân sách";
+        return View(new TransferPage { Year = y, Items = items, Pools = await _svc.StatusAsync(y), CanDecide = User.IsAdmin() || User.IsInRole(AppRoles.Director), CanRequest = CanRequestTransfer });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestTransfer(int fromId, int toId, decimal amount, string? reason)
+    {
+        if (!CanRequestTransfer) return Forbid();
+        var from = await _db.Budgets.FindAsync(fromId); var to = await _db.Budgets.FindAsync(toId);
+        if (from == null || to == null) return NotFound();
+        var avail = (await _svc.StatusAsync(from.Year)).FirstOrDefault(s => s.Budget.Id == from.Id)?.Available ?? 0;
+        var pendingOut = await _db.BudgetTransfers.Where(t => t.FromBudgetId == from.Id && t.Status == BudgetTransferStatus.Requested).SumAsync(t => (decimal?)t.Amount) ?? 0;
+        if (BudgetTransferRules.Validate(from, to, amount, avail - pendingOut, reason) is string err) { TempData["Error"] = I18n.T(err); return RedirectToAction(nameof(Transfers), new { year = from.Year }); }
+        var t = new BudgetTransfer { Number = await DocNumbers.NextAsync(_db.BudgetTransfers.Select(x => x.Number), "CNS"), FromBudgetId = from.Id, ToBudgetId = to.Id, Amount = amount, Reason = reason!.Trim(), RequestedById = User.GetUserId() };
+        _db.BudgetTransfers.Add(t);
+        await _db.SaveChangesAsync();
+        _db.ApprovalHistories.Add(new ApprovalHistory { DocumentType = DocType.BudgetTransfer, DocumentId = t.Id, UserId = t.RequestedById, Action = $"Đề nghị chuyển ngân sách {t.Number}: {amount.ToMoney()} đ", Comment = t.Reason });
+        var approvers = await _db.Users.Where(u => u.IsActive && (u.Role == AppRoles.Director || u.Role == AppRoles.Admin) && u.Id != t.RequestedById).Select(u => u.Id).ToListAsync();
+        foreach (var uid in approvers) _db.Notifications.Add(new Notification { UserId = uid, Kind = NotificationKind.Action, Title = $"Đề nghị chuyển ngân sách {t.Number} chờ duyệt", Message = $"{from.Department} → {to.Department}: {amount.ToMoney()} đ", Url = "/Budgets/Transfers?year=" + from.Year });
+        await _db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã gửi đề nghị {0}, chờ Giám đốc / Quản trị duyệt.", t.Number);
+        return RedirectToAction(nameof(Transfers), new { year = from.Year });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
+    public async Task<IActionResult> DecideTransfer(int id, bool approve, string? note)
+    {
+        var t = await _db.BudgetTransfers.Include(x => x.FromBudget).Include(x => x.ToBudget).FirstOrDefaultAsync(x => x.Id == id);
+        if (t == null) return NotFound();
+        var me = User.GetUserId(); var year = t.FromBudget!.Year;
+        IActionResult Back(string? err = null) { if (err != null) TempData["Error"] = err; return RedirectToAction(nameof(Transfers), new { year }); }
+        if (t.Status != BudgetTransferStatus.Requested) return Back(I18n.T("Đề nghị đã được xử lý."));
+        if (!BudgetTransferRules.CanDecide(t.RequestedById, me, User.IsAdmin())) return Back(I18n.T("Người đề nghị không tự duyệt đề nghị của mình."));
+        if (!approve && string.IsNullOrWhiteSpace(note)) return Back(I18n.T("Nhập lý do từ chối."));
+        if (approve)
+        {
+            var avail = (await _svc.StatusAsync(year)).FirstOrDefault(s => s.Budget.Id == t.FromBudgetId)?.Available ?? 0;
+            if (BudgetTransferRules.Validate(t.FromBudget!, t.ToBudget!, t.Amount, avail, t.Reason) is string err) return Back(I18n.T(err));
+            t.FromBudget!.Amount -= t.Amount; t.ToBudget!.Amount += t.Amount; t.FromBudget.UpdatedAt = t.ToBudget.UpdatedAt = DateTime.Now;
+        }
+        t.Status = approve ? BudgetTransferStatus.Approved : BudgetTransferStatus.Rejected; t.DecidedById = me; t.DecidedAt = DateTime.Now; t.DecisionNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        _db.ApprovalHistories.Add(new ApprovalHistory { DocumentType = DocType.BudgetTransfer, DocumentId = t.Id, UserId = me, Action = (approve ? "Duyệt" : "Từ chối") + $" chuyển ngân sách {t.Number}", Comment = t.DecisionNote });
+        _db.Notifications.Add(new Notification { UserId = t.RequestedById, Kind = approve ? NotificationKind.Info : NotificationKind.Warning, Title = $"Chuyển ngân sách {t.Number} đã được " + (approve ? "duyệt" : "từ chối"), Url = "/Budgets/Transfers?year=" + year });
+        await _db.SaveChangesAsync();
+        TempData["Success"] = approve ? I18n.T("Đã duyệt: ngân sách hai dòng được điều chỉnh.") : I18n.T("Đã từ chối.");
+        return Back();
+    }
+
     /// <summary>Lập ngân sách năm mới từ năm trước, điều chỉnh theo % (chỉ thêm dòng chưa có)</summary>
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     public async Task<IActionResult> CopyYear(int from, int to, decimal percent = 0)

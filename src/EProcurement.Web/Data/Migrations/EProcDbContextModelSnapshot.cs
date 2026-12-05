@@ -911,6 +911,78 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("Budgets");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.BudgetTransfer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DecidedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("FromBudgetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToBudgetId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("FromBudgetId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("ToBudgetId");
+
+                    b.ToTable("BudgetTransfers");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.CatalogEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -3142,6 +3214,12 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("CreditDeduction")
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<decimal>("FctCitAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("FctVatAmount")
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<int?>("InvoiceId")
                         .HasColumnType("int");
 
@@ -3171,6 +3249,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("PenaltyAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("PitAmount")
                         .HasColumnType("decimal(18,0)");
 
                     b.Property<int?>("PriceAdjustmentId")
@@ -3205,6 +3286,10 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<int>("VendorId")
                         .HasColumnType("int");
+
+                    b.Property<string>("WithholdingNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.HasKey("Id");
 
@@ -5833,10 +5918,16 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SupplyKind")
+                        .HasColumnType("int");
+
                     b.Property<string>("TaxCode")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("TaxProfile")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -6802,6 +6893,52 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("WebhookSubscriptions");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.WithholdingRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IncomeTaxAccount")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("IncomeTaxRate")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Profile")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Supply")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Threshold")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("VatAccount")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WithholdingRules");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.AnomalyReview", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "ReviewedBy")
@@ -7018,6 +7155,40 @@ namespace EProcurement.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.BudgetTransfer", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Budget", "FromBudget")
+                        .WithMany()
+                        .HasForeignKey("FromBudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Budget", "ToBudget")
+                        .WithMany()
+                        .HasForeignKey("ToBudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("FromBudget");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("ToBudget");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Category", b =>

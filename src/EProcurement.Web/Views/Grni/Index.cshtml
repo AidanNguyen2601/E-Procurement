@@ -1,0 +1,31 @@
+@using EProcurement.Web.Controllers
+@model List<GrniLine>
+@{
+    var asOf = (DateTime)ViewBag.AsOf; var vendorId = ViewBag.VendorId as int?;
+    var vendors = (List<KeyValuePair<int, string>>)ViewBag.Vendors;
+    string M(decimal v) => v.ToString("N0");
+}
+<div class="alert alert-info small py-2">@L["Dự phòng chi phí cuối kỳ cho hàng đã nhận nhưng NCC chưa xuất hóa đơn: số nhận đạt trừ hàng trả đã xác nhận trừ số đã có hóa đơn (không tính hóa đơn bị từ chối), tính đến ngày chốt. Tuổi nợ tính theo các lần nhận mới nhất (hóa đơn trừ vào lần nhận cũ trước)."]</div>
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <div><label class="form-label small mb-0">@L["Ngày chốt"]</label><input type="date" name="asOf" value="@asOf.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div><label class="form-label small mb-0">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select form-select-sm"><option value="">@L["Tất cả"]</option>
+        @foreach (var v in vendors) { <option value="@v.Key" selected="@(vendorId == v.Key)">@v.Value</option> }</select></div>
+    <button class="btn btn-sm btn-primary">@L["Xem"]</button>
+</form>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["Dự phòng (chưa VAT)"]</div><div class="fs-5 fw-bold">@M(Model.Sum(r => r.Row.Amount)) đ</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["VAT ước tính"]</div><div class="fs-5 fw-bold">@M(Model.Sum(r => r.Row.Vat)) đ</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["Quá 60 ngày"]</div><div class="fs-5 fw-bold text-danger">@M(Model.Sum(r => r.Row.Bucket61 + r.Row.Bucket91)) đ</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["Số dòng"]</div><div class="fs-5 fw-bold">@Model.Count</div></div></div></div>
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>PO</th><th>@L["Nhà cung cấp"]</th><th>@L["Hàng hóa"]</th><th class="text-end">@L["Đã nhận"]</th><th class="text-end">@L["Đã trả"]</th><th class="text-end">@L["Đã có HĐ"]</th><th class="text-end">@L["Chưa có HĐ"]</th><th class="text-end">@L["Đơn giá"]</th><th class="text-end">@L["Dự phòng"]</th><th class="text-end">@L["Tuổi (ngày)"]</th><th class="text-end">0–30</th><th class="text-end">31–60</th><th class="text-end">61–90</th><th class="text-end">&gt;90</th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@r.Po.Id">@r.Po.Number</a></td><td>@r.Po.Vendor?.Name</td><td>@r.Line.Description</td>
+            <td class="text-end">@r.Row.Received.ToQty()</td><td class="text-end">@r.Row.Returned.ToQty()</td><td class="text-end">@r.Row.Invoiced.ToQty()</td><td class="text-end fw-bold">@r.Row.UncoveredQty.ToQty()</td>
+            <td class="text-end">@M(r.Line.UnitPrice)</td><td class="text-end fw-bold">@M(r.Row.Amount)</td><td class="text-end @(r.Row.AgeDays > 60 ? "text-danger fw-bold" : "")">@r.Row.AgeDays</td>
+            <td class="text-end">@M(r.Row.Bucket0)</td><td class="text-end">@M(r.Row.Bucket31)</td><td class="text-end">@M(r.Row.Bucket61)</td><td class="text-end">@M(r.Row.Bucket91)</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="14" class="text-center text-muted p-4">@L["Không có hàng nhận chưa có hóa đơn tại ngày chốt."]</td></tr> }
+</tbody></table></div></div>

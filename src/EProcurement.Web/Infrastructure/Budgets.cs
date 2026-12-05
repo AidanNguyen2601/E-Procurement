@@ -14,6 +14,9 @@ public class BudgetStatus
     public decimal Reserved { get; set; }
     /// <summary>PR đang chờ duyệt (chưa trừ vào ngân sách, chỉ để tham khảo)</summary>
     public decimal Pending { get; set; }
+    /// <summary>Cam kết: nghĩa vụ thanh toán chưa chi trong năm của hợp đồng đang hiệu lực thuộc phòng ban (trước VAT) – dự báo, chưa trừ vào Used</summary>
+    public decimal Committed { get; set; }
+    public decimal AvailableAfterCommitments => BudgetTransferRules.AvailableAfterCommitments(Budget.Amount, Ordered, Reserved, Committed);
     public decimal Used => Ordered + Reserved;
     public decimal Available => Budget.Amount - Used;
     public decimal UsedPercent => Budget.Amount == 0 ? (Used > 0 ? 100 : 0) : Math.Round(Used * 100 / Budget.Amount, 1);
@@ -97,6 +100,15 @@ public class BudgetService
             if (Waiting.Contains(g.Key.Status)) p.Pending += amount;
             else p.Reserved += Math.Max(0, amount - orderedByPr.GetValueOrDefault((g.Key.PurchaseRequestId, g.Key.Cat)));
         }
+
+        // Cam kết hợp đồng: các đợt thanh toán chưa chi đến hạn trong năm của hợp đồng đang hiệu lực (phòng ban lấy từ PR của gói thầu)
+        var ms = await _db.ContractMilestones.AsNoTracking()
+            .Where(m => m.Contract!.Status == ContractStatus.Active && m.Contract.TenderId != null
+                        && ((m.DueDate != null && m.DueDate.Value.Year == year) || (m.DueDate == null && m.Contract.EndDate.Year == year)))
+            .Select(m => new { m.Id, m.Amount, m.Contract!.VatPercent, Dept = m.Contract.Tender!.PurchaseRequest!.Department }).ToListAsync();
+        var msIds = ms.Select(m => m.Id).ToList();
+        var paidMs = (await _db.Payments.AsNoTracking().Where(p => p.MilestoneId != null && msIds.Contains(p.MilestoneId.Value) && p.Status != PaymentStatus.Rejected).Select(p => p.MilestoneId!.Value).ToListAsync()).ToHashSet();
+        foreach (var m in ms) { var p = PoolOf(m.Dept, null); if (p != null) p.Committed += BudgetTransferRules.OpenCommitment(m.Amount, m.VatPercent, paidMs.Contains(m.Id)); }
         return result.OrderBy(s => s.Budget.Department).ThenBy(s => s.Budget.CategoryId == null ? 0 : 1).ThenBy(s => s.Budget.Category?.Name).ToList();
     }
 

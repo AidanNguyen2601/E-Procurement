@@ -124,6 +124,7 @@ public static class NavMenu
                 pd ? L("Complaints", "Khiếu nại NCC & bảo hành", "shield-check", "Complaints") : null,
                 finance ? L("Invoices", "Hóa đơn", "receipt", "Invoices") : null,
                 finance ? L("CreditNotes", "Hóa đơn ghi có", "receipt", "CreditNotes") : null,
+                finance ? L("WithholdingRules", "Khấu trừ thuế", "coins", "WithholdingRules") : null,
                 finance ? L("Payments", "Đề nghị thanh toán", "coins", "Payments") : null),
 
             pd ? G("src", "Nguồn cung", "network",
@@ -141,6 +142,7 @@ public static class NavMenu
             finance ? G("rpt", "Báo cáo", "bar-chart",
                 L("Reports", "Báo cáo mua sắm", "bar-chart", "Reports"),
                 L("ReportBuilder", "Báo cáo động", "sliders", "ReportBuilder"),
+                L("Grni", "Hàng nhận chưa có hóa đơn (GRNI)", "receipt", "Grni"),
                 pd || accountant ? L("Archive", "Lưu trữ hồ sơ", "database", "Archive") : null,
                 pd || accountant ? L("Savings", "Theo dõi tiết kiệm", "coins", "Savings") : null,
                 pd || accountant ? L("SpendAnalytics", "Phân tích chi tiêu", "bar-chart", "SpendAnalytics") : null,

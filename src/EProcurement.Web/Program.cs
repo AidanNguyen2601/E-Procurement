@@ -91,6 +91,7 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.CatalogService>();
 builder.Services.Configure<EProcurement.Web.Infrastructure.NotificationSettings>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.NotificationService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.BudgetService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.WithholdingService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.ApprovalMatrix>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SealingService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.FinanceService>();

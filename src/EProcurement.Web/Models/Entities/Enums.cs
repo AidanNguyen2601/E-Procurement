@@ -71,7 +71,8 @@ public enum DocType
     [Display(Name = "Trả hàng cho NCC")] VendorReturn = 17,
     [Display(Name = "Hóa đơn điều chỉnh / ghi có")] CreditNote = 18,
     [Display(Name = "Kiểm tra chất lượng đầu vào")] Inspection = 19,
-    [Display(Name = "Khiếu nại nhà cung cấp")] Complaint = 20
+    [Display(Name = "Khiếu nại nhà cung cấp")] Complaint = 20,
+    [Display(Name = "Chuyển ngân sách")] BudgetTransfer = 21
 }
 
 /// <summary>Hình thức lựa chọn nhà cung cấp (xếp theo mức độ cạnh tranh tăng dần)</summary>

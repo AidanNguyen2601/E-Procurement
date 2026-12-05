@@ -166,6 +166,8 @@ public class Vendor : IVersioned
     [Required(ErrorMessage = "Nhập mã số thuế"), StringLength(20)]
     [Display(Name = "Mã số thuế")]
     public string TaxCode { get; set; } = string.Empty;
+    [Display(Name = "Diện thuế khi thanh toán")] public TaxProfile TaxProfile { get; set; }
+    [Display(Name = "Loại hoạt động (nhà thầu nước ngoài)")] public SupplyKind? SupplyKind { get; set; }
 
     [StringLength(300)]
     [Display(Name = "Địa chỉ")]
@@ -989,6 +991,11 @@ public class Payment : IVersioned, IEntityScoped
     public int? PriceAdjustmentId { get; set; }
     public ContractPriceAdjustment? PriceAdjustment { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Trừ hóa đơn ghi có")] public decimal CreditDeduction { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế GTGT nhà thầu khấu trừ")] public decimal FctVatAmount { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế TNDN nhà thầu khấu trừ")] public decimal FctCitAmount { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế TNCN khấu trừ")] public decimal PitAmount { get; set; }
+    [StringLength(300)] public string? WithholdingNote { get; set; }
+    public decimal WithholdingTotal => FctVatAmount + FctCitAmount + PitAmount;
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thực chi")] public decimal NetAmount { get; set; }
     [StringLength(1000)][Display(Name = "Diễn giải")] public string? Note { get; set; }
     [Display(Name = "Trạng thái")] public PaymentStatus Status { get; set; } = PaymentStatus.Requested;

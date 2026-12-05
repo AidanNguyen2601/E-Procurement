@@ -164,7 +164,7 @@ public class ApiV1Controller : ControllerBase
             {
                 p.Id, p.Number, type = p.Type.ToString(), status = p.Status.ToString(), vendor = new { p.Vendor!.Code, p.Vendor.TaxCode, p.Vendor.BankName, p.Vendor.BankAccount },
                 invoice = p.Invoice != null ? p.Invoice.Number : null, invoiceNo = p.Invoice != null ? p.Invoice.InvoiceNo : null, contract = p.Contract != null ? p.Contract.Number : null,
-                p.Amount, p.PenaltyAmount, p.AdvanceDeduction, p.NetAmount, p.Note, p.ApprovedAt, p.PaidAt, p.PaymentRef
+                p.Amount, p.PenaltyAmount, p.AdvanceDeduction, p.NetAmount, withholding = new { fctVat = p.FctVatAmount, fctCit = p.FctCitAmount, pit = p.PitAmount, note = p.WithholdingNote }, p.Note, p.ApprovedAt, p.PaidAt, p.PaymentRef
             }).ToListAsync()
         });
     }
