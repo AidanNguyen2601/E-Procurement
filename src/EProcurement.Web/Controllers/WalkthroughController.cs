@@ -299,6 +299,22 @@ public class WalkthroughController : Controller
                     new("Theo dõi bảo hành", "buyer", "Xem hàng còn hạn / sắp hết / hết hạn bảo hành và bấm Yêu cầu bảo hành cho hàng còn hạn.",
                         L(("Theo dõi bảo hành", "/Complaints/Warranty"), ("Cảnh báo định kỳ", "/Settings/Alerts"))),
                 }),
+
+            new("finance-close", "21. Kế toán cuối kỳ: GRNI, chuyển ngân sách, khấu trừ thuế", "coins",
+                "Dự phòng hàng đã nhận chưa có hóa đơn, điều chỉnh ngân sách có duyệt kèm cam kết hợp đồng, khấu trừ thuế nhà thầu nước ngoài khi duyệt thanh toán. Cần nạp \"Dữ liệu mẫu\" để có sẵn đề nghị chuyển ngân sách và NCC nước ngoài.",
+                new()
+                {
+                    new("Báo cáo GRNI", "ketoan.tt; director xem", "Chọn ngày chốt kỳ, xem giá trị hàng đã nhận chưa có hóa đơn và tuổi nợ theo khoảng ngày; xuất Excel cho kế toán tổng hợp.",
+                        L(("Hàng nhận chưa có hóa đơn", "/Grni"))),
+                    new("Chuyển ngân sách", "buyer đề nghị; director / admin duyệt", "Đề nghị chuyển giữa hai dòng cùng năm kèm lý do. Người duyệt phải khác người đề nghị (Quản trị được ngoại lệ). Khi duyệt, ngân sách hai dòng được điều chỉnh.",
+                        L(("Chuyển ngân sách", "/Budgets/Transfers"))),
+                    new("Cam kết hợp đồng", "buyer, director", "Cột Cam kết HĐ ở bảng ngân sách: các đợt thanh toán hợp đồng chưa chi trong năm và ngân sách còn lại sau cam kết.",
+                        L(("Ngân sách", "/Budgets"))),
+                    new("Cấu hình khấu trừ thuế", "ketoan.tt, admin", "Xác nhận tỷ lệ GTGT / TNDN / TNCN, ngưỡng và tài khoản hạch toán (mặc định chỉ để tham khảo). Đặt diện thuế của NCC ở form NCC.",
+                        L(("Khấu trừ thuế", "/WithholdingRules"))),
+                    new("Duyệt thanh toán có khấu trừ", "director duyệt; ketoan.tt chi", "Mở đề nghị thanh toán của NCC nước ngoài mẫu: thấy dòng Sẽ khấu trừ khi duyệt. Sau khi duyệt, thuế được trừ khỏi số thực chi.",
+                        L(("Đề nghị thanh toán chờ duyệt", "/Payments?status=Requested"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)

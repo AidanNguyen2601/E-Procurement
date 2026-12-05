@@ -21,7 +21,7 @@ public static partial class GuideContent
                     "Hóa đơn được coi là trừ vào các lần nhận cũ trước, nên tuổi nợ tính theo các lần nhận mới nhất.",
                     "Giá trị trước VAT; cột VAT ước tính cho biết thuế đầu vào dự kiến.",
                 },
-                Array.Empty<GuideShot>(), "/Grni", "Mở GRNI"),
+                new[] { new GuideShot("grni", "Báo cáo GRNI: dự phòng và tuổi nợ theo khoảng ngày") }, "/Grni", "Mở GRNI"),
             new GuideSection("budget-transfer", "Chuyển ngân sách và cam kết hợp đồng", "Nhân viên mua hàng, Giám đốc, Quản trị",
                 "Điều chỉnh ngân sách giữa hai dòng cùng năm có duyệt, và xem nghĩa vụ thanh toán hợp đồng chưa chi trong năm.",
                 new[]
@@ -36,7 +36,7 @@ public static partial class GuideContent
                     "Cam kết thay cho phần giữ chỗ khi lớn hơn, không cộng trùng; đợt đã có đề nghị thanh toán (không bị từ chối) không còn là cam kết.",
                     "Cam kết gắn vào dòng \"tất cả nhóm hàng\" của phòng ban của PR trong gói thầu; hợp đồng không có gói thầu không được tính.",
                 },
-                Array.Empty<GuideShot>(), "/Budgets/Transfers", "Mở Chuyển ngân sách"),
+                new[] { new GuideShot("budget-transfers", "Đề nghị chuyển ngân sách và duyệt"), new GuideShot("budgets-commit", "Bảng ngân sách với cột cam kết hợp đồng") }, "/Budgets/Transfers", "Mở Chuyển ngân sách"),
             new GuideSection("withholding", "Khấu trừ thuế nhà thầu nước ngoài và TNCN", "Kế toán, Quản trị cấu hình; Giám đốc duyệt",
                 "Tự tính thuế khấu trừ khi duyệt đề nghị thanh toán cho nhà cung cấp là nhà thầu nước ngoài hoặc cá nhân, và trừ vào số thực chi.",
                 new[]
@@ -52,6 +52,6 @@ public static partial class GuideContent
                     "TNCN cá nhân cư trú chỉ khấu trừ khi giá trị mỗi lần chi đạt ngưỡng; thuế không vượt số thực chi còn lại.",
                     "API `/api/v1/payments` trả thêm nhóm `withholding` (GTGT, TNDN, TNCN) để ERP hạch toán.",
                 },
-                Array.Empty<GuideShot>(), "/WithholdingRules", "Mở Khấu trừ thuế"),
+                new[] { new GuideShot("withholding-rules", "Cấu hình tỷ lệ khấu trừ thuế và tài khoản hạch toán"), new GuideShot("payment-withholding", "Đề nghị thanh toán: dòng Sẽ khấu trừ khi duyệt") }, "/WithholdingRules", "Mở Khấu trừ thuế"),
         });
 }
