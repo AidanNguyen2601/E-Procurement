@@ -71,6 +71,7 @@ public class EProcDbContext : DbContext
     public DbSet<ContractLine> ContractLines => Set<ContractLine>();
     public DbSet<ReportDefinition> ReportDefinitions => Set<ReportDefinition>();
     public DbSet<CatalogEntry> CatalogEntries => Set<CatalogEntry>();
+    public DbSet<AccountingBatch> AccountingBatches => Set<AccountingBatch>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<ApprovalLimit> ApprovalLimits => Set<ApprovalLimit>();
@@ -276,7 +277,14 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<VendorSubmission>().HasIndex(x => new { x.RfqVendorId, x.IsLatest });
         modelBuilder.Entity<VendorSubmission>().HasIndex(x => new { x.TenderBidderId, x.IsLatest });
         modelBuilder.Entity<PoShipment>().HasIndex(x => x.PurchaseOrderId);
+        modelBuilder.Entity<Invoice>().ToTable("Invoices");
+        modelBuilder.Entity<InvoiceFile>().ToTable("Invoices");
+        modelBuilder.Entity<Invoice>().HasOne(x => x.Attachment).WithOne().HasForeignKey<InvoiceFile>(f => f.Id);
         modelBuilder.Entity<Invoice>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<AccountingBatch>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        modelBuilder.Entity<Invoice>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
+        modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
+        modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<ApiClient>().HasIndex(x => x.KeyHash).IsUnique();
         modelBuilder.Entity<DocumentSignature>().HasIndex(x => new { x.DocumentType, x.DocumentId });
         modelBuilder.Entity<ProcurementPlan>().HasIndex(x => new { x.CompanyId, x.Year, x.Department }).IsUnique();

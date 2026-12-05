@@ -1,0 +1,35 @@
+@model EProcurement.Web.Controllers.HandoverController.DetailPage
+@{ var total = Model.Rows.Sum(r => r.InScope); var other = Model.Rows.Sum(r => r.OtherEntities); }
+<div class="mb-3"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Quay lại"]</a></div>
+<div class="card mb-3"><div class="card-body">
+    <h5 class="mb-1">@Model.User.FullName <span class="text-muted fs-6">@Model.User.Username · @AppRoles.DisplayName(Model.User.Role) · @Model.User.Department</span></h5>
+    <span class="badge @(Model.User.IsActive ? "bg-success" : "bg-secondary")">@(Model.User.IsActive ? L["Hoạt động"] : L["Đã khóa"])</span>
+    @if (Model.LastOfRole) { <div class="alert alert-danger small mt-3 mb-0">@L["Đây là người duy nhất đang hoạt động giữ vai trò «{0}»: nếu khóa mà chưa có người thay, các chứng từ chờ duyệt theo vai trò này sẽ bị kẹt.", AppRoles.DisplayName(Model.User.Role)]</div> }
+    @if (Model.Delegations.Count > 0) { <div class="alert alert-warning small mt-3 mb-0">@L["Đang có {0} ủy quyền duyệt liên quan; khóa tài khoản sẽ tự thu hồi.", Model.Delegations.Count]</div> }
+</div></div>
+<div class="card"><div class="card-header fw-semibold">@L["Chứng từ / công việc đang mở"]</div><div class="card-body">
+    @if (total == 0 && other == 0) { <div class="text-muted">@L["Không có việc đang mở – không cần bàn giao."]</div> }
+    else
+    {
+        <form asp-action="Reassign" method="post">
+            <input type="hidden" name="id" value="@Model.User.Id" />
+            <table class="table table-sm align-middle" data-grid="off"><thead><tr><th></th><th>@L["Nhóm"]</th><th class="text-end">@L["Ở pháp nhân đang chọn"]</th><th class="text-end">@L["Ở pháp nhân khác"]</th></tr></thead><tbody>
+            @foreach (var r in Model.Rows.Where(r => r.InScope + r.OtherEntities > 0))
+            {
+                <tr><td><input type="checkbox" name="kinds" value="@r.Kind.Key" class="form-check-input" @(r.InScope > 0 ? "checked" : "disabled") /></td><td>@L[r.Kind.Title]</td><td class="text-end">@r.InScope</td><td class="text-end text-muted">@r.OtherEntities</td></tr>
+            }</tbody></table>
+            @if (other > 0) { <div class="small text-muted mb-2">@L["Chứng từ ở pháp nhân khác chỉ chuyển được khi chọn đúng pháp nhân đó (hoặc xem hợp nhất, với tài khoản cấp tập đoàn)."]</div> }
+            @if (total > 0)
+            {
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <label class="mb-0">@L["Bàn giao cho"]</label>
+                    <select name="toUserId" class="form-select" style="max-width:360px" required>
+                        <option value="">@L["-- Chọn người nhận --"]</option>
+                        @foreach (var t in Model.Targets) { <option value="@t.Id">@t.FullName (@AppRoles.DisplayName(t.Role) · @t.Department)</option> }
+                    </select>
+                    <button class="btn btn-primary" onclick="return confirm('@L["Chuyển người phụ trách các chứng từ đã chọn?"]')">@L["Bàn giao"]</button>
+                </div>
+            }
+        </form>
+    }
+</div></div>

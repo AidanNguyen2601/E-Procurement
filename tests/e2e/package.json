@@ -1,0 +1,6 @@
+{
+  "name": "eproc-e2e",
+  "private": true,
+  "description": "Kiểm thử trình duyệt tự động (Playwright) chạy trên bản đang chạy của hệ thống",
+  "dependencies": { "playwright": "1.49.0" }
+}

@@ -12,7 +12,7 @@
                 <div class="small text-muted">@Model.Vendor?.Name @L["· ngày"] @Model.InvoiceDate.ToDate() @L["· hạn thanh toán"] <b class="@(Model.DueDate < DateTime.Today && Model.Status != InvoiceStatus.Paid ? "text-danger" : "")">@Model.DueDate.ToDate()</b>
                     · PO <a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@po.Id">@po.Number</a>@(Model.FromPortal ? L[" · NCC gửi qua cổng"] : "")</div></div>
             <div class="text-end"><span class="badge fs-6 @(Model.Status switch { InvoiceStatus.Exception => "bg-danger", InvoiceStatus.Matched => "bg-primary", InvoiceStatus.Paid => "bg-success", InvoiceStatus.Rejected => "bg-secondary", _ => "bg-warning text-dark" })">@Model.Status.GetDisplayName()</span>
-                @if (Model.FileData != null || Model.FileName != null) { <div><a asp-action="File" asp-route-id="@Model.Id" class="small">@Icon.Svg("file-text", 14) @Model.FileName</a></div> }</div>
+                @if (Model.FileName != null) { <div><a asp-action="File" asp-route-id="@Model.Id" class="small">@Icon.Svg("file-text", 14) @Model.FileName</a></div> }</div>
         </div>
     </div></div>
     <div class="card mb-3 @(m.Ok ? "border-success" : "border-danger")"><div class="card-header d-flex align-items-center gap-2">

@@ -1,0 +1,36 @@
+@using EProcurement.Web.Infrastructure
+@{
+    var cols = (Dictionary<ImportKind, IReadOnlyList<ImportColumn>>)ViewBag.Columns;
+    var canBudget = User.IsAdmin() || User.IsInRole(AppRoles.Director);
+}
+<div class="alert alert-info small">
+    @L["Nhập hàng loạt NCC, hàng hóa và ngân sách từ Excel. Quy trình: tải file mẫu → điền dữ liệu → bấm «Kiểm tra» để xem từng dòng (chưa ghi gì) → sửa lỗi nếu có → bấm «Nhập». Mặc định nếu còn dòng lỗi thì không nhập dòng nào; dòng trùng dữ liệu đã có được bỏ qua, không ghi đè."]
+</div>
+<div class="row g-3">
+@foreach (var kv in cols)
+{
+    var kind = kv.Key; var allowed = kind != ImportKind.Budgets || canBudget;
+    <div class="col-xl-4"><div class="card h-100"><div class="card-header fw-semibold">@L[ImportRules.KindTitle(kind)]</div><div class="card-body">
+        <div class="small text-muted mb-2">@L["Cột bắt buộc:"] <b>@string.Join(", ", kv.Value.Where(c => c.Required).Select(c => L[c.Title].ToString()))</b></div>
+        <div class="small text-muted mb-3">@L["Cột tùy chọn:"] @string.Join(", ", kv.Value.Where(c => !c.Required).Select(c => L[c.Title].ToString()))</div>
+        <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Template" asp-route-kind="@kind">@L["Tải file mẫu (.xlsx)"]</a>
+        @if (!allowed) { <div class="small text-muted">@L["Chỉ Quản trị / Giám đốc nhập ngân sách."]</div> }
+        else
+        {
+            <form asp-action="Run" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="kind" value="@kind" />
+                <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm mb-2" required />
+                <div class="form-check small"><input class="form-check-input" type="checkbox" name="skipErrors" value="true" id="se@((int)kind)" /><label class="form-check-label" for="se@((int)kind)">@L["Bỏ qua dòng lỗi (vẫn nhập các dòng đạt)"]</label></div>
+                @if (kind == ImportKind.Vendors && canBudget)
+                {
+                    <div class="form-check small"><input class="form-check-input" type="checkbox" name="approved" value="true" id="ap" /><label class="form-check-label" for="ap">@L["Đặt «Đã phê duyệt» (NCC đang giao dịch); bỏ chọn = «Chờ thẩm định»"]</label></div>
+                }
+                <div class="mt-2 d-flex gap-2">
+                    <button class="btn btn-outline-primary btn-sm" name="commit" value="false">@L["Kiểm tra (chưa ghi)"]</button>
+                    <button class="btn btn-primary btn-sm" name="commit" value="true" onclick="return confirm('@L["Nhập dữ liệu vào hệ thống?"]')">@L["Nhập"]</button>
+                </div>
+            </form>
+        }
+    </div></div></div>
+}
+</div>

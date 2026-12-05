@@ -19,7 +19,7 @@ public class PurchaseOrdersController : ProcControllerBase
 {
     public PurchaseOrdersController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, ProcurementMethod? method = null)
+    public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, ProcurementMethod? method = null, int page = 1, int? pageSize = null)
     {
         var range = DateFilter.Resolve(year, from, to);
         var q = Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).AsNoTracking().Between(p => p.OrderDate, range);
@@ -31,7 +31,11 @@ public class PurchaseOrdersController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || (p.Vendor != null && p.Vendor.Name.Contains(keyword)));
         if (late) q = q.Where(p => (p.Status == PoStatus.Issued || p.Status == PoStatus.PartiallyReceived) && p.DeliveryDate < DateTime.Today);
         ViewBag.Status = status; ViewBag.Keyword = keyword; ViewBag.Late = late;
-        return View(await q.OrderByDescending(p => p.OrderDate).ThenByDescending(p => p.Id).ToListAsync());
+        var size = PageSizes.Resolve(HttpContext, pageSize, 25);
+        var total = await q.CountAsync();
+        page = PageSizes.ClampPage(page, total, size);
+        var items = await q.OrderByDescending(p => p.OrderDate).ThenByDescending(p => p.Id).Skip((page - 1) * size).Take(size).ToListAsync();
+        return View(new PagedList<PurchaseOrder>(items, total, page, size));
     }
 
     public async Task<IActionResult> Details(int id)

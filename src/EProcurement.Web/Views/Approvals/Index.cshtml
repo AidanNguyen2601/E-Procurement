@@ -1,5 +1,6 @@
 @model ApprovalInboxViewModel
 @{ ViewData["Title"] = "Chứng từ chờ tôi duyệt"; var returnUrl = "/Approvals"; }
+@if (ViewBag.Capped == true) { <div class="alert alert-warning small">@L["Có nhóm chờ duyệt vượt {0} mục – chỉ hiển thị {0} mục đầu (ưu tiên cao / cũ nhất trước). Xử lý xong sẽ hiện tiếp các mục còn lại.", EProcurement.Web.Controllers.ApprovalsController.Cap]</div> }
 <div class="card mb-4"><div class="card-header">@L["Đề nghị mua hàng ("]@Model.Requests.Count)</div>
 <div class="card-body p-0"><table class="table mb-0">
     <thead><tr><th>@L["Số PR"]</th><th>@L["Nội dung"]</th><th>@L["Người đề nghị"]</th><th>@L["Mức độ"]</th><th>@L["Cần hàng"]</th><th class="money">@L["Dự toán"]</th><th>@L["Cấp duyệt"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>

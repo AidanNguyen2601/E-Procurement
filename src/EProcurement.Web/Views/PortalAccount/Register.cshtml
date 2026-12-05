@@ -14,7 +14,7 @@
             <div class="col-md-3"><label asp-for="Position" class="form-label small mb-0"></label><input asp-for="Position" class="form-control form-control-sm" /></div>
             <div class="col-md-4"><label asp-for="Mobile" class="form-label small mb-0"></label><input asp-for="Mobile" class="form-control form-control-sm" /></div>
             <div class="col-md-4"><label asp-for="Email" class="form-label small mb-0"></label><input asp-for="Email" class="form-control form-control-sm" /><span asp-validation-for="Email" class="text-danger small"></span></div>
-            <div class="col-md-4"><label asp-for="Password" class="form-label small mb-0"></label><input asp-for="Password" class="form-control form-control-sm" /><span asp-validation-for="Password" class="text-danger small"></span></div>
+            <div class="col-md-4"><label asp-for="Password" class="form-label small mb-0"></label><input asp-for="Password" class="form-control form-control-sm" /><span asp-validation-for="Password" class="text-danger small"></span><div class="form-text small">@L["Tối thiểu 10 ký tự, 3/4 nhóm ký tự (chữ thường, chữ hoa, số, ký hiệu)."]</div></div>
             <div class="col-md-4"><label asp-for="ConfirmPassword" class="form-label small mb-0"></label><input asp-for="ConfirmPassword" class="form-control form-control-sm" /><span asp-validation-for="ConfirmPassword" class="text-danger small"></span></div>
             <div class="col-12"><label class="form-label small mb-0">@L["Nhóm hàng cung cấp"]</label>
                 <div class="d-flex flex-wrap gap-3">@foreach (var c in cats) { <label class="small"><input type="checkbox" name="CategoryIds" value="@c.Id" checked="@Model.CategoryIds.Contains(c.Id)" /> @c.Name</label> }</div></div>

@@ -925,6 +925,8 @@ public class Invoice : IVersioned, IEntityScoped
 {
     /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
     public int CompanyId { get; set; }
+    /// <summary>Đợt xuất bút toán kế toán đã đưa chứng từ này đi (null = chưa xuất)</summary>
+    public int? AccountingBatchId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số chứng từ")] public string Number { get; set; } = string.Empty;
@@ -948,7 +950,8 @@ public class Invoice : IVersioned, IEntityScoped
     [Display(Name = "NCC gửi qua cổng")] public bool FromPortal { get; set; }
     [StringLength(260)] public string? FileName { get; set; }
     [StringLength(100)] public string? ContentType { get; set; }
-    public byte[]? FileData { get; set; }
+    /// <summary>File hóa đơn đính kèm: nằm cùng bảng Invoices nhưng chỉ nạp khi Include(Attachment) – danh sách hóa đơn không kéo theo file</summary>
+    public InvoiceFile? Attachment { get; set; }
     public int? CreatedById { get; set; }
     public AppUser? CreatedBy { get; set; }
     public int? VendorUserId { get; set; }
@@ -973,6 +976,8 @@ public class Payment : IVersioned, IEntityScoped
 {
     /// <summary>Pháp nhân sở hữu chứng từ (holding nhiều pháp nhân)</summary>
     public int CompanyId { get; set; }
+    /// <summary>Đợt xuất bút toán kế toán đã đưa chứng từ này đi (null = chưa xuất)</summary>
+    public int? AccountingBatchId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số đề nghị")] public string Number { get; set; } = string.Empty;
@@ -1178,4 +1183,11 @@ public class DocumentSignature
     [StringLength(50)] public string Method { get; set; } = "Mật khẩu";
     [StringLength(50)] public string? IpAddress { get; set; }
     [StringLength(300)] public string? UserAgent { get; set; }
+}
+
+/// <summary>Phần dữ liệu file của hóa đơn (chung bảng Invoices – table splitting), tách ra để các truy vấn danh sách không phải đọc file lớn</summary>
+public class InvoiceFile
+{
+    public int Id { get; set; }
+    public byte[]? FileData { get; set; }
 }
