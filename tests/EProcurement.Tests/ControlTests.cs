@@ -130,6 +130,24 @@ public class ConflictTests
     }
 
     [Fact]
+    public void RecusalBelowMinimumCommittee_BlocksTechnicalPass_UntilMemberAdded()
+    {
+        var t = new Tender { EvaluationMethod = TenderEvaluationMethod.LowestEvaluatedPrice, MinTechnicalScore = 70, BidValidityDays = 60, ClosingAt = DateTime.Today };
+        foreach (var uid in new[] { 1, 2, 3 }) t.Committee.Add(new TenderCommitteeMember { UserId = uid });
+        var b = new TenderBidder { Id = 1, VendorId = 1, Vendor = new Vendor { Name = "V1" }, Submitted = true, BidPrice = 1000, VatPercent = 10, Valid = true, Qualified = true };
+        b.RecusedMemberIds = ConflictRules.AddRecused(b.RecusedMemberIds, 3);
+        foreach (var uid in new[] { 1, 2 }) b.Scores.Add(new TenderScore { MemberUserId = uid, TechnicalScore = 80 });
+        t.Bidders.Add(b);
+        var r = TenderEvaluation.Evaluate(t, minCommittee: 3).Single();
+        Assert.False(r.TechnicalPass);                                  // chỉ còn 2 chấm viên độc lập < 3
+        Assert.Contains(r.Issues, i => i.Contains("tối thiểu 3"));
+        t.Committee.Add(new TenderCommitteeMember { UserId = 4 });      // bổ sung thành viên → cần thêm điểm của người đó
+        b.Scores.Add(new TenderScore { MemberUserId = 4, TechnicalScore = 80 });
+        Assert.True(TenderEvaluation.Evaluate(t, minCommittee: 3).Single().TechnicalPass);
+        Assert.True(TenderEvaluation.Evaluate(t).Single().TechnicalPass); // không truyền mức tối thiểu: giữ hành vi cũ
+    }
+
+    [Fact]
     public void WithoutRecusal_AllMembersStillRequired()
     {
         var t = new Tender { EvaluationMethod = TenderEvaluationMethod.LowestEvaluatedPrice, MinTechnicalScore = 70, BidValidityDays = 60, ClosingAt = DateTime.Today };

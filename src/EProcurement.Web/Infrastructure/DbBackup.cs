@@ -51,8 +51,11 @@ public static class DbBackup
         {
             counts = JsonSerializer.Serialize(await CountsAsync(db));
             db.Database.SetCommandTimeout(1800);
+            // Tên CSDL không tham số hóa được trong BACKUP; đã quote bằng Q() (escape "]"), giá trị còn lại truyền bằng tham số
+            #pragma warning disable EF1002
             await db.Database.ExecuteSqlRawAsync($"BACKUP DATABASE {Q(dbName)} TO DISK = @f WITH COMPRESSION, CHECKSUM, INIT, NAME = @n",
                 new SqlParameter("@f", file), new SqlParameter("@n", $"{dbName} {label} {DateTime.Now:yyyy-MM-dd HH:mm}"));
+            #pragma warning restore EF1002
             await db.Database.ExecuteSqlRawAsync("RESTORE VERIFYONLY FROM DISK = @f WITH CHECKSUM", new SqlParameter("@f", file));
             var bytes = (await db.Database.SqlQueryRaw<long>(
                 "SELECT TOP 1 CAST(ISNULL(compressed_backup_size, backup_size) AS bigint) AS Value FROM msdb.dbo.backupset WHERE database_name = {0} ORDER BY backup_finish_date DESC", dbName).ToListAsync()).FirstOrDefault();

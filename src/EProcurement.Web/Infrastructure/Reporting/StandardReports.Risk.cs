@@ -25,7 +25,7 @@ public partial class StandardReports
             l.PurchaseOrder.OrderDate, Vendor = l.PurchaseOrder.Vendor!.Name, l.PurchaseOrder.Method
         }).ToListAsync();
 
-        var stats = lines.GroupBy(l => l.ItemId).Select(g =>
+        var stats = lines.GroupBy(l => l.ItemId ?? 0).Select(g =>
         {
             var qty = g.Sum(x => x.Quantity);
             var avg = qty == 0 ? 0 : Math.Round(g.Sum(x => x.Quantity * x.UnitPrice) / qty, 0);
@@ -35,8 +35,8 @@ public partial class StandardReports
                 Spread = min == 0 ? 0 : Math.Round((max - min) * 100 / min, 1), VsRef = g.First().ReferencePrice == 0 ? (decimal?)null : Math.Round((avg - g.First().ReferencePrice) * 100 / g.First().ReferencePrice, 1) };
         }).ToList();
         var avgById = stats.ToDictionary(s => s.Key, s => s.Avg);
-        var outliers = lines.Where(l => avgById[l.ItemId] > 0 && l.UnitPrice > avgById[l.ItemId] * (1 + PriceOutlier))
-            .Select(l => new { l, Avg = avgById[l.ItemId], Over = (l.UnitPrice - avgById[l.ItemId]) * l.Quantity }).OrderByDescending(x => x.Over).ToList();
+        var outliers = lines.Where(l => avgById[l.ItemId ?? 0] > 0 && l.UnitPrice > avgById[l.ItemId ?? 0] * (1 + PriceOutlier))
+            .Select(l => new { l, Avg = avgById[l.ItemId ?? 0], Over = (l.UnitPrice - avgById[l.ItemId ?? 0]) * l.Quantity }).OrderByDescending(x => x.Over).ToList();
 
         r.Kpis.Add(new("Mặt hàng phân tích", stats.Count.ToString(), $"{lines.Count} dòng PO"));
         r.Kpis.Add(new("Biến động giá > 20%", stats.Count(s => s.Spread > 20).ToString(), "chênh giá cao nhất – thấp nhất", stats.Any(s => s.Spread > 20)));

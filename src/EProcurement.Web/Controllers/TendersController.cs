@@ -51,7 +51,7 @@ public partial class TendersController : ProcControllerBase
         ViewBag.Online = await Db.VendorSubmissions.Where(s => s.TenderBidderId != null && bIds.Contains(s.TenderBidderId.Value) && s.IsLatest && !s.IsWithdrawn)
             .ToDictionaryAsync(s => s.TenderBidderId!.Value, s => $"Nộp online lần {s.Revision} lúc {s.SubmittedAt:dd/MM HH:mm} · mã {s.Sha256.Substring(0, 10)}…" + (s.UnsealedAt == null ? " · niêm phong" : ""));
         ViewBag.History = await HistoryAsync(DocType.Tender, id);
-        ViewBag.Results = TenderEvaluation.Evaluate(t);
+        ViewBag.Results = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee);
         ViewBag.Contract = await Db.Contracts.FirstOrDefaultAsync(c => c.TenderId == id);
         ViewBag.Attachments = await AttachmentPanelAsync(DocType.Tender, id, User.IsPurchasing() && t.Status is TenderStatus.Draft or TenderStatus.Published);
         ViewBag.Settings = Settings;
@@ -103,7 +103,7 @@ public partial class TendersController : ProcControllerBase
             var bytes = new System.Text.UTF8Encoding(true).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(BoqBid.ToCsv(res))).ToArray();
             return File(bytes, "text/csv; charset=utf-8", $"SoSanhGia-{t.Number}.csv");
         }
-        ViewBag.Results = TenderEvaluation.Evaluate(t);
+        ViewBag.Results = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee);
         return View(Tuple.Create(t, res));
     }
 
@@ -580,6 +580,15 @@ public partial class TendersController : ProcControllerBase
                 b.RecusedMemberIds = ConflictRules.AddRecused(b.RecusedMemberIds, Me); names.Add(b.Vendor!.Name);
             }
         }
+        // Loại thành viên có thể làm hồ sơ còn dưới mức chấm viên độc lập tối thiểu → báo để bổ sung tổ chuyên gia
+        var committeeIds = await Db.TenderCommitteeMembers.Where(x => x.TenderId == id).Select(x => x.UserId).ToListAsync();
+        var understaffed = bidders.Where(b => committeeIds.Count(u => !b.IsRecused(u)) < Settings.TenderMinCommittee).Select(b => b.Vendor!.Name).ToList();
+        if (understaffed.Count > 0)
+        {
+            TempData["Error"] = I18n.T("Sau khi loại bạn, hồ sơ của {0} còn dưới {1} chấm viên độc lập – cần bổ sung thành viên tổ chuyên gia trước khi kết luận.", string.Join(", ", understaffed), Settings.TenderMinCommittee);
+            foreach (var uid in await Db.Users.Where(u => u.IsActive && u.Role == AppRoles.Director).Select(u => u.Id).ToListAsync())
+                Db.Notifications.Add(new Notification { UserId = uid, Kind = NotificationKind.Warning, Title = $"Tổ chuyên gia gói thầu {m.Tender!.Number} thiếu chấm viên độc lập", Message = $"Hồ sơ của {string.Join(", ", understaffed)} còn dưới {Settings.TenderMinCommittee} chấm viên sau khi loại thành viên xung đột lợi ích – bổ sung thành viên tổ chuyên gia.", Url = $"/Tenders/Details/{id}", CreatedAt = DateTime.Now });
+        }
         m.ConflictDeclaredAt = DateTime.Now;
         Log(DocType.Tender, id, names.Count == 0 ? "Cam kết không xung đột lợi ích" : "Khai báo xung đột lợi ích", User.GetFullName() + (names.Count == 0 ? "" : " – không chấm: " + string.Join(", ", names)));
         if (names.Count > 0)
@@ -657,7 +666,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         if (!TenderEvaluation.ScoringComplete(t)) { TempData["Error"] = I18n.T("Tổ chuyên gia chưa hoàn thành đánh giá kỹ thuật."); return RedirectToAction(nameof(Details), new { id }); }
         t.FinancialOpenedAt = DateTime.Now;
         await HttpContext.RequestServices.GetRequiredService<SealingService>().UnsealBidsAsync(t, Me, includePrices: true, pricesOnly: true);
-        var passed = TenderEvaluation.Evaluate(t).Where(r => r.TechnicalPass).ToList();
+        var passed = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee).Where(r => r.TechnicalPass).ToList();
         Log(DocType.Tender, id, $"Mở hồ sơ tài chính – {passed.Count} HSDT đạt kỹ thuật",
             string.Join("; ", passed.Select(r => $"{r.Bid.Vendor?.Name}: {r.Bid.BidPrice.ToMoney()} đ, giảm {r.Bid.DiscountPercent:0.##}%")));
         await Db.SaveChangesAsync();
@@ -675,7 +684,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         IActionResult Fail(string m) { TempData["Error"] = m; return RedirectToAction(nameof(Details), new { id }); }
         if (!TenderEvaluation.ScoringComplete(t)) return Fail(I18n.T("Tổ chuyên gia chưa hoàn thành đánh giá."));
         if (!TenderEvaluation.PricesVisible(t)) return Fail(I18n.T("Mở hồ sơ tài chính trước khi xếp hạng."));
-        var results = TenderEvaluation.Evaluate(t);
+        var results = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee);
         if (!results.Any(r => r.Rank.HasValue)) return Fail(I18n.T("Không có HSDT nào đạt kỹ thuật – cân nhắc hủy gói thầu và tổ chức lại."));
         // Đề xuất trúng thầu theo kết quả đàm phán hợp đồng thành công (nhà thầu xếp hạng cao nhất chưa đàm phán không thành công)
         var neg = TenderEvaluation.SuccessfulNegotiation(t.Negotiations);
@@ -740,7 +749,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         IActionResult Fail(string m) { TempData["Error"] = m; return RedirectToAction(nameof(Details), new { id }); }
         if (t.Status != TenderStatus.Opened) return Fail(I18n.T("Chỉ đàm phán khi gói thầu đang đánh giá."));
         if (!TenderEvaluation.ScoringComplete(t) || !TenderEvaluation.PricesVisible(t)) return Fail(I18n.T("Hoàn thành đánh giá kỹ thuật và mở giá trước khi đàm phán hợp đồng."));
-        var candidate = TenderEvaluation.NegotiationCandidate(TenderEvaluation.Evaluate(t), t.Negotiations);
+        var candidate = TenderEvaluation.NegotiationCandidate(TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee), t.Negotiations);
         if (candidate == null) return Fail(I18n.T("Đã đàm phán thành công hoặc không còn nhà thầu đạt kỹ thuật để mời đàm phán."));
         if (candidate.Bid.Id != bidderId) return Fail(I18n.T("Mời đàm phán theo thứ tự xếp hạng: nhà thầu tiếp theo là {0}.", candidate.Bid.Vendor?.Name));
         if (negotiatedOn == null || negotiatedOn > DateTime.Today) return Fail(I18n.T("Nhập ngày đàm phán (không sau hôm nay)."));
@@ -825,7 +834,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         var a = t.Appraisals.Where(x => x.CompletedAt != null).OrderByDescending(x => x.CompletedAt).FirstOrDefault();
         if (a == null) return NotFound();
         ViewBag.Appraisal = a;
-        ViewBag.Results = TenderEvaluation.Evaluate(t);
+        ViewBag.Results = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee);
         return View(t);
     }
 
@@ -882,7 +891,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         var t = await LoadAsync(id);
         if (t == null || !t.OpenedAt.HasValue) return NotFound();
         if (!CanView(t)) return Forbid();
-        ViewBag.Results = TenderEvaluation.Evaluate(t);
+        ViewBag.Results = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee);
         ViewBag.History = await HistoryAsync(DocType.Tender, id);
         return View(t);
     }
@@ -943,7 +952,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         }
         if (t.AwardedVendorId.HasValue)
         {
-            var res = TenderEvaluation.Evaluate(t);
+            var res = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee);
             tables.Add(new ReportTable
             {
                 Title = "Kết quả lựa chọn nhà thầu", Note = $"Nhà thầu trúng thầu: {t.AwardedVendor?.Name} – giá trúng thầu {t.AwardPrice?.ToMoney()} đ (trước VAT). {t.AwardReason}",
@@ -964,7 +973,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         var t = await LoadAsync(id);
         if (t == null || t.Status is not (TenderStatus.Awarded or TenderStatus.Contracted)) return NotFound();
         if (!CanView(t)) return Forbid();
-        var r = TenderEvaluation.Evaluate(t).FirstOrDefault(x => x.Bid.VendorId == vendorId);
+        var r = TenderEvaluation.Evaluate(t, Settings.TenderMinCommittee).FirstOrDefault(x => x.Bid.VendorId == vendorId);
         if (r == null) return NotFound();
         ViewBag.Result = r;
         return View(t);

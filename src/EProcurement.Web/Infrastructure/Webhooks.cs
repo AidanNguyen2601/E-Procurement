@@ -116,7 +116,7 @@ public class WebhookService
     public async Task<int> DeliverDueAsync(CancellationToken ct)
     {
         var now = DateTime.Now;
-        var due = await _db.WebhookDeliveries.Include(d => d.Subscription).Where(d => d.Status == WebhookStatus.Pending && d.NextAttemptAt <= now).OrderBy(d => d.Id).Take(50).ToListAsync(ct);
+        var due = await _db.WebhookDeliveries.Include(d => d.Subscription).Where(d => d.Status == WebhookStatus.Pending && d.NextAttemptAt <= now && d.Subscription!.IsActive).OrderBy(d => d.Id).Take(50).ToListAsync(ct);
         foreach (var d in due) await SendAsync(d, ct);
         if (due.Count > 0) await _db.SaveChangesAsync(ct);
         return due.Count;

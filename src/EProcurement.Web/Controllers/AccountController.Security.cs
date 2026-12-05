@@ -24,8 +24,10 @@ public partial class AccountController
             new(ClaimsExtensions.DepartmentClaim, user.Department)
         };
         if (user.TwoFactorEnabled || mfaSatisfied) claims.Add(new Claim(TwoFactorService.Claim, "1"));
+        // Phiên đã qua 2FA không lưu qua lần đóng trình duyệt: cookie "ghi nhớ" gia hạn trượt sẽ giữ bước xác thực thứ hai vô thời hạn
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)), new AuthenticationProperties { IsPersistent = remember });
+            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
+            new AuthenticationProperties { IsPersistent = remember && !(user.TwoFactorEnabled || mfaSatisfied) });
     }
 
     private IActionResult LocalOrHome(string? returnUrl) =>
