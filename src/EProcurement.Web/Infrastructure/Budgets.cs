@@ -103,7 +103,7 @@ public class BudgetService
 
         // Cam kết hợp đồng: các đợt thanh toán chưa chi đến hạn trong năm của hợp đồng đang hiệu lực (phòng ban lấy từ PR của gói thầu)
         var ms = await _db.ContractMilestones.AsNoTracking()
-            .Where(m => m.Contract!.Status == ContractStatus.Active && m.Contract.TenderId != null && m.Contract.Tender!.PurchaseRequestId != null
+            .Where(m => m.Contract!.Status == ContractStatus.Active && m.Contract.TenderId != null
                         && ((m.DueDate != null && m.DueDate.Value.Year == year) || (m.DueDate == null && m.Contract.EndDate.Year == year)))
             .Select(m => new { m.Id, m.Amount, m.Contract!.VatPercent, Dept = m.Contract.Tender!.PurchaseRequest!.Department }).ToListAsync();
         var msIds = ms.Select(m => m.Id).ToList();
