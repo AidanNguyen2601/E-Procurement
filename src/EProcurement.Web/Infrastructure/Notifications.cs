@@ -443,6 +443,14 @@ public class NotificationService
             foreach (var c in await _db.VendorComplaints.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == ComplaintStatus.Sent && x.ResponseDueDate != null && x.ResponseDueDate < today.AddDays(-a.Val("complaint-overdue"))).ToListAsync())
                 R(directors.Concat(c.CreatedById.HasValue ? new[] { c.CreatedById.Value } : Array.Empty<int>()).Distinct(), NotificationKind.Warning,
                     $"Khiếu nại {c.Number} của {c.Vendor?.Name} quá hạn phản hồi (hạn {c.ResponseDueDate.ToDate()})", c.Title, DocType.Complaint, c.Id, $"rem:KN:{c.Id}:overdue");
+        if (a.On("inspection-pending"))
+        {
+            var since = now.AddDays(-a.Val("inspection-pending"));
+            var week2 = System.Globalization.ISOWeek.GetWeekOfYear(today);
+            var purchasing = await UsersAsync(u => u.Role == AppRoles.Buyer);
+            foreach (var q in await _db.QualityInspections.AsNoTracking().Include(x => x.GoodsReceipt).Include(x => x.Vendor).Where(x => x.Status == InspectionStatus.Pending && x.CreatedAt < since).ToListAsync())
+                R(purchasing, NotificationKind.Reminder, $"Nhắc: phiếu kiểm tra {q.Number} ({q.GoodsReceipt?.Number}, {q.Vendor?.Name}) chưa thực hiện từ {q.CreatedAt.ToDate()}", null, DocType.Inspection, q.Id, $"rem:KT:{q.Id}:pending:{week2}");
+        }
         if (a.On("warranty-expiring"))
         {
             var wl = await _db.GoodsReceiptLines.AsNoTracking().Include(l => l.GoodsReceipt).ThenInclude(g => g!.PurchaseOrder).Include(l => l.PurchaseOrderLine)
