@@ -1,0 +1,35 @@
+@using EProcurement.Web.Controllers
+@model RfxTemplateForm
+@{ ViewData["Title"] = Model.Id == 0 ? L["Tạo mẫu RFx"] : L["Sửa mẫu RFx"]; var cats = (List<Category>)ViewBag.Categories; }
+<div class="card" style="max-width:1100px"><div class="card-body">
+<form asp-action="Edit" method="post"><div asp-validation-summary="ModelOnly" class="text-danger"></div><input type="hidden" asp-for="Id" />
+    <div class="row g-3 mb-3 small">
+        <div class="col-md-5"><label class="form-label">@L["Tên mẫu"]</label><input asp-for="Name" maxlength="200" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Loại"]</label><select asp-for="Kind" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<RfxKind>()"></select></div>
+        <div class="col-md-4"><label class="form-label">@L["Nhóm hàng (tùy chọn)"]</label><select asp-for="CategoryId" class="form-select form-select-sm"><option value="">—</option>@foreach (var c in cats) { <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option> }</select></div>
+        <div class="col-12"><label class="form-label">@L["Mô tả"]</label><input asp-for="Description" maxlength="1000" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label">@L["Điều kiện chung"]</label><textarea asp-for="Terms" rows="2" maxlength="2000" class="form-control form-control-sm"></textarea></div>
+    </div>
+    <table class="table table-sm align-middle small" id="items"><thead><tr><th style="width:180px">@L["Phần"]</th><th>@L["Câu hỏi"]</th><th style="width:140px">@L["Trả lời"]</th><th style="width:80px">@L["Bắt buộc"]</th><th style="width:90px">@L["Trọng số %"]</th></tr></thead><tbody>
+    @for (var i = 0; i < Model.Items.Count; i++)
+    {
+        <tr><td><input name="Items[@i].Section" value="@Model.Items[i].Section" maxlength="150" class="form-control form-control-sm" /></td><td><input name="Items[@i].Text" value="@Model.Items[i].Text" maxlength="500" class="form-control form-control-sm" /></td>
+            <td><select name="Items[@i].AnswerType" class="form-select form-select-sm">@foreach (var t in Enum.GetValues<RfxAnswerType>()) { <option value="@t" selected="@(Model.Items[i].AnswerType == t)">@t.GetDisplayName()</option> }</select></td>
+            <td><select name="Items[@i].Required" class="form-select form-select-sm"><option value="true" selected="@Model.Items[i].Required">✓</option><option value="false" selected="@(!Model.Items[i].Required)">—</option></select></td>
+            <td><input name="Items[@i].Weight" type="number" min="0" max="100" value="@Model.Items[i].Weight" class="form-control form-control-sm text-end" /></td></tr>
+    }
+    </tbody></table>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="addItem">@L["+ Thêm câu hỏi"]</button>
+    <div class="small text-muted mb-3">@L["Chỉ mẫu RFP dùng trọng số; các trọng số khác 0 phải cộng đúng 100."]</div>
+    <div><button class="btn btn-primary">@L["Lưu mẫu"]</button> <a asp-action="Index" class="btn btn-link">@L["Hủy"]</a></div>
+</form></div></div>
+@section Scripts {
+<script>
+document.getElementById('addItem').addEventListener('click', function () {
+    var tb = document.querySelector('#items tbody'), i = tb.rows.length, r = tb.insertRow();
+    r.innerHTML = '<td><input name="Items[' + i + '].Section" maxlength="150" class="form-control form-control-sm" /></td><td><input name="Items[' + i + '].Text" maxlength="500" class="form-control form-control-sm" /></td>'
+      + '<td><select name="Items[' + i + '].AnswerType" class="form-select form-select-sm"><option value="Text">Văn bản</option><option value="Number">Số</option><option value="YesNo">Có / Không</option><option value="File">Tệp đính kèm</option></select></td>'
+      + '<td><select name="Items[' + i + '].Required" class="form-select form-select-sm"><option value="true">✓</option><option value="false">—</option></select></td><td><input name="Items[' + i + '].Weight" type="number" min="0" max="100" value="0" class="form-control form-control-sm text-end" /></td>';
+});
+</script>
+}

@@ -1,0 +1,22 @@
+@model List<RfxTemplate>
+@{ ViewData["Title"] = L["Mẫu RFx"]; bool canEdit = ViewBag.CanEdit; RfxKind? kind = ViewBag.Kind; }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    @foreach (var k in Enum.GetValues<RfxKind>()) { <a asp-action="Index" asp-route-kind="@k" class="btn btn-sm @(kind == k ? "btn-primary" : "btn-outline-secondary")">@k</a> }
+    <a asp-action="Index" class="btn btn-sm @(kind == null ? "btn-primary" : "btn-outline-secondary")">@L["Tất cả"]</a>
+    @if (canEdit)
+    {
+        <form asp-action="LoadDefaults" method="post" class="ms-auto"><button class="btn btn-sm btn-outline-primary">@L["Thêm mẫu có sẵn"]</button></form>
+        <a asp-action="Edit" class="btn btn-sm btn-primary">+ @L["Tạo mẫu"]</a>
+    }
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Mẫu"]</th><th>@L["Loại"]</th><th>@L["Nhóm hàng"]</th><th class="text-end">@L["Câu hỏi"]</th><th></th></tr></thead><tbody>
+    @foreach (var t in Model)
+    {
+        <tr class="@(t.IsActive ? "" : "text-muted")"><td><a asp-action="Details" asp-route-id="@t.Id">@t.Name</a><div class="text-muted">@t.Description</div></td><td>@t.Kind</td><td>@(t.Category?.Name ?? "—")</td><td class="text-end">@t.Items.Count</td>
+            <td class="text-nowrap">@if (canEdit) { <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-sm btn-link">@L["Sửa"]</a>
+                <form asp-action="Duplicate" method="post" class="d-inline"><input type="hidden" name="id" value="@t.Id" /><button class="btn btn-sm btn-link">@L["Nhân bản"]</button></form>
+                <form asp-action="Toggle" method="post" class="d-inline"><input type="hidden" name="id" value="@t.Id" /><button class="btn btn-sm btn-link">@(t.IsActive ? L["Tắt"] : L["Bật"])</button></form> }</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Chưa có mẫu. Bấm Thêm mẫu có sẵn để bắt đầu."]</td></tr> }
+</tbody></table></div></div>

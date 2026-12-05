@@ -27,6 +27,8 @@ public class ProcurementSettings
     public bool RequireServiceEntryForMilestones { get; set; }
     /// <summary>Thời gian chờ tối đa (giờ) của một bước duyệt trước khi bị coi là quá SLA</summary>
     public int ApprovalSlaHours { get; set; } = 48;
+    /// <summary>Chi phí vốn năm (%) để so với lợi suất của chiết khấu thanh toán sớm</summary>
+    public decimal CostOfFundsPercent { get; set; } = 10;
     /// <summary>Cảnh báo khi ngân sách đã dùng từ mức này (%)</summary>
     public int BudgetWarnPercent { get; set; } = 90;
     /// <summary>Quyết định phê duyệt phải ký xác nhận bằng mật khẩu (chữ ký điện tử nội bộ)</summary>

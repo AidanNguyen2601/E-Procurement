@@ -98,6 +98,8 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.SealingService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.FinanceService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SignatureService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.PrivacyService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.CashFlowService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.KraljicService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.CaSignatureService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.UiThemeService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SettingsStore>();

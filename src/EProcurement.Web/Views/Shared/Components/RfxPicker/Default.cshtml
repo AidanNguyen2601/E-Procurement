@@ -1,0 +1,16 @@
+@model List<(int Id, string Label)>
+@if (Model.Any())
+{
+    var uid = "rfx" + Guid.NewGuid().ToString("N")[..6];
+    <span class="d-inline-flex gap-1 align-items-center small">
+        <select id="@uid" class="form-select form-select-sm" style="width:auto;max-width:260px"><option value="">@L["Chèn từ mẫu RFx…"]</option>@foreach (var m in Model) { <option value="@m.Id">@m.Label</option> }</select>
+    </span>
+    <script>
+    document.getElementById('@uid').addEventListener('change', async function () {
+        if (!this.value) return;
+        var r = await fetch('@Url.Action("Render", "RfxTemplates")?id=' + this.value, { credentials: 'same-origin' });
+        if (r.ok) { var t = document.getElementById('@ViewBag.Target'); var txt = await r.text(); t.value = (t.value ? t.value.replace(/\s+$/, '') + '\n\n' : '') + txt; t.dispatchEvent(new Event('input', { bubbles: true })); }
+        this.value = '';
+    });
+    </script>
+}

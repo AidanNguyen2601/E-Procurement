@@ -136,6 +136,9 @@ public class EProcDbContext : DbContext
     public DbSet<DataSubjectRequest> DataSubjectRequests => Set<DataSubjectRequest>();
     public DbSet<DataBreach> DataBreaches => Set<DataBreach>();
     public DbSet<CaSignature> CaSignatures => Set<CaSignature>();
+    public DbSet<KraljicOverride> KraljicOverrides => Set<KraljicOverride>();
+    public DbSet<RfxTemplate> RfxTemplates => Set<RfxTemplate>();
+    public DbSet<RfxTemplateItem> RfxTemplateItems => Set<RfxTemplateItem>();
     public DbSet<TrustedCa> TrustedCas => Set<TrustedCa>();
     public DbSet<DocComment> DocComments => Set<DocComment>();
     public DbSet<DocWatch> DocWatches => Set<DocWatch>();
@@ -251,6 +254,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<ConsentRecord>().HasIndex(x => new { x.SubjectType, x.SubjectId });
         modelBuilder.Entity<CaSignature>().HasIndex(x => new { x.DocumentType, x.DocumentId });
         modelBuilder.Entity<TrustedCa>().HasIndex(x => x.Thumbprint).IsUnique();
+        modelBuilder.Entity<KraljicOverride>().HasIndex(x => x.CategoryName).IsUnique();
+        modelBuilder.Entity<RfxTemplate>().HasIndex(x => new { x.Kind, x.Name });
         modelBuilder.Entity<ServiceEntry>().HasIndex(x => new { x.ContractId, x.Status });
         modelBuilder.Entity<DocComment>().HasIndex(x => new { x.DocumentType, x.DocumentId });
         modelBuilder.Entity<DocWatch>().HasIndex(x => new { x.UserId, x.DocumentType, x.DocumentId }).IsUnique();

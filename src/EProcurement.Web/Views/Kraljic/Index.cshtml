@@ -1,0 +1,41 @@
+@model List<KraljicResult>
+@{
+    ViewData["Title"] = L["Ma trận Kraljic"]; DateTime from = ViewBag.From, to = ViewBag.To; bool canEdit = ViewBag.CanEdit;
+    var quads = new[] { KraljicQuadrant.Bottleneck, KraljicQuadrant.Strategic, KraljicQuadrant.NonCritical, KraljicQuadrant.Leverage };
+    var colors = new Dictionary<KraljicQuadrant, string> { [KraljicQuadrant.Strategic] = "danger", [KraljicQuadrant.Leverage] = "success", [KraljicQuadrant.Bottleneck] = "warning", [KraljicQuadrant.NonCritical] = "secondary" };
+}
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end small mb-3">
+    <div><label class="form-label mb-0">@L["Từ ngày"]</label><input type="date" name="from" value="@from.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div><label class="form-label mb-0">@L["Đến ngày"]</label><input type="date" name="to" value="@to.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <button class="btn btn-sm btn-primary">@L["Xem"]</button>
+</form>
+<div class="small text-muted mb-3">@L["Trục tung: rủi ro nguồn cung (số nhà cung cấp, mức phụ thuộc nhà cung cấp lớn nhất, điểm rủi ro nhà cung cấp; cao từ 50 điểm). Trục hoành: tác động chi tiêu (nhóm A của Pareto hoặc chiếm từ 10% tổng chi tiêu). Phân loại tự tính chỉ là gợi ý ban đầu, người mua có thể điều chỉnh kèm lý do."]</div>
+<div class="row g-2 mb-3">
+    @foreach (var q in quads)
+    {
+        var items = Model.Where(r => r.Final == q).ToList();
+        <div class="col-6"><div class="card h-100 border-@colors[q]"><div class="card-header bg-@colors[q] bg-opacity-10 d-flex"><b>@q.GetDisplayName()</b><span class="ms-auto small text-muted">@items.Count @L["nhóm"] · @items.Sum(i => i.Spend).ToString("N0")</span></div>
+            <div class="card-body small"><div class="text-muted mb-2">@L[KraljicRules.Strategy(q)]</div>
+                @foreach (var i in items) { <span class="badge bg-@colors[q] bg-opacity-25 text-body me-1 mb-1">@i.Category @(i.Overridden ? "✎" : "")</span> }
+                @if (!items.Any()) { <span class="text-muted">—</span> }</div></div></div>
+    }
+</div>
+<div class="small text-muted mb-1">@L["Hàng trên: rủi ro cao · hàng dưới: rủi ro thấp · cột trái: tác động thấp · cột phải: tác động cao"]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Nhóm hàng"]</th><th class="text-end">@L["Chi tiêu"]</th><th class="text-end">@L["Tỷ trọng"]</th><th>ABC</th><th class="text-end">@L["Số NCC"]</th><th class="text-end">@L["NCC lớn nhất"]</th><th class="text-end">@L["Điểm rủi ro"]</th><th>@L["Tự tính"]</th><th>@L["Phân loại"]</th>@if (canEdit) { <th></th> }</tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td>@r.Category</td><td class="text-end">@r.Spend.ToString("N0")</td><td class="text-end">@r.SharePct.ToString("0.#")%</td><td>@r.AbcClass</td><td class="text-end">@r.Vendors</td><td class="text-end">@r.TopVendorShare.ToString("0.#")%</td>
+            <td class="text-end">@r.Risk.ToString("0.#")@if (r.AvgVendorRisk < 0) { <span class="text-muted" title="@L["Chưa có điểm rủi ro NCC"]">*</span> }</td><td>@r.Auto.GetDisplayName()</td>
+            <td><span class="badge bg-@colors[r.Final]">@r.Final.GetDisplayName()</span>@if (r.Overridden) { <div class="text-muted">@r.OverrideNote</div> }</td>
+            @if (canEdit)
+            {
+                <td><form asp-action="SetOverride" method="post" class="d-flex gap-1"><input type="hidden" name="category" value="@r.Category" /><input type="hidden" name="from" value="@from.ToString("yyyy-MM-dd")" /><input type="hidden" name="to" value="@to.ToString("yyyy-MM-dd")" />
+                    <select name="quadrant" class="form-select form-select-sm" style="width:110px" asp-items="Html.GetEnumSelectList<KraljicQuadrant>()"></select><input name="note" maxlength="500" placeholder="@L["Lý do"]" class="form-control form-control-sm" style="width:130px" /><button class="btn btn-sm btn-outline-primary">@L["Lưu"]</button></form>
+                    @if (r.Overridden) { <form asp-action="ClearOverride" method="post" class="mt-1"><input type="hidden" name="category" value="@r.Category" /><input type="hidden" name="from" value="@from.ToString("yyyy-MM-dd")" /><input type="hidden" name="to" value="@to.ToString("yyyy-MM-dd")" /><button class="btn btn-sm btn-link p-0">@L["Bỏ điều chỉnh"]</button></form> }</td>
+            }
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="10" class="text-center text-muted p-4">@L["Chưa có chi tiêu trong khoảng này."]</td></tr> }
+</tbody></table></div></div>
+<div class="small text-muted mt-2">* @L["Chưa có điểm rủi ro của nhà cung cấp trong nhóm; điểm tính theo số nhà cung cấp và mức phụ thuộc."]</div>

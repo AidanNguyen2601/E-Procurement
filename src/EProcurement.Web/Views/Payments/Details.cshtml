@@ -14,6 +14,7 @@
             @if (Model.AdvanceDeduction > 0) { <tr><td>@L["Khấu trừ tạm ứng"]</td><td class="money">−@Model.AdvanceDeduction.ToMoney()</td></tr> }
             @if (Model.CreditDeduction > 0) { <tr><td>@L["Trừ hóa đơn ghi có của NCC"]</td><td class="money">−@Model.CreditDeduction.ToMoney()</td></tr> }
             @if (Model.RetentionAmount > 0) { <tr><td>@L["Giữ lại bảo hành"]</td><td class="money">−@Model.RetentionAmount.ToMoney()</td></tr> }
+            @if (Model.EarlyDiscountAmount > 0) { <tr><td>@L["Chiết khấu thanh toán sớm"] (@L["chi trước"] @Model.EarlyDiscountDeadline.ToDate())</td><td class="money text-success">−@Model.EarlyDiscountAmount.ToMoney()</td></tr> }
             @if (Model.FctVatAmount > 0) { <tr><td>@L["Thuế GTGT nhà thầu khấu trừ"]</td><td class="money">−@Model.FctVatAmount.ToMoney()</td></tr> }
             @if (Model.FctCitAmount > 0) { <tr><td>@L["Thuế TNDN nhà thầu khấu trừ"]</td><td class="money">−@Model.FctCitAmount.ToMoney()</td></tr> }
             @if (Model.PitAmount > 0) { <tr><td>@L["Thuế TNCN khấu trừ"]</td><td class="money">−@Model.PitAmount.ToMoney()</td></tr> }
@@ -30,6 +31,11 @@
             @if (!string.IsNullOrEmpty(Model.RejectReason)) { <div class="text-danger">@L["Từ chối:"] @Model.RejectReason</div> }
         </div>
     </div></div>
+    @if (Model.EarlyDiscountAmount > 0 && finance && (Model.Status == PaymentStatus.Requested || Model.Status == PaymentStatus.Approved))
+    {
+        <div class="alert alert-success small py-2 d-flex flex-wrap gap-2 align-items-center">@L["Đề nghị đang hưởng chiết khấu thanh toán sớm"] @Model.EarlyDiscountAmount.ToMoney() đ – @L["phải chi trước"] <b>@Model.EarlyDiscountDeadline.ToDate()</b>.
+            <form asp-action="ForfeitDiscount" asp-route-id="@Model.Id" method="post" class="ms-auto" onsubmit="return confirm('@L["Bỏ chiết khấu? Thực chi sẽ tăng lên đủ số"]@(Model.Status == PaymentStatus.Approved ? " " + L["và đề nghị phải được duyệt lại"] : "").')"><button class="btn btn-sm btn-outline-secondary">@L["Bỏ chiết khấu"]</button></form></div>
+    }
     @if (Model.Status == PaymentStatus.Requested && director)
     {
         <div class="card mb-3 border-warning"><div class="card-body">

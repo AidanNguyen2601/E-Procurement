@@ -1,0 +1,9 @@
+@model RfxTemplate
+@{ ViewData["Title"] = Model.Name; bool canEdit = ViewBag.CanEdit; }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Mẫu RFx"]</a>@if (canEdit) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm ms-auto">@L["Sửa"]</a> }</div>
+<div class="card mb-3"><div class="card-header">@Model.Kind.GetDisplayName() · @Model.Name</div><div class="card-body small">@Model.Description
+    <div class="text-muted mt-1">@Model.Category?.Name @L["· cập nhật"] @Model.UpdatedAt.ToString("dd/MM/yyyy") @L["bởi"] @Model.CreatedBy?.FullName</div></div>
+<div class="table-responsive"><table class="table table-sm mb-0 small"><thead><tr><th>@L["Phần"]</th><th>@L["Câu hỏi"]</th><th>@L["Trả lời"]</th><th>@L["Bắt buộc"]</th><th class="text-end">@L["Trọng số"]</th></tr></thead><tbody>
+    @foreach (var i in Model.Items.OrderBy(i => i.SortOrder)) { <tr><td>@i.Section</td><td>@i.Text</td><td>@i.AnswerType.GetDisplayName()</td><td>@(i.Required ? "✓" : "")</td><td class="text-end">@(i.Weight > 0 ? i.Weight + "%" : "")</td></tr> }
+</tbody></table></div></div>
+<div class="card"><div class="card-header">@L["Nội dung sẽ chèn vào yêu cầu"]</div><div class="card-body"><pre class="small mb-0" style="white-space:pre-wrap">@ViewBag.Text</pre></div></div>

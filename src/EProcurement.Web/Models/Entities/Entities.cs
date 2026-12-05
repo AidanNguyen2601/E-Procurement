@@ -167,6 +167,8 @@ public class Vendor : IVersioned
     [Display(Name = "Mã số thuế")]
     public string TaxCode { get; set; } = string.Empty;
     [Display(Name = "Diện thuế khi thanh toán")] public TaxProfile TaxProfile { get; set; }
+    [Column(TypeName = "decimal(5,2)")][Range(0, 20)][Display(Name = "Chiết khấu thanh toán sớm (%)")] public decimal EarlyDiscountPercent { get; set; }
+    [Range(0, 365)][Display(Name = "Hưởng chiết khấu nếu trả trong (ngày)")] public int EarlyDiscountDays { get; set; }
     [Display(Name = "Loại hoạt động (nhà thầu nước ngoài)")] public SupplyKind? SupplyKind { get; set; }
 
     [StringLength(300)]
@@ -934,6 +936,9 @@ public class Invoice : IVersioned, IEntityScoped
     [StringLength(20)][Display(Name = "Ký hiệu")] public string? Series { get; set; }
     [DataType(DataType.Date)][Display(Name = "Ngày hóa đơn")] public DateTime InvoiceDate { get; set; } = DateTime.Today;
     [DataType(DataType.Date)][Display(Name = "Hạn thanh toán")] public DateTime DueDate { get; set; } = DateTime.Today.AddDays(30);
+    /// <summary>Điều khoản chiết khấu riêng của hóa đơn (ghi đè mặc định của NCC); null = theo NCC</summary>
+    [Column(TypeName = "decimal(5,2)")] public decimal? EarlyDiscountPercent { get; set; }
+    public int? EarlyDiscountDays { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Tiền hàng")] public decimal SubTotal { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế GTGT")] public decimal VatAmount { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Tổng thanh toán")] public decimal Total { get; set; }
@@ -995,6 +1000,9 @@ public class Payment : IVersioned, IEntityScoped
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế TNDN nhà thầu khấu trừ")] public decimal FctCitAmount { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế TNCN khấu trừ")] public decimal PitAmount { get; set; }
     [StringLength(300)] public string? WithholdingNote { get; set; }
+    /// <summary>Chiết khấu thanh toán sớm đã hưởng (đã trừ vào số thực chi); phải chi trước hạn hưởng</summary>
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Chiết khấu thanh toán sớm")] public decimal EarlyDiscountAmount { get; set; }
+    [DataType(DataType.Date)] public DateTime? EarlyDiscountDeadline { get; set; }
     public decimal WithholdingTotal => FctVatAmount + FctCitAmount + PitAmount;
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thực chi")] public decimal NetAmount { get; set; }
     [StringLength(1000)][Display(Name = "Diễn giải")] public string? Note { get; set; }
