@@ -192,7 +192,7 @@ public partial class InvoicesController : ProcControllerBase
 
     [Authorize(Roles = AppRoles.Finance)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> RequestPayment(int id, string? note)
+    public async Task<IActionResult> RequestPayment(int id, string? note, bool takeDiscount = false)
     {
         var inv = await Db.Invoices.Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == id);
         if (inv == null) return NotFound();
@@ -206,6 +206,15 @@ public partial class InvoicesController : ProcControllerBase
             Note = string.Join(" · ", new[] { $"Thanh toán hóa đơn {inv.Series} {inv.InvoiceNo} – {po.Number}", p.Note, note?.Trim() }.Where(s => !string.IsNullOrEmpty(s))),
             RequestedById = Me, RequestedAt = DateTime.Now
         };
+        if (takeDiscount)
+        {
+            var vendor = await Db.Vendors.AsNoTracking().FirstAsync(v => v.Id == inv.VendorId);
+            var term = CashFlowRules.EffectiveTerm(inv.EarlyDiscountPercent, inv.EarlyDiscountDays, vendor.EarlyDiscountPercent, vendor.EarlyDiscountDays);
+            var (ed, edErr) = EarlyDiscountRules.Compute(term, inv.InvoiceDate, pay.Amount, pay.NetAmount, DateTime.Today);
+            if (ed == null) { TempData["Error"] = I18n.T(edErr!); return RedirectToAction(nameof(Details), new { id }); }
+            pay.EarlyDiscountAmount = ed.Amount; pay.EarlyDiscountDeadline = ed.Deadline; pay.NetAmount -= ed.Amount;
+            pay.Note = (pay.Note + $" · Chiết khấu thanh toán sớm {ed.Percent:0.##}%: −{ed.Amount.ToMoney()} đ (chi trước {ed.Deadline:dd/MM/yyyy})").Trim();
+        }
         if (pay.Note!.Length > 1000) pay.Note = pay.Note[..1000];
         Db.Payments.Add(pay);
         inv.Status = InvoiceStatus.PaymentRequested;
@@ -306,6 +315,7 @@ public partial class PaymentsController : ProcControllerBase
         if (BankHoldBlock(await Db.Vendors.AsNoTracking().FirstOrDefaultAsync(v => v.Id == p.VendorId)) is string hold) { TempData["Error"] = hold; return RedirectToAction(nameof(Details), new { id }); }
         if (string.IsNullOrWhiteSpace(paymentRef)) { TempData["Error"] = I18n.T("Nhập số chứng từ chi / ủy nhiệm chi."); return RedirectToAction(nameof(Details), new { id }); }
         if (paidAt.Date > DateTime.Today) { TempData["Error"] = I18n.T("Ngày chi không được ở tương lai."); return RedirectToAction(nameof(Details), new { id }); }
+        if (EarlyDiscountRules.CheckPaidDate(p.EarlyDiscountAmount, p.EarlyDiscountDeadline, paidAt) is string late) { TempData["Error"] = I18n.T(late); return RedirectToAction(nameof(Details), new { id }); }
         p.Status = PaymentStatus.Paid; p.PaidAt = paidAt.Date; p.PaidById = Me; p.PaymentRef = paymentRef.Trim();
         if (p.Invoice != null) p.Invoice.Status = InvoiceStatus.Paid;
         Log(DocType.Payment, id, $"Đã chi {p.NetAmount.ToMoney()} đ", $"UNC {p.PaymentRef} ngày {p.PaidAt:dd/MM/yyyy}");
@@ -313,6 +323,23 @@ public partial class PaymentsController : ProcControllerBase
         if (p.ContractId.HasValue) Log(DocType.Contract, p.ContractId.Value, $"Thanh toán {p.Type.GetDisplayName().ToLower()} {p.Number}: {p.NetAmount.ToMoney()} đ");
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã ghi nhận chi {0}.", p.Number);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>Bỏ chiết khấu thanh toán sớm (không kịp chi trước hạn hưởng): thực chi trở về đủ số; nếu đã duyệt thì phải trình duyệt lại vì số tiền chi tăng</summary>
+    [Authorize(Roles = AppRoles.Finance)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForfeitDiscount(int id)
+    {
+        var p = await Db.Payments.FirstOrDefaultAsync(x => x.Id == id);
+        if (p == null) return NotFound();
+        if (p.EarlyDiscountAmount <= 0 || p.Status is not (PaymentStatus.Requested or PaymentStatus.Approved)) { TempData["Error"] = I18n.T("Đề nghị này không có chiết khấu có thể bỏ."); return RedirectToAction(nameof(Details), new { id }); }
+        var d = p.EarlyDiscountAmount; var wasApproved = p.Status == PaymentStatus.Approved;
+        p.NetAmount += d; p.EarlyDiscountAmount = 0; p.EarlyDiscountDeadline = null;
+        if (wasApproved) { p.Status = PaymentStatus.Requested; p.ApprovedById = null; p.ApprovedAt = null; }
+        Log(DocType.Payment, id, $"Bỏ chiết khấu thanh toán sớm {d.ToMoney()} đ", wasApproved ? $"Thực chi tăng lên {p.NetAmount.ToMoney()} đ – trình Giám đốc duyệt lại" : $"Thực chi {p.NetAmount.ToMoney()} đ");
+        await Db.SaveChangesAsync();
+        TempData["Success"] = wasApproved ? I18n.T("Đã bỏ chiết khấu; đề nghị quay lại chờ duyệt vì số chi tăng.") : I18n.T("Đã bỏ chiết khấu thanh toán sớm.");
         return RedirectToAction(nameof(Details), new { id });
     }
 }

@@ -1000,6 +1000,9 @@ public class Payment : IVersioned, IEntityScoped
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế TNDN nhà thầu khấu trừ")] public decimal FctCitAmount { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thuế TNCN khấu trừ")] public decimal PitAmount { get; set; }
     [StringLength(300)] public string? WithholdingNote { get; set; }
+    /// <summary>Chiết khấu thanh toán sớm đã hưởng (đã trừ vào số thực chi); phải chi trước hạn hưởng</summary>
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Chiết khấu thanh toán sớm")] public decimal EarlyDiscountAmount { get; set; }
+    [DataType(DataType.Date)] public DateTime? EarlyDiscountDeadline { get; set; }
     public decimal WithholdingTotal => FctVatAmount + FctCitAmount + PitAmount;
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thực chi")] public decimal NetAmount { get; set; }
     [StringLength(1000)][Display(Name = "Diễn giải")] public string? Note { get; set; }

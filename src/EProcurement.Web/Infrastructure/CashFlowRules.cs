@@ -103,3 +103,38 @@ public class CashFlowService
         return (open.OrderByDescending(o => o.Advice == DiscountAdvice.Take).ThenByDescending(o => o.Saving).ToList(), missed.OrderByDescending(o => o.Saving).ToList());
     }
 }
+
+/// <summary>Áp chiết khấu thanh toán sớm vào đề nghị thanh toán hóa đơn</summary>
+public static class EarlyDiscountRules
+{
+    public record Applied(decimal Amount, DateTime Deadline, decimal Percent);
+
+    /// <summary>Tính chiết khấu cho đề nghị thanh toán: cơ sở là số tiền đề nghị; không vượt số thực chi; chỉ khi còn trong hạn hưởng. Trả về (kết quả, lý do không áp dụng được)</summary>
+    public static (Applied? Result, string? Error) Compute(DiscountTerm? term, DateTime invoiceDate, decimal amount, decimal net, DateTime today)
+    {
+        if (term == null) return (null, "Hóa đơn này không có điều khoản chiết khấu thanh toán sớm.");
+        var deadline = CashFlowRules.Deadline(invoiceDate, term.Days);
+        if (today.Date > deadline) return (null, $"Đã quá hạn hưởng chiết khấu ({deadline:dd/MM/yyyy}).");
+        var d = Math.Min(CashFlowRules.Saving(amount, term.Percent), Math.Max(0, net));
+        return d <= 0 ? (null, "Chiết khấu bằng 0 với số tiền này.") : (new Applied(d, deadline, term.Percent), null);
+    }
+
+    /// <summary>Đề nghị có chiết khấu chỉ được ghi nhận chi trong hạn hưởng</summary>
+    public static string? CheckPaidDate(decimal discount, DateTime? deadline, DateTime paidAt) =>
+        discount > 0 && deadline != null && paidAt.Date > deadline.Value.Date ? $"Quá hạn hưởng chiết khấu thanh toán sớm ({deadline.Value:dd/MM/yyyy}): chi trước hạn hoặc bỏ chiết khấu." : null;
+}
+
+public record PendingDiscount(int PaymentId, string Number, string Vendor, decimal Discount, DateTime Deadline, string Status);
+
+public static class CashFlowCapture
+{
+    /// <summary>Chiết khấu đã hưởng (180 ngày gần nhất) và các đề nghị đang chờ chi có chiết khấu (xếp theo hạn chi)</summary>
+    public static async Task<(decimal Earned, List<PendingDiscount> Pending)> LoadAsync(EProcDbContext db, DateTime today)
+    {
+        var from = today.AddDays(-180);
+        var earned = await db.Payments.AsNoTracking().Where(p => p.Status == PaymentStatus.Paid && p.EarlyDiscountAmount > 0 && p.PaidAt >= from).SumAsync(p => (decimal?)p.EarlyDiscountAmount) ?? 0;
+        var pend = await db.Payments.AsNoTracking().Include(p => p.Vendor).Where(p => (p.Status == PaymentStatus.Requested || p.Status == PaymentStatus.Approved) && p.EarlyDiscountAmount > 0 && p.EarlyDiscountDeadline != null)
+            .OrderBy(p => p.EarlyDiscountDeadline).ToListAsync();
+        return (earned, pend.Select(p => new PendingDiscount(p.Id, p.Number, p.Vendor?.Name ?? "", p.EarlyDiscountAmount, p.EarlyDiscountDeadline!.Value, p.Status.GetDisplayName())).ToList());
+    }
+}

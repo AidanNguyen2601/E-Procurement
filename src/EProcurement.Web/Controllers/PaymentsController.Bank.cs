@@ -60,6 +60,7 @@ public partial class PaymentsController
         if (list.Count == 0) return Back(I18n.T("Không có đề nghị đã duyệt trong danh sách chọn."));
         foreach (var x in list) if (await SodGuardAsync(Sod.PayApproveRelease, new int?[] { x.ApprovedById }, I18n.T("người duyệt thanh toán không được trực tiếp ghi nhận chi") + " (" + x.Number + ")") is string sod) return Back(sod);
         foreach (var x in list) if (BankHoldBlock(x.Vendor) is string hold) return Back(hold + " (" + x.Number + ")");
+        foreach (var x in list) if (EarlyDiscountRules.CheckPaidDate(x.EarlyDiscountAmount, x.EarlyDiscountDeadline, paidAt) is string late) return Back(I18n.T(late) + " (" + x.Number + ")");
         foreach (var p in list)
         {
             p.Status = PaymentStatus.Paid; p.PaidAt = paidAt.Date; p.PaidById = Me; p.PaymentRef = batchRef.Trim();

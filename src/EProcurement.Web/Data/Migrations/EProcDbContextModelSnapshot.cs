@@ -3630,6 +3630,12 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("CreditDeduction")
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<decimal>("EarlyDiscountAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<DateTime?>("EarlyDiscountDeadline")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("FctCitAmount")
                         .HasColumnType("decimal(18,0)");
 

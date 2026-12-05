@@ -14,15 +14,16 @@ public static partial class GuideContent
                     "Ở form **nhà cung cấp** (kế toán), nhập **Chiết khấu thanh toán sớm (%)** và **số ngày hưởng** – ví dụ 2% nếu trả trong 10 ngày (điều khoản \"2/10 net 30\"). Trên từng hóa đơn có thể đặt điều khoản riêng ở khung **Chiết khấu thanh toán sớm**.",
                     "Mở **Báo cáo → Dòng tiền chi & chiết khấu sớm**: bảng dự báo theo tuần gồm hóa đơn chưa trả theo hạn, đề nghị thanh toán chưa chi và đợt thanh toán hợp đồng chưa đề nghị.",
                     "Bảng **Cơ hội hưởng chiết khấu** cho mỗi hóa đơn: hạn hưởng, số tiền tiết kiệm, **lợi suất quy năm** và khuyến nghị. Danh sách xếp nhóm **Nên trả sớm** lên đầu theo số tiền tiết kiệm.",
-                    "Bảng **Chiết khấu đã bỏ lỡ** liệt kê hóa đơn đã thanh toán sau hạn hưởng trong 180 ngày gần nhất.",
+                    "Khi lập **đề nghị thanh toán** cho hóa đơn còn trong hạn hưởng, ô **Hưởng chiết khấu thanh toán sớm** (mặc định chọn) trừ chiết khấu vào số thực chi. Đề nghị phải được **ghi nhận chi trước hạn hưởng**; quá hạn thì hệ thống chặn chi, kế toán chọn **Bỏ chiết khấu** (thực chi trở về đủ số; nếu đã duyệt thì phải trình duyệt lại).",
+                    "Bảng **Đề nghị đang hưởng chiết khấu** nhắc hạn chi; thẻ đầu trang cho thấy chiết khấu **đã hưởng** và **đã bỏ lỡ** (hóa đơn trả sau hạn hưởng) trong 180 ngày gần nhất.",
                 },
                 new[]
                 {
                     "Lợi suất năm = d/(1−d) × 365/(hạn thường − hạn hưởng), ví dụ 2/10 net 30 ≈ 37,2%. Khuyến nghị **Nên trả sớm** khi lợi suất cao hơn **chi phí vốn năm** (mặc định 10%, Quản trị chỉnh ở Thiết lập → Quy trình duyệt & nghiệm thu).",
-                    "Chiết khấu tính trên tổng thanh toán của hóa đơn. Hệ thống **chỉ phân tích và khuyến nghị**, không tự giảm số tiền thanh toán: kế toán điều chỉnh số tiền khi đề nghị thanh toán theo thỏa thuận với nhà cung cấp.",
+                    "Chiết khấu tính trên số tiền đề nghị thanh toán của hóa đơn (không vượt số thực chi). Thuế khấu trừ (nhà thầu nước ngoài / TNCN) vẫn tính trên số tiền đề nghị, không trừ chiết khấu trước. Chiết khấu giảm số tiền chi ra; hạch toán thu nhập tài chính do kế toán thực hiện ngoài hệ thống.",
                     "Dự báo là ước tính: đề nghị thanh toán chưa duyệt được tính sau 7 ngày kể từ ngày đề nghị, đã duyệt tính ngay hôm nay.",
                 },
-                new[] { new GuideShot("cashflow", "Dự báo dòng tiền chi và cơ hội chiết khấu"), new GuideShot("invoice-discount", "Điều khoản chiết khấu trên hóa đơn") }, "/CashFlow", "Mở Dòng tiền chi"),
+                new[] { new GuideShot("cashflow", "Dự báo dòng tiền chi và cơ hội chiết khấu"), new GuideShot("invoice-discount", "Điều khoản chiết khấu trên hóa đơn"), new GuideShot("payment-discount", "Đề nghị thanh toán đã trừ chiết khấu và hạn chi") }, "/CashFlow", "Mở Dòng tiền chi"),
             new GuideSection("kraljic", "Ma trận Kraljic", "Mua hàng, Giám đốc, Kế toán",
                 "Phân loại nhóm hàng thành Chiến lược, Đòn bẩy, Nút thắt, Thường quy để chọn chiến lược mua phù hợp.",
                 new[]

@@ -21,6 +21,8 @@ public class CashFlowController : Controller
         var today = DateTime.Today; var cost = (await _store.WorkflowAsync(_s)).CostOfFunds;
         var items = await _svc.ItemsAsync(today);
         var (open, missed) = await _svc.DiscountsAsync(today, cost);
+        var (earned, pending) = await CashFlowCapture.LoadAsync(_db, today);
+        ViewBag.Earned = earned; ViewBag.Pending = pending;
         ViewBag.Weeks = weeks; ViewBag.Cost = cost; ViewBag.Open = open; ViewBag.Missed = missed;
         ViewBag.Buckets = CashFlowRules.Forecast(items, today, weeks);
         ViewBag.Items = items.OrderBy(i => i.Date).Take(40).ToList();

@@ -128,3 +128,35 @@ public class RfxRulesTests
         Assert.EndsWith("(bản sao)", c.Name); Assert.Equal(src.Items.Count, c.Items.Count); Assert.Equal(7, c.CreatedById); Assert.NotSame(src.Items.First(), c.Items.First());
     }
 }
+
+public class EarlyDiscountRulesTests
+{
+    [Fact]
+    public void ComputeAppliesWithinDeadlineAndCapsAtNet()
+    {
+        var inv = new DateTime(2026, 12, 1); var t = new DiscountTerm(2, 10);
+        var (r, e) = EarlyDiscountRules.Compute(t, inv, 50_000_000, 48_000_000, new DateTime(2026, 12, 11));
+        Assert.Null(e); Assert.Equal(1_000_000, r!.Amount); Assert.Equal(new DateTime(2026, 12, 11), r.Deadline);
+        var (capped, _) = EarlyDiscountRules.Compute(t, inv, 50_000_000, 400_000, inv);
+        Assert.Equal(400_000, capped!.Amount);
+    }
+
+    [Fact]
+    public void ComputeRejectsExpiredNoTermAndZero()
+    {
+        var inv = new DateTime(2026, 12, 1); var t = new DiscountTerm(2, 10);
+        Assert.NotNull(EarlyDiscountRules.Compute(t, inv, 100, 100, new DateTime(2026, 12, 12)).Error);
+        Assert.NotNull(EarlyDiscountRules.Compute(null, inv, 100, 100, inv).Error);
+        Assert.NotNull(EarlyDiscountRules.Compute(t, inv, 100, 0, inv).Error);
+    }
+
+    [Fact]
+    public void PaidDateCheck()
+    {
+        var dl = new DateTime(2026, 12, 11);
+        Assert.Null(EarlyDiscountRules.CheckPaidDate(1000, dl, new DateTime(2026, 12, 11)));
+        Assert.NotNull(EarlyDiscountRules.CheckPaidDate(1000, dl, new DateTime(2026, 12, 12)));
+        Assert.Null(EarlyDiscountRules.CheckPaidDate(0, dl, new DateTime(2027, 1, 1)));
+        Assert.Null(EarlyDiscountRules.CheckPaidDate(1000, null, new DateTime(2027, 1, 1)));
+    }
+}

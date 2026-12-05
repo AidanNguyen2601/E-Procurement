@@ -352,7 +352,7 @@ public class WalkthroughController : Controller
                 {
                     new("Dòng tiền chi", "ketoan.tt, director", "Xem dự báo chi theo tuần (hóa đơn, đề nghị thanh toán, đợt hợp đồng) và hóa đơn nên trả sớm: nhà cung cấp mẫu có điều khoản như 2/10 net 30, hệ thống tính lợi suất quy năm so với chi phí vốn.",
                         L(("Dòng tiền chi & chiết khấu sớm", "/CashFlow"), ("Hóa đơn", "/Invoices"))),
-                    new("Điều khoản chiết khấu", "ketoan.tt", "Mở form nhà cung cấp để đặt chiết khấu mặc định; mở một hóa đơn chưa thanh toán để đặt điều khoản riêng và xem tiết kiệm, lợi suất năm.",
+                    new("Điều khoản chiết khấu", "ketoan.tt", "Mở form nhà cung cấp để đặt chiết khấu mặc định; mở một hóa đơn chưa thanh toán để đặt điều khoản riêng, rồi lập đề nghị thanh toán với ô Hưởng chiết khấu: thực chi giảm và đề nghị phải chi trước hạn hưởng (thử ghi nhận chi sau hạn để thấy bị chặn, hoặc Bỏ chiết khấu).",
                         L(("Nhà cung cấp", "/Vendors"), ("Thiết lập chi phí vốn (admin)", "/Settings/Workflow"))),
                     new("Ma trận Kraljic", "buyer, director", "Xem nhóm hàng rơi vào ô nào và vì sao; điều chỉnh một nhóm sang ô khác kèm lý do rồi bỏ điều chỉnh.",
                         L(("Ma trận Kraljic", "/Kraljic"))),

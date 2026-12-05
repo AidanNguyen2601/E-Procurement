@@ -3,13 +3,14 @@
     var buckets = (List<CashBucket>)ViewBag.Buckets; var items = (List<CashItem>)ViewBag.Items; var open = (List<DiscountOpp>)ViewBag.Open; var missed = (List<DiscountOpp>)ViewBag.Missed;
     decimal cost = ViewBag.Cost; int weeks = ViewBag.Weeks; var max = Math.Max(1, buckets.Max(b => b.Total));
     var takeSaving = open.Where(o => o.Advice == DiscountAdvice.Take).Sum(o => o.Saving);
+    decimal earned = ViewBag.Earned; var pending = (List<PendingDiscount>)ViewBag.Pending;
 }
 <div class="small text-muted mb-3">@L["Dự báo chi tiền theo hạn hóa đơn, đề nghị thanh toán chưa chi và đợt thanh toán hợp đồng chưa đề nghị. Chi phí vốn dùng để so với lợi suất của chiết khấu:"] <b>@cost.ToString("0.#")%</b>@if (User.IsAdmin()) { <span> (<a asp-controller="Settings" asp-action="Workflow">@L["đổi"]</a>)</span> }.</div>
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Tổng chi dự kiến"] (@weeks @L["tuần"])</div><div class="fs-4 fw-semibold">@buckets.Where(b => b.From >= DateTime.Today && b.To <= DateTime.Today.AddDays(weeks * 7)).Sum(b => b.Total).ToString("N0")</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Đã quá hạn thanh toán"]</div><div class="fs-4 fw-semibold @(buckets[0].Total > 0 ? "text-danger" : "")">@buckets[0].Total.ToString("N0")</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Tiết kiệm nếu trả sớm đúng hạn"]</div><div class="fs-4 fw-semibold text-success">@takeSaving.ToString("N0")</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Chiết khấu đã bỏ lỡ (180 ngày)"]</div><div class="fs-4 fw-semibold @(missed.Sum(m => m.Saving) > 0 ? "text-warning" : "")">@missed.Sum(m => m.Saving).ToString("N0")</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">@L["Chiết khấu đã hưởng (180 ngày)"]</div><div class="fs-4 fw-semibold text-success">@earned.ToString("N0")</div><div class="small text-muted">@L["Đã bỏ lỡ"]: @missed.Sum(m => m.Saving).ToString("N0")</div></div></div></div>
 </div>
 <div class="card mb-3"><div class="card-header d-flex align-items-center">@L["Dự báo chi theo tuần"]
     <form method="get" class="ms-auto d-flex gap-1 align-items-center small">@L["Số tuần"] <input type="number" name="weeks" value="@weeks" min="2" max="26" class="form-control form-control-sm" style="width:70px" /><button class="btn btn-sm btn-outline-secondary">@L["Xem"]</button></form></div>
@@ -21,6 +22,12 @@
             <td><div class="progress" style="height:8px"><div class="progress-bar" style="width:@(Math.Round(b.Total * 100 / max))%"></div></div></td></tr>
     }
 </tbody></table></div></div>
+@if (pending.Any())
+{
+    <div class="card mb-3 border-success"><div class="card-header">@L["Đề nghị đang hưởng chiết khấu – phải chi trước hạn"]</div><div class="table-responsive"><table class="table table-sm mb-0 small"><tbody>
+        @foreach (var p in pending) { var dl = (p.Deadline.Date - DateTime.Today).Days; <tr><td><a asp-controller="Payments" asp-action="Details" asp-route-id="@p.PaymentId">@p.Number</a></td><td>@p.Vendor</td><td>@p.Status</td><td class="text-end">@p.Discount.ToString("N0")</td><td class="@(dl < 0 ? "text-danger fw-semibold" : dl <= 2 ? "text-warning" : "")">@p.Deadline.ToString("dd/MM/yyyy") (@(dl < 0 ? L["quá hạn"] : L["còn {0} ngày", dl]))</td></tr> }
+    </tbody></table></div></div>
+}
 <div class="card mb-3"><div class="card-header">@L["Cơ hội hưởng chiết khấu thanh toán sớm"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
     <thead><tr><th>@L["Hóa đơn"]</th><th>@L["Nhà cung cấp"]</th><th class="text-end">@L["Tổng"]</th><th>@L["Điều khoản"]</th><th>@L["Hạn hưởng"]</th><th class="text-end">@L["Tiết kiệm"]</th><th class="text-end">@L["Lợi suất năm"]</th><th>@L["Khuyến nghị"]</th></tr></thead><tbody>
     @foreach (var o in open)
