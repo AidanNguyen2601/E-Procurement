@@ -110,6 +110,7 @@ public class NotificationService
         DocType.CreditNote => $"/CreditNotes/Details/{id}",
         DocType.Inspection => $"/QualityInspections/Details/{id}",
         DocType.Complaint => $"/Complaints/Details/{id}",
+        DocType.BudgetTransfer => $"/Budgets/Transfers",
         _ => "/"
     };
 

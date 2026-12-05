@@ -5,6 +5,7 @@
     var ordered = Model.Rows.Sum(r => r.Ordered); var reserved = Model.Rows.Sum(r => r.Reserved); var pending = Model.Rows.Sum(r => r.Pending);
 }
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <a asp-action="Transfers" asp-route-year="@Model.Year" class="btn btn-sm btn-outline-primary">@L["Chuyển ngân sách"]</a>
     <form method="get" class="d-flex gap-2 align-items-center">
         <label class="small text-muted">@L["Năm"]</label>
         <select name="year" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
@@ -43,7 +44,7 @@
 }
 
 <div class="card mb-3"><div class="card-body p-0"><table class="table mb-0 align-middle">
-    <thead><tr><th>@L["Phòng ban"]</th><th>@L["Nhóm hàng"]</th><th class="money">@L["Ngân sách"]</th><th class="money">@L["Đã đặt hàng"]</th><th class="money">@L["Giữ chỗ"]</th><th class="money">@L["Còn lại"]</th><th style="width:180px">@L["Đã dùng"]</th><th class="money">@L["Chờ duyệt"]</th><th></th></tr></thead>
+    <thead><tr><th>@L["Phòng ban"]</th><th>@L["Nhóm hàng"]</th><th class="money">@L["Ngân sách"]</th><th class="money">@L["Đã đặt hàng"]</th><th class="money">@L["Giữ chỗ"]</th><th class="money">@L["Cam kết HĐ (dự báo)"]</th><th class="money">@L["Còn lại"]</th><th style="width:180px">@L["Đã dùng"]</th><th class="money">@L["Chờ duyệt"]</th><th></th></tr></thead>
     <tbody>
     @foreach (var r in Model.Rows)
     {
@@ -55,6 +56,7 @@
             <td class="money">@r.Budget.Amount.ToMoney()</td>
             <td class="money">@r.Ordered.ToMoney()</td>
             <td class="money">@r.Reserved.ToMoney()</td>
+            <td class="money text-muted">@(r.Committed == 0 ? "—" : r.Committed.ToMoney())@if (r.Committed > 0) { <div class="small" title="@L["Ngân sách trừ max(đã dùng, đã đặt hàng + cam kết)"]">@L["còn"] @r.AvailableAfterCommitments.ToMoney()</div> }</td>
             <td class="money @(r.Available < 0 ? "text-danger fw-semibold" : "")">@r.Available.ToMoney()</td>
             <td><div class="d-flex align-items-center gap-2" title="@L["{0}% đã dùng", pct]">
                 <div class="progress flex-grow-1" style="height:8px"><div class="progress-bar @cls" style="width:@(Math.Min(100, pct).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
@@ -69,7 +71,7 @@
             </td>
         </tr>
     }
-    @if (!Model.Rows.Any()) { <tr><td colspan="9" class="text-muted p-3">@L["Chưa lập ngân sách năm"] @Model.Year @L["– đề nghị mua hàng năm này không bị kiểm soát ngân sách."]</td></tr> }
+    @if (!Model.Rows.Any()) { <tr><td colspan="10" class="text-muted p-3">@L["Chưa lập ngân sách năm"] @Model.Year @L["– đề nghị mua hàng năm này không bị kiểm soát ngân sách."]</td></tr> }
     </tbody>
 </table></div></div>
 

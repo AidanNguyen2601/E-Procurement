@@ -128,6 +128,7 @@ public class EProcDbContext : DbContext
     public DbSet<QualityInspectionLine> QualityInspectionLines => Set<QualityInspectionLine>();
     public DbSet<QualityInspectionPhoto> QualityInspectionPhotos => Set<QualityInspectionPhoto>();
     public DbSet<VendorComplaint> VendorComplaints => Set<VendorComplaint>();
+    public DbSet<BudgetTransfer> BudgetTransfers => Set<BudgetTransfer>();
     public DbSet<AnomalyReview> AnomalyReviews => Set<AnomalyReview>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();
@@ -229,6 +230,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<QualityInspection>().HasIndex(x => x.GoodsReceiptId).IsUnique();
         modelBuilder.Entity<QualityInspection>().HasIndex(x => new { x.VendorId, x.Status });
         modelBuilder.Entity<VendorComplaint>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<BudgetTransfer>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<BudgetTransfer>().HasIndex(x => x.Status);
         modelBuilder.Entity<VendorComplaint>().HasIndex(x => new { x.VendorId, x.Status });
         modelBuilder.Entity<SavingsEntry>().HasIndex(x => new { x.PackageId, x.Type });
         modelBuilder.Entity<BoqAcceptance>().HasMany(x => x.Lines).WithOne(l => l.Acceptance).HasForeignKey(l => l.AcceptanceId).OnDelete(DeleteBehavior.Cascade);
