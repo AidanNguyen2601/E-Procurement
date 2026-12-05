@@ -1,0 +1,37 @@
+@using EProcurement.Web.Controllers
+@model ServiceEntryForm
+@{
+    ViewData["Title"] = L["Lập biên bản nghiệm thu dịch vụ"]; var c = (Contract)ViewBag.Contract;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="card" style="max-width:980px"><div class="card-header">@c.Number · @c.Title · @c.Vendor?.Name</div><div class="card-body">
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="ContractId" />
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><label class="form-label">@L["Đợt thanh toán"]</label><select asp-for="MilestoneId" class="form-select"><option value="">—</option>
+            @foreach (var m in c.Milestones.OrderBy(m => m.SortOrder)) { <option value="@m.Id" selected="@(Model.MilestoneId == m.Id)">@m.Name</option> }</select></div>
+        <div class="col-md-4"><label class="form-label">@L["Kỳ từ"]</label><input asp-for="PeriodFrom" type="date" class="form-control" /></div>
+        <div class="col-md-4"><label class="form-label">@L["Kỳ đến"]</label><input asp-for="PeriodTo" type="date" class="form-control" /></div>
+        <div class="col-12"><label class="form-label">@L["Tiêu đề"]</label><input asp-for="Title" class="form-control" maxlength="200" /></div>
+        <div class="col-12"><label class="form-label">@L["Mô tả dịch vụ đã thực hiện"]</label><textarea asp-for="Description" rows="2" class="form-control" maxlength="2000"></textarea></div>
+    </div>
+    <table class="table table-sm align-middle" id="lines"><thead><tr><th>@L["Hạng mục dịch vụ"]</th><th style="width:90px">@L["ĐVT"]</th><th style="width:110px">@L["Số lượng"]</th><th style="width:150px">@L["Đơn giá"]</th><th></th></tr></thead><tbody>
+    @for (var i = 0; i < Model.Lines.Count; i++)
+    {
+        <tr><td><input name="Lines[@i].Description" value="@Model.Lines[i].Description" class="form-control form-control-sm" maxlength="300" /></td><td><input name="Lines[@i].Unit" value="@Model.Lines[i].Unit" class="form-control form-control-sm" maxlength="30" /></td>
+            <td><input name="Lines[@i].Quantity" type="number" step="0.01" value="@Model.Lines[i].Quantity.ToString(inv)" class="form-control form-control-sm text-end" /></td>
+            <td><input name="Lines[@i].UnitPrice" type="number" step="1" value="@Model.Lines[i].UnitPrice.ToString(inv)" class="form-control form-control-sm text-end" /></td><td></td></tr>
+    }
+    </tbody></table>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="addLine">@L["+ Thêm hạng mục"]</button>
+    <div><button class="btn btn-primary">@L["Lập biên bản"]</button> <a asp-action="Index" class="btn btn-link">@L["Hủy"]</a></div>
+</form></div></div>
+@section Scripts {
+<script>
+document.getElementById('addLine').addEventListener('click', function () {
+    var tb = document.querySelector('#lines tbody'), i = tb.rows.length, r = tb.insertRow();
+    r.innerHTML = '<td><input name="Lines[' + i + '].Description" class="form-control form-control-sm" maxlength="300" /></td><td><input name="Lines[' + i + '].Unit" class="form-control form-control-sm" maxlength="30" /></td><td><input name="Lines[' + i + '].Quantity" type="number" step="0.01" value="1" class="form-control form-control-sm text-end" /></td><td><input name="Lines[' + i + '].UnitPrice" type="number" step="1" value="0" class="form-control form-control-sm text-end" /></td><td></td>';
+});
+</script>
+}

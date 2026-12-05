@@ -1,4 +1,14 @@
+@using EProcurement.Web.Controllers
 @model DashboardViewModel
+@if (ViewBag.RoleTasks is List<RoleTask> roleTasks && roleTasks.Count > 0)
+{
+    <div class="card mb-4"><div class="card-header">@L["Việc cần làm của bạn"]</div><div class="list-group list-group-flush">
+        @foreach (var t in roleTasks)
+        {
+            <a href="@t.Url" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center small"><span>@L[t.Label]</span><span class="badge @(t.Alert ? "bg-danger" : "bg-primary") rounded-pill">@t.Count</span></a>
+        }
+    </div></div>
+}
 @{
     ViewData["Title"] = "Dashboard mua sắm";
     var maxM = Math.Max(1m, Model.SpendByMonth.Count > 0 ? Model.SpendByMonth.Max(m => m.Amount) : 1);

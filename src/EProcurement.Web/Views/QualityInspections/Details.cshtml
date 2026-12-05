@@ -60,3 +60,5 @@
     <div class="card mb-3"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" /></div></div>
 </div>
 </div>
+
+<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Inspection, id = Model.Id })</div></div>

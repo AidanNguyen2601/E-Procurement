@@ -46,3 +46,5 @@
 <div class="col-lg-4"><div class="card"><div class="card-header">@L["Lịch sử"]</div><ul class="list-group list-group-flush small">
     @foreach (var h in hist) { <li class="list-group-item">@h.Action<div class="text-muted">@h.User?.FullName · @h.CreatedAt.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrEmpty(h.Comment) ? "" : " · " + h.Comment)</div></li> }
 </ul></div></div></div>
+
+<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Complaint, id = Model.Id })</div></div>

@@ -1,0 +1,20 @@
+@model List<SavedFilter>
+@{ var area = (string)ViewBag.Area; var path = Context.Request.Path.Value; var qs = Context.Request.QueryString.Value ?? ""; var ret = path + qs; }
+<div class="dropdown d-inline-block">
+    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" title="@L["Bộ lọc đã lưu"]">@L["Bộ lọc"]@(Model.Count > 0 ? " (" + Model.Count + ")" : "")</button>
+    <div class="dropdown-menu dropdown-menu-end p-2" style="min-width:290px">
+        @foreach (var f in Model)
+        {
+            <div class="d-flex align-items-center justify-content-between gap-2 small"><a class="dropdown-item px-1" href="@(path + f.Query)">@f.Name</a>
+                <form asp-controller="Collab" asp-action="DeleteFilter" method="post"><input type="hidden" name="id" value="@f.Id" /><input type="hidden" name="returnUrl" value="@ret" /><button class="btn btn-sm btn-link text-danger p-0" title="@L["Xóa"]">×</button></form></div>
+        }
+        @if (Model.Count == 0) { <div class="small text-muted px-1">@L["Chưa có bộ lọc đã lưu."]</div> }
+        @if (qs.Length > 1)
+        {
+            <hr class="my-2" />
+            <form asp-controller="Collab" asp-action="SaveFilter" method="post" class="d-flex gap-1"><input type="hidden" name="area" value="@area" /><input type="hidden" name="query" value="@qs" /><input type="hidden" name="returnUrl" value="@ret" />
+                <input name="name" maxlength="80" class="form-control form-control-sm" placeholder="@L["Tên bộ lọc hiện tại"]" required /><button class="btn btn-sm btn-primary text-nowrap">@L["Lưu"]</button></form>
+        }
+        else { <div class="small text-muted px-1 mt-1">@L["Áp dụng bộ lọc trên danh sách rồi quay lại đây để lưu."]</div> }
+    </div>
+</div>

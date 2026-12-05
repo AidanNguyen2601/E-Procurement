@@ -394,6 +394,8 @@ public partial class ContractsController : ProcControllerBase
         IActionResult Back(string? e = null) { if (e != null) TempData["Error"] = e; return RedirectToAction(nameof(Details), new { id }); }
         if (c.Status != ContractStatus.Active) return Back(I18n.T("Hợp đồng không còn hiệu lực."));
         if (await Db.Payments.AnyAsync(p => p.MilestoneId == m.Id && p.Status != PaymentStatus.Rejected)) return Back(I18n.T("Đợt này đã có đề nghị thanh toán."));
+        if (ServiceEntryRules.MilestoneBlocked(Settings.RequireServiceEntryForMilestones, m.Type, await Db.ServiceEntries.AnyAsync(s => s.MilestoneId == m.Id && s.Status == ServiceEntryStatus.Confirmed)))
+            return Back(I18n.T("Đợt này cần biên bản nghiệm thu dịch vụ được xác nhận trước khi đề nghị thanh toán."));
         if (m.Type == PaymentType.Advance)
         {
             var cover = await Db.ContractGuarantees.Where(g => g.ContractId == id && g.Type == GuaranteeType.Advance && g.ReleasedAt == null && g.ExpiryDate >= DateTime.Today).SumAsync(g => (decimal?)g.Amount) ?? 0;

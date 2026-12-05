@@ -1,0 +1,14 @@
+@model EProcurement.Web.Controllers.CollabModel
+@{ var ret = Context.Request.Path + Context.Request.QueryString; }
+<div class="card mt-3" id="collab"><div class="card-header d-flex justify-content-between align-items-center">
+    <span>@L["Bình luận"] (@Model.Comments.Count)</span>
+    <form asp-controller="Collab" asp-action="Watch" method="post" class="d-inline"><input type="hidden" name="type" value="@Model.Type" /><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="returnUrl" value="@ret" />
+        <button class="btn btn-sm @(Model.Watching ? "btn-primary" : "btn-outline-secondary")" title="@L["Nhận thông báo mỗi khi chứng từ có thao tác mới"]">@(Model.Watching ? L["Đang theo dõi"] : L["Theo dõi"]) · @Model.Watchers</button></form>
+</div>
+<ul class="list-group list-group-flush small">
+    @foreach (var c in Model.Comments) { <li class="list-group-item"><b>@c.User?.FullName</b> <span class="text-muted">@c.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span><div style="white-space:pre-wrap">@c.Body</div></li> }
+    @if (!Model.Comments.Any()) { <li class="list-group-item text-muted">@L["Chưa có bình luận. Dùng @tên_đăng_nhập để nhắc đồng nghiệp."]</li> }
+</ul>
+<div class="card-body border-top"><form asp-controller="Collab" asp-action="Comment" method="post" class="d-flex gap-2">
+    <input type="hidden" name="type" value="@Model.Type" /><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="returnUrl" value="@ret" />
+    <input name="body" maxlength="1000" class="form-control form-control-sm" placeholder="@L["Viết bình luận, @tên_đăng_nhập để nhắc người khác"]" required /><button class="btn btn-sm btn-primary text-nowrap">@L["Gửi"]</button></form></div></div>

@@ -23,6 +23,10 @@ public class ProcurementSettings
     public decimal MatchPriceTolerancePercent { get; set; }
     /// <summary>true: mọi phiếu nhận hàng đều phải kiểm tra chất lượng đầu vào (mặc định chỉ mặt hàng được đánh dấu)</summary>
     public bool InspectAllReceipts { get; set; }
+    /// <summary>Đợt thanh toán hợp đồng (trừ tạm ứng) chỉ được đề nghị khi đã có biên bản nghiệm thu dịch vụ được xác nhận cho đợt đó</summary>
+    public bool RequireServiceEntryForMilestones { get; set; }
+    /// <summary>Thời gian chờ tối đa (giờ) của một bước duyệt trước khi bị coi là quá SLA</summary>
+    public int ApprovalSlaHours { get; set; } = 48;
     /// <summary>Cảnh báo khi ngân sách đã dùng từ mức này (%)</summary>
     public int BudgetWarnPercent { get; set; } = 90;
     /// <summary>Quyết định phê duyệt phải ký xác nhận bằng mật khẩu (chữ ký điện tử nội bộ)</summary>
