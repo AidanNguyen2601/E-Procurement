@@ -1,0 +1,15 @@
+@model EProcurement.Web.Controllers.HandoverController.IndexPage
+<div class="alert alert-info small">@L["Khi một người nghỉ việc hoặc chuyển vị trí: khóa tài khoản tại «Phân quyền người dùng», rồi bàn giao chứng từ còn mở của họ cho người khác tại đây. Khóa tài khoản cũng ngắt phiên đăng nhập đang mở và thu hồi mọi ủy quyền duyệt liên quan."]</div>
+@if (Model.Locked.Count > 0)
+{
+    <div class="card border-warning mb-3"><div class="card-header bg-warning-subtle fw-semibold">@L["Tài khoản đã khóa nhưng còn việc dở"]</div><div class="card-body p-0"><table class="table mb-0">
+        @foreach (var (u, open) in Model.Locked) { <tr><td><b>@u.FullName</b> <span class="text-muted small">@u.Username · @AppRoles.DisplayName(u.Role)</span></td><td>@open @L["mục đang mở"]</td><td class="text-end"><a class="btn btn-sm btn-warning" asp-action="Details" asp-route-id="@u.Id">@L["Bàn giao"]</a></td></tr> }
+    </table></div></div>
+}
+else { <div class="alert alert-success small">@L["Không có tài khoản đã khóa nào còn việc dở."]</div> }
+<div class="card"><div class="card-header fw-semibold">@L["Chọn người cần bàn giao"]</div><div class="card-body">
+    <form method="get" asp-action="Details" class="d-flex gap-2" style="max-width:520px">
+        <select name="id" class="form-select">@foreach (var u in Model.All) { <option value="@u.Id">@u.FullName (@u.Username)@(u.IsActive ? "" : " – " + L["đã khóa"])</option> }</select>
+        <button class="btn btn-primary">@L["Xem việc đang mở"]</button>
+    </form>
+</div></div>

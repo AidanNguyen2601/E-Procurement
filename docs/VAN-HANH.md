@@ -176,3 +176,18 @@ Hệ thống phục vụ nhiều pháp nhân trong một tập đoàn (bảng `L
 **Cấu hình:** `SettingsStore` đọc khóa `key@{id pháp nhân}` trước rồi mới tới `key` (mặc định tập đoàn); lưu khi đứng trong một pháp nhân thì ghi đè riêng, lưu ở chế độ hợp nhất thì đặt mặc định. Mã tự sinh luôn dùng chung. Hạn mức phê duyệt (`ApprovalLimits.CompanyId`, 0 = mặc định tập đoàn) tra theo thứ tự pháp nhân + phòng ban → pháp nhân → tập đoàn + phòng ban → tập đoàn → appsettings. **Số chứng từ:** pháp nhân bật "thêm mã pháp nhân" có số dạng `ABC-PR-2026-0001` (đếm riêng); pháp nhân gốc `HQ` (Id 1) giữ số cũ.
 
 **Nâng cấp:** migration `LegalEntities` tạo pháp nhân gốc Id 1, gán mọi chứng từ và người dùng hiện có vào đó, đặt `admin`, `director` là cấp tập đoàn. **Quản trị:** Thiết lập → Pháp nhân của tập đoàn (thêm / sửa / ngừng, xóa cấu hình riêng, nạp dữ liệu mẫu ABC, XYZ), Phân quyền người dùng (gán pháp nhân, mặc định, cấp tập đoàn), Báo cáo → Báo cáo hợp nhất theo pháp nhân. **Chưa có:** mua bán nội bộ giữa pháp nhân, gói / hợp đồng khung dùng chung nhiều pháp nhân, cổng API ERP gắn theo pháp nhân (API hiện không lọc). Ghi chú kỹ thuật: lọc chạy trên các bảng gốc; bảng dòng chi tiết đi theo chứng từ cha; `FindAsync` vẫn qua bộ lọc nên truy cập trực tiếp theo Id của chứng từ pháp nhân khác trả về không tìm thấy.
+
+## 18. Kiểm thử trình duyệt và đo hiệu năng trước khi nâng cấp
+
+**Kiểm thử trình duyệt (Playwright, Chromium trong Docker):** `bash tests/e2e/run.sh` (hệ thống chạy ở cổng 8110 và đã nạp dữ liệu mẫu; `SKIP_SLOW=1` bỏ bước chờ ngắt phiên, `ONLY=3,4` chạy riêng từng nhóm, `EPROC_URL` đổi địa chỉ). 44 kiểm tra: đăng nhập và phân quyền theo vai trò, quét 28 trang chính (lỗi 5xx / JavaScript), tạo PR → gửi duyệt → duyệt, nhập Excel (kiểm tra / bỏ qua lỗi / trùng), khóa tài khoản ngắt phiên, cổng nhà cung cấp. Dữ liệu thử có tiền tố `E2E` và được dọn sau khi chạy (`tests/e2e/cleanup.sql`). Mã thoát khác 0 nếu có kiểm tra thất bại, dùng được trong CI.
+
+**Đo hiệu năng với dữ liệu lớn:** nạp `scripts/perf-seed.sql` (`-v N=30000`) bằng sqlcmd để nhân bản PO, PR, hóa đơn (số `PERF-xxxxxx`) và nhật ký; mở các trang danh sách đo thời gian; dọn bằng `scripts/perf-clean.sql` (xóa các chứng từ PERF-*). Chỉ chạy trên môi trường thử.
+
+**Kết quả đo gần nhất (30.000 PO / PR / hóa đơn, 230.000 dòng nhật ký):** PO 0,07 giây, hóa đơn 2 giây, hộp duyệt 5 giây, gói mua sắm 2,7 giây, trang chủ 1,6 giây. Chưa đo các danh sách còn lại ở quy mô này.
+
+## 19. Nhập dữ liệu nền, bàn giao nhân sự, xuất bút toán
+
+- **Nhập Excel** (`/DataImport`): chỉ thêm mới, không ghi đè; đủ 3 loại NCC / hàng hóa / ngân sách; kiểm tra rồi mới ghi; mọi bản ghi ở Nhật ký thay đổi dữ liệu.
+- **Bàn giao** (`/Handover`, Quản trị): khóa tài khoản trong Phân quyền người dùng → phiên đang mở bị ngắt sau tối đa 30 giây, ủy quyền liên quan bị thu hồi; chuyển chứng từ còn mở sang người khác theo pháp nhân.
+- **Xuất bút toán** (`/Accounting`, Kế toán): tài khoản mặc định theo Thông tư 200 do kế toán trưởng xác nhận; mỗi đợt xuất đánh dấu chứng từ (cột `AccountingBatchId` trên hóa đơn, chi tiền, hóa đơn ghi có); gỡ đánh dấu bằng SQL nếu cần xuất lại (xóa mã đợt trên chứng từ rồi xóa dòng `AccountingBatches`).
+- **File hóa đơn đính kèm** nằm cùng bảng `Invoices` nhưng được nạp riêng (table splitting) để danh sách không đọc file.

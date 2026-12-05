@@ -55,7 +55,7 @@ public static class InvoiceFactory
         if (file != null && file.Length > 0)
         {
             using var ms = new MemoryStream(); await file.CopyToAsync(ms);
-            inv.FileData = ms.ToArray(); inv.FileName = Path.GetFileName(file.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
+            inv.Attachment = new InvoiceFile { FileData = ms.ToArray() }; inv.FileName = Path.GetFileName(file.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
         }
         var match = await fin.MatchAsync(inv, po);
         inv.Status = match.Ok ? InvoiceStatus.Matched : InvoiceStatus.Exception;
@@ -84,14 +84,17 @@ public partial class InvoicesController : ProcControllerBase
         if (overdue) q = q.Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Rejected && i.DueDate < DateTime.Today);
         ViewBag.Status = status; ViewBag.Overdue = overdue;
         ViewBag.Counts = await Db.Invoices.GroupBy(i => i.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
-        // PO đã nhận hàng còn phần chưa có hóa đơn
-        var received = await Db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor)
+        // PO đã nhận hàng còn phần chưa có hóa đơn: tính ngay trong cơ sở dữ liệu và chỉ lấy 200 PO cũ nhất (trước đây nạp toàn bộ PO + dòng hóa đơn lên bộ nhớ)
+        var uninv = await Db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor)
             .Where(p => p.Status == PoStatus.Received || p.Status == PoStatus.PartiallyReceived)
-            .Select(p => new { Po = p, Received = p.Lines.Sum(l => l.ReceivedQuantity * l.UnitPrice) }).ToListAsync();
-        var invoicedByPo = await Db.InvoiceLines.Where(x => x.Invoice!.Status != InvoiceStatus.Rejected)
-            .GroupBy(x => x.Invoice!.PurchaseOrderId).Select(g => new { g.Key, S = g.Sum(x => x.Quantity * x.UnitPrice) }).ToDictionaryAsync(x => x.Key, x => x.S);
-        ViewBag.Uninvoiced = received.Where(x => x.Received - invoicedByPo.GetValueOrDefault(x.Po.Id) > 1000)
-            .Select(x => (x.Po, Remaining: x.Received - invoicedByPo.GetValueOrDefault(x.Po.Id))).OrderBy(x => x.Po.OrderDate).ToList();
+            .Select(p => new
+            {
+                Po = p,
+                Received = p.Lines.Sum(l => l.ReceivedQuantity * l.UnitPrice),
+                Invoiced = Db.InvoiceLines.Where(x => x.Invoice!.PurchaseOrderId == p.Id && x.Invoice.Status != InvoiceStatus.Rejected).Sum(x => (decimal?)(x.Quantity * x.UnitPrice)) ?? 0
+            })
+            .Where(x => x.Received - x.Invoiced > 1000).OrderBy(x => x.Po.OrderDate).Take(200).ToListAsync();
+        ViewBag.Uninvoiced = uninv.Select(x => (x.Po, Remaining: x.Received - x.Invoiced)).ToList();
         ViewData["Title"] = "Hóa đơn nhà cung cấp";
         return View(await q.OrderByDescending(i => i.CreatedAt).Take(300).ToListAsync());
     }
@@ -150,8 +153,8 @@ public partial class InvoicesController : ProcControllerBase
 
     public async Task<IActionResult> File(int id)
     {
-        var inv = await Db.Invoices.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id);
-        return inv?.FileData == null ? NotFound() : File(inv.FileData, inv.ContentType ?? "application/octet-stream", inv.FileName ?? "hoa-don");
+        var inv = await Db.Invoices.AsNoTracking().Include(i => i.Attachment).FirstOrDefaultAsync(i => i.Id == id);
+        return inv?.Attachment?.FileData == null ? NotFound() : File(inv.Attachment.FileData, inv.ContentType ?? "application/octet-stream", inv.FileName ?? "hoa-don");
     }
 
     /// <summary>Đối chiếu lại (sau khi nhận thêm hàng)</summary>

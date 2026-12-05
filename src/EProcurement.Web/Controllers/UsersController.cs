@@ -71,6 +71,8 @@ public class UsersController : Controller
             ModelState.AddModelError(nameof(vm.Username), I18n.T("Tên đăng nhập đã tồn tại"));
         if (vm.Id == 0 && string.IsNullOrWhiteSpace(vm.Password))
             ModelState.AddModelError(nameof(vm.Password), I18n.T("Vui lòng nhập mật khẩu"));
+        if (!string.IsNullOrWhiteSpace(vm.Password))
+            foreach (var w in PasswordPolicy.Check(vm.Password, vm.Username, vm.Email)) ModelState.AddModelError(nameof(vm.Password), I18n.T(w));
         if (vm.Id == User.GetUserId() && (!vm.IsActive || vm.Role != AppRoles.Admin))
             ModelState.AddModelError(string.Empty, I18n.T("Không thể tự khóa hoặc hạ quyền tài khoản đang đăng nhập."));
         var oldDept = vm.Id == 0 ? null : await _db.Users.Where(u => u.Id == vm.Id).Select(u => u.Department).FirstOrDefaultAsync();
@@ -96,12 +98,25 @@ public class UsersController : Controller
         user.Email = vm.Email;
         user.Department = vm.Department.Trim();
         user.Role = vm.Role;
+        var wasActive = user.IsActive && vm.Id != 0;
+        var roleChanged = vm.Id != 0 && user.Role != vm.Role;
         user.IsActive = vm.IsActive;
         user.IsGroupLevel = vm.IsGroupLevel;
         if (!string.IsNullOrWhiteSpace(vm.Password)) { user.PasswordHash = _hasher.HashPassword(user, vm.Password); user.FailedLogins = 0; user.LockoutEnd = null; }
         await _db.SaveChangesAsync();
         await SyncEntitiesAsync(user.Id, vm);
+        var cache = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+        UserLifecycle.InvalidateSession(cache, user.Id);   // khóa / đổi vai trò có hiệu lực với phiên đang mở
         TempData["Success"] = I18n.T("Đã lưu tài khoản {0}.", user.Username);
+        if (wasActive && !user.IsActive)
+        {
+            var revoked = await UserLifecycle.RevokeDelegationsAsync(_db, cache, user.Id);
+            await _db.SaveChangesAsync();
+            var open = (await UserLifecycle.OpenWorkAsync(_db, user.Id)).Sum(r => r.InScope + r.OtherEntities);
+            TempData["Success"] = I18n.T("Đã khóa tài khoản {0}; phiên đang đăng nhập bị ngắt trong vài chục giây.", user.Username) + (revoked > 0 ? " " + I18n.T("Đã thu hồi {0} ủy quyền duyệt.", revoked) : "");
+            if (open > 0) { TempData["Error"] = I18n.T("{0} còn {1} chứng từ / công việc đang mở – cần bàn giao cho người khác.", user.FullName, open); return RedirectToAction("Details", "Handover", new { id = user.Id }); }
+        }
+        else if (roleChanged) TempData["Success"] += " " + I18n.T("Vai trò thay đổi – phiên đang đăng nhập của người này sẽ phải đăng nhập lại.");
         return RedirectToAction(nameof(Index));
     }
 

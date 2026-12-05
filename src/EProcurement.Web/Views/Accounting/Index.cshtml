@@ -1,0 +1,71 @@
+@model EProcurement.Web.Controllers.AccountingController.Page
+@{
+    var p = Model.Preview; var s = Model.Settings;
+    var fromS = Model.From.ToString("yyyy-MM-dd"); var toS = Model.To.ToString("yyyy-MM-dd");
+}
+<div class="alert alert-info small">
+    @L["Lập bút toán dạng cặp Nợ / Có từ chứng từ chưa xuất: hóa đơn mua vào (đã khớp), chi tiền (đã chi), hóa đơn ghi có (đã xác nhận). Mỗi đợt chốt sẽ đánh dấu chứng từ nên không bị xuất trùng; có thể tải lại đợt cũ. File cần ánh xạ cột khi nhập vào phần mềm kế toán – hệ thống chưa kiểm thử với MISA, Fast hay SAP cụ thể."]
+</div>
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Từ ngày"]</label><input type="date" name="from" value="@fromS" class="form-control" /></div>
+    <div><label class="form-label small mb-1">@L["Đến ngày"]</label><input type="date" name="to" value="@toS" class="form-control" /></div>
+    <button class="btn btn-outline-primary">@L["Xem trước"]</button>
+</form>
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card stat"><div class="label">@L["Hóa đơn"]</div><div class="value">@p.InvoiceIds.Count</div></div></div>
+    <div class="col-md-3"><div class="card stat"><div class="label">@L["Chi tiền"]</div><div class="value">@p.PaymentIds.Count</div></div></div>
+    <div class="col-md-3"><div class="card stat"><div class="label">@L["Hóa đơn ghi có"]</div><div class="value">@p.CreditIds.Count</div></div></div>
+    <div class="col-md-3"><div class="card stat"><div class="label">@L["Tổng số tiền các dòng"]</div><div class="value">@p.Total.ToMoney()</div></div></div>
+</div>
+@if (p.Problems.Count > 0)
+{
+    <div class="alert alert-warning small"><b>@L["Chứng từ không lập được bút toán (bị bỏ qua, xử lý rồi xuất đợt sau):"]</b>
+        <ul class="mb-0">@foreach (var x in p.Problems) { <li>@L[x.Type] <b>@x.Number</b>: @x.Problem</li> }</ul></div>
+}
+<div class="card mb-3"><div class="card-header d-flex align-items-center">@L["Bút toán sẽ xuất"]
+    <form asp-action="Export" method="post" class="ms-auto d-flex gap-2 align-items-center">
+        <input type="hidden" name="from" value="@fromS" /><input type="hidden" name="to" value="@toS" />
+        <input name="note" class="form-control form-control-sm" style="width:200px" placeholder="@L["Ghi chú đợt (tùy chọn)"]" maxlength="500" />
+        <button name="format" value="xlsx" class="btn btn-primary btn-sm" @(p.Documents == 0 ? "disabled" : "") onclick="return confirm('@L["Chốt đợt xuất? Chứng từ sẽ được đánh dấu đã xuất."]')">@L["Chốt & tải Excel"]</button>
+        <button name="format" value="csv" class="btn btn-outline-primary btn-sm" @(p.Documents == 0 ? "disabled" : "") onclick="return confirm('@L["Chốt đợt xuất? Chứng từ sẽ được đánh dấu đã xuất."]')">@L["Chốt & tải CSV"]</button>
+    </form></div>
+<div class="table-responsive"><table class="table table-sm mb-0" data-grid="off">
+    <thead><tr><th>@L["Ngày"]</th><th>@L["Chứng từ"]</th><th>@L["Diễn giải"]</th><th>@L["TK Nợ"]</th><th>@L["TK Có"]</th><th class="money">@L["Số tiền"]</th></tr></thead>
+    <tbody>
+    @foreach (var l in p.Lines.OrderBy(l => l.Date).ThenBy(l => l.DocNumber).Take(300))
+    {
+        <tr><td>@l.Date.ToString("dd/MM/yyyy")</td><td>@L[l.DocType] <b>@l.DocNumber</b></td><td class="small">@l.Description</td><td>@l.Debit</td><td>@l.Credit</td><td class="money">@l.Amount.ToMoney()</td></tr>
+    }
+    @if (p.Lines.Count == 0) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Không có chứng từ chưa xuất trong kỳ."]</td></tr> }
+    </tbody>
+</table></div>
+@if (p.Lines.Count > 300) { <div class="card-footer small text-muted">@L["Chỉ xem trước 300 dòng đầu; file xuất có đủ {0} dòng.", p.Lines.Count]</div> }</div>
+
+<div class="row g-3">
+<div class="col-lg-6"><div class="card h-100"><div class="card-header">@L["Các đợt đã xuất"]</div><div class="table-responsive"><table class="table table-sm mb-0" data-grid="off">
+    <thead><tr><th>@L["Đợt"]</th><th>@L["Kỳ"]</th><th>@L["Chứng từ"]</th><th>@L["Dòng"]</th><th></th></tr></thead><tbody>
+    @foreach (var b in Model.Batches)
+    {
+        <tr><td><b>@b.Number</b><div class="small text-muted">@b.CreatedAt.ToString("dd/MM/yyyy HH:mm") · @b.CreatedBy?.FullName</div></td>
+            <td class="small">@b.FromDate.ToString("dd/MM") – @b.ToDate.ToString("dd/MM/yyyy")</td><td>@(b.InvoiceCount + b.PaymentCount + b.CreditNoteCount)</td><td>@b.LineCount</td>
+            <td class="text-end"><a asp-action="Batch" asp-route-id="@b.Id" asp-route-format="xlsx" class="btn btn-sm btn-outline-secondary">Excel</a> <a asp-action="Batch" asp-route-id="@b.Id" asp-route-format="csv" class="btn btn-sm btn-outline-secondary">CSV</a></td></tr>
+    }
+    @if (Model.Batches.Count == 0) { <tr><td colspan="5" class="text-center text-muted p-3">@L["Chưa có đợt nào."]</td></tr> }
+    </tbody></table></div></div></div>
+<div class="col-lg-6"><form asp-action="Settings" method="post" class="card h-100"><div class="card-header">@L["Tài khoản kế toán"]</div><div class="card-body">
+    <input type="hidden" name="from" value="@fromS" /><input type="hidden" name="to" value="@toS" />
+    <div class="row g-2 small">
+        <div class="col-6"><label class="form-label mb-0">@L["Phải trả NCC"]</label><input name="Payable" value="@s.Payable" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label mb-0">@L["Thuế GTGT đầu vào"]</label><input name="VatInput" value="@s.VatInput" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label mb-0">@L["Hàng / chi phí mặc định"]</label><input name="Expense" value="@s.Expense" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label mb-0">@L["Tiền gửi ngân hàng"]</label><input name="Bank" value="@s.Bank" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label mb-0">@L["Thu nhập tài chính (chiết khấu)"]</label><input name="FinIncome" value="@s.FinIncome" class="form-control form-control-sm" /></div>
+        <div class="col-6"><label class="form-label mb-0">@L["Thu nhập khác (phạt)"]</label><input name="OtherIncome" value="@s.OtherIncome" class="form-control form-control-sm" /></div>
+        <div class="col-4"><label class="form-label mb-0">@L["GTGT nhà thầu"]</label><input name="FctVat" value="@s.FctVat" class="form-control form-control-sm" /></div>
+        <div class="col-4"><label class="form-label mb-0">@L["TNDN nhà thầu"]</label><input name="FctCit" value="@s.FctCit" class="form-control form-control-sm" /></div>
+        <div class="col-4"><label class="form-label mb-0">@L["TNCN"]</label><input name="Pit" value="@s.Pit" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label mb-0">@L["Tài khoản theo nhóm hàng (mỗi dòng: MÃ NHÓM=TÀI KHOẢN, ví dụ VPP=6422)"]</label><textarea name="CategoryAccounts" rows="3" class="form-control form-control-sm">@s.CategoryAccounts</textarea></div>
+    </div>
+    <div class="small text-muted mt-2">@L["Mặc định theo hệ thống tài khoản Thông tư 200; kế toán trưởng cần xác nhận lại các tài khoản này trước khi dùng."]</div>
+</div><div class="card-footer d-flex gap-2"><button class="btn btn-primary btn-sm">@L["Lưu"]</button><button name="reset" value="true" class="btn btn-outline-secondary btn-sm">@L["Khôi phục mặc định"]</button></div></form></div>
+</div>

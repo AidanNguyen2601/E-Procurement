@@ -318,3 +318,13 @@ body.grid-resizing { cursor: col-resize; user-select: none; }
 .grid-panel-title { font-weight: 600; color: #475569; margin-bottom: 4px; }
 .grid-panel-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
 @media print { .grid-bar, .grid-foot, .grid-panel, .grid-rs { display: none !important; } .grid-page-hide { display: table-row !important; } }
+
+/* Bootstrap 5.1 chưa có .text-bg-* (từ 5.2): bổ sung để các nhãn dùng lớp này không bị trống màu */
+.text-bg-primary { color: #fff !important; background-color: #0d6efd !important; }
+.text-bg-secondary { color: #fff !important; background-color: #6c757d !important; }
+.text-bg-success { color: #fff !important; background-color: #198754 !important; }
+.text-bg-danger { color: #fff !important; background-color: #dc3545 !important; }
+.text-bg-warning { color: #000 !important; background-color: #ffc107 !important; }
+.text-bg-info { color: #000 !important; background-color: #0dcaf0 !important; }
+.text-bg-light { color: #000 !important; background-color: #f8f9fa !important; }
+.text-bg-dark { color: #fff !important; background-color: #212529 !important; }

@@ -87,6 +87,8 @@ public enum CreditNoteStatus
 public class VendorCreditNote : IEntityScoped
 {
     public int CompanyId { get; set; }
+    /// <summary>Đợt xuất bút toán kế toán đã đưa chứng từ này đi (null = chưa xuất)</summary>
+    public int? AccountingBatchId { get; set; }
     public int Id { get; set; }
     [Timestamp] public byte[]? RowVersion { get; set; }
     [Required, StringLength(30)][Display(Name = "Số chứng từ")] public string Number { get; set; } = string.Empty;

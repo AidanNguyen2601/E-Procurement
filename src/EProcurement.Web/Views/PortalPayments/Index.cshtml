@@ -1,0 +1,38 @@
+@model EProcurement.Web.Controllers.PortalPaymentsController.Page
+@{ Layout = "_PortalLayout"; }
+<div class="alert alert-light border small">@L["Hóa đơn quý công ty đã gửi, hạn thanh toán và các khoản đã chi. Số liệu theo hệ thống của bên mua; nếu có chênh lệch, liên hệ bộ phận mua hàng hoặc kế toán."]</div>
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card stat"><div class="label">@L["Chưa thanh toán (theo hóa đơn)"]</div><div class="value">@Model.Outstanding.ToMoney()</div></div></div>
+    <div class="col-md-4"><div class="card stat"><div class="label">@L["Trong đó quá hạn"]</div><div class="value @(Model.Overdue > 0 ? "text-danger" : "")">@Model.Overdue.ToMoney()</div></div></div>
+    <div class="col-md-4"><div class="card stat"><div class="label">@L["Đã nhận trong năm"] @Model.Year</div><div class="value">@Model.PaidThisYear.ToMoney()</div></div></div>
+</div>
+<div class="card mb-3"><div class="card-header">@L["Hóa đơn"]</div><div class="table-responsive"><table class="table table-sm mb-0" data-grid="off">
+    <thead><tr><th>@L["Số hóa đơn"]</th><th>@L["PO"]</th><th>@L["Ngày"]</th><th>@L["Hạn thanh toán"]</th><th class="money">@L["Giá trị"]</th><th>@L["Tình trạng"]</th></tr></thead><tbody>
+    @foreach (var i in Model.Invoices)
+    {
+        Model.PaymentByInvoice.TryGetValue(i.Id, out var pay);
+        var overdue = i.Status != InvoiceStatus.Paid && i.DueDate < DateTime.Today;
+        <tr><td><b>@i.Series @i.InvoiceNo</b></td><td>@i.PurchaseOrder?.Number</td><td>@i.InvoiceDate.ToDate()</td><td class="@(overdue ? "text-danger" : "")">@i.DueDate.ToDate()@if (overdue) { <span> (@L["quá hạn"])</span> }</td><td class="money">@i.Total.ToMoney()</td>
+            <td>@if (i.Status == InvoiceStatus.Paid || pay?.Status == PaymentStatus.Paid) { <span class="badge bg-success">@L["Đã thanh toán"]</span> @(pay?.PaidAt.ToDate()) }
+                else if (pay != null) { <span class="badge bg-primary">@L["Đang xử lý thanh toán"]</span> }
+                else if (i.Status == InvoiceStatus.Exception) { <span class="badge bg-warning text-dark">@L["Đang đối chiếu – bên mua sẽ liên hệ"]</span> }
+                else if (i.Status == InvoiceStatus.Matched) { <span class="badge bg-info text-dark">@L["Đã khớp, chờ lập đề nghị chi"]</span> }
+                else { <span class="badge bg-light text-dark border">@L["Đã nhận, đang kiểm tra"]</span> }</td></tr>
+    }
+    @if (!Model.Invoices.Any()) { <tr><td colspan="6" class="text-center text-muted p-3">@L["Chưa có hóa đơn."]</td></tr> }
+    </tbody></table></div></div>
+<div class="row g-3">
+    <div class="col-lg-7"><div class="card"><div class="card-header">@L["Các khoản đã / đang chi"]</div><div class="table-responsive"><table class="table table-sm mb-0" data-grid="off">
+        <thead><tr><th>@L["Số"]</th><th>@L["Ngày chi"]</th><th>@L["Số UNC"]</th><th class="money">@L["Thực nhận"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
+        @foreach (var p in Model.Payments)
+        {
+            <tr><td>@p.Number</td><td>@p.PaidAt.ToDate()</td><td>@p.PaymentRef</td><td class="money">@p.NetAmount.ToMoney()</td><td>@(p.Status == PaymentStatus.Paid ? L["Đã chi"] : L["Đang xử lý"])</td></tr>
+        }
+        @if (!Model.Payments.Any()) { <tr><td colspan="5" class="text-center text-muted p-3">@L["Chưa có khoản chi."]</td></tr> }
+        </tbody></table></div></div></div>
+    <div class="col-lg-5"><div class="card"><div class="card-header">@L["Hóa đơn ghi có / giảm trừ"]</div><div class="table-responsive"><table class="table table-sm mb-0" data-grid="off">
+        <thead><tr><th>@L["Số"]</th><th>@L["Ngày"]</th><th class="money">@L["Giảm trừ"]</th></tr></thead><tbody>
+        @foreach (var c in Model.CreditNotes) { <tr><td>@c.CreditNoteNo</td><td>@c.NoteDate.ToDate()</td><td class="money">@c.Total.ToMoney()</td></tr> }
+        @if (!Model.CreditNotes.Any()) { <tr><td colspan="3" class="text-center text-muted p-3">@L["Không có."]</td></tr> }
+        </tbody></table></div></div></div>
+</div>

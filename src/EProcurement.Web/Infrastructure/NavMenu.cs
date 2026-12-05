@@ -129,7 +129,8 @@ public static class NavMenu
                 finance ? L("Invoices", "Hóa đơn", "receipt", "Invoices") : null,
                 finance ? L("CreditNotes", "Hóa đơn ghi có", "receipt", "CreditNotes") : null,
                 finance ? L("WithholdingRules", "Khấu trừ thuế", "coins", "WithholdingRules") : null,
-                finance ? L("Payments", "Đề nghị thanh toán", "coins", "Payments") : null),
+                finance ? L("Payments", "Đề nghị thanh toán", "coins", "Payments") : null,
+                finance ? L("Accounting", "Xuất bút toán kế toán", "file-text", "Accounting") : null),
 
             pd ? G("src", "Nguồn cung", "network",
                 L("Vendors", "Nhà cung cấp", "building", "Vendors"),
@@ -164,6 +165,7 @@ public static class NavMenu
                 L("LegalLibrary", "Thư viện văn bản pháp lý", "book", "LegalLibrary"),
                 L("ConflictInterests", "Khai báo lợi ích", "shield-check", "ConflictInterests"),
                 purchasing ? L("Catalogs", "Danh mục dùng chung", "book", "Catalogs") : null,
+                purchasing ? L("DataImport", "Nhập dữ liệu từ Excel", "database", "DataImport") : null,
                 !purchasing ? L("FormTemplates", "Biểu mẫu", "file-text", "FormTemplates") : null),
 
             purchasing ? G("sys", "Thiết lập", "settings",
@@ -171,6 +173,7 @@ public static class NavMenu
                 L("Guide", "Sổ tay hướng dẫn", "book", "Guide"),
                 L("Walkthrough", "Kịch bản nghiệp vụ", "layout", "Walkthrough"),
                 admin ? L("Users", "Phân quyền người dùng", "users", "Users") : null,
+                admin ? L("Handover", "Bàn giao công việc", "users", "Handover") : null,
                 admin ? L("Privacy", "Bảo vệ dữ liệu cá nhân (NĐ 13)", "shield-check", "Privacy") : null,
                 admin ? L("CaTrust", "CA tin cậy (chữ ký số)", "shield-check", "CaSignatures", "Trust") : null,
                 admin ? L("LegalEntities", "Pháp nhân của tập đoàn", "building", "LegalEntities") : null,

@@ -1,0 +1,29 @@
+@using EProcurement.Web.Infrastructure
+@model EProcurement.Web.Controllers.DataImportController.ResultPage
+@{ const int Cap = 1000; }
+<div class="mb-3"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Quay lại"]</a></div>
+<div class="card"><div class="card-header fw-semibold">@L[ImportRules.KindTitle(Model.Kind)] · @Model.FileName</div><div class="card-body">
+@if (Model.Fatal != null) { <div class="alert alert-danger mb-0">@Model.Fatal</div> }
+else
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="badge bg-success fs-6">@(Model.Applied ? L["Đã nhập"] : L["Sẽ nhập"]): @(Model.Applied ? Model.Created : Model.ToCreate)</span>
+        <span class="badge bg-secondary fs-6">@L["Đã có, bỏ qua"]: @Model.Existing</span>
+        <span class="badge @(Model.Errors > 0 ? "bg-danger" : "bg-light text-dark border") fs-6">@L["Dòng lỗi"]: @Model.Errors</span>
+    </div>
+    @if (!Model.Applied && Model.Errors > 0 && !Model.SkipErrors) { <div class="alert alert-warning small">@L["Còn dòng lỗi: bấm «Nhập» sẽ không ghi dòng nào. Sửa file rồi kiểm tra lại, hoặc chọn «Bỏ qua dòng lỗi»."]</div> }
+    @if (!Model.Applied) { <div class="alert alert-light border small">@L["Đây mới là bước kiểm tra – chưa có dữ liệu nào được ghi. Quay lại, chọn lại file và bấm «Nhập» để ghi."]</div> }
+    <div class="table-responsive"><table class="table table-sm align-middle" data-grid="off">
+        <thead><tr><th>@L["Dòng"]</th><th>@L["Nội dung"]</th><th>@L["Kết quả"]</th><th>@L["Chi tiết"]</th></tr></thead>
+        <tbody>
+        @foreach (var l in Model.Lines.OrderBy(l => l.Result == EProcurement.Web.Controllers.DataImportController.Outcome.Error ? 0 : 1).ThenBy(l => l.Row.Line).Take(Cap))
+        {
+            var cls = l.Result switch { EProcurement.Web.Controllers.DataImportController.Outcome.Error => "bg-danger", EProcurement.Web.Controllers.DataImportController.Outcome.Exists => "bg-secondary", _ => "bg-success" };
+            var txt = l.Result switch { EProcurement.Web.Controllers.DataImportController.Outcome.Error => "Lỗi", EProcurement.Web.Controllers.DataImportController.Outcome.Exists => "Đã có", _ => Model.Applied ? "Đã nhập" : "Hợp lệ" };
+            <tr><td>@l.Row.Line</td><td>@l.Label</td><td><span class="badge @cls">@L[txt]</span></td><td class="small">@l.Detail</td></tr>
+        }
+        </tbody>
+    </table></div>
+    @if (Model.Lines.Count > Cap) { <div class="small text-muted">@L["Chỉ hiển thị {0} dòng đầu (lỗi xếp trước).", Cap]</div> }
+}
+</div></div>

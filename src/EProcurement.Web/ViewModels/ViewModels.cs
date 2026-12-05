@@ -19,7 +19,7 @@ public class ChangePasswordViewModel
 {
     [Required(ErrorMessage = "Vui lòng nhập mật khẩu hiện tại")][DataType(DataType.Password)][Display(Name = "Mật khẩu hiện tại")]
     public string CurrentPassword { get; set; } = string.Empty;
-    [Required(ErrorMessage = "Vui lòng nhập mật khẩu mới")][StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")]
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu mới")][StringLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự")]
     [DataType(DataType.Password)][Display(Name = "Mật khẩu mới")]
     public string NewPassword { get; set; } = string.Empty;
     [Required(ErrorMessage = "Vui lòng xác nhận mật khẩu mới")][Compare(nameof(NewPassword), ErrorMessage = "Xác nhận mật khẩu không khớp")]
@@ -213,7 +213,7 @@ public class UserFormViewModel
     [Required(ErrorMessage = "Nhập họ tên"), StringLength(150)][Display(Name = "Họ và tên")] public string FullName { get; set; } = string.Empty;
     [EmailAddress, StringLength(150)][Display(Name = "Email")] public string? Email { get; set; }
     [Required(ErrorMessage = "Nhập phòng ban"), StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")][DataType(DataType.Password)][Display(Name = "Mật khẩu")]
+    [StringLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự")][DataType(DataType.Password)][Display(Name = "Mật khẩu")]
     public string? Password { get; set; }
     [Required][Display(Name = "Vai trò")] public string Role { get; set; } = AppRoles.Requester;
     [Display(Name = "Kích hoạt")] public bool IsActive { get; set; } = true;

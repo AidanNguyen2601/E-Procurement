@@ -22,6 +22,63 @@ namespace EProcurement.Web.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.AccountingBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CreditNoteCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FromDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("InvoiceCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LineCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("PaymentCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ToDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("AccountingBatches");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.AnomalyReview", b =>
                 {
                     b.Property<int>("Id")
@@ -2867,6 +2924,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AccountingBatchId")
+                        .HasColumnType("int");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -2892,9 +2952,6 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<decimal?>("EarlyDiscountPercent")
                         .HasColumnType("decimal(5,2)");
-
-                    b.Property<byte[]>("FileData")
-                        .HasColumnType("varbinary(max)");
 
                     b.Property<string>("FileName")
                         .HasMaxLength(260)
@@ -2952,6 +3009,8 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountingBatchId");
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("Number")
@@ -2961,7 +3020,26 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("VendorId", "InvoiceNo", "Series");
 
-                    b.ToTable("Invoices");
+                    b.ToTable("Invoices", (string)null);
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InvoiceFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("FileData")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<byte[]>("_TableSharingConcurrencyTokenConvention_RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("RowVersion");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Invoices", (string)null);
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.InvoiceLine", b =>
@@ -3609,6 +3687,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int?>("AcceptanceId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("AccountingBatchId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("AdvanceDeduction")
                         .HasColumnType("decimal(18,0)");
 
@@ -3716,6 +3797,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AcceptanceId");
+
+                    b.HasIndex("AccountingBatchId");
 
                     b.HasIndex("ApprovedById");
 
@@ -6923,6 +7006,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AccountingBatchId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("AppliedAmount")
                         .HasColumnType("decimal(18,0)");
 
@@ -6998,6 +7084,8 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountingBatchId");
 
                     b.HasIndex("AppliedPaymentId");
 
@@ -7656,6 +7744,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("WithholdingRules");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.AccountingBatch", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.AnomalyReview", b =>
@@ -8381,6 +8480,11 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Invoice", b =>
                 {
+                    b.HasOne("EProcurement.Web.Models.Entities.AccountingBatch", null)
+                        .WithMany()
+                        .HasForeignKey("AccountingBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
@@ -8403,6 +8507,15 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("PurchaseOrder");
 
                     b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InvoiceFile", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Invoice", null)
+                        .WithOne("Attachment")
+                        .HasForeignKey("EProcurement.Web.Models.Entities.InvoiceFile", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.InvoiceLine", b =>
@@ -8582,6 +8695,11 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasOne("EProcurement.Web.Models.Entities.BoqAcceptance", "Acceptance")
                         .WithMany()
                         .HasForeignKey("AcceptanceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AccountingBatch", null)
+                        .WithMany()
+                        .HasForeignKey("AccountingBatchId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "ApprovedBy")
@@ -9847,6 +9965,11 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorCreditNote", b =>
                 {
+                    b.HasOne("EProcurement.Web.Models.Entities.AccountingBatch", null)
+                        .WithMany()
+                        .HasForeignKey("AccountingBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.Payment", "AppliedPayment")
                         .WithMany()
                         .HasForeignKey("AppliedPaymentId")
@@ -10174,6 +10297,8 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Invoice", b =>
                 {
+                    b.Navigation("Attachment");
+
                     b.Navigation("Lines");
                 });
 

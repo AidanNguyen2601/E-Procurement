@@ -27,6 +27,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.AccessDeniedPath = "/Account/AccessDenied";
         o.ExpireTimeSpan = TimeSpan.FromHours(8);
         o.SlidingExpiration = true;
+        o.Events.OnValidatePrincipal = EProcurement.Web.Infrastructure.UserLifecycle.ValidateSessionAsync;   // khóa / hạ quyền có hiệu lực ngay
     })
     .AddCookie(EProcurement.Web.Infrastructure.PortalAuth.Scheme, o =>
     {
@@ -91,6 +92,7 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.CatalogService>();
 builder.Services.Configure<EProcurement.Web.Infrastructure.NotificationSettings>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.NotificationService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.BudgetService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.AccountingExportService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.WithholdingService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SlaService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.ApprovalMatrix>();

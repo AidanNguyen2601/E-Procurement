@@ -35,7 +35,7 @@ public class PortalRegisterModel
     [StringLength(100)][Display(Name = "Chức vụ")] public string? Position { get; set; }
     [StringLength(20)][Display(Name = "Điện thoại di động")] public string? Mobile { get; set; }
     [Required(ErrorMessage = "Nhập email"), EmailAddress(ErrorMessage = "Email không hợp lệ"), StringLength(150)][Display(Name = "Email đăng nhập")] public string Email { get; set; } = "";
-    [Required(ErrorMessage = "Nhập mật khẩu"), StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu tối thiểu 8 ký tự"), DataType(DataType.Password)][Display(Name = "Mật khẩu")] public string Password { get; set; } = "";
+    [Required(ErrorMessage = "Nhập mật khẩu"), StringLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự"), DataType(DataType.Password)][Display(Name = "Mật khẩu")] public string Password { get; set; } = "";
     [Compare(nameof(Password), ErrorMessage = "Mật khẩu nhập lại không khớp"), DataType(DataType.Password)][Display(Name = "Nhập lại mật khẩu")] public string ConfirmPassword { get; set; } = "";
     [Display(Name = "Nhóm hàng cung cấp")] public List<int> CategoryIds { get; set; } = new();
     [Range(typeof(bool), "true", "true", ErrorMessage = "Cần đồng ý điều khoản sử dụng cổng")] public bool Agree { get; set; }
@@ -101,6 +101,7 @@ public class PortalAccountController : Controller
     {
         vm.Email = vm.Email.Trim().ToLowerInvariant(); vm.TaxCode = vm.TaxCode.Trim();
         if (await _db.VendorUsers.AnyAsync(x => x.Email == vm.Email)) ModelState.AddModelError(nameof(vm.Email), I18n.T("Email đã được đăng ký – đăng nhập hoặc dùng email khác."));
+        foreach (var w in PasswordPolicy.Check(vm.Password, vm.Email, vm.Email)) ModelState.AddModelError(nameof(vm.Password), I18n.T(w));
         var vendor = await _db.Vendors.FirstOrDefaultAsync(v => v.TaxCode == vm.TaxCode);
         if (vendor is { Status: VendorStatus.Blacklisted }) ModelState.AddModelError(nameof(vm.TaxCode), I18n.T("Nhà cung cấp này không được đăng ký trên hệ thống."));
         if (!ModelState.IsValid) { ViewBag.Categories = await _db.Categories.OrderBy(c => c.Name).ToListAsync(); return View(vm); }
@@ -332,7 +333,7 @@ public class PortalController : PortalControllerBase
     public async Task<IActionResult> ChangePassword(string currentPassword, string newPassword, string confirmPassword)
     {
         if (_hasher.VerifyHashedPassword(Me, Me.PasswordHash, currentPassword ?? "") == PasswordVerificationResult.Failed) TempData["Error"] = I18n.T("Mật khẩu hiện tại không đúng.");
-        else if (string.IsNullOrEmpty(newPassword) || newPassword.Length < 8) TempData["Error"] = I18n.T("Mật khẩu mới tối thiểu 8 ký tự.");
+        else if (PasswordPolicy.Check(newPassword, Me.Email, Me.Email, newPassword == currentPassword) is { Count: > 0 } weak) TempData["Error"] = string.Join(" ", weak.Select(w => I18n.T(w)));
         else if (newPassword != confirmPassword) TempData["Error"] = I18n.T("Mật khẩu nhập lại không khớp.");
         else { Me.PasswordHash = _hasher.HashPassword(Me, newPassword); await Db.SaveChangesAsync(); TempData["Success"] = I18n.T("Đã đổi mật khẩu."); }
         return RedirectToAction(nameof(Profile));

@@ -10,7 +10,7 @@
             <td><span class="badge bg-primary">@AppRoles.DisplayName(u.Role)</span></td>
             <td>@(u.IsActive ? Html.Raw("<span class='badge bg-success'>" + L["Hoạt động"] + "</span>") : Html.Raw("<span class='badge bg-secondary'>" + L["Đã khóa"] + "</span>"))</td>
             <td>@u.LastLoginAt?.ToString("dd/MM/yyyy HH:mm")</td>
-            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@u.Id">@L["Sửa"]</a></td></tr>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@u.Id">@L["Sửa"]</a> <a class="btn btn-sm btn-outline-secondary" asp-controller="Handover" asp-action="Details" asp-route-id="@u.Id">@L["Bàn giao"]</a></td></tr>
     }
     </tbody>
 </table></div></div>

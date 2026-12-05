@@ -359,6 +359,22 @@ public class WalkthroughController : Controller
                     new("Mẫu RFx", "buyer", "Xem 3 mẫu có sẵn (RFI / RFQ / RFP), nhân bản một mẫu và sửa; mở form tạo RFQ và dùng ô Chèn từ mẫu RFx để đưa câu hỏi vào yêu cầu.",
                         L(("Mẫu RFx", "/RfxTemplates"), ("Tạo RFQ", "/Rfqs/Create"))),
                 }),
+
+            new("go-live", "25. Đưa vào vận hành: nhập Excel, bàn giao, bút toán, công nợ NCC", "database",
+                "Thử các chức năng đưa hệ thống vào dùng thật. Cần nạp \"Dữ liệu mẫu\" và \"Kịch bản nghiệp vụ mẫu\" ở trang Dữ liệu mẫu.",
+                new()
+                {
+                    new("Nhập Excel", "buyer", "Tải file mẫu nhà cung cấp, điền thêm vài dòng (cố ý để sai mã số thuế một dòng và trùng một mã số thuế có sẵn), bấm Kiểm tra và đọc kết quả từng dòng; thử Nhập khi còn lỗi (không ghi gì) rồi chọn Bỏ qua dòng lỗi.",
+                        L(("Nhập dữ liệu từ Excel", "/DataImport"), ("Nhà cung cấp", "/Vendors"))),
+                    new("Bàn giao công việc", "admin", "Mở Bàn giao công việc, chọn buyer2: xem số gói, PO còn mở; chuyển một nhóm sang buyer rồi xem thông báo của buyer. Khóa một tài khoản thử trong Phân quyền người dùng để thấy phiên bị ngắt.",
+                        L(("Bàn giao công việc", "/Handover"), ("Phân quyền người dùng", "/Users"))),
+                    new("Mật khẩu", "mọi vai trò", "Thử đổi mật khẩu thành Password2027, rồi thành một chuỗi ngắn, rồi thành tên đăng nhập kèm vài số: xem từng lỗi của chính sách mật khẩu; cuối cùng đặt một mật khẩu mạnh.",
+                        L(("Đổi mật khẩu", "/Account/ChangePassword"))),
+                    new("Xuất bút toán", "ketoan.tt", "Chọn kỳ có dữ liệu mẫu, Xem trước, mở khối Tài khoản kế toán để ánh xạ nhóm hàng VPP sang 6422, Chốt & tải CSV; bấm Xuất lần nữa để thấy chứng từ không bị xuất trùng; tải lại đợt cũ.",
+                        L(("Xuất bút toán kế toán", "/Accounting"))),
+                    new("Công nợ nhà cung cấp", "NCC mẫu (ncc1@ncc-mau.vn, mật khẩu Abc@123)", "Đăng nhập cổng nhà cung cấp, mở Công nợ & thanh toán: xem hóa đơn quá hạn, khoản đã chi và hóa đơn ghi có.",
+                        L(("Cổng nhà cung cấp", "/PortalAccount/Login"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)
