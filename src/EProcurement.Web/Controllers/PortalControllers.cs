@@ -826,3 +826,45 @@ public class PortalOrdersController : PortalControllerBase
         return Back();
     }
 }
+
+public class CapaForm { public string? RootCause { get; set; } public string? CorrectiveAction { get; set; } public string? PreventiveAction { get; set; } public DateTime? ExpectedCompletion { get; set; } }
+
+/// <summary>Cổng NCC: xem khiếu nại và gửi phản hồi CAPA (nguyên nhân gốc, khắc phục, phòng ngừa)</summary>
+public class PortalComplaintsController : PortalControllerBase
+{
+    public PortalComplaintsController(EProcDbContext db) : base(db) { }
+
+    public async Task<IActionResult> Index()
+    {
+        ViewData["Title"] = I18n.T("Khiếu nại & bảo hành");
+        var list = await Db.VendorComplaints.AsNoTracking().Include(c => c.PurchaseOrder)
+            .Where(c => c.VendorId == MyVendor.Id && c.Status != ComplaintStatus.Open && c.Status != ComplaintStatus.Cancelled).OrderByDescending(c => c.Id).Take(300).ToListAsync();
+        return View(list);
+    }
+
+    public async Task<IActionResult> Details(int id)
+    {
+        var c = await Db.VendorComplaints.AsNoTracking().Include(x => x.PurchaseOrder).Include(x => x.GoodsReceipt)
+            .FirstOrDefaultAsync(x => x.Id == id && x.VendorId == MyVendor.Id && x.Status != ComplaintStatus.Open && x.Status != ComplaintStatus.Cancelled);
+        if (c == null) return NotFound();
+        ViewData["Title"] = c.Number;
+        return View(c);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Respond(int id, CapaForm f)
+    {
+        var c = await Db.VendorComplaints.Include(x => x.PurchaseOrder).FirstOrDefaultAsync(x => x.Id == id && x.VendorId == MyVendor.Id);
+        if (c == null) return NotFound();
+        if (c.Status != ComplaintStatus.Sent) { TempData["Error"] = I18n.T("Khiếu nại không ở trạng thái chờ phản hồi."); return RedirectToAction(nameof(Details), new { id }); }
+        if (ComplaintRules.ValidateCapa(c.Severity, f.RootCause, f.CorrectiveAction, f.PreventiveAction, f.ExpectedCompletion, DateTime.Today) is string err)
+        { TempData["Error"] = I18n.T(err); return RedirectToAction(nameof(Details), new { id }); }
+        c.RootCause = f.RootCause!.Trim(); c.CorrectiveAction = f.CorrectiveAction!.Trim(); c.PreventiveAction = f.PreventiveAction?.Trim(); c.ExpectedCompletion = f.ExpectedCompletion;
+        c.Status = ComplaintStatus.Responded; c.RespondedAt = DateTime.Now; c.RespondedByVendorUserId = Me.Id; c.ResponseRound++; c.MoreInfoRequest = null;
+        await Db.SaveChangesAsync();
+        var targets = new List<int>(); if (c.CreatedById.HasValue) targets.Add(c.CreatedById.Value);
+        await NotifyBuyersAsync(targets, I18n.T("NCC phản hồi khiếu nại {0}", c.Number), c.Title, "/Complaints/Details/" + c.Id);
+        TempData["Success"] = I18n.T("Đã gửi phản hồi. Bên mua sẽ xem xét.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+}

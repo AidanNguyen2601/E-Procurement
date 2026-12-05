@@ -1,0 +1,30 @@
+@model VendorComplaint
+@{ Layout = "_PortalLayout"; var c = Model; }
+<div class="card mb-3"><div class="card-header">@c.Number · @c.Status.GetDisplayName()</div><div class="card-body">
+    <h5>@c.Title</h5>
+    <dl class="row small">
+        <dt class="col-3">@L["Loại / mức độ"]</dt><dd class="col-9">@c.Type.GetDisplayName() · @c.Severity.GetDisplayName()</dd>
+        @if (c.PurchaseOrder != null) { <dt class="col-3">PO</dt><dd class="col-9">@c.PurchaseOrder.Number</dd> }
+        <dt class="col-3">@L["Mô tả"]</dt><dd class="col-9" style="white-space:pre-wrap">@c.Description</dd>
+        @if (!string.IsNullOrEmpty(c.DesiredResolution)) { <dt class="col-3">@L["Yêu cầu xử lý"]</dt><dd class="col-9">@c.DesiredResolution</dd> }
+        <dt class="col-3">@L["Hạn phản hồi"]</dt><dd class="col-9">@c.ResponseDueDate?.ToString("dd/MM/yyyy")</dd>
+        @if (!string.IsNullOrEmpty(c.MoreInfoRequest)) { <dt class="col-3 text-danger">@L["Yêu cầu bổ sung"]</dt><dd class="col-9">@c.MoreInfoRequest</dd> }
+        @if (c.Status == ComplaintStatus.Closed) { <dt class="col-3">@L["Kết luận"]</dt><dd class="col-9">@c.Resolution</dd> }
+    </dl>
+    @if (c.Status == ComplaintStatus.Responded) { <div class="alert alert-info small">@L["Đã gửi phản hồi, đang chờ bên mua xem xét."]</div> }
+    @if (c.Status == ComplaintStatus.Sent)
+    {
+        <h6>@L["Phản hồi CAPA"]</h6>
+        <form asp-action="Respond" asp-route-id="@c.Id" method="post">
+            <div class="mb-2"><label class="form-label small">@L["Nguyên nhân gốc"]</label><textarea name="RootCause" rows="2" class="form-control" maxlength="1500">@c.RootCause</textarea></div>
+            <div class="mb-2"><label class="form-label small">@L["Hành động khắc phục"]</label><textarea name="CorrectiveAction" rows="2" class="form-control" maxlength="1500">@c.CorrectiveAction</textarea></div>
+            <div class="mb-2"><label class="form-label small">@L["Hành động phòng ngừa"]@(c.Severity != ComplaintSeverity.Minor ? " *" : "")</label><textarea name="PreventiveAction" rows="2" class="form-control" maxlength="1500">@c.PreventiveAction</textarea></div>
+            <div class="mb-2"><label class="form-label small">@L["Dự kiến hoàn thành"]</label><input name="ExpectedCompletion" type="date" class="form-control" style="max-width:220px" /></div>
+            <button class="btn btn-primary">@L["Gửi phản hồi"]</button>
+        </form>
+    }
+    else if (c.RespondedAt.HasValue)
+    {
+        <dl class="row small"><dt class="col-3">@L["Nguyên nhân gốc"]</dt><dd class="col-9">@c.RootCause</dd><dt class="col-3">@L["Hành động khắc phục"]</dt><dd class="col-9">@c.CorrectiveAction</dd>@if (!string.IsNullOrEmpty(c.PreventiveAction)) { <dt class="col-3">@L["Hành động phòng ngừa"]</dt><dd class="col-9">@c.PreventiveAction</dd> }</dl>
+    }
+</div></div>

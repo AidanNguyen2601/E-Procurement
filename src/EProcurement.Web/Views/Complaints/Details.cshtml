@@ -1,0 +1,48 @@
+@model VendorComplaint
+@{
+    var hist = (List<ApprovalHistory>)ViewBag.History; var c = Model;
+    var od = ComplaintRules.IsOverdue(c.Status, c.ResponseDueDate, DateTime.Today);
+    var canAct = User.IsInRole(AppRoles.Purchasing);
+}
+<div class="row g-3"><div class="col-lg-8">
+<div class="card mb-3"><div class="card-header">@c.Number · @c.Vendor?.Name · <span class="badge bg-secondary">@c.Status.GetDisplayName()</span></div><div class="card-body">
+    <h5>@c.Title</h5>
+    <dl class="row small">
+        <dt class="col-3">@L["Loại / mức độ"]</dt><dd class="col-9">@c.Type.GetDisplayName() · @c.Severity.GetDisplayName()</dd>
+        @if (c.PurchaseOrder != null) { <dt class="col-3">PO</dt><dd class="col-9"><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@c.PurchaseOrderId">@c.PurchaseOrder.Number</a>@if (c.GoodsReceipt != null) { <text> · </text><a asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@c.GoodsReceiptId">@c.GoodsReceipt.Number</a> }@if (c.QualityInspection != null) { <text> · </text><a asp-controller="QualityInspections" asp-action="Details" asp-route-id="@c.QualityInspectionId">@c.QualityInspection.Number</a> }</dd> }
+        <dt class="col-3">@L["Mô tả"]</dt><dd class="col-9" style="white-space:pre-wrap">@c.Description</dd>
+        @if (!string.IsNullOrEmpty(c.DesiredResolution)) { <dt class="col-3">@L["Yêu cầu xử lý"]</dt><dd class="col-9">@c.DesiredResolution</dd> }
+        @if (c.ResponseDueDate.HasValue) { <dt class="col-3">@L["Hạn phản hồi"]</dt><dd class="col-9 @(od ? "text-danger fw-bold" : "")">@c.ResponseDueDate.Value.ToString("dd/MM/yyyy")@(od ? " · " + L["quá hạn"] : "")</dd> }
+        @if (!string.IsNullOrEmpty(c.MoreInfoRequest)) { <dt class="col-3">@L["Yêu cầu bổ sung"]</dt><dd class="col-9">@c.MoreInfoRequest</dd> }
+    </dl>
+    @if (c.RespondedAt.HasValue)
+    {
+        <h6>@L["Phản hồi CAPA của NCC"] (@L["lần"] @c.ResponseRound · @c.RespondedAt.Value.ToString("dd/MM/yyyy HH:mm"))</h6>
+        <dl class="row small">
+            <dt class="col-3">@L["Nguyên nhân gốc"]</dt><dd class="col-9" style="white-space:pre-wrap">@c.RootCause</dd>
+            <dt class="col-3">@L["Hành động khắc phục"]</dt><dd class="col-9" style="white-space:pre-wrap">@c.CorrectiveAction</dd>
+            @if (!string.IsNullOrEmpty(c.PreventiveAction)) { <dt class="col-3">@L["Hành động phòng ngừa"]</dt><dd class="col-9" style="white-space:pre-wrap">@c.PreventiveAction</dd> }
+            @if (c.ExpectedCompletion.HasValue) { <dt class="col-3">@L["Dự kiến hoàn thành"]</dt><dd class="col-9">@c.ExpectedCompletion.Value.ToString("dd/MM/yyyy")</dd> }
+        </dl>
+    }
+    @if (c.Status == ComplaintStatus.Closed) { <div class="alert alert-success small">@L["Kết luận"]: @c.Resolution (@c.ClosedBy?.FullName · @c.ClosedAt?.ToString("dd/MM/yyyy"))</div> }
+    @if (canAct && c.Status == ComplaintStatus.Open)
+    {
+        <form asp-action="Send" asp-route-id="@c.Id" method="post" class="d-inline"><button class="btn btn-primary btn-sm">@L["Gửi NCC"]</button></form>
+    }
+    @if (canAct && c.Status == ComplaintStatus.Responded)
+    {
+        <form asp-action="RequestMore" asp-route-id="@c.Id" method="post" class="d-flex gap-2 mb-2"><input name="request" class="form-control form-control-sm" placeholder="@L["Nội dung cần NCC bổ sung"]" /><button class="btn btn-outline-warning btn-sm text-nowrap">@L["Yêu cầu bổ sung"]</button></form>
+    }
+    @if ((User.IsInRole(AppRoles.Purchasing) || User.IsInRole(AppRoles.Director)) && c.Status is ComplaintStatus.Responded or ComplaintStatus.Sent)
+    {
+        <form asp-action="Close" asp-route-id="@c.Id" method="post" class="d-flex gap-2"><input name="resolution" class="form-control form-control-sm" placeholder="@L["Kết luận xử lý (đã đổi hàng, giảm giá...)"]" /><button class="btn btn-success btn-sm text-nowrap">@L["Chấp nhận & đóng"]</button></form>
+    }
+    @if (canAct && c.Status is ComplaintStatus.Open or ComplaintStatus.Sent or ComplaintStatus.Responded)
+    {
+        <form asp-action="Cancel" asp-route-id="@c.Id" method="post" class="mt-2" onsubmit="return confirm('@L["Hủy khiếu nại này?"]')"><button class="btn btn-link btn-sm text-danger p-0">@L["Hủy khiếu nại"]</button></form>
+    }
+</div></div></div>
+<div class="col-lg-4"><div class="card"><div class="card-header">@L["Lịch sử"]</div><ul class="list-group list-group-flush small">
+    @foreach (var h in hist) { <li class="list-group-item">@h.Action<div class="text-muted">@h.User?.FullName · @h.CreatedAt.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrEmpty(h.Comment) ? "" : " · " + h.Comment)</div></li> }
+</ul></div></div></div>

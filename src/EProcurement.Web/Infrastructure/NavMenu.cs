@@ -121,6 +121,7 @@ public static class NavMenu
                 pd ? L("GoodsReceipts", "Giao nhận hàng", "truck", "GoodsReceipts") : null,
                 pd ? L("QualityInspections", "Kiểm tra chất lượng", "shield-check", "QualityInspections") : null,
                 pd ? L("VendorReturns", "Trả hàng cho NCC", "truck", "VendorReturns") : null,
+                pd ? L("Complaints", "Khiếu nại NCC & bảo hành", "shield-check", "Complaints") : null,
                 finance ? L("Invoices", "Hóa đơn", "receipt", "Invoices") : null,
                 finance ? L("CreditNotes", "Hóa đơn ghi có", "receipt", "CreditNotes") : null,
                 finance ? L("Payments", "Đề nghị thanh toán", "coins", "Payments") : null),

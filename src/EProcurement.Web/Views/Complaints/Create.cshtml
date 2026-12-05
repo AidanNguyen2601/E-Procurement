@@ -1,0 +1,18 @@
+@using EProcurement.Web.Controllers
+@model ComplaintForm
+@{
+    ViewData["Title"] = L["Lập khiếu nại NCC"]; var po = (PurchaseOrder)ViewBag.Po;
+}
+<div class="card" style="max-width:760px"><div class="card-header">@L["Khiếu nại"] · @po.Vendor?.Name · PO @po.Number</div><div class="card-body">
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="VendorId" /><input type="hidden" asp-for="PurchaseOrderId" /><input type="hidden" asp-for="GoodsReceiptId" /><input type="hidden" asp-for="GoodsReceiptLineId" /><input type="hidden" asp-for="QualityInspectionId" />
+    <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">@L["Loại"]</label><select asp-for="Type" asp-items="Html.GetEnumSelectList<ComplaintType>()" class="form-select"></select></div>
+        <div class="col-md-6"><label class="form-label">@L["Mức độ"]</label><select asp-for="Severity" asp-items="Html.GetEnumSelectList<ComplaintSeverity>()" class="form-select"></select></div>
+        <div class="col-12"><label class="form-label">@L["Tiêu đề"]</label><input asp-for="Title" class="form-control" maxlength="200" /></div>
+        <div class="col-12"><label class="form-label">@L["Mô tả sự việc"]</label><textarea asp-for="Description" rows="4" class="form-control" maxlength="2000"></textarea></div>
+        <div class="col-12"><label class="form-label">@L["Yêu cầu xử lý"]</label><input asp-for="DesiredResolution" class="form-control" maxlength="500" placeholder="@L["Đổi hàng, giảm giá, sửa chữa..."]" /></div>
+    </div>
+    <div class="mt-3"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-link">@L["Hủy"]</a></div>
+</form></div></div>

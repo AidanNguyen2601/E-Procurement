@@ -109,6 +109,7 @@ public class NotificationService
         DocType.VendorReturn => $"/VendorReturns/Details/{id}",
         DocType.CreditNote => $"/CreditNotes/Details/{id}",
         DocType.Inspection => $"/QualityInspections/Details/{id}",
+        DocType.Complaint => $"/Complaints/Details/{id}",
         _ => "/"
     };
 
@@ -434,6 +435,24 @@ public class NotificationService
                     level == 100 ? $"Vượt ngân sách: {b.Pool}" : $"Ngân sách đã dùng {b.UsedPercent}%: {b.Pool}",
                     $"Ngân sách {b.Budget.Amount.ToMoney()} đ, đã dùng {b.Used.ToMoney()} đ, còn {b.Available.ToMoney()} đ.", null,
                     $"rem:BG:{b.Budget.Id}:{b.Budget.Amount}:{level}", $"/Budgets?year={b.Budget.Year}");
+            }
+        }
+
+        // Khiếu nại NCC quá hạn phản hồi; bảo hành sắp hết
+        if (a.On("complaint-overdue"))
+            foreach (var c in await _db.VendorComplaints.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == ComplaintStatus.Sent && x.ResponseDueDate != null && x.ResponseDueDate < today.AddDays(-a.Val("complaint-overdue"))).ToListAsync())
+                R(directors.Concat(c.CreatedById.HasValue ? new[] { c.CreatedById.Value } : Array.Empty<int>()).Distinct(), NotificationKind.Warning,
+                    $"Khiếu nại {c.Number} của {c.Vendor?.Name} quá hạn phản hồi (hạn {c.ResponseDueDate.ToDate()})", c.Title, DocType.Complaint, c.Id, $"rem:KN:{c.Id}:overdue");
+        if (a.On("warranty-expiring"))
+        {
+            var wl = await _db.GoodsReceiptLines.AsNoTracking().Include(l => l.GoodsReceipt).ThenInclude(g => g!.PurchaseOrder).Include(l => l.PurchaseOrderLine)
+                .Where(l => l.WarrantyMonths > 0 && l.QuantityAccepted > 0 && l.GoodsReceipt!.ReceiptDate > today.AddYears(-10)).ToListAsync();
+            foreach (var l in wl)
+            {
+                var end = ComplaintRules.WarrantyEnd(l.GoodsReceipt!.ReceiptDate, l.WarrantyMonths)!.Value;
+                if (end.Date >= today && end.Date <= today.AddDays(a.Val("warranty-expiring")))
+                    R(new[] { l.GoodsReceipt.ReceivedById }, NotificationKind.Reminder, $"Bảo hành {l.PurchaseOrderLine?.Description} ({l.GoodsReceipt.Number}) hết hạn {end.ToDate()}",
+                        "Kiểm tra hàng và lập yêu cầu bảo hành nếu cần trước khi hết hạn.", DocType.PO, l.GoodsReceipt.PurchaseOrderId, $"rem:WR:{l.Id}:expiring");
             }
         }
 

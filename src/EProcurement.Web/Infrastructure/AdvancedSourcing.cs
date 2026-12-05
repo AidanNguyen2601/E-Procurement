@@ -112,6 +112,9 @@ public class RiskInput
     /// <summary>Số lượng đã kiểm tra chất lượng đầu vào và số lượng lỗi trong 12 tháng</summary>
     public decimal Inspected { get; set; }
     public decimal Defect { get; set; }
+    /// <summary>Khiếu nại nghiêm trọng đang mở và số khiếu nại quá hạn phản hồi</summary>
+    public int OpenSeriousComplaints { get; set; }
+    public int OverdueComplaints { get; set; }
     public List<RiskFin> Financials { get; set; } = new();
 }
 
@@ -161,6 +164,8 @@ public static class VendorRisk
         // Chất lượng đầu vào (IQC)
         Add("iqc", I18n.T("Chất lượng đầu vào"), QualityRules.RiskPoints(i.Inspected, i.Defect), I18n.T("Lỗi {0}/{1} đơn vị kiểm tra ({2}%) trong 12 tháng", i.Defect.ToString("0.##"), i.Inspected.ToString("0.##"), Math.Round(QualityRules.DefectRate(i.Inspected, i.Defect) * 100, 1)));
 
+        Add("complaint", I18n.T("Khiếu nại"), ComplaintRules.RiskPoints(i.OpenSeriousComplaints, i.OverdueComplaints), I18n.T("{0} khiếu nại nghiêm trọng đang mở, {1} quá hạn phản hồi", i.OpenSeriousComplaints, i.OverdueComplaints));
+
         // Phụ thuộc
         Add("share", I18n.T("Mức phụ thuộc vào NCC"), i.SpendShare >= 0.30m ? 8 : i.SpendShare >= 0.15m ? 4 : 0, I18n.T("Chiếm {0}% chi tiêu 12 tháng", Math.Round(i.SpendShare * 100, 1)));
 
@@ -204,6 +209,8 @@ public static class VendorRiskService
         var iqc = (await db.QualityInspectionLines.AsNoTracking().Where(l => ids.Contains(l.QualityInspection!.VendorId) && l.QualityInspection.Status != InspectionStatus.Pending && l.QualityInspection.InspectedAt >= since)
                 .Select(l => new { V = l.QualityInspection!.VendorId, l.QuantityInspected, l.QuantityDefect }).ToListAsync())
             .GroupBy(x => x.V).ToDictionary(g => g.Key, g => (Ins: g.Sum(x => x.QuantityInspected), Def: g.Sum(x => x.QuantityDefect)));
+        var cmp = (await db.VendorComplaints.AsNoTracking().Where(c => ids.Contains(c.VendorId) && (c.Status == ComplaintStatus.Sent || c.Status == ComplaintStatus.Responded)).Select(c => new { c.VendorId, c.Severity, c.Status, c.ResponseDueDate }).ToListAsync())
+            .GroupBy(c => c.VendorId).ToDictionary(g => g.Key, g => (Serious: g.Count(c => c.Severity != ComplaintSeverity.Minor), Over: g.Count(c => ComplaintRules.IsOverdue(c.Status, c.ResponseDueDate, DateTime.Today))));
         var fins = (await db.VendorFinancials.AsNoTracking().Where(f => ids.Contains(f.VendorId)).ToListAsync())
             .GroupBy(f => f.VendorId).ToDictionary(g => g.Key, g => g.Select(f => new RiskFin(f.Year, f.ProfitAfterTax, f.Equity, f.TotalDebt, f.Status)).ToList());
         return vendors.ToDictionary(v => v.Id, v => new RiskInput
@@ -212,7 +219,8 @@ public static class VendorRiskService
             EvalAverage = evals.TryGetValue(v.Id, out var e) ? Math.Round(e.Avg, 2) : null, EvalCount = evals.TryGetValue(v.Id, out e) ? e.N : 0,
             Receipts = rec.TryGetValue(v.Id, out var r) ? r.N : 0, LateReceipts = rec.TryGetValue(v.Id, out r) ? r.Late : 0,
             SpendShare = total > 0 ? byVendor.GetValueOrDefault(v.Id) / total : 0, Financials = fins.GetValueOrDefault(v.Id) ?? new(),
-            Inspected = iqc.TryGetValue(v.Id, out var q) ? q.Ins : 0, Defect = iqc.TryGetValue(v.Id, out q) ? q.Def : 0
+            Inspected = iqc.TryGetValue(v.Id, out var q) ? q.Ins : 0, Defect = iqc.TryGetValue(v.Id, out q) ? q.Def : 0,
+            OpenSeriousComplaints = cmp.TryGetValue(v.Id, out var cm) ? cm.Serious : 0, OverdueComplaints = cmp.TryGetValue(v.Id, out cm) ? cm.Over : 0
         });
     }
 
