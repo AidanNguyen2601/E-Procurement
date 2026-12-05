@@ -1,3 +1,4 @@
+using EProcurement.Web.Models.Entities;
 using EProcurement.Web.Infrastructure;
 using EProcurement.Web.Models.Entities;
 
@@ -61,4 +62,18 @@ public class ComplaintRulesTests
 
     [Fact]
     public void RiskPoints_AreCapped() { Assert.Equal(0, ComplaintRules.RiskPoints(0, 0)); Assert.Equal(5, ComplaintRules.RiskPoints(1, 1)); Assert.Equal(10, ComplaintRules.RiskPoints(5, 5)); }
+}
+
+public class RoleHelperTests
+{
+    private static System.Security.Claims.ClaimsPrincipal P(string role) =>
+        new(new System.Security.Claims.ClaimsIdentity(new[] { new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, role) }, "t"));
+
+    [Fact]
+    public void Composite_role_checks_use_helpers_not_comma_strings()
+    {
+        Assert.False(P(AppRoles.Accountant).IsInRole(AppRoles.Finance)); // IsInRole không hiểu chuỗi ghép – đây là lý do cần helper
+        Assert.True(P(AppRoles.Accountant).IsFinance()); Assert.True(P(AppRoles.Admin).IsFinance()); Assert.False(P(AppRoles.Buyer).IsFinance());
+        Assert.True(P(AppRoles.Buyer).IsPurchasing()); Assert.False(P(AppRoles.Accountant).IsPurchasing());
+    }
 }

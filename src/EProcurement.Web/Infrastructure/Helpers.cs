@@ -94,6 +94,7 @@ public static class ClaimsExtensions
     public static string GetFullName(this ClaimsPrincipal u) => u.FindFirstValue(FullNameClaim) ?? u.Identity?.Name ?? "";
     public static string GetDepartment(this ClaimsPrincipal u) => u.FindFirstValue(DepartmentClaim) ?? "";
     public static bool IsPurchasing(this ClaimsPrincipal u) => u.IsInRole(AppRoles.Admin) || u.IsInRole(AppRoles.Buyer);
+    public static bool IsFinance(this ClaimsPrincipal u) => u.IsInRole(AppRoles.Admin) || u.IsInRole(AppRoles.Accountant);
     public static bool IsAdmin(this ClaimsPrincipal u) => u.IsInRole(AppRoles.Admin);
 }
 
