@@ -1,0 +1,8 @@
+@model List<CaSignature>
+@{ ViewData["Title"] = L["Chữ ký số CA đã lưu"]; }
+<div class="small text-muted mb-3">@L["Chữ ký CMS / PKCS#7 tách rời do người ký tạo bằng chứng thư số ở ngoài hệ thống. Khóa riêng không bao giờ được nhập vào hệ thống."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Chứng từ"]</th><th>@L["Người ký"]</th><th>@L["Tải lên"]</th><th>@L["Tin cậy"]</th></tr></thead><tbody>
+    @foreach (var s in Model) { <tr><td><a href="@NotificationService.UrlOf(s.DocumentType, s.DocumentId)">@s.DocumentType.GetDisplayName() #@s.DocumentId</a></td><td>@CaRules.CommonName(s.SignerSubject)<div class="text-muted">@s.Issuer</div></td><td>@s.UploadedAt.ToString("dd/MM/yyyy HH:mm") · @s.UploadedBy?.FullName</td><td>@(s.Trusted ? L["CA tin cậy"] : L["Chưa tin cậy"])</td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="4" class="text-center text-muted p-4">@L["Chưa có chữ ký nào."]</td></tr> }
+</tbody></table></div></div>

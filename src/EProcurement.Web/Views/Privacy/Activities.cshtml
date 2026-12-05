@@ -1,0 +1,30 @@
+@model List<DataProcessingActivity>
+@{ ViewData["Title"] = L["Sổ hoạt động xử lý dữ liệu cá nhân"]; var e = ViewBag.Edit as DataProcessingActivity; }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Bảo vệ dữ liệu cá nhân"]</a>
+    <form asp-action="LoadDefaultActivities" method="post" class="ms-auto"><button class="btn btn-outline-primary btn-sm">@L["Thêm hoạt động mặc định"]</button></form>
+</div>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Hoạt động"]</th><th>@L["Mục đích"]</th><th>@L["Nhóm dữ liệu"]</th><th>@L["Căn cứ"]</th><th>@L["Lưu (tháng)"]</th><th>@L["Lưu ý"]</th><th></th></tr></thead><tbody>
+    @foreach (var a in Model)
+    {
+        <tr class="@(a.IsActive ? "" : "text-muted")"><td>@a.Name<div class="text-muted">@a.Owner</div></td><td>@a.Purpose</td><td>@a.DataCategories</td><td>@a.Basis.GetDisplayName()</td><td>@(a.RetentionMonths == 0 ? "—" : a.RetentionMonths.ToString())</td>
+            <td>@if (a.Sensitive) { <span class="badge bg-warning text-dark">@L["Nhạy cảm"]</span> } @if (a.CrossBorder) { <span class="badge bg-danger">@L["Ra nước ngoài"]</span> }</td>
+            <td class="text-nowrap"><a asp-action="Activities" asp-route-edit="@a.Id" class="btn btn-sm btn-link">@L["Sửa"]</a>
+                <form asp-action="ToggleActivity" method="post" class="d-inline"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-link">@(a.IsActive ? L["Tắt"] : L["Bật"])</button></form></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có hoạt động nào. Bấm Thêm hoạt động mặc định để bắt đầu."]</td></tr> }
+</tbody></table></div></div>
+<form asp-action="SaveActivity" method="post" class="card"><div class="card-header">@(e == null ? L["Thêm hoạt động xử lý"] : L["Sửa hoạt động xử lý"])</div><div class="card-body"><input type="hidden" name="id" value="@e?.Id" />
+    <div class="row g-2 small">
+        <div class="col-md-4"><label class="form-label">@L["Tên hoạt động"]</label><input name="name" value="@e?.Name" maxlength="150" class="form-control form-control-sm" /></div>
+        <div class="col-md-8"><label class="form-label">@L["Mục đích xử lý"]</label><input name="purpose" value="@e?.Purpose" maxlength="500" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label">@L["Nhóm dữ liệu cá nhân"]</label><input name="categories" value="@e?.DataCategories" maxlength="500" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label">@L["Chủ thể dữ liệu"]</label><input name="subjects" value="@e?.Subjects" maxlength="300" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Căn cứ pháp lý"]</label><select name="basis" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<LegalBasis>()"></select></div>
+        <div class="col-md-2"><label class="form-label">@L["Lưu trữ (tháng)"]</label><input type="number" name="retentionMonths" value="@(e?.RetentionMonths ?? 0)" min="0" max="600" class="form-control form-control-sm" /></div>
+        <div class="col-md-4"><label class="form-label">@L["Bên nhận dữ liệu"]</label><input name="recipients" value="@e?.Recipients" maxlength="300" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Đơn vị phụ trách"]</label><input name="owner" value="@e?.Owner" maxlength="100" class="form-control form-control-sm" /></div>
+        <div class="col-12 d-flex gap-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="crossBorder" value="true" id="cb" checked="@(e?.CrossBorder ?? false)" /><label class="form-check-label" for="cb">@L["Chuyển dữ liệu ra nước ngoài"]</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="sensitive" value="true" id="sv" checked="@(e?.Sensitive ?? false)" /><label class="form-check-label" for="sv">@L["Có dữ liệu cá nhân nhạy cảm"]</label></div></div>
+    </div></div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Lưu"]</button> @if (e != null) { <a asp-action="Activities" class="btn btn-outline-secondary btn-sm">@L["Hủy"]</a> }</div></form>

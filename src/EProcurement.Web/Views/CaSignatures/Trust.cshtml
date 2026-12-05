@@ -1,0 +1,13 @@
+@model List<TrustedCa>
+@{ ViewData["Title"] = L["CA tin cậy (chữ ký số)"]; }
+<div class="small text-muted mb-3">@L["Chỉ chữ ký có chuỗi chứng thư dẫn tới một CA trong danh sách này mới được coi là tin cậy. Nhập chứng thư công khai (.cer / .crt / .pem) của CA được cấp phép. Hệ thống không tra cứu thu hồi chứng thư (CRL / OCSP)."]</div>
+<form asp-action="AddTrust" method="post" enctype="multipart/form-data" class="card mb-3"><div class="card-body d-flex flex-wrap gap-2 align-items-end small">
+    <div><label class="form-label">@L["Chứng thư CA"]</label><input type="file" name="file" accept=".cer,.crt,.pem,.der" class="form-control form-control-sm" /></div>
+    <div><label class="form-label">@L["Ghi chú"]</label><input name="note" maxlength="200" class="form-control form-control-sm" /></div>
+    <button class="btn btn-primary btn-sm">@L["Thêm CA tin cậy"]</button></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["CA"]</th><th>@L["Vân tay"]</th><th>@L["Hết hạn"]</th><th></th></tr></thead><tbody>
+    @foreach (var c in Model) { <tr class="@(c.IsActive ? "" : "text-muted")"><td>@c.Subject<div class="text-muted">@c.Note</div></td><td><code>@c.Thumbprint</code></td><td>@c.NotAfter.ToString("dd/MM/yyyy")</td>
+        <td><form asp-action="ToggleTrust" method="post"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-sm btn-link">@(c.IsActive ? L["Tắt"] : L["Bật"])</button></form></td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="4" class="text-center text-muted p-4">@L["Chưa có CA tin cậy."]</td></tr> }
+</tbody></table></div></div>

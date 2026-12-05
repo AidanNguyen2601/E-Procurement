@@ -1,0 +1,26 @@
+@model List<DataBreach>
+@{ ViewData["Title"] = L["Sự cố vi phạm dữ liệu cá nhân"]; }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Bảo vệ dữ liệu cá nhân"]</a></div>
+<form asp-action="CreateBreach" method="post" class="card mb-3"><div class="card-header">@L["Ghi nhận sự cố (hạn thông báo cơ quan chuyên trách: 72 giờ kể từ khi phát hiện)"]</div><div class="card-body"><div class="row g-2 small">
+    <div class="col-md-3"><label class="form-label">@L["Thời điểm phát hiện"]</label><input type="datetime-local" name="detectedAt" value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" class="form-control form-control-sm" /></div>
+    <div class="col-md-9"><label class="form-label">@L["Mô tả sự cố"]</label><input name="description" maxlength="1000" class="form-control form-control-sm" /></div>
+    <div class="col-md-5"><label class="form-label">@L["Dữ liệu bị ảnh hưởng"]</label><input name="dataAffected" maxlength="500" class="form-control form-control-sm" /></div>
+    <div class="col-md-2"><label class="form-label">@L["Số chủ thể"]</label><input type="number" name="affectedCount" value="0" min="0" class="form-control form-control-sm" /></div>
+    <div class="col-md-5"><label class="form-label">@L["Biện pháp đã thực hiện"]</label><input name="measures" maxlength="1000" class="form-control form-control-sm" /></div>
+</div></div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Ghi nhận"]</button></div></form>
+@foreach (var b in Model)
+{
+    var over = PrivacyRules.BreachOverdue(b.Status, b.DueAt, DateTime.Now);
+    <div class="card mb-2"><div class="card-header d-flex flex-wrap gap-2">@b.Number · @b.Status.GetDisplayName() @if (over) { <span class="badge bg-danger">@L["Quá hạn thông báo"]</span> }<span class="ms-auto small text-muted">@L["Phát hiện"] @b.DetectedAt.ToString("dd/MM/yyyy HH:mm") · @L["Hạn"] @b.DueAt.ToString("dd/MM/yyyy HH:mm")</span></div>
+    <div class="card-body small"><div>@b.Description</div><div class="text-muted">@b.DataAffected · @b.AffectedCount @L["chủ thể"] · @b.Measures</div>
+        @if (b.AuthorityNotifiedAt != null) { <div class="mt-1">@L["Đã thông báo cơ quan chuyên trách lúc"] @b.AuthorityNotifiedAt?.ToString("dd/MM/yyyy HH:mm") @(b.SubjectsNotified ? "· " + L["đã báo chủ thể"] : "")</div> }
+        @if (b.Status != BreachStatus.Closed)
+        {
+            <form asp-action="UpdateBreach" method="post" class="row g-2 mt-1 align-items-end"><input type="hidden" name="id" value="@b.Id" />
+                <div class="col-md-3"><label class="form-label">@L["Đã thông báo cơ quan lúc"]</label><input type="datetime-local" name="notifiedAt" value="@b.AuthorityNotifiedAt?.ToString("yyyy-MM-ddTHH:mm")" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" name="subjectsNotified" value="true" id="sn@(b.Id)" checked="@b.SubjectsNotified" /><label class="form-check-label" for="sn@(b.Id)">@L["Đã thông báo chủ thể bị ảnh hưởng"]</label></div></div>
+                <div class="col-md-3"><input name="measures" placeholder="@L["Bổ sung biện pháp"]" maxlength="1000" class="form-control form-control-sm" /></div>
+                <div class="col-md-3 d-flex gap-1"><button class="btn btn-sm btn-primary">@L["Cập nhật"]</button><button name="close" value="true" class="btn btn-sm btn-outline-secondary">@L["Đóng sự cố"]</button></div></form>
+        }</div></div>
+}
+@if (!Model.Any()) { <div class="text-muted text-center p-4">@L["Chưa có sự cố nào."]</div> }

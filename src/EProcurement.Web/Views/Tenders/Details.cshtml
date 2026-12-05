@@ -424,4 +424,4 @@
 </div>
 </div>
 
-<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Tender, id = Model.Id })</div></div>
+<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Tender, id = Model.Id })@await Component.InvokeAsync("CaSignatures", new { type = EProcurement.Web.Models.Entities.DocType.Tender, id = Model.Id })</div></div>

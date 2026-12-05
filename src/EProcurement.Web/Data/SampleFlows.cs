@@ -448,6 +448,7 @@ public static class SampleFlows
         done.AddRange(await SampleQuality.LoadAsync(db)); // kiểm tra chất lượng đầu vào, khiếu nại NCC
         done.AddRange(await SampleFinance.LoadAsync(db)); // chuyển ngân sách, NCC nước ngoài (khấu trừ thuế)
         done.AddRange(await SampleCollab.LoadAsync(db)); // nghiệm thu dịch vụ, bình luận
+        done.AddRange(await SampleCompliance.LoadAsync(db)); // dữ liệu cá nhân, chữ ký số CA
 
         db.ApprovalHistories.AddRange(logs);
         await db.SaveChangesAsync();
@@ -458,6 +459,7 @@ public static class SampleFlows
     public static async Task RemoveAsync(EProcDbContext db)
     {
         await SampleQuality.RemoveAsync(db); // trước trả hàng: phiếu kiểm tra có thể được trả hàng tham chiếu
+        await SampleCompliance.RemoveAsync(db);
         await SampleCollab.RemoveAsync(db);
         await SampleFinance.RemoveAsync(db);
         await SampleReturns.RemoveAsync(db);

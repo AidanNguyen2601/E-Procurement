@@ -1,0 +1,13 @@
+@model List<DataSubjectRequest>
+@{ ViewData["Title"] = L["Yêu cầu của chủ thể dữ liệu"]; var subjects = (List<(string Value, string Label)>)ViewBag.Subjects; }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Bảo vệ dữ liệu cá nhân"]</a></div>
+<form asp-action="CreateRequest" method="post" class="card mb-3"><div class="card-header">@L["Tiếp nhận yêu cầu mới (hạn xử lý 72 giờ)"]</div><div class="card-body"><div class="row g-2 small">
+    <div class="col-md-5"><label class="form-label">@L["Chủ thể"]</label><select name="subject" class="form-select form-select-sm"><option value="">—</option>@foreach (var s in subjects) { <option value="@s.Value">@s.Label</option> }</select></div>
+    <div class="col-md-3"><label class="form-label">@L["Loại yêu cầu"]</label><select name="kind" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<DsrKind>()"></select></div>
+    <div class="col-md-4"><label class="form-label">@L["Nội dung"]</label><input name="description" maxlength="1000" class="form-control form-control-sm" /></div>
+</div></div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Tiếp nhận"]</button></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Số"]</th><th>@L["Chủ thể"]</th><th>@L["Loại"]</th><th>@L["Tiếp nhận"]</th><th>@L["Hạn"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
+    @foreach (var r in Model) { var over = PrivacyRules.RequestOverdue(r.Status, r.DueAt, DateTime.Now); <tr><td><a asp-action="RequestDetails" asp-route-id="@r.Id">@r.Number</a></td><td>@r.SubjectName</td><td>@r.Kind.GetDisplayName()</td><td>@r.ReceivedAt.ToString("dd/MM/yyyy HH:mm")</td><td class="@(over ? "text-danger fw-semibold" : "")">@r.DueAt.ToString("dd/MM/yyyy HH:mm")</td><td>@r.Status.GetDisplayName()@if (over) { <span class="badge bg-danger ms-1">@L["Quá hạn"]</span> }</td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Chưa có yêu cầu."]</td></tr> }
+</tbody></table></div></div>

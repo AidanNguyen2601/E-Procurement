@@ -329,6 +329,22 @@ public class WalkthroughController : Controller
                     new("Bình luận và theo dõi", "mọi người dùng", "Ở biên bản nháp, bình luận @director rồi bấm Theo dõi; đăng nhập director để thấy thông báo, và mở Chứng từ tôi theo dõi.",
                         L(("Chứng từ tôi theo dõi", "/Collab/Watching"))),
                 }),
+
+            new("privacy-signature", "23. Dữ liệu cá nhân (NĐ 13), chữ ký số CA và xuất dữ liệu đấu thầu", "shield-check",
+                "Ghi sổ và xử lý yêu cầu / sự cố dữ liệu cá nhân trong 72 giờ, xác minh chữ ký số CA trên hợp đồng, xuất gói dữ liệu gói thầu. Cần nạp \"Dữ liệu mẫu\" và \"Kịch bản nghiệp vụ mẫu\" ở trang Dữ liệu mẫu; đăng nhập admin.",
+                new()
+                {
+                    new("Sổ hoạt động xử lý", "admin", "Rà soát các hoạt động xử lý dữ liệu cá nhân mẫu: mục đích, nhóm dữ liệu, căn cứ pháp lý, thời hạn lưu.",
+                        L(("Bảo vệ dữ liệu cá nhân", "/Privacy"), ("Sổ xử lý", "/Privacy/Activities"))),
+                    new("Yêu cầu của chủ thể", "admin", "Mở yêu cầu truy cập mẫu (còn khoảng 40 giờ), tải gói dữ liệu cá nhân JSON rồi bấm Hoàn thành kèm kết quả. Thử tiếp nhận một yêu cầu Xóa cho tài khoản thử để thấy chủ thể bị ẩn danh.",
+                        L(("Yêu cầu của chủ thể", "/Privacy/Requests"), ("Sự đồng ý", "/Privacy/Consents"))),
+                    new("Sự cố dữ liệu", "admin", "Sự cố mẫu đang chờ thông báo cơ quan chuyên trách: nhập thời điểm đã thông báo, đánh dấu đã báo chủ thể rồi đóng sự cố.",
+                        L(("Sự cố dữ liệu cá nhân", "/Privacy/Breaches"))),
+                    new("Chữ ký số CA", "admin cấu hình CA; buyer / director tải chữ ký", "Xem CA tin cậy mẫu và chữ ký hợp lệ trên hợp đồng mẫu đầu tiên. Tải nội dung cần ký của một hợp đồng khác, ký bằng chứng thư của bạn (ví dụ OpenSSL) rồi tải tệp .p7s lên; sửa nội dung rồi mở lại để thấy cảnh báo.",
+                        L(("CA tin cậy", "/CaSignatures/Trust"), ("Chữ ký đã lưu", "/CaSignatures"), ("Hợp đồng", "/Contracts"))),
+                    new("Xuất dữ liệu đấu thầu", "buyer, director", "Xem cột kiểm tra dữ liệu (khai mã số thuế pháp nhân để đủ điều kiện) và tải gói JSON / XML của một gói thầu.",
+                        L(("Xuất dữ liệu e-GP", "/Egp"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)

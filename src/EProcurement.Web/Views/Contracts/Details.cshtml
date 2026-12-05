@@ -60,4 +60,4 @@
 <div class="col-lg-4"><div class="card"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="history" />@await Component.InvokeAsync("Signatures", new { type = DocType.Contract, id = Model.Id })</div></div></div>
 </div>
 
-<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Contract, id = Model.Id })</div></div>
+<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Contract, id = Model.Id })@await Component.InvokeAsync("CaSignatures", new { type = EProcurement.Web.Models.Entities.DocType.Contract, id = Model.Id })</div></div>
