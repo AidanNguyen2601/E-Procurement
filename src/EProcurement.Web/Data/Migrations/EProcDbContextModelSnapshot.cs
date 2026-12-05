@@ -2887,6 +2887,12 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<DateTime>("DueDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("EarlyDiscountDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("EarlyDiscountPercent")
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<byte[]>("FileData")
                         .HasColumnType("varbinary(max)");
 
@@ -3103,6 +3109,43 @@ namespace EProcurement.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ItemStockPolicies");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.KraljicOverride", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Quadrant")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SetById")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryName")
+                        .IsUnique();
+
+                    b.HasIndex("SetById");
+
+                    b.ToTable("KraljicOverrides");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalDocument", b =>
@@ -4976,6 +5019,92 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("RfqVendors");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfxTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Terms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Kind", "Name");
+
+                    b.ToTable("RfxTemplates");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfxTemplateItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AnswerType")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Required")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Section")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TemplateId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId");
+
+                    b.ToTable("RfxTemplateItems");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.SavedFilter", b =>
                 {
                     b.Property<int>("Id")
@@ -6463,6 +6592,12 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("EarlyDiscountDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("EarlyDiscountPercent")
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(150)
@@ -8305,6 +8440,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.KraljicOverride", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "SetBy")
+                        .WithMany()
+                        .HasForeignKey("SetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SetBy");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.LegalDocument", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "VerifiedBy")
@@ -8999,6 +9145,35 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Rfq");
 
                     b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfxTemplate", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("CreatedBy");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfxTemplateItem", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.RfxTemplate", "Template")
+                        .WithMany("Items")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Template");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.SavingsEntry", b =>
@@ -10063,6 +10238,11 @@ namespace EProcurement.Web.Data.Migrations
             modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqVendor", b =>
                 {
                     b.Navigation("QuoteLines");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfxTemplate", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.SelectionPlan", b =>

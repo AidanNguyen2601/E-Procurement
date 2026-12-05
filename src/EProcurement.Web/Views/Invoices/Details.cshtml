@@ -78,3 +78,26 @@
 </div>
 
 <div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.Invoice, id = Model.Id })</div></div>
+@{
+    var _t = CashFlowRules.EffectiveTerm(Model.EarlyDiscountPercent, Model.EarlyDiscountDays, Model.Vendor?.EarlyDiscountPercent ?? 0, Model.Vendor?.EarlyDiscountDays ?? 0);
+}
+@if (User.IsFinance() || _t != null)
+{
+    <div class="card mt-3"><div class="card-header">@L["Chiết khấu thanh toán sớm"]</div><div class="card-body small">
+        @if (_t != null)
+        {
+            var _net = Math.Max(1, (int)(Model.DueDate.Date - Model.InvoiceDate.Date).TotalDays);
+            <div>@_t.Percent.ToString("0.##")% @L["nếu trả trước"] <b>@CashFlowRules.Deadline(Model.InvoiceDate, _t.Days).ToString("dd/MM/yyyy")</b> (@L["hạn thường"] @Model.DueDate.ToString("dd/MM/yyyy")) · @L["tiết kiệm"] <b>@CashFlowRules.Saving(Model.Total, _t.Percent).ToString("N0")</b> · @L["lợi suất năm"] @CashFlowRules.AnnualizedReturn(_t.Percent, _t.Days, _net).ToString("0.#")%
+                @(Model.EarlyDiscountPercent.HasValue ? "(" + L["điều khoản riêng của hóa đơn"] + ")" : "(" + L["theo mặc định của nhà cung cấp"] + ")")</div>
+        }
+        else { <div class="text-muted">@L["Chưa có điều khoản chiết khấu."]</div> }
+        @if (User.IsFinance() && Model.Status != InvoiceStatus.Paid)
+        {
+            <form asp-controller="CashFlow" asp-action="SetInvoiceTerm" method="post" class="d-flex flex-wrap gap-2 align-items-center mt-2"><input type="hidden" name="id" value="@Model.Id" />
+                <input type="number" name="percent" step="0.01" min="0" max="19.99" placeholder="%" class="form-control form-control-sm" style="width:90px" value="@Model.EarlyDiscountPercent" />
+                <input type="number" name="days" min="1" max="365" placeholder="@L["ngày"]" class="form-control form-control-sm" style="width:90px" value="@Model.EarlyDiscountDays" />
+                <button class="btn btn-sm btn-primary">@L["Đặt riêng cho hóa đơn"]</button>
+                @if (Model.EarlyDiscountPercent.HasValue) { <button name="clear" value="true" class="btn btn-sm btn-outline-secondary">@L["Dùng mặc định NCC"]</button> }</form>
+        }
+    </div></div>
+}

@@ -239,11 +239,12 @@ public class SettingsController : Controller
 
     [Authorize(Roles = AppRoles.Admin)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Workflow(bool requireServiceEntry, int slaHours, bool reset)
+    public async Task<IActionResult> Workflow(bool requireServiceEntry, int slaHours, decimal costOfFunds, bool reset)
     {
         if (reset) { await _store.SaveAsync(SettingsStore.Workflow, WorkflowSettings.From(_procurement)); return Saved(I18n.T("Đã khôi phục theo cấu hình mặc định."), nameof(Workflow)); }
+        if (costOfFunds < 0 || costOfFunds > 100) { TempData["Error"] = I18n.T("Chi phí vốn phải từ 0 đến 100%."); return RedirectToAction(nameof(Workflow)); }
         if (slaHours < 1 || slaHours > 720) { TempData["Error"] = I18n.T("Hạn SLA phải từ 1 đến 720 giờ."); return RedirectToAction(nameof(Workflow)); }
-        await _store.SaveAsync(SettingsStore.Workflow, new WorkflowSettings { RequireServiceEntryForMilestones = requireServiceEntry, ApprovalSlaHours = slaHours });
+        await _store.SaveAsync(SettingsStore.Workflow, new WorkflowSettings { RequireServiceEntryForMilestones = requireServiceEntry, ApprovalSlaHours = slaHours, CostOfFundsPercent = costOfFunds });
         return Saved(I18n.T("Đã lưu quy trình duyệt và nghiệm thu."), nameof(Workflow));
     }
 

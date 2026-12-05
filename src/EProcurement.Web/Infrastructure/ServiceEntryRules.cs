@@ -37,7 +37,9 @@ public class WorkflowSettings
 {
     public bool RequireServiceEntryForMilestones { get; set; }
     public int ApprovalSlaHours { get; set; } = 48;
+    public decimal CostOfFundsPercent { get; set; } = 10;
 
-    public static WorkflowSettings From(ProcurementSettings p) => new() { RequireServiceEntryForMilestones = p.RequireServiceEntryForMilestones, ApprovalSlaHours = p.ApprovalSlaHours };
+    public static WorkflowSettings From(ProcurementSettings p) => new() { RequireServiceEntryForMilestones = p.RequireServiceEntryForMilestones, ApprovalSlaHours = p.ApprovalSlaHours, CostOfFundsPercent = p.CostOfFundsPercent };
     public int SlaHours => Math.Clamp(ApprovalSlaHours, 1, 720);
+    public decimal CostOfFunds => Math.Clamp(CostOfFundsPercent, 0, 100);
 }

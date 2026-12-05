@@ -12,7 +12,12 @@
             <input type="number" name="slaHours" value="@Model.SlaHours" min="1" max="720" class="form-control form-control-sm" />
             <div class="form-text">@L["Chứng từ chờ lâu hơn mức này bị tính là quá SLA (1–720 giờ)."]</div>
         </div>
-        <div class="col-md-8">
+        <div class="col-md-3">
+            <label class="form-label">@L["Chi phí vốn năm (%)"]</label>
+            <input type="number" name="costOfFunds" value="@Model.CostOfFunds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" min="0" max="100" step="0.1" class="form-control form-control-sm" />
+            <div class="form-text">@L["So với lợi suất chiết khấu thanh toán sớm."]</div>
+        </div>
+        <div class="col-md-5">
             <div class="form-check form-switch mt-md-4">
                 <input class="form-check-input" type="checkbox" name="requireServiceEntry" value="true" id="rse" checked="@Model.RequireServiceEntryForMilestones" />
                 <label class="form-check-label" for="rse">@L["Bắt buộc nghiệm thu dịch vụ trước khi đề nghị thanh toán đợt"]</label>
