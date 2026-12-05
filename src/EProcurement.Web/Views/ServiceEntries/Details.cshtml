@@ -1,0 +1,41 @@
+@model ServiceEntry
+@{
+    var e = Model; var hist = (List<ApprovalHistory>)ViewBag.History; decimal already = ViewBag.Accepted; bool paid = ViewBag.Paid;
+    var canDecide = e.Status == ServiceEntryStatus.Draft && (User.IsPurchasing() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver)) && ServiceEntryRules.CanDecide(e.CreatedById, User.GetUserId(), User.IsAdmin());
+    var total = e.Lines.Sum(l => l.Amount);
+}
+<div class="row g-3"><div class="col-lg-8">
+<div class="card mb-3"><div class="card-header">@e.Number · @e.Contract?.Number · @e.Contract?.Vendor?.Name · <span class="badge @(e.Status switch { ServiceEntryStatus.Confirmed => "bg-success", ServiceEntryStatus.Rejected => "bg-danger", ServiceEntryStatus.Cancelled => "bg-secondary", _ => "bg-warning text-dark" })">@e.Status.GetDisplayName()</span></div><div class="card-body">
+    <h5>@e.Title</h5>
+    <dl class="row small">
+        <dt class="col-3">@L["Hợp đồng"]</dt><dd class="col-9"><a asp-controller="Contracts" asp-action="Details" asp-route-id="@e.ContractId">@e.Contract?.Number</a> (@L["giá trị"] @e.Contract?.Value.ToMoney() đ, @L["đã nghiệm thu khác"] @already.ToMoney() đ)</dd>
+        @if (e.Milestone != null) { <dt class="col-3">@L["Đợt thanh toán"]</dt><dd class="col-9">@e.Milestone.Name@(paid ? " · " + L["đã có đề nghị thanh toán"] : "")</dd> }
+        <dt class="col-3">@L["Kỳ nghiệm thu"]</dt><dd class="col-9">@e.PeriodFrom.ToString("dd/MM/yyyy") – @e.PeriodTo.ToString("dd/MM/yyyy")</dd>
+        @if (!string.IsNullOrEmpty(e.Description)) { <dt class="col-3">@L["Mô tả"]</dt><dd class="col-9" style="white-space:pre-wrap">@e.Description</dd> }
+        <dt class="col-3">@L["Người lập"]</dt><dd class="col-9">@e.CreatedBy?.FullName · @e.CreatedAt.ToString("dd/MM/yyyy")</dd>
+        @if (e.DecidedAt.HasValue) { <dt class="col-3">@L["Người nghiệm thu"]</dt><dd class="col-9">@e.DecidedBy?.FullName · @e.DecidedAt.Value.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrEmpty(e.DecisionNote) ? "" : " · " + e.DecisionNote)</dd> }
+    </dl>
+    <form asp-action="Decide" asp-route-id="@e.Id" method="post">
+    <table class="table table-sm small align-middle"><thead><tr>@if (canDecide) { <th style="width:50px">@L["Đạt"]</th> }<th>@L["Hạng mục"]</th><th>@L["ĐVT"]</th><th class="text-end">@L["SL"]</th><th class="text-end">@L["Đơn giá"]</th><th class="text-end">@L["Thành tiền"]</th>@if (e.Status == ServiceEntryStatus.Confirmed) { <th>@L["Kết quả"]</th> }</tr></thead><tbody>
+    @foreach (var l in e.Lines)
+    {
+        <tr class="@(e.Status == ServiceEntryStatus.Confirmed && !l.Accepted ? "text-muted text-decoration-line-through" : "")">@if (canDecide) { <td><input type="checkbox" name="acceptedLineIds" value="@l.Id" checked /></td> }<td>@l.Description</td><td>@l.Unit</td><td class="text-end">@l.Quantity.ToQty()</td><td class="text-end">@l.UnitPrice.ToMoney()</td><td class="text-end">@l.Amount.ToMoney()</td>@if (e.Status == ServiceEntryStatus.Confirmed) { <td>@(l.Accepted ? L["Đạt"] : L["Không đạt"])</td> }</tr>
+    }
+    <tr class="fw-semibold"><td colspan="@(canDecide ? 5 : 4)" class="text-end">@(e.Status == ServiceEntryStatus.Confirmed ? L["Giá trị nghiệm thu"] : L["Tổng đề nghị"])</td><td class="text-end">@(e.Status == ServiceEntryStatus.Confirmed ? ServiceEntryRules.AcceptedTotal(e.Lines).ToMoney() : total.ToMoney())</td>@if (e.Status == ServiceEntryStatus.Confirmed) { <td></td> }</tr>
+    </tbody></table>
+    @if (canDecide)
+    {
+        <div class="d-flex gap-2"><input name="note" class="form-control form-control-sm" placeholder="@L["Ghi chú / lý do từ chối"]" />
+            <button name="confirm" value="true" class="btn btn-sm btn-success text-nowrap">@L["Nghiệm thu"]</button><button name="confirm" value="false" class="btn btn-sm btn-outline-danger text-nowrap">@L["Từ chối"]</button></div>
+    }
+    </form>
+    @if (e.Status == ServiceEntryStatus.Draft && User.IsPurchasing())
+    {
+        <form asp-action="Cancel" asp-route-id="@e.Id" method="post" class="mt-2"><button class="btn btn-link btn-sm text-danger p-0">@L["Hủy biên bản"]</button></form>
+    }
+</div></div></div>
+<div class="col-lg-4"><div class="card"><div class="card-header">@L["Lịch sử"]</div><ul class="list-group list-group-flush small">
+    @foreach (var h in hist) { <li class="list-group-item">@h.Action<div class="text-muted">@h.User?.FullName · @h.CreatedAt.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrEmpty(h.Comment) ? "" : " · " + h.Comment)</div></li> }
+</ul></div></div></div>
+
+<div class="row"><div class="col-lg-8">@await Component.InvokeAsync("Collab", new { type = EProcurement.Web.Models.Entities.DocType.ServiceEntry, id = Model.Id })</div></div>

@@ -1,0 +1,30 @@
+@using EProcurement.Web.Infrastructure
+@{
+    var steps = (List<SlaStep>)ViewBag.Steps; var waiting = (List<SlaWaiting>)ViewBag.Waiting; int sla = ViewBag.Sla; int days = ViewBag.Days;
+    var over = waiting.Where(w => w.Over).ToList();
+}
+<div class="alert alert-info small py-2">@L["SLA mỗi bước duyệt:"] <b>@sla @L["giờ"]</b> (@L["cấu hình"] <code>Thiết lập → Quy trình duyệt &amp; nghiệm thu</code>). @L["Thời gian từng bước tính giữa hai thao tác liên tiếp trên cùng chứng từ trong nhật ký phê duyệt."]</div>
+<form method="get" class="mb-3 d-flex gap-2 align-items-center"><label class="small text-muted">@L["Khoảng thời gian"]</label>
+    <select name="days" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        @foreach (var d in new[] { 30, 90, 180, 365 }) { <option value="@d" selected="@(d == days)">@d @L["ngày gần nhất"]</option> }</select></form>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["Đang chờ xử lý"]</div><div class="fs-4 fw-bold">@waiting.Count</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["Quá SLA"]</div><div class="fs-4 fw-bold @(over.Count > 0 ? "text-danger" : "")">@over.Count</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card stat"><div class="card-body py-2"><div class="small text-muted">@L["Bước chậm nhất (TB giờ)"]</div><div class="fs-4 fw-bold">@(steps.Count > 0 ? steps[0].AvgHours.ToString("0.#") : "—")</div></div></div></div>
+</div>
+<div class="card mb-3"><div class="card-header">@L["Chứng từ đang chờ"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Loại"]</th><th>@L["Số"]</th><th>@L["Bước đang chờ"]</th><th>@L["Từ"]</th><th class="text-end">@L["Giờ chờ"]</th></tr></thead><tbody>
+    @foreach (var w in waiting.Take(60))
+    {
+        <tr class="@(w.Over ? "table-danger" : "")"><td>@w.Type.GetDisplayName()</td><td><a href="@NotificationService.UrlOf(w.Type, w.DocId)">@w.Label</a></td><td>@w.Step</td><td>@w.Since.ToString("dd/MM/yyyy HH:mm")</td><td class="text-end">@w.Hours.ToString("0.#")@(w.Over ? " ⚠" : "")</td></tr>
+    }
+    @if (!waiting.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Không có chứng từ nào đang chờ."]</td></tr> }
+</tbody></table></div></div>
+<div class="card"><div class="card-header">@L["Thời gian giữa các bước (điểm nghẽn)"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Loại"]</th><th>@L["Từ bước"]</th><th>@L["Đến bước"]</th><th class="text-end">@L["Số lượt"]</th><th class="text-end">@L["TB (giờ)"]</th><th class="text-end">@L["Trung vị"]</th><th class="text-end">P90</th><th class="text-end">@L["Lâu nhất"]</th></tr></thead><tbody>
+    @foreach (var s in steps.Take(40))
+    {
+        <tr class="@(s.AvgHours > sla ? "table-warning" : "")"><td>@s.Type.GetDisplayName()</td><td>@s.From</td><td>@s.To</td><td class="text-end">@s.Count</td><td class="text-end fw-semibold">@s.AvgHours.ToString("0.#")</td><td class="text-end">@s.MedianHours.ToString("0.#")</td><td class="text-end">@s.P90Hours.ToString("0.#")</td><td class="text-end">@s.MaxHours.ToString("0.#")</td></tr>
+    }
+    @if (!steps.Any()) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa đủ dữ liệu (cần ít nhất 2 lượt cho mỗi cặp bước)."]</td></tr> }
+</tbody></table></div></div>

@@ -1,0 +1,10 @@
+@model List<DocWatch>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Loại"]</th><th>@L["Chứng từ"]</th><th>@L["Từ"]</th><th></th></tr></thead><tbody>
+    @foreach (var w in Model)
+    {
+        <tr><td>@w.DocumentType.GetDisplayName()</td><td><a href="@EProcurement.Web.Infrastructure.NotificationService.UrlOf(w.DocumentType, w.DocumentId)">#@w.DocumentId</a></td><td>@w.CreatedAt.ToString("dd/MM/yyyy")</td>
+            <td><form asp-action="Watch" method="post"><input type="hidden" name="type" value="@w.DocumentType" /><input type="hidden" name="id" value="@w.DocumentId" /><input type="hidden" name="returnUrl" value="/Collab/Watching" /><button class="btn btn-sm btn-link text-danger">@L["Bỏ theo dõi"]</button></form></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="4" class="text-center text-muted p-4">@L["Chưa theo dõi chứng từ nào. Mở một chứng từ và bấm Theo dõi ở phần Bình luận."]</td></tr> }
+</tbody></table></div></div>

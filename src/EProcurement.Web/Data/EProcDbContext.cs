@@ -130,6 +130,11 @@ public class EProcDbContext : DbContext
     public DbSet<VendorComplaint> VendorComplaints => Set<VendorComplaint>();
     public DbSet<BudgetTransfer> BudgetTransfers => Set<BudgetTransfer>();
     public DbSet<WithholdingRule> WithholdingRules => Set<WithholdingRule>();
+    public DbSet<ServiceEntry> ServiceEntries => Set<ServiceEntry>();
+    public DbSet<DocComment> DocComments => Set<DocComment>();
+    public DbSet<DocWatch> DocWatches => Set<DocWatch>();
+    public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
+    public DbSet<ServiceEntryLine> ServiceEntryLines => Set<ServiceEntryLine>();
     public DbSet<AnomalyReview> AnomalyReviews => Set<AnomalyReview>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();
@@ -233,6 +238,11 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<VendorComplaint>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<BudgetTransfer>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<BudgetTransfer>().HasIndex(x => x.Status);
+        modelBuilder.Entity<ServiceEntry>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<ServiceEntry>().HasIndex(x => new { x.ContractId, x.Status });
+        modelBuilder.Entity<DocComment>().HasIndex(x => new { x.DocumentType, x.DocumentId });
+        modelBuilder.Entity<DocWatch>().HasIndex(x => new { x.UserId, x.DocumentType, x.DocumentId }).IsUnique();
+        modelBuilder.Entity<SavedFilter>().HasIndex(x => new { x.UserId, x.Area, x.Name }).IsUnique();
         modelBuilder.Entity<VendorComplaint>().HasIndex(x => new { x.VendorId, x.Status });
         modelBuilder.Entity<SavingsEntry>().HasIndex(x => new { x.PackageId, x.Type });
         modelBuilder.Entity<BoqAcceptance>().HasMany(x => x.Lines).WithOne(l => l.Acceptance).HasForeignKey(l => l.AcceptanceId).OnDelete(DeleteBehavior.Cascade);

@@ -21,8 +21,9 @@ public class SettingsController : Controller
     private readonly SettingsStore _store;
     private readonly NotificationService _notify;
     private readonly NotificationSettings _legacy;
-    public SettingsController(EProcDbContext db, SettingsStore store, NotificationService notify, IOptions<NotificationSettings> legacy)
-    { _db = db; _store = store; _notify = notify; _legacy = legacy.Value; }
+    private readonly ProcurementSettings _procurement;
+    public SettingsController(EProcDbContext db, SettingsStore store, NotificationService notify, IOptions<NotificationSettings> legacy, IOptions<ProcurementSettings> procurement)
+    { _db = db; _store = store; _notify = notify; _legacy = legacy.Value; _procurement = procurement.Value; }
 
     private IActionResult Saved(string msg, string action, object? route = null) { TempData["Success"] = msg; return RedirectToAction(action, route); }
 
@@ -50,6 +51,7 @@ public class SettingsController : Controller
         ViewBag.TierCount = (await _store.GetAsync(SettingsStore.PackageTiers, () => new PackageTierSettings())).Tiers.Count;
         ViewBag.LegalEnforce = (await _store.LegalAsync()).Enforce;
         ViewBag.SecurityRoles = (await _store.GetAsync(SettingsStore.Security, () => new SecuritySettings())).RequireTwoFactorRoles.Count;
+        ViewBag.Workflow = await _store.WorkflowAsync(_procurement);
         var (lastOk, _, _) = await HttpContext.RequestServices.GetRequiredService<BackupService>().StatusAsync();
         ViewBag.BackupState = lastOk == null ? I18n.T("Chưa có bản sao lưu") : I18n.T("Sao lưu gần nhất {0}", lastOk.At.ToString("dd/MM/yyyy HH:mm"));
         ViewData["Title"] = "Thiết lập";
@@ -225,6 +227,24 @@ public class SettingsController : Controller
         { TempData["Error"] = I18n.T("Bạn chưa bật 2FA cho tài khoản của mình – bật trước (menu người dùng › Bảo mật tài khoản) rồi mới bắt buộc cho vai trò {0}.", AppRoles.DisplayName(me.Role)); return RedirectToAction(nameof(Security)); }
         await _store.SaveAsync(SettingsStore.Security, new SecuritySettings { RequireTwoFactorRoles = chosen, TwoFactorIssuer = string.IsNullOrWhiteSpace(issuer) ? "E-Procurement" : issuer.Trim() });
         return Saved(I18n.T("Đã lưu chính sách bảo mật. Người dùng thuộc vai trò bắt buộc mà chưa bật 2FA sẽ được chuyển tới trang bật 2FA khi truy cập."), nameof(Security));
+    }
+
+    // ------------------------------------------------------------------ quy trình duyệt và nghiệm thu
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> Workflow()
+    {
+        ViewData["Title"] = "Quy trình duyệt & nghiệm thu";
+        return View(await _store.WorkflowAsync(_procurement));
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Workflow(bool requireServiceEntry, int slaHours, bool reset)
+    {
+        if (reset) { await _store.SaveAsync(SettingsStore.Workflow, WorkflowSettings.From(_procurement)); return Saved(I18n.T("Đã khôi phục theo cấu hình mặc định."), nameof(Workflow)); }
+        if (slaHours < 1 || slaHours > 720) { TempData["Error"] = I18n.T("Hạn SLA phải từ 1 đến 720 giờ."); return RedirectToAction(nameof(Workflow)); }
+        await _store.SaveAsync(SettingsStore.Workflow, new WorkflowSettings { RequireServiceEntryForMilestones = requireServiceEntry, ApprovalSlaHours = slaHours });
+        return Saved(I18n.T("Đã lưu quy trình duyệt và nghiệm thu."), nameof(Workflow));
     }
 
     // ------------------------------------------------------------------ mốc thời gian theo luật

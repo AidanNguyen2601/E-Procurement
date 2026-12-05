@@ -56,6 +56,10 @@ public class SettingsStore
         _cache.Remove("set:" + key);
     }
 
+    public const string Workflow = "workflow";
+    /// <summary>Quy trình duyệt và nghiệm thu: ưu tiên giá trị đã lưu trên giao diện, không có thì lấy từ appsettings.json</summary>
+    public Task<WorkflowSettings> WorkflowAsync(ProcurementSettings fallback) => GetAsync(Workflow, () => WorkflowSettings.From(fallback));
+
     public Task<LegalTimelineSettings> LegalAsync() => GetAsync(LegalTimelines, () => new LegalTimelineSettings());
 
     public async Task<bool> ExistsAsync(string key) => await _db.AppSettings.AnyAsync(s => s.Key == key || s.Key == Key(key, Scope(key)));

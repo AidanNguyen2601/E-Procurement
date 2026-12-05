@@ -315,6 +315,20 @@ public class WalkthroughController : Controller
                     new("Duyệt thanh toán có khấu trừ", "director duyệt; ketoan.tt chi", "Mở đề nghị thanh toán của NCC nước ngoài mẫu: thấy dòng Sẽ khấu trừ khi duyệt. Sau khi duyệt, thuế được trừ khỏi số thực chi.",
                         L(("Đề nghị thanh toán chờ duyệt", "/Payments?status=Requested"))),
                 }),
+
+            new("collab-sla", "22. Cộng tác, SLA và nghiệm thu dịch vụ", "bell",
+                "Bình luận có @nhắc tên và theo dõi chứng từ, việc cần làm theo vai trò, thống kê SLA duyệt và nghiệm thu dịch vụ theo hợp đồng. Cần nạp \"Dữ liệu mẫu\" và \"Kịch bản nghiệp vụ mẫu\" ở trang Dữ liệu mẫu.",
+                new()
+                {
+                    new("Việc cần làm theo vai trò", "buyer, ketoan.tt, director", "Vào trang chủ: khối Việc cần làm liệt kê số chứng từ cần xử lý theo vai trò, bấm để mở danh sách tương ứng.",
+                        L(("Trang chủ", "/"))),
+                    new("Thống kê SLA", "director, admin", "Xem chứng từ chờ duyệt quá hạn và thời gian chờ trung bình, trung vị, P90 của từng bước để tìm điểm nghẽn.",
+                        L(("SLA xử lý chứng từ", "/Sla"))),
+                    new("Nghiệm thu dịch vụ", "buyer lập; director / admin nghiệm thu", "Mở biên bản nháp mẫu, đăng nhập người khác người lập, tích hạng mục đạt và bấm Nghiệm thu (nhập mật khẩu ký). Biên bản đã nghiệm thu cho thấy số tiền đã nghiệm thu của hợp đồng.",
+                        L(("Nghiệm thu dịch vụ", "/ServiceEntries"))),
+                    new("Bình luận và theo dõi", "mọi người dùng", "Ở biên bản nháp, bình luận @director rồi bấm Theo dõi; đăng nhập director để thấy thông báo, và mở Chứng từ tôi theo dõi.",
+                        L(("Chứng từ tôi theo dõi", "/Collab/Watching"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)

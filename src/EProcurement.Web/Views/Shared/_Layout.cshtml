@@ -52,6 +52,7 @@
             <h1 class="page-title d-flex align-items-center gap-2">@if (pageIcon != null) { <span class="text-primary d-inline-flex">@Icon.Svg(pageIcon, 20)</span> }@L[ViewData["Title"]?.ToString() ?? ""]</h1>
             <div class="d-flex align-items-center gap-2">
                 <a class="btn btn-primary btn-sm" asp-controller="PurchaseRequests" asp-action="Create">@Icon.Svg("plus", 14)<span>@L["Đề nghị mua hàng"]</span></a>
+                @if (Context.Request.Method == "GET" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" && !new[] { "Home", "Account", "Guide", "Walkthrough", "Notifications", "Settings", "Approvals" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString())) { @await Component.InvokeAsync("SavedFilters", new { area = ViewContext.RouteData.Values["controller"]?.ToString() }) }
                 <partial name="_EntitySwitch" />
                 <partial name="_LangSwitch" />
                 @await Component.InvokeAsync("NotificationBell")

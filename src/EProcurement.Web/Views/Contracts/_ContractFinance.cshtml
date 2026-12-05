@@ -23,6 +23,7 @@
                 <td class="text-end text-nowrap">@if (p != null) { <a asp-controller="Payments" asp-action="Details" asp-route-id="@p.Id">@p.Number</a> <span class="text-muted">@p.Status.GetDisplayName()</span> }
                     else
                     {
+                        @if (purchasing && active) { <a asp-controller="ServiceEntries" asp-action="Create" asp-route-contractId="@Model.Id" asp-route-milestoneId="@m.Id" class="btn btn-sm btn-outline-secondary">@L["Nghiệm thu DV"]</a> }
                         @if (finance && active) { <form asp-action="RequestMilestonePayment" asp-route-id="@Model.Id" method="post" class="d-inline"><input type="hidden" name="milestoneId" value="@m.Id" /><button class="btn btn-sm btn-outline-primary">@L["Đề nghị TT"]</button></form> }
                         @if (purchasing || finance) { <form asp-action="DeleteMilestone" asp-route-id="@Model.Id" method="post" class="d-inline"><input type="hidden" name="milestoneId" value="@m.Id" /><button class="btn btn-sm btn-link text-danger">@L["Xóa"]</button></form> }
                     }</td></tr>

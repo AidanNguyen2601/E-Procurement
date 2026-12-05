@@ -72,6 +72,11 @@ public static class SampleFinance
         var pIds = await db.Payments.Where(p => vIds.Contains(p.VendorId)).Select(p => p.Id).ToListAsync();
         await db.ApprovalHistories.Where(h => h.DocumentType == DocType.Payment && pIds.Contains(h.DocumentId)).ExecuteDeleteAsync();
         await db.Payments.Where(p => pIds.Contains(p.Id)).ExecuteDeleteAsync();
+        await db.VendorRiskSnapshots.Where(s => vIds.Contains(s.VendorId)).ExecuteDeleteAsync();
+        await db.VendorEvaluations.Where(e => vIds.Contains(e.VendorId)).ExecuteDeleteAsync();
+        await db.VendorDocuments.Where(d => vIds.Contains(d.VendorId)).ExecuteDeleteAsync();
+        await db.VendorFinancials.Where(f => vIds.Contains(f.VendorId)).ExecuteDeleteAsync();
+        await db.VendorCategories.Where(c => vIds.Contains(c.VendorId)).ExecuteDeleteAsync();
         await db.Vendors.Where(v => vIds.Contains(v.Id)).ExecuteDeleteAsync();
     }
 }

@@ -111,6 +111,7 @@ public class NotificationService
         DocType.Inspection => $"/QualityInspections/Details/{id}",
         DocType.Complaint => $"/Complaints/Details/{id}",
         DocType.BudgetTransfer => $"/Budgets/Transfers",
+        DocType.ServiceEntry => $"/ServiceEntries/Details/{id}",
         _ => "/"
     };
 
@@ -120,6 +121,12 @@ public class NotificationService
         await TemplatesAsync();
         foreach (var e in events.GroupBy(e => (e.Type, e.Id)).Select(g => g.Last()))
             await OnEventAsync(e);
+        // Người theo dõi chứng từ nhận thông báo cho mọi thao tác mới (trừ người thao tác)
+        foreach (var e in events.GroupBy(e => (e.Type, e.Id)).Select(g => g.Last()))
+        {
+            var watchers = await _db.DocWatches.AsNoTracking().Where(w => w.DocumentType == e.Type && w.DocumentId == e.Id).Select(w => w.UserId).ToListAsync();
+            if (watchers.Count > 0) Add(watchers, NotificationKind.Info, $"Chứng từ bạn theo dõi: {e.Action}", e.Comment, e, null);
+        }
         await _db.SaveChangesAsync();
     }
 
