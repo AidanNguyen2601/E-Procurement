@@ -202,7 +202,7 @@ public partial class InvoicesController : ProcControllerBase
         var pay = new Payment
         {
             Number = await DocNumbers.NextAsync(Db.Payments.Select(x => x.Number), "TT"), Type = PaymentType.Invoice, VendorId = inv.VendorId, InvoiceId = inv.Id,
-            ContractId = po.ContractId, Amount = p.Amount, PenaltyAmount = p.Penalty, AdvanceDeduction = p.AdvanceDeduction, RetentionAmount = p.Retention, NetAmount = p.Net,
+            ContractId = po.ContractId, Amount = p.Amount, PenaltyAmount = p.Penalty, AdvanceDeduction = p.AdvanceDeduction, RetentionAmount = p.Retention, CreditDeduction = p.CreditDeduction, NetAmount = p.Net,
             Note = string.Join(" · ", new[] { $"Thanh toán hóa đơn {inv.Series} {inv.InvoiceNo} – {po.Number}", p.Note, note?.Trim() }.Where(s => !string.IsNullOrEmpty(s))),
             RequestedById = Me, RequestedAt = DateTime.Now
         };
@@ -210,6 +210,12 @@ public partial class InvoicesController : ProcControllerBase
         Db.Payments.Add(pay);
         inv.Status = InvoiceStatus.PaymentRequested;
         await Db.SaveChangesAsync();
+        if (p.CreditNoteIds is { Count: > 0 })
+        {
+            foreach (var cn in await Db.VendorCreditNotes.Where(c => p.CreditNoteIds.Contains(c.Id) && c.Status == CreditNoteStatus.Confirmed).ToListAsync())
+            { cn.Status = CreditNoteStatus.Applied; cn.AppliedPaymentId = pay.Id; cn.AppliedAmount = cn.Total; Log(DocType.CreditNote, cn.Id, $"Trừ vào đề nghị thanh toán {pay.Number}"); }
+            await Db.SaveChangesAsync();
+        }
         Log(DocType.Payment, pay.Id, $"Đề nghị thanh toán {pay.NetAmount.ToMoney()} đ", pay.Note);
         Log(DocType.Invoice, inv.Id, $"Lập đề nghị thanh toán {pay.Number}");
         await Db.SaveChangesAsync();
@@ -270,7 +276,12 @@ public partial class PaymentsController : ProcControllerBase
         }
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do từ chối."); return RedirectToAction(nameof(Details), new { id }); }
         if (approve) { p.Status = PaymentStatus.Approved; p.ApprovedById = Me; p.ApprovedAt = DateTime.Now; }
-        else { p.Status = PaymentStatus.Rejected; p.RejectReason = comment!.Trim(); if (p.Invoice != null) p.Invoice.Status = InvoiceStatus.Matched; }
+        else
+        {
+            p.Status = PaymentStatus.Rejected; p.RejectReason = comment!.Trim(); if (p.Invoice != null) p.Invoice.Status = InvoiceStatus.Matched;
+            foreach (var cn in await Db.VendorCreditNotes.Where(c => c.AppliedPaymentId == p.Id).ToListAsync()) // trả lại các ghi có đã trừ để trừ vào lần thanh toán sau
+            { cn.Status = CreditNoteStatus.Confirmed; cn.AppliedPaymentId = null; cn.AppliedAmount = 0; Log(DocType.CreditNote, cn.Id, $"Hoàn lại – đề nghị thanh toán {p.Number} bị từ chối"); }
+        }
         Log(DocType.Payment, id, approve ? "Giám đốc duyệt thanh toán" : "Giám đốc từ chối thanh toán", comment);
         await Db.SaveChangesAsync();
         TempData["Success"] = approve ? I18n.T("Đã duyệt {0} – chuyển kế toán chi.", p.Number) : I18n.T("Đã từ chối {0}.", p.Number);

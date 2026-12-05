@@ -17,6 +17,10 @@ public class ProcurementSettings
     public string BudgetControl { get; set; } = "Warn";
     /// <summary>Sau khi đổi tài khoản ngân hàng NCC, tạm giữ chi (file chi ngân hàng) trong N ngày để kịp phát hiện giả mạo; 0 = không giữ</summary>
     public int BankChangeHoldDays { get; set; } = 3;
+    /// <summary>Dung sai đối chiếu 3 bên: % số lượng hóa đơn vượt số đã nhận đạt (0 = không dung sai)</summary>
+    public decimal MatchQtyTolerancePercent { get; set; }
+    /// <summary>Dung sai đối chiếu 3 bên: % đơn giá hóa đơn vượt giá PO (0 = không dung sai)</summary>
+    public decimal MatchPriceTolerancePercent { get; set; }
     /// <summary>Cảnh báo khi ngân sách đã dùng từ mức này (%)</summary>
     public int BudgetWarnPercent { get; set; } = 90;
     /// <summary>Quyết định phê duyệt phải ký xác nhận bằng mật khẩu (chữ ký điện tử nội bộ)</summary>

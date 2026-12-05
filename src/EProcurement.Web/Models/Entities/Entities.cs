@@ -980,6 +980,7 @@ public class Payment : IVersioned, IEntityScoped
     public ContractSettlement? Settlement { get; set; }
     public int? PriceAdjustmentId { get; set; }
     public ContractPriceAdjustment? PriceAdjustment { get; set; }
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Trừ hóa đơn ghi có")] public decimal CreditDeduction { get; set; }
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Thực chi")] public decimal NetAmount { get; set; }
     [StringLength(1000)][Display(Name = "Diễn giải")] public string? Note { get; set; }
     [Display(Name = "Trạng thái")] public PaymentStatus Status { get; set; } = PaymentStatus.Requested;

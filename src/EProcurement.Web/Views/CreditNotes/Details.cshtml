@@ -1,0 +1,37 @@
+@model VendorCreditNote
+@{
+    ViewData["Title"] = L["Hóa đơn ghi có"] + " " + Model.Number;
+    bool canDecide = ViewBag.CanDecide;
+}
+<div class="row g-3">
+<div class="col-lg-7">
+    <div class="card mb-3"><div class="card-header">@Model.Number · @Model.Vendor?.Name · @Model.Status.GetDisplayName()</div><div class="card-body">
+        <dl class="row small mb-0">
+            <dt class="col-4">PO</dt><dd class="col-8"><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@Model.PurchaseOrderId">@Model.PurchaseOrder?.Number</a></dd>
+            @if (Model.Invoice != null) { <dt class="col-4">@L["Hóa đơn gốc"]</dt><dd class="col-8"><a asp-controller="Invoices" asp-action="Details" asp-route-id="@Model.InvoiceId">@Model.Invoice.InvoiceNo</a></dd> }
+            @if (Model.VendorReturn != null) { <dt class="col-4">@L["Phiếu trả hàng"]</dt><dd class="col-8"><a asp-controller="VendorReturns" asp-action="Details" asp-route-id="@Model.VendorReturnId">@Model.VendorReturn.Number</a></dd> }
+            <dt class="col-4">@L["Loại"]</dt><dd class="col-8">@Model.Kind.GetDisplayName()</dd>
+            <dt class="col-4">@L["Số HĐ điều chỉnh của NCC"]</dt><dd class="col-8">@Model.CreditNoteNo · @Model.NoteDate.ToString("dd/MM/yyyy")</dd>
+            <dt class="col-4">@L["Tiền hàng giảm"]</dt><dd class="col-8">@Model.SubTotal.ToMoney() đ</dd>
+            <dt class="col-4">@L["Thuế GTGT giảm"]</dt><dd class="col-8">@Model.VatAmount.ToMoney() đ</dd>
+            <dt class="col-4">@L["Tổng giảm trừ"]</dt><dd class="col-8 fw-bold">@Model.Total.ToMoney() đ</dd>
+            @if (!string.IsNullOrEmpty(Model.Note)) { <dt class="col-4">@L["Ghi chú"]</dt><dd class="col-8">@Model.Note</dd> }
+            <dt class="col-4">@L["Ghi nhận bởi"]</dt><dd class="col-8">@Model.CreatedBy?.FullName · @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+            @if (Model.DecidedAt.HasValue) { <dt class="col-4">@L["Quyết định"]</dt><dd class="col-8">@Model.DecidedBy?.FullName · @Model.DecidedAt.Value.ToString("dd/MM/yyyy HH:mm")@if (!string.IsNullOrEmpty(Model.DecisionNote)) { <div class="text-muted">@Model.DecisionNote</div> }</dd> }
+            @if (Model.AppliedPayment != null) { <dt class="col-4">@L["Đã trừ vào"]</dt><dd class="col-8"><a asp-controller="Payments" asp-action="Details" asp-route-id="@Model.AppliedPaymentId">@Model.AppliedPayment.Number</a> · @Model.AppliedAmount.ToMoney() đ</dd> }
+        </dl>
+    </div></div>
+</div>
+<div class="col-lg-5">
+    @if (canDecide)
+    {
+        <div class="card mb-3 border-primary"><div class="card-header">@L["Xác nhận"]</div><div class="card-body">
+            <form asp-action="Decide" asp-route-id="@Model.Id" method="post">
+                <input name="note" class="form-control mb-2" placeholder="@L["Ý kiến / lý do (bắt buộc khi từ chối)"]" maxlength="500" />
+                <button name="confirm" value="true" class="btn btn-success">@L["Xác nhận"]</button>
+                <button name="confirm" value="false" class="btn btn-outline-danger">@L["Từ chối"]</button>
+            </form></div></div>
+    }
+    <div class="card mb-3"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" /></div></div>
+</div>
+</div>

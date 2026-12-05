@@ -106,6 +106,8 @@ public class NotificationService
         DocType.Auction => $"/Auctions/Details/{id}",
         DocType.Sourcing => $"/Sourcing/Details/{id}",
         DocType.BankChange => $"/VendorBankChanges/Details/{id}",
+        DocType.VendorReturn => $"/VendorReturns/Details/{id}",
+        DocType.CreditNote => $"/CreditNotes/Details/{id}",
         _ => "/"
     };
 

@@ -1,0 +1,22 @@
+@model List<VendorCreditNote>
+@{
+    ViewData["Title"] = L["Hóa đơn ghi có"];
+    var counts = (Dictionary<CreditNoteStatus, (int N, decimal S)>)ViewBag.Counts; var status = ViewBag.Status as CreditNoteStatus?;
+}
+<div class="alert alert-info small py-2">@L["Hóa đơn điều chỉnh giảm / ghi có của NCC (trả hàng, điều chỉnh giá, chiết khấu). Sau khi xác nhận, số tiền tự động được trừ vào đề nghị thanh toán hóa đơn kế tiếp của NCC đó."]</div>
+<div class="row g-3 mb-3">
+@foreach (var s in Enum.GetValues<CreditNoteStatus>())
+{
+    var has = counts.TryGetValue(s, out var v);
+    <div class="col-6 col-md"><a asp-action="Index" asp-route-status="@s" class="card stat text-decoration-none text-reset @(status == s ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@s.GetDisplayName()</div><div class="fs-5 fw-bold">@(has ? v.N : 0)</div><div class="small text-muted">@(has ? v.S.ToMoney() : "0") đ</div></div></a></div>
+}
+</div>
+@if (status.HasValue) { <a asp-action="Index" class="btn btn-link mb-2">@L["Bỏ lọc"]</a> }
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Số chứng từ"]</th><th>@L["Nhà cung cấp"]</th><th>@L["PO"]</th><th>@L["Loại"]</th><th>@L["Số HĐ điều chỉnh"]</th><th class="text-end">@L["Tổng giảm trừ"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+    @foreach (var c in Model)
+    {
+        <tr><td class="fw-semibold">@c.Number</td><td>@c.Vendor?.Name</td><td>@c.PurchaseOrder?.Number</td><td>@c.Kind.GetDisplayName()</td><td>@c.CreditNoteNo</td><td class="text-end">@c.Total.ToMoney()</td><td>@c.Status.GetDisplayName()</td><td><a asp-action="Details" asp-route-id="@c.Id">@L["Xem"]</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa có hóa đơn ghi có."]</td></tr> }
+</tbody></table></div></div>

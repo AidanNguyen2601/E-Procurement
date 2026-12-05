@@ -18,9 +18,9 @@ public class MatchResult
 }
 
 /// <summary>Đề xuất số tiền cho đề nghị thanh toán theo hóa đơn</summary>
-public record PaymentProposal(decimal Amount, decimal Penalty, int LateDays, decimal AdvanceDeduction, string Note, decimal Retention = 0)
+public record PaymentProposal(decimal Amount, decimal Penalty, int LateDays, decimal AdvanceDeduction, string Note, decimal Retention = 0, decimal CreditDeduction = 0, IReadOnlyList<int>? CreditNoteIds = null)
 {
-    public decimal Net => Amount - Penalty - AdvanceDeduction - Retention;
+    public decimal Net => Amount - Penalty - AdvanceDeduction - Retention - CreditDeduction;
 }
 
 /// <summary>Nghiệp vụ hóa đơn / thanh toán: đối chiếu 3 bên, hạn thanh toán, phạt chậm giao, khấu trừ tạm ứng</summary>
@@ -29,7 +29,11 @@ public class FinanceService
     /// <summary>Sai lệch làm tròn cho phép khi so tiền thuế (đ)</summary>
     public const decimal VatTolerance = 1000;
     private readonly EProcDbContext _db;
-    public FinanceService(EProcDbContext db) => _db = db;
+    private readonly decimal _qtyTol, _priceTol;
+    public FinanceService(EProcDbContext db, Microsoft.Extensions.Options.IOptions<ProcurementSettings>? settings = null)
+    {
+        _db = db; _qtyTol = Math.Max(0, settings?.Value.MatchQtyTolerancePercent ?? 0); _priceTol = Math.Max(0, settings?.Value.MatchPriceTolerancePercent ?? 0);
+    }
 
     /// <summary>Hạn thanh toán: lấy số ngày trong điều khoản thanh toán của PO ("… 30 ngày …"), mặc định 30 ngày</summary>
     public static DateTime DueDate(DateTime invoiceDate, string? paymentTerms)
@@ -54,8 +58,8 @@ public class FinanceService
             if (pl == null) { r.Issues.Add("Có dòng không thuộc PO"); continue; }
             var before = others.GetValueOrDefault(pl.Id);
             var issues = new List<string>();
-            if (before + l.Quantity > pl.ReceivedQuantity) issues.Add($"SL hóa đơn lũy kế {(before + l.Quantity).ToQty()} > SL đã nhận đạt {pl.ReceivedQuantity.ToQty()}");
-            if (l.UnitPrice > pl.UnitPrice) issues.Add($"đơn giá {l.UnitPrice.ToMoney()} > giá PO {pl.UnitPrice.ToMoney()}");
+            if (before + l.Quantity > pl.ReceivedQuantity * (1 + _qtyTol / 100m)) issues.Add($"SL hóa đơn lũy kế {(before + l.Quantity).ToQty()} > SL đã nhận đạt {pl.ReceivedQuantity.ToQty()}" + (_qtyTol > 0 ? $" (dung sai {_qtyTol:0.##}%)" : ""));
+            if (l.UnitPrice > pl.UnitPrice * (1 + _priceTol / 100m)) issues.Add($"đơn giá {l.UnitPrice.ToMoney()} > giá PO {pl.UnitPrice.ToMoney()}" + (_priceTol > 0 ? $" (dung sai {_priceTol:0.##}%)" : ""));
             r.Lines.Add(new MatchLine(pl, pl.Quantity, pl.ReceivedQuantity, before, l.Quantity, pl.UnitPrice, l.UnitPrice, issues));
         }
         if (inv.Lines.Count == 0) r.Issues.Add("Hóa đơn chưa có dòng hàng");
@@ -90,7 +94,11 @@ public class FinanceService
             advance = d.Advance; retention = d.Retention;
             if (!string.IsNullOrEmpty(d.Note)) notes.Add(d.Note);
         }
-        return new PaymentProposal(inv.Total, penalty, late, advance, string.Join("; ", notes), retention);
+        // Trừ các hóa đơn ghi có đã xác nhận của NCC (nguyên từng chứng từ, không vượt số phải trả)
+        var pending = await _db.VendorCreditNotes.AsNoTracking().Where(c => c.VendorId == inv.VendorId && c.Status == CreditNoteStatus.Confirmed).OrderBy(c => c.Id).Select(c => new { c.Id, c.Total, c.Number }).ToListAsync();
+        var alloc = CreditNoteRules.Allocate(pending.Select(c => (c.Id, c.Total)).ToList(), inv.Total - penalty - advance - retention);
+        if (alloc.Ids.Count > 0) notes.Add("Trừ ghi có " + string.Join(", ", pending.Where(c => alloc.Ids.Contains(c.Id)).Select(c => c.Number)));
+        return new PaymentProposal(inv.Total, penalty, late, advance, string.Join("; ", notes), retention, alloc.Sum, alloc.Ids);
     }
 
     /// <summary>Đã thanh toán / đã cam kết của một hợp đồng (gồm VAT)</summary>
@@ -99,5 +107,32 @@ public class FinanceService
         var ps = await _db.Payments.AsNoTracking().Where(p => p.ContractId == contractId && p.Status != PaymentStatus.Rejected).ToListAsync();
         return (ps.Where(p => p.Status == PaymentStatus.Paid).Sum(p => p.NetAmount), ps.Where(p => p.Status != PaymentStatus.Paid).Sum(p => p.NetAmount),
             ps.Where(p => p.Type == PaymentType.Advance && p.Status == PaymentStatus.Paid).Sum(p => p.NetAmount), ps.Sum(p => p.AdvanceDeduction));
+    }
+}
+
+/// <summary>Quy tắc trừ hóa đơn ghi có vào đề nghị thanh toán</summary>
+public static class CreditNoteRules
+{
+    /// <summary>Chọn các chứng từ ghi có (theo thứ tự) để trừ, mỗi chứng từ trừ nguyên số tiền và tổng không vượt số phải trả</summary>
+    public static (List<int> Ids, decimal Sum) Allocate(IReadOnlyList<(int Id, decimal Total)> notes, decimal available)
+    {
+        var ids = new List<int>(); decimal sum = 0;
+        if (available <= 0) return (ids, 0);
+        foreach (var (id, total) in notes)
+        {
+            if (total <= 0 || sum + total > available) continue;
+            ids.Add(id); sum += total;
+        }
+        return (ids, sum);
+    }
+
+    /// <summary>Tổng ghi có không được vượt giá trị hóa đơn gốc (hoặc giá trị đã nhận của PO nếu không chọn hóa đơn)</summary>
+    public static string? Validate(decimal subTotal, decimal vat, decimal total, decimal ceiling, decimal alreadyCredited)
+    {
+        if (subTotal <= 0) return "Nhập tiền hàng giảm lớn hơn 0.";
+        if (vat < 0) return "Thuế GTGT giảm không được âm.";
+        if (total != subTotal + vat) return "Tổng giảm trừ ≠ tiền hàng + thuế.";
+        if (alreadyCredited + total > ceiling) return $"Tổng ghi có ({(alreadyCredited + total):N0}) vượt giá trị chứng từ gốc ({ceiling:N0}).";
+        return null;
     }
 }

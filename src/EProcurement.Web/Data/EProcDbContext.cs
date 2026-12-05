@@ -121,6 +121,9 @@ public class EProcDbContext : DbContext
     public DbSet<VendorRiskSnapshot> VendorRiskSnapshots => Set<VendorRiskSnapshot>();
     public DbSet<VendorBankChange> VendorBankChanges => Set<VendorBankChange>();
     public DbSet<ConflictInterest> ConflictInterests => Set<ConflictInterest>();
+    public DbSet<VendorReturn> VendorReturns => Set<VendorReturn>();
+    public DbSet<VendorReturnLine> VendorReturnLines => Set<VendorReturnLine>();
+    public DbSet<VendorCreditNote> VendorCreditNotes => Set<VendorCreditNote>();
     public DbSet<AnomalyReview> AnomalyReviews => Set<AnomalyReview>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();
@@ -213,6 +216,11 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<VendorBankChange>().HasIndex(x => new { x.VendorId, x.Status });
         modelBuilder.Entity<AnomalyReview>().HasIndex(x => x.Key).IsUnique();
         modelBuilder.Entity<ConflictInterest>().HasIndex(x => new { x.UserId, x.VendorId, x.IsActive });
+        modelBuilder.Entity<VendorReturn>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<VendorReturn>().HasIndex(x => new { x.PurchaseOrderId, x.Status });
+        modelBuilder.Entity<VendorCreditNote>().HasIndex(x => x.Number).IsUnique();
+        modelBuilder.Entity<VendorCreditNote>().HasIndex(x => new { x.VendorId, x.Status });
+        modelBuilder.Entity<VendorCreditNote>().HasIndex(x => new { x.VendorId, x.CreditNoteNo });
         modelBuilder.Entity<SavingsEntry>().HasIndex(x => new { x.PackageId, x.Type });
         modelBuilder.Entity<BoqAcceptance>().HasMany(x => x.Lines).WithOne(l => l.Acceptance).HasForeignKey(l => l.AcceptanceId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BoqAcceptanceLine>().HasIndex(x => new { x.AcceptanceId, x.ContractLineId }).IsUnique();

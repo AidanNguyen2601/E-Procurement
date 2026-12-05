@@ -1,0 +1,20 @@
+@using EProcurement.Web.Controllers
+@model CreditNoteForm
+@{
+    var po = (PurchaseOrder)ViewBag.Po; var invoices = (List<Invoice>)ViewBag.Invoices;
+    ViewData["Title"] = L["Ghi nhận hóa đơn ghi có"] + " – " + po.Number;
+}
+<form asp-action="Create" method="post" class="card"><div class="card-header">@po.Number · @po.Vendor?.Name</div><div class="card-body">
+    <input type="hidden" asp-for="PurchaseOrderId" /><input type="hidden" asp-for="VendorReturnId" />
+    <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">@L["Loại"]</label><select asp-for="Kind" asp-items="Html.GetEnumSelectList<CreditNoteKind>()" class="form-select"></select></div>
+        <div class="col-md-4"><label class="form-label">@L["Số hóa đơn điều chỉnh của NCC"]</label><input asp-for="CreditNoteNo" class="form-control" maxlength="30" required /></div>
+        <div class="col-md-4"><label class="form-label">@L["Ngày"]</label><input asp-for="NoteDate" type="date" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-md-6"><label class="form-label">@L["Hóa đơn gốc được điều chỉnh"]</label>
+            <select asp-for="InvoiceId" class="form-select"><option value="">— @L["Không chọn (theo giá trị PO)"] —</option>@foreach (var i in invoices) { <option value="@i.Id" selected="@(Model.InvoiceId == i.Id)">@i.Series @i.InvoiceNo – @i.Total.ToMoney() đ</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">@L["Tiền hàng giảm"]</label><input asp-for="SubTotal" type="number" step="1" min="1" class="form-control text-end" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Thuế GTGT giảm"]</label><input asp-for="VatAmount" type="number" step="1" min="0" class="form-control text-end" /></div>
+        <div class="col-12"><label class="form-label">@L["Lý do / ghi chú"]</label><textarea asp-for="Note" class="form-control" rows="2" maxlength="1000"></textarea></div>
+    </div>
+    <div class="small text-muted mt-2">@L["Tổng ghi có không được vượt giá trị hóa đơn gốc (hoặc giá trị PO nếu không chọn hóa đơn)."]</div>
+</div><div class="card-footer"><button class="btn btn-primary">@L["Ghi nhận"]</button> <a asp-action="Index" class="btn btn-link">@L["Hủy"]</a></div></form>
