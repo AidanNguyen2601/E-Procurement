@@ -37,6 +37,19 @@ public class SsoTests
         Assert.NotNull(SsoMapper.Resolve(new[] { new Claim("name", "Ai đó") }, o, Users).Error);            // không có email
     }
 
+    [Theory]
+    [InlineData("false")] [InlineData("False")] [InlineData("0")] [InlineData("")] [InlineData("no")]
+    public void Rejects_any_email_verified_value_other_than_true(string value) =>
+        Assert.NotNull(SsoMapper.Resolve(C("an@congty.vn", ("email_verified", value)), new SsoOptions(), Users).Error);
+
+    [Fact]
+    public void Missing_email_verified_claim_is_rejected_only_when_required()
+    {
+        Assert.Equal(1, SsoMapper.Resolve(C("an@congty.vn"), new SsoOptions(), Users).User!.Id);                                   // Azure AD: không có claim
+        Assert.NotNull(SsoMapper.Resolve(C("an@congty.vn"), new SsoOptions { RequireVerifiedEmail = true }, Users).Error);
+        Assert.Equal(1, SsoMapper.Resolve(C("an@congty.vn", ("email_verified", "TRUE")), new SsoOptions { RequireVerifiedEmail = true }, Users).User!.Id);
+    }
+
     [Fact]
     public void Falls_back_to_preferred_username_and_custom_claim()
     {

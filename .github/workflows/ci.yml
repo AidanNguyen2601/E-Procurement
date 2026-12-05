@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build EProcurement.sln -c Release --nologo
+      - name: Test
+        run: dotnet test tests/EProcurement.Tests -c Release --no-build --nologo
+
+  # Áp dụng toàn bộ migration lên SQL Server thật và kiểm tra snapshot khớp mô hình (không còn thay đổi chưa có migration)
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci_Passw0rd!x"
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Ci_Passw0rd!x' -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+    env:
+      EPROC_DESIGN_CONNECTION: "Server=localhost,1433;Database=EProcCi;User Id=sa;Password=Ci_Passw0rd!x;TrustServerCertificate=True;MultipleActiveResultSets=true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet tool restore
+      - name: Apply migrations
+        run: dotnet ef database update --project src/EProcurement.Web
+      - name: Model matches snapshot
+        run: |
+          dotnet ef migrations add CiCheck --project src/EProcurement.Web
+          f=$(ls src/EProcurement.Web/Data/Migrations/*_CiCheck.cs)
+          if grep -qE "CreateTable|AddColumn|DropColumn|DropTable|AlterColumn|CreateIndex|DropIndex|AddForeignKey" "$f"; then
+            echo "Mô hình EF lệch snapshot – thiếu migration:"; cat "$f"; exit 1
+          fi

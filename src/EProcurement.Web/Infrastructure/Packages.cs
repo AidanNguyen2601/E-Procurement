@@ -103,6 +103,7 @@ public static class Packages
         var plans = new Dictionary<int, SelectionPlan>();
         foreach (var pr in prs)
         {
+            await db.Entry(pr).ReloadAsync(); // Method được gán bằng SQL thô: thực thể đang theo dõi (vừa seed) còn giá trị cũ → nạp lại từ CSDL
             var year = pr.RequestDate.Year;
             if (!plans.TryGetValue(year, out var plan))
             {

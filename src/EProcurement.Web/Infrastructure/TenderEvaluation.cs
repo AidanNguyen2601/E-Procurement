@@ -27,7 +27,8 @@ public class BidResult
 /// </summary>
 public static class TenderEvaluation
 {
-    public static List<BidResult> Evaluate(Tender t)
+    /// <param name="minCommittee">Số chấm viên độc lập tối thiểu cho mỗi hồ sơ (0 = không kiểm tra); thấp hơn do loại thành viên xung đột → chưa được coi là đạt kỹ thuật</param>
+    public static List<BidResult> Evaluate(Tender t, int minCommittee = 0)
     {
         var committee = t.Committee.Count;
         var results = t.Bidders.Where(b => b.Submitted).Select(b =>
@@ -44,7 +45,9 @@ public static class TenderEvaluation
                 if (expected < committee) r.Issues.Add(I18n.T("{0} thành viên không chấm HSDT này do xung đột lợi ích; còn {1} thành viên độc lập chấm", committee - expected, expected));
                 if (r.ScoreCount < expected) r.Issues.Add(I18n.T("Mới có {0}/{1} thành viên chấm kỹ thuật", r.ScoreCount, expected));
                 if (r.ScoreCount >= expected && r.TechnicalAverage < t.MinTechnicalScore) r.Issues.Add(I18n.T("Điểm kỹ thuật {0:0.##} < tối thiểu {1}", r.TechnicalAverage, t.MinTechnicalScore));
-                r.TechnicalPass = expected > 0 && r.ScoreCount >= expected && r.TechnicalAverage >= t.MinTechnicalScore;
+                var staffed = expected >= minCommittee;
+                if (!staffed) r.Issues.Add(I18n.T("Chỉ còn {0} chấm viên độc lập, dưới mức tối thiểu {1} – bổ sung thành viên tổ chuyên gia", expected, minCommittee));
+                r.TechnicalPass = staffed && expected > 0 && r.ScoreCount >= expected && r.TechnicalAverage >= t.MinTechnicalScore;
             }
             return r;
         }).ToList();

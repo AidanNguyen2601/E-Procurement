@@ -18,6 +18,8 @@ public class SsoOptions
     public bool AllowLocalLogin { get; set; } = true;
     /// <summary>true: coi MFA của nhà cung cấp danh tính là đủ, không hỏi 2FA nội bộ / không ép bật 2FA</summary>
     public bool TrustIdpMfa { get; set; } = true;
+    /// <summary>true: bắt buộc nhà cung cấp trả claim email_verified = true (Google có; Azure AD mặc định không có – khi đó dùng AllowedDomains)</summary>
+    public bool RequireVerifiedEmail { get; set; }
     /// <summary>true: email lạ được tạo tài khoản với vai trò DefaultRole (không bao giờ là Quản trị / Giám đốc)</summary>
     public bool AutoProvision { get; set; }
     public string DefaultRole { get; set; } = AppRoles.Requester;
@@ -47,7 +49,9 @@ public static class SsoMapper
         var list = claims.ToList();
         var email = EmailOf(list, o);
         if (email == null) return new(null, I18n.T("Nhà cung cấp danh tính không trả về email – liên hệ quản trị."));
-        if (list.Any(c => c.Type.Equals("email_verified", StringComparison.OrdinalIgnoreCase) && c.Value.Equals("false", StringComparison.OrdinalIgnoreCase)))
+        // Có claim email_verified mà khác "true" (false, 0, rỗng…) → từ chối; thiếu claim chỉ bị từ chối khi bật RequireVerifiedEmail
+        var ev = list.FirstOrDefault(c => c.Type.Equals("email_verified", StringComparison.OrdinalIgnoreCase));
+        if (ev != null ? !ev.Value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) : o.RequireVerifiedEmail)
             return new(null, I18n.T("Email chưa được xác minh ở nhà cung cấp danh tính."));
         var domain = email[(email.LastIndexOf('@') + 1)..];
         if (o.AllowedDomains.Count > 0 && !o.AllowedDomains.Any(d => d.Trim().TrimStart('@').Equals(domain, StringComparison.OrdinalIgnoreCase)))
