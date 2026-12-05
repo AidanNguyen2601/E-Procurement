@@ -182,6 +182,10 @@ public class ReceiptLineInput
     [Range(0, 10_000_000)] public decimal QuantityAccepted { get; set; }
     [Range(0, 10_000_000)] public decimal QuantityRejected { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+    [StringLength(50)] public string? LotNo { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    [StringLength(2000)] public string? SerialNumbers { get; set; }
+    [Range(0, 600)] public int? WarrantyMonths { get; set; }
 }
 
 public class ApprovalInboxViewModel

@@ -278,10 +278,26 @@ public class WalkthroughController : Controller
                         L(("Chi theo lô", "/Payments/Bank"))),
                     new("Khai báo quan hệ lợi ích", "mọi người dùng; Quản trị, Giám đốc xem toàn bộ", "Khai báo quan hệ với NCC (người thân, cổ phần, làm việc, lợi ích tài chính). Người có khai báo bị chặn duyệt / chọn / xác minh chứng từ của NCC đó. Khi chấm thầu, thành viên tổ chuyên gia khai báo theo từng nhà thầu và tự bị loại khỏi phiếu chấm hồ sơ đó. Thử: đăng nhập buyer2 (đã khai báo với một NCC mẫu) và thử xử lý chứng từ của NCC đó.",
                         L(("Sổ khai báo lợi ích", "/ConflictInterests"), ("Xem toàn bộ (Quản trị / Giám đốc)", "/ConflictInterests?all=true"))),
-                    new("Phân tách nhiệm vụ (SoD)", "admin cấu hình; director, ketoan.tt xem báo cáo", "Chọn Tắt / Cảnh báo / Chặn cho 6 quy tắc. Dữ liệu mẫu có sẵn vi phạm \"người lập PO cũng nhận hàng\". Chuyển một quy tắc sang Chặn rồi thử thao tác để thấy hệ thống từ chối; xuất báo cáo vi phạm ra Excel.",
+                    new("Phân tách nhiệm vụ (SoD)", "admin cấu hình; director, ketoan.tt xem báo cáo", "Chọn Tắt / Cảnh báo / Chặn cho 7 quy tắc. Dữ liệu mẫu có sẵn vi phạm \"người lập PO cũng nhận hàng\". Chuyển một quy tắc sang Chặn rồi thử thao tác để thấy hệ thống từ chối; xuất báo cáo vi phạm ra Excel.",
                         L(("Ma trận & báo cáo SoD", "/Sod"), ("Chỉ quy tắc nhận hàng", "/Sod?rule=po-receive"))),
                     new("Phát hiện bất thường & rà soát", "buyer xem; director, ketoan.tt rà soát", "Hệ thống tự phát hiện: 3 PO chia nhỏ dưới ngưỡng duyệt, 2 NCC dùng chung điện thoại và tài khoản, NCC mới tạo nhận đơn lớn. Giám đốc ghi kết quả rà soát (không vi phạm / có vi phạm); dấu hiệu nghiêm trọng mới còn được báo qua thông báo nếu bật cảnh báo.",
                         L(("Phát hiện bất thường", "/Anomalies"), ("Chỉ dấu hiệu nghiêm trọng", "/Anomalies?severity=High"), ("Bật cảnh báo định kỳ", "/Settings/Alerts"))),
+                }),
+
+            new("postreceipt", "20. Sau nhận hàng: kiểm tra chất lượng, trả hàng, ghi có, khiếu nại và bảo hành", "shield-check",
+                "Xử lý hàng nhận về có vấn đề: kiểm tra đầu vào, trả hàng, hóa đơn ghi có tự trừ vào thanh toán, khiếu nại NCC có CAPA và theo dõi bảo hành. Cần nạp \"Dữ liệu mẫu\" để có sẵn phiếu kiểm tra, khiếu nại và hàng có hạn bảo hành.",
+                new()
+                {
+                    new("Kiểm tra chất lượng đầu vào", "buyer", "Mở phiếu đang chờ kiểm tra, nhập số kiểm và số lỗi từng dòng; có lỗi phải ghi lý do và đính ảnh. Phiếu Không đạt cộng điểm rủi ro cho NCC.",
+                        L(("Phiếu chờ kiểm tra", "/QualityInspections?status=Pending"), ("Phiếu không đạt", "/QualityInspections?status=Failed"))),
+                    new("Trả hàng cho NCC", "buyer", "Từ phiếu không đạt bấm Lập phiếu trả hàng (điền sẵn số lỗi); gửi trả và xác nhận khi NCC nhận lại – số đã nhận của PO giảm.",
+                        L(("Phiếu trả hàng", "/VendorReturns"))),
+                    new("Hóa đơn ghi có", "ketoan.tt", "Ghi nhận hóa đơn ghi có của NCC; kế toán khác xác nhận. Khoản ghi có tự trừ vào đề nghị thanh toán kế tiếp của NCC, kể cả đề nghị đang chờ duyệt.",
+                        L(("Hóa đơn ghi có", "/CreditNotes"))),
+                    new("Khiếu nại NCC và CAPA", "buyer; NCC qua cổng (ncc1@ncc-mau.vn)", "Lập khiếu nại, gửi NCC (hạn 3 / 7 / 14 ngày theo mức độ). NCC nhập nguyên nhân gốc, khắc phục, phòng ngừa trên cổng; buyer chấp nhận để đóng hoặc yêu cầu bổ sung.",
+                        L(("Khiếu nại NCC", "/Complaints"), ("Cổng NCC – khiếu nại", "/PortalComplaints"))),
+                    new("Theo dõi bảo hành", "buyer", "Xem hàng còn hạn / sắp hết / hết hạn bảo hành và bấm Yêu cầu bảo hành cho hàng còn hạn.",
+                        L(("Theo dõi bảo hành", "/Complaints/Warranty"), ("Cảnh báo định kỳ", "/Settings/Alerts"))),
                 }),
         };
 

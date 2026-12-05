@@ -67,7 +67,11 @@ public enum DocType
     [Display(Name = "Bảng giá tiêu chuẩn")] StandardPriceList = 13,
     [Display(Name = "Đấu giá ngược")] Auction = 14,
     [Display(Name = "RFI / RFP")] Sourcing = 15,
-    [Display(Name = "Đổi tài khoản ngân hàng NCC")] BankChange = 16
+    [Display(Name = "Đổi tài khoản ngân hàng NCC")] BankChange = 16,
+    [Display(Name = "Trả hàng cho NCC")] VendorReturn = 17,
+    [Display(Name = "Hóa đơn điều chỉnh / ghi có")] CreditNote = 18,
+    [Display(Name = "Kiểm tra chất lượng đầu vào")] Inspection = 19,
+    [Display(Name = "Khiếu nại nhà cung cấp")] Complaint = 20
 }
 
 /// <summary>Hình thức lựa chọn nhà cung cấp (xếp theo mức độ cạnh tranh tăng dần)</summary>

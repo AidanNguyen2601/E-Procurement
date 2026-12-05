@@ -45,6 +45,10 @@ public static class Stock
         var recv = (await db.GoodsReceiptLines.AsNoTracking().Where(l => l.PurchaseOrderLine!.ItemId != null && ids.Contains(l.PurchaseOrderLine.ItemId.Value))
                 .Select(l => new { Item = l.PurchaseOrderLine!.ItemId!.Value, l.GoodsReceipt!.ReceiptDate, l.QuantityAccepted }).ToListAsync())
             .GroupBy(x => x.Item).ToDictionary(g => g.Key, g => g.ToList());
+        // Hàng đã trả NCC (NCC đã xác nhận nhận lại) làm giảm tồn
+        var returned = (await db.VendorReturnLines.AsNoTracking().Where(l => l.VendorReturn!.Status == ReturnStatus.Confirmed && l.PurchaseOrderLine!.ItemId != null && ids.Contains(l.PurchaseOrderLine.ItemId.Value))
+                .Select(l => new { Item = l.PurchaseOrderLine!.ItemId!.Value, At = l.VendorReturn!.ConfirmedAt ?? l.VendorReturn.ReturnDate, l.Quantity }).ToListAsync())
+            .GroupBy(x => x.Item).ToDictionary(g => g.Key, g => g.ToList());
         var moves = (await db.StockMovements.AsNoTracking().Where(m => ids.Contains(m.ItemId)).ToListAsync()).GroupBy(m => m.ItemId).ToDictionary(g => g.Key, g => g.ToList());
         var open = (await db.PurchaseOrderLines.AsNoTracking().Where(l => l.ItemId != null && ids.Contains(l.ItemId.Value) && l.PurchaseOrder!.Status >= PoStatus.Approved && l.PurchaseOrder.Status < PoStatus.Received)
                 .Select(l => new { Item = l.ItemId!.Value, Left = l.Quantity - l.ReceivedQuantity }).ToListAsync())
@@ -53,6 +57,7 @@ public static class Stock
         foreach (var p in pols)
         {
             var r = recv.GetValueOrDefault(p.ItemId)?.Where(x => x.ReceiptDate.Date >= p.TrackFrom.Date).Sum(x => x.QuantityAccepted) ?? 0;
+            r -= returned.GetValueOrDefault(p.ItemId)?.Where(x => x.At.Date >= p.TrackFrom.Date).Sum(x => x.Quantity) ?? 0;
             var mv = moves.GetValueOrDefault(p.ItemId) ?? new();
             var onHand = OnHand(p, r, mv.Where(m => m.Date.Date >= p.TrackFrom.Date));
             var onOrder = open.GetValueOrDefault(p.ItemId);

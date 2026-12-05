@@ -90,7 +90,7 @@ public static partial class GuideContent
                 "Một người không được giữ hai khâu xung khắc của cùng một giao dịch (mua – nhận – trả tiền). Mỗi quy tắc chọn Tắt, Cảnh báo hoặc Chặn.",
                 new[]
                 {
-                    "Mở **Báo cáo → Phân tách nhiệm vụ (SoD)**. Bảng đầu liệt kê 6 quy tắc kèm số vi phạm trong kỳ.",
+                    "Mở **Báo cáo → Phân tách nhiệm vụ (SoD)**. Bảng đầu liệt kê 7 quy tắc kèm số vi phạm trong kỳ.",
                     "Quản trị chọn chế độ từng quy tắc rồi bấm **Lưu ma trận**: **Tắt** (không kiểm tra), **Cảnh báo** (cho làm nhưng ghi vào báo cáo), **Chặn** (không cho thực hiện thao tác).",
                     "Bấm tên một quy tắc để lọc báo cáo vi phạm; chọn khoảng thời gian; bấm **Xuất Excel** gửi kiểm toán nội bộ.",
                     "Mỗi dòng vi phạm có số chứng từ bấm mở được, người vi phạm, ngày và chi tiết."

@@ -32,10 +32,12 @@ public class SodData
     public record Grn(int Id, string Number, int PoId, int ReceivedById, DateTime At);
     public record Inv(int Id, string Number, int PoId, int? CreatedById, DateTime At);
     public record Pay(int Id, string Number, int? InvoiceId, int RequestedById, int? ApprovedById, int? PaidById, DateTime At);
+    public record Insp(int Id, string Number, int GrnId, int InspectorId, DateTime At);
     public List<Po> Pos { get; set; } = new();
     public List<Grn> Receipts { get; set; } = new();
     public List<Inv> Invoices { get; set; } = new();
     public List<Pay> Payments { get; set; } = new();
+    public List<Insp> Inspections { get; set; } = new();
     public Dictionary<int, string> Users { get; set; } = new();
 }
 
@@ -46,7 +48,7 @@ public class SodData
 public static class Sod
 {
     public const string PoApprove = "po-approve", PoReceive = "po-receive", ReceivePay = "receive-pay", PayRequestApprove = "pay-req-approve",
-        PayApproveRelease = "pay-approve-release", InvoiceReceive = "invoice-receive";
+        PayApproveRelease = "pay-approve-release", InvoiceReceive = "invoice-receive", ReceiveInspect = "receive-inspect";
 
     public static readonly SodDef[] Defs =
     {
@@ -56,6 +58,7 @@ public static class Sod
         new(ReceivePay, "Người nhận hàng ≠ người duyệt thanh toán", "Người ký nhận hàng không được duyệt thanh toán cho đơn hàng đó", SodMode.Warn, true),
         new(PayRequestApprove, "Người đề nghị thanh toán ≠ người duyệt thanh toán", "Không tự đề nghị – tự duyệt", SodMode.Warn, true),
         new(PayApproveRelease, "Người duyệt thanh toán ≠ người chi tiền", "Người duyệt không được trực tiếp ghi nhận chi", SodMode.Warn, true),
+        new(ReceiveInspect, "Người nhận hàng ≠ người kiểm tra chất lượng", "Người ký nhận lô hàng không được tự kiểm tra chất lượng chính lô đó", SodMode.Warn, true),
     };
 
     public static SodDef? Def(string key) => Defs.FirstOrDefault(d => d.Key == key);
@@ -78,6 +81,9 @@ public static class Sod
         var receiversByPo = d.Receipts.GroupBy(g => g.PoId).ToDictionary(g => g.Key, g => g.Select(x => x.ReceivedById).ToHashSet());
         foreach (var i in d.Invoices.Where(i => i.CreatedById.HasValue && receiversByPo.TryGetValue(i.PoId, out var r) && r.Contains(i.CreatedById.Value)))
             Add(InvoiceReceive, DocType.Invoice, i.Id, i.Number, i.CreatedById!.Value, i.At, "Người ghi nhận hóa đơn cũng là người nhận hàng của đơn");
+        var grnReceiver = d.Receipts.ToDictionary(g => g.Id, g => g.ReceivedById);
+        foreach (var q in d.Inspections.Where(q => grnReceiver.TryGetValue(q.GrnId, out var rcv) && rcv == q.InspectorId))
+            Add(ReceiveInspect, DocType.Inspection, q.Id, q.Number, q.InspectorId, q.At, "Người nhận hàng cũng là người kiểm tra chất lượng lô đó");
         var invPo = d.Invoices.ToDictionary(i => i.Id, i => i.PoId);
         foreach (var p in d.Payments)
         {
@@ -121,6 +127,9 @@ public static class Sod
         data.Receipts = await db.GoodsReceipts.AsNoTracking().Where(g => ids.Contains(g.PurchaseOrderId)).Select(g => new SodData.Grn(g.Id, g.Number, g.PurchaseOrderId, g.ReceivedById, g.CreatedAt)).ToListAsync();
         data.Invoices = await db.Invoices.AsNoTracking().Where(i => ids.Contains(i.PurchaseOrderId)).Select(i => new SodData.Inv(i.Id, i.Number, i.PurchaseOrderId, i.CreatedById, i.CreatedAt)).ToListAsync();
         data.Payments = payments;
+        var grnIds = data.Receipts.Select(g => g.Id).ToList();
+        data.Inspections = await db.QualityInspections.AsNoTracking().Where(q => q.InspectorId != null && grnIds.Contains(q.GoodsReceiptId))
+            .Select(q => new SodData.Insp(q.Id, q.Number, q.GoodsReceiptId, q.InspectorId!.Value, q.InspectedAt ?? q.CreatedAt)).ToListAsync();
         return data;
     }
 

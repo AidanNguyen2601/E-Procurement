@@ -223,6 +223,7 @@ public static partial class GuideContent
         Add("admin", AdminSections());
         chapters.Insert(chapters.FindIndex(c => c.Key == "faq"), Recipes());
         chapters.Insert(chapters.FindIndex(c => c.Key == "recipes"), Controls());
+        chapters.Insert(chapters.FindIndex(c => c.Key == "recipes"), Returns());
         chapters.Insert(chapters.FindIndex(c => c.Key == "recipes"), Holding());
         chapters.Insert(1, Overview());
         return chapters;

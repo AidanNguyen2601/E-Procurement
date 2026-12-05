@@ -46,6 +46,10 @@
     {
         <a class="btn btn-success" asp-controller="GoodsReceipts" asp-action="Create" asp-route-poId="@Model.Id">@L["Nhận hàng"]</a>
     }
+    @if (buyer && Model.Status is PoStatus.Issued or PoStatus.PartiallyReceived or PoStatus.Received && Model.Lines.Any(l => l.ReceivedQuantity > 0))
+    {
+        <a class="btn btn-outline-warning" asp-controller="VendorReturns" asp-action="Create" asp-route-poId="@Model.Id">@L["Trả hàng"]</a>
+    }
     <a class="btn btn-outline-secondary" asp-action="Print" asp-route-id="@Model.Id" target="_blank">@L["In đơn hàng"]</a>
     @if (buyer && Model.Status is not (PoStatus.Received or PoStatus.Cancelled) && Model.Lines.All(l => l.ReceivedQuantity == 0))
     {

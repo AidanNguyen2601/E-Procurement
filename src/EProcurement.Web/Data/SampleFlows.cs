@@ -444,6 +444,8 @@ public static class SampleFlows
         done.AddRange(await SampleSourcingData.LoadAsync(db)); // nguồn cung nâng cao
         done.AddRange(await SampleInventoryData.LoadAsync(db)); // tồn kho, đặt hàng lại, dự báo
         done.AddRange(await SampleControls.LoadAsync(db)); // kiểm soát gian lận: đổi tài khoản NCC, khai báo lợi ích, tình huống bất thường
+        done.AddRange(await SampleReturns.LoadAsync(db)); // trả hàng cho NCC, hóa đơn ghi có
+        done.AddRange(await SampleQuality.LoadAsync(db)); // kiểm tra chất lượng đầu vào, khiếu nại NCC
 
         db.ApprovalHistories.AddRange(logs);
         await db.SaveChangesAsync();
@@ -453,6 +455,8 @@ public static class SampleFlows
     /// <summary>Gỡ phần bổ sung (gọi trong giao dịch của SampleDataSeeder.RemoveAsync, trước khi xóa chứng từ mẫu)</summary>
     public static async Task RemoveAsync(EProcDbContext db)
     {
+        await SampleQuality.RemoveAsync(db); // trước trả hàng: phiếu kiểm tra có thể được trả hàng tham chiếu
+        await SampleReturns.RemoveAsync(db);
         await SampleControls.RemoveAsync(db);
         await SampleInventoryData.RemoveAsync(db);
         await SampleSourcingData.RemoveAsync(db);

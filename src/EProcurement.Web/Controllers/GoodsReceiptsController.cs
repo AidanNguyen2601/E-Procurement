@@ -30,7 +30,9 @@ public class GoodsReceiptsController : ProcControllerBase
     {
         var g = await Db.GoodsReceipts.Include(x => x.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(x => x.ReceivedBy)
             .Include(x => x.Lines).ThenInclude(l => l.PurchaseOrderLine).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        return g == null ? NotFound() : View(g);
+        if (g == null) return NotFound();
+        ViewBag.Inspection = await Db.QualityInspections.AsNoTracking().FirstOrDefaultAsync(q => q.GoodsReceiptId == id);
+        return View(g);
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]
@@ -69,6 +71,8 @@ public class GoodsReceiptsController : ProcControllerBase
             if (pl == null) continue;
             if (l.QuantityAccepted > pl.RemainingQuantity)
                 ModelState.AddModelError(string.Empty, I18n.T("\"{0}\": số nhận đạt ({1}) vượt số còn lại ({2}).", pl.Description, l.QuantityAccepted.ToQty(), pl.RemainingQuantity.ToQty()));
+            if (QualityRules.SerialError(l.SerialNumbers, l.QuantityAccepted) is string se) ModelState.AddModelError(string.Empty, "\"" + pl.Description + "\": " + I18n.T(se));
+            if (QualityRules.ExpiryError(l.ExpiryDate, vm.ReceiptDate) is string ee) ModelState.AddModelError(string.Empty, "\"" + pl.Description + "\": " + I18n.T(ee));
             l.Description = pl.Description; l.Unit = pl.Unit; l.Ordered = pl.Quantity; l.Received = pl.ReceivedQuantity;
         }
         if (vm.Lines.All(l => l.QuantityAccepted <= 0 && l.QuantityRejected <= 0))
@@ -87,7 +91,8 @@ public class GoodsReceiptsController : ProcControllerBase
         };
         foreach (var l in vm.Lines.Where(l => l.QuantityAccepted > 0 || l.QuantityRejected > 0))
         {
-            g.Lines.Add(new GoodsReceiptLine { PurchaseOrderLineId = l.PurchaseOrderLineId, QuantityAccepted = l.QuantityAccepted, QuantityRejected = l.QuantityRejected, Note = l.Note });
+            g.Lines.Add(new GoodsReceiptLine { PurchaseOrderLineId = l.PurchaseOrderLineId, QuantityAccepted = l.QuantityAccepted, QuantityRejected = l.QuantityRejected, Note = l.Note,
+                LotNo = string.IsNullOrWhiteSpace(l.LotNo) ? null : l.LotNo.Trim(), ExpiryDate = l.ExpiryDate?.Date, SerialNumbers = string.IsNullOrWhiteSpace(l.SerialNumbers) ? null : string.Join("\n", QualityRules.ParseSerials(l.SerialNumbers)), WarrantyMonths = l.WarrantyMonths > 0 ? l.WarrantyMonths : null });
             po.Lines.First(x => x.Id == l.PurchaseOrderLineId).ReceivedQuantity += l.QuantityAccepted;
         }
         Db.GoodsReceipts.Add(g);
@@ -96,6 +101,19 @@ public class GoodsReceiptsController : ProcControllerBase
         await Db.SaveChangesAsync();
         Log(DocType.PO, po.Id, $"Nhận hàng {g.Number}" + (po.Status == PoStatus.Received ? " – đã nhận đủ" : " – nhận một phần"),
             vm.Lines.Any(l => l.QuantityRejected > 0) ? "Có hàng không đạt, trả lại NCC." : null);
+
+        // Kiểm tra chất lượng đầu vào: tự lập phiếu khi lô có mặt hàng bắt buộc kiểm tra (hoặc cấu hình kiểm tra mọi lô)
+        var itemIds = po.Lines.Where(l => l.ItemId.HasValue && g.Lines.Any(x => x.PurchaseOrderLineId == l.Id && x.QuantityAccepted > 0)).Select(l => l.ItemId!.Value).Distinct().ToList();
+        var needInspect = g.Lines.Any(x => x.QuantityAccepted > 0) && (Settings.InspectAllReceipts || await Db.Items.AnyAsync(i => itemIds.Contains(i.Id) && i.InspectOnReceipt));
+        if (needInspect)
+        {
+            var qi = new QualityInspection { Number = await DocNumbers.NextAsync(Db.QualityInspections.Select(x => x.Number), "KT"), GoodsReceiptId = g.Id, PurchaseOrderId = po.Id, VendorId = po.VendorId!.Value };
+            foreach (var gl in g.Lines.Where(x => x.QuantityAccepted > 0)) qi.Lines.Add(new QualityInspectionLine { GoodsReceiptLineId = gl.Id, QuantityInspected = gl.QuantityAccepted });
+            Db.QualityInspections.Add(qi);
+            await Db.SaveChangesAsync();
+            Log(DocType.Inspection, qi.Id, $"Lập phiếu kiểm tra chất lượng cho {g.Number}");
+            TempData["Info"] = I18n.T("Lô hàng cần kiểm tra chất lượng đầu vào: {0}.", qi.Number);
+        }
 
         // Gói mua sắm (gồm nhiều PR) hoàn tất khi mọi PO của gói đã nhận đủ
         if (po.Status == PoStatus.Received && po.PackageId.HasValue)

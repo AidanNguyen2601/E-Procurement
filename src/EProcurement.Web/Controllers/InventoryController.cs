@@ -46,6 +46,9 @@ public class InventoryController : ProcControllerBase
         ViewBag.Moves = await Db.StockMovements.AsNoTracking().Include(m => m.User).Where(m => m.ItemId == id).OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).Take(100).ToListAsync();
         ViewBag.Receipts = await Db.GoodsReceiptLines.AsNoTracking().Where(l => l.PurchaseOrderLine!.ItemId == id && l.GoodsReceipt!.ReceiptDate >= p.TrackFrom)
             .Select(l => new { l.GoodsReceipt!.Number, l.GoodsReceipt.ReceiptDate, l.QuantityAccepted, Po = l.PurchaseOrderLine!.PurchaseOrder!.Number }).OrderByDescending(x => x.ReceiptDate).Take(50).ToListAsync();
+        var returns = await Db.VendorReturnLines.AsNoTracking().Where(l => l.PurchaseOrderLine!.ItemId == id && l.VendorReturn!.Status == ReturnStatus.Confirmed && (l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate) >= p.TrackFrom)
+            .Select(l => new { l.VendorReturn!.Number, ReceiptDate = l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate, QuantityAccepted = -l.Quantity, Po = l.PurchaseOrderLine!.PurchaseOrder!.Number }).ToListAsync();
+        ViewBag.Receipts = ((IEnumerable<dynamic>)ViewBag.Receipts).Concat(returns.Select(r => (dynamic)r)).OrderByDescending(x => (DateTime)x.ReceiptDate).ToList();
         ViewData["Title"] = item.Name; return View();
     }
 

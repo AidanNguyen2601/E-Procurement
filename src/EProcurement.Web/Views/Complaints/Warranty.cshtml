@@ -1,0 +1,16 @@
+@{
+    var rows = ((IEnumerable<(GoodsReceiptLine Line, DateTime End, string State)>)ViewBag.Rows).ToList(); var state = ViewBag.State as string;
+    string Txt(string s) => s switch { "expired" => L["Hết hạn"], "soon" => L["Sắp hết hạn"], _ => L["Còn hạn"] };
+}
+<div class="mb-2"><a asp-action="Warranty" class="btn btn-sm btn-outline-secondary">@L["Tất cả"]</a> <a asp-action="Warranty" asp-route-state="ok" class="btn btn-sm btn-outline-success">@L["Còn hạn"]</a> <a asp-action="Warranty" asp-route-state="soon" class="btn btn-sm btn-outline-warning">@L["Sắp hết hạn"]</a> <a asp-action="Warranty" asp-route-state="expired" class="btn btn-sm btn-outline-danger">@L["Hết hạn"]</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Hàng hóa"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Phiếu nhận"]</th><th>@L["Ngày nhận"]</th><th>@L["Bảo hành"]</th><th>@L["Hết hạn BH"]</th><th>@L["Tình trạng"]</th><th></th></tr></thead><tbody>
+    @foreach (var r in rows)
+    {
+        var g = r.Line.GoodsReceipt!;
+        <tr><td>@r.Line.PurchaseOrderLine?.Description</td><td>@g.PurchaseOrder?.Vendor?.Name</td><td><a asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@g.Id">@g.Number</a></td><td>@g.ReceiptDate.ToString("dd/MM/yyyy")</td><td>@r.Line.WarrantyMonths @L["tháng"]</td><td>@r.End.ToString("dd/MM/yyyy")</td>
+            <td><span class="badge @(r.State == "expired" ? "bg-danger" : r.State == "soon" ? "bg-warning text-dark" : "bg-success")">@Txt(r.State)</span></td>
+            <td>@if (r.State != "expired" && User.IsPurchasing()) { <a asp-action="Create" asp-route-lineId="@r.Line.Id">@L["Yêu cầu bảo hành"]</a> }</td></tr>
+    }
+    @if (rows.Count == 0) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa có hàng nào khai báo thời hạn bảo hành khi nhận hàng."]</td></tr> }
+</tbody></table></div></div>

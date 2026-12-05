@@ -1,0 +1,60 @@
+@model VendorReturn
+@{
+    ViewData["Title"] = L["Phiếu trả hàng"] + " " + Model.Number;
+    var notes = (List<VendorCreditNote>)ViewBag.CreditNotes;
+}
+<div class="row g-3">
+<div class="col-lg-8">
+    <div class="card mb-3"><div class="card-header">@Model.Number · @Model.Vendor?.Name · @Model.Status.GetDisplayName()</div><div class="card-body">
+        <dl class="row small mb-3">
+            <dt class="col-3">PO</dt><dd class="col-9"><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@Model.PurchaseOrderId">@Model.PurchaseOrder?.Number</a></dd>
+            @if (Model.GoodsReceipt != null) { <dt class="col-3">@L["Phiếu nhận"]</dt><dd class="col-9"><a asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@Model.GoodsReceiptId">@Model.GoodsReceipt.Number</a></dd> }
+            <dt class="col-3">@L["Lý do"]</dt><dd class="col-9">@Model.Reason.GetDisplayName()@if (!string.IsNullOrEmpty(Model.Note)) { <div class="text-muted">@Model.Note</div> }</dd>
+            <dt class="col-3">@L["Lập bởi"]</dt><dd class="col-9">@Model.CreatedBy?.FullName · @Model.ReturnDate.ToString("dd/MM/yyyy")</dd>
+            @if (Model.ConfirmedAt.HasValue) { <dt class="col-3">@L["NCC xác nhận"]</dt><dd class="col-9">@Model.ConfirmedBy?.FullName · @Model.ConfirmedAt.Value.ToString("dd/MM/yyyy HH:mm")<div class="text-muted">@Model.ConfirmRef</div></dd> }
+        </dl>
+        <table class="table table-sm small mb-0"><thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["SL trả"]</th><th class="text-end">@L["Đơn giá"]</th><th class="text-end">@L["Thành tiền"]</th><th>@L["Ghi chú"]</th></tr></thead><tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr><td>@l.PurchaseOrderLine?.Description</td><td class="text-end">@l.Quantity.ToQty() @l.PurchaseOrderLine?.Unit</td><td class="text-end">@l.UnitPrice.ToMoney()</td><td class="text-end">@((l.Quantity * l.UnitPrice).ToMoney())</td><td>@l.Note</td></tr>
+        }
+        <tr class="fw-semibold"><td colspan="3" class="text-end">@L["Giá trị trả (chưa VAT)"]</td><td class="text-end">@Model.Value.ToMoney()</td><td></td></tr>
+        </tbody></table>
+    </div></div>
+    @if (notes.Any())
+    {
+        <div class="card mb-3"><div class="card-header">@L["Hóa đơn ghi có liên quan"]</div><ul class="list-group list-group-flush small">
+        @foreach (var c in notes) { <li class="list-group-item"><a asp-controller="CreditNotes" asp-action="Details" asp-route-id="@c.Id">@c.Number</a> · @c.CreditNoteNo · @c.Total.ToMoney() đ · @c.Status.GetDisplayName()</li> }
+        </ul></div>
+    }
+</div>
+<div class="col-lg-4">
+    @if (User.IsPurchasing())
+    {
+        @if (Model.Status == ReturnStatus.Draft)
+        {
+            <form asp-action="Send" asp-route-id="@Model.Id" method="post" class="mb-3"><button class="btn btn-primary w-100">@L["Gửi trả hàng cho NCC"]</button></form>
+        }
+        @if (Model.Status == ReturnStatus.Sent)
+        {
+            <div class="card mb-3 border-success"><div class="card-header">@L["NCC xác nhận đã nhận lại"]</div><div class="card-body">
+                <form asp-action="Confirm" asp-route-id="@Model.Id" method="post">
+                    <label class="form-label small">@L["Chứng từ NCC xác nhận (biên bản / phiếu nhập lại)"]</label>
+                    <input name="confirmRef" class="form-control mb-2" maxlength="200" required />
+                    <button class="btn btn-success w-100">@L["Xác nhận – giảm số đã nhận của PO"]</button>
+                </form></div></div>
+        }
+        @if (Model.Status is ReturnStatus.Draft or ReturnStatus.Sent)
+        {
+            <div class="card mb-3"><div class="card-body"><form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                <input name="reason" class="form-control mb-2" placeholder="@L["Lý do hủy"]" maxlength="500" required />
+                <button class="btn btn-outline-danger w-100">@L["Hủy phiếu"]</button></form></div></div>
+        }
+    }
+    @if (Model.Status == ReturnStatus.Confirmed && (User.IsInRole(AppRoles.Accountant) || User.IsAdmin()))
+    {
+        <a asp-controller="CreditNotes" asp-action="Create" asp-route-poId="@Model.PurchaseOrderId" asp-route-returnId="@Model.Id" class="btn btn-outline-primary w-100 mb-3">@L["Ghi nhận hóa đơn ghi có của NCC"]</a>
+    }
+    <div class="card mb-3"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" /></div></div>
+</div>
+</div>

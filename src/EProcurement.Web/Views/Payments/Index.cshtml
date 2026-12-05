@@ -1,6 +1,6 @@
 @model List<Payment>
 @{ var counts = (Dictionary<PaymentStatus, (int N, decimal S)>)ViewBag.Counts; var st = (PaymentStatus?)ViewBag.Status; }
-@if (User.IsInRole(AppRoles.Finance)) { <div class="mb-2"><a asp-action="Bank" class="btn btn-outline-primary btn-sm">@L["Chi theo lô / xuất file ngân hàng"]</a></div> }
+@if (User.IsFinance()) { <div class="mb-2"><a asp-action="Bank" class="btn btn-outline-primary btn-sm">@L["Chi theo lô / xuất file ngân hàng"]</a></div> }
 <div class="row g-3 mb-3">
     @foreach (var s in Enum.GetValues<PaymentStatus>())
     {

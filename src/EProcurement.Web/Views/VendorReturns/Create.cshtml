@@ -1,0 +1,33 @@
+@using EProcurement.Web.Controllers
+@model ReturnForm
+@{
+    var po = (PurchaseOrder)ViewBag.Po; var pending = (Dictionary<int, decimal>)ViewBag.Pending; var receipts = (List<GoodsReceipt>)ViewBag.Receipts;
+    ViewData["Title"] = L["Lập phiếu trả hàng"] + " – " + po.Number;
+    var lines = po.Lines.OrderBy(l => l.SortOrder).ToList();
+}
+<form asp-action="Create" method="post">
+    <input type="hidden" asp-for="PurchaseOrderId" />
+    <div class="card mb-3"><div class="card-header">@po.Number · @po.Vendor?.Name</div><div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3"><label class="form-label">@L["Ngày trả"]</label><input asp-for="ReturnDate" type="date" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+            <div class="col-md-5"><label class="form-label">@L["Lý do"]</label><select asp-for="Reason" asp-items="Html.GetEnumSelectList<ReturnReason>()" class="form-select"></select></div>
+            <div class="col-md-4"><label class="form-label">@L["Phiếu nhận liên quan"]</label>
+                <select asp-for="GoodsReceiptId" class="form-select"><option value="">—</option>@foreach (var g in receipts) { <option value="@g.Id" selected="@(Model.GoodsReceiptId == g.Id)">@g.Number – @g.ReceiptDate.ToString("dd/MM/yyyy")</option> }</select></div>
+            <div class="col-12"><label class="form-label">@L["Ghi chú"]</label><textarea asp-for="Note" class="form-control" rows="2" maxlength="1000"></textarea></div>
+        </div>
+    </div></div>
+    <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+        <thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["Đã nhận đạt"]</th><th class="text-end">@L["Đang chờ trả"]</th><th class="text-end">@L["Còn trả được"]</th><th style="width:130px">@L["SL trả"]</th><th>@L["Ghi chú"]</th></tr></thead><tbody>
+        @for (var i = 0; i < lines.Count; i++)
+        {
+            var l = lines[i]; var max = EProcurement.Web.Infrastructure.ReturnRules.Returnable(l.ReceivedQuantity, pending.GetValueOrDefault(l.Id));
+            <tr>
+                <td>@l.Description<input type="hidden" name="Lines[@i].PurchaseOrderLineId" value="@l.Id" /></td>
+                <td class="text-end">@l.ReceivedQuantity.ToQty() @l.Unit</td><td class="text-end">@pending.GetValueOrDefault(l.Id).ToQty()</td><td class="text-end fw-semibold">@max.ToQty()</td>
+                <td><input name="Lines[@i].Quantity" type="number" step="0.01" min="0" max="@max.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="@Model.Lines[i].Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm text-end" @(max <= 0 ? "disabled" : "") /></td>
+                <td><input name="Lines[@i].Note" value="@Model.Lines[i].Note" class="form-control form-control-sm" maxlength="300" /></td>
+            </tr>
+        }
+    </tbody></table></div></div>
+    <button class="btn btn-primary">@L["Lập phiếu trả"]</button> <a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@po.Id" class="btn btn-link">@L["Quay lại"]</a>
+</form>

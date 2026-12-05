@@ -1,0 +1,12 @@
+@model List<VendorComplaint>
+@{ Layout = "_PortalLayout"; }
+<div class="card"><div class="table-responsive"><table class="table mb-0 align-middle portal-table">
+    <thead><tr><th>@L["Số"]</th><th>@L["Tiêu đề"]</th><th>@L["Mức độ"]</th><th>@L["Hạn phản hồi"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
+    @foreach (var c in Model)
+    {
+        var od = ComplaintRules.IsOverdue(c.Status, c.ResponseDueDate, DateTime.Today);
+        <tr><td><a asp-action="Details" asp-route-id="@c.Id" class="fw-semibold">@c.Number</a></td><td>@c.Title</td><td>@c.Severity.GetDisplayName()</td>
+            <td class="@(od ? "text-danger fw-bold" : "")">@c.ResponseDueDate?.ToString("dd/MM/yyyy")</td><td>@(c.Status == ComplaintStatus.Sent ? L["Chờ phản hồi"] : c.Status.GetDisplayName())</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Chưa có khiếu nại nào."]</td></tr> }
+</tbody></table></div></div>
