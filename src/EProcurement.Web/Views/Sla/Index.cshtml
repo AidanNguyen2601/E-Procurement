@@ -3,7 +3,7 @@
     var steps = (List<SlaStep>)ViewBag.Steps; var waiting = (List<SlaWaiting>)ViewBag.Waiting; int sla = ViewBag.Sla; int days = ViewBag.Days;
     var over = waiting.Where(w => w.Over).ToList();
 }
-<div class="alert alert-info small py-2">@L["SLA mỗi bước duyệt:"] <b>@sla @L["giờ"]</b> (@L["cấu hình"] <code>Procurement:ApprovalSlaHours</code>). @L["Thời gian từng bước tính giữa hai thao tác liên tiếp trên cùng chứng từ trong nhật ký phê duyệt."]</div>
+<div class="alert alert-info small py-2">@L["SLA mỗi bước duyệt:"] <b>@sla @L["giờ"]</b> (@L["cấu hình"] <code>Thiết lập → Quy trình duyệt &amp; nghiệm thu</code>). @L["Thời gian từng bước tính giữa hai thao tác liên tiếp trên cùng chứng từ trong nhật ký phê duyệt."]</div>
 <form method="get" class="mb-3 d-flex gap-2 align-items-center"><label class="small text-muted">@L["Khoảng thời gian"]</label>
     <select name="days" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
         @foreach (var d in new[] { 30, 90, 180, 365 }) { <option value="@d" selected="@(d == days)">@d @L["ngày gần nhất"]</option> }</select></form>

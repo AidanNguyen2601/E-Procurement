@@ -94,7 +94,7 @@ public class HomeController : ProcControllerBase
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
         {
             T("Đề nghị chuyển ngân sách chờ duyệt", await Db.BudgetTransfers.CountAsync(t => t.Status == BudgetTransferStatus.Requested), "/Budgets/Transfers");
-            T("Chứng từ chờ duyệt quá SLA", (await HttpContext.RequestServices.GetRequiredService<SlaService>().WaitingAsync(Settings.ApprovalSlaHours)).Count(w => w.Over), "/Sla", true);
+            T("Chứng từ chờ duyệt quá SLA", (await HttpContext.RequestServices.GetRequiredService<SlaService>().WaitingAsync((await HttpContext.RequestServices.GetRequiredService<SettingsStore>().WorkflowAsync(Settings)).SlaHours)).Count(w => w.Over), "/Sla", true);
         }
         T("Đề nghị mua hàng của tôi bị từ chối", await Db.PurchaseRequests.CountAsync(p => p.RequesterId == Me && p.Status == PrStatus.Rejected), "/PurchaseRequests?status=Rejected", true);
         ViewBag.RoleTasks = tasks;

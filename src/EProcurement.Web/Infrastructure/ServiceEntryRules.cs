@@ -31,3 +31,13 @@ public static class ServiceEntryRules
     /// <summary>Đợt thanh toán chỉ được đề nghị khi bắt buộc nghiệm thu dịch vụ và đã có biên bản được nghiệm thu cho đợt đó (tạm ứng không cần)</summary>
     public static bool MilestoneBlocked(bool required, PaymentType type, bool hasConfirmedEntry) => required && type != PaymentType.Advance && !hasConfirmedEntry;
 }
+
+/// <summary>Thiết lập quy trình sửa được trên giao diện (Thiết lập → Quy trình duyệt & nghiệm thu); chưa lưu thì lấy mặc định từ appsettings.json</summary>
+public class WorkflowSettings
+{
+    public bool RequireServiceEntryForMilestones { get; set; }
+    public int ApprovalSlaHours { get; set; } = 48;
+
+    public static WorkflowSettings From(ProcurementSettings p) => new() { RequireServiceEntryForMilestones = p.RequireServiceEntryForMilestones, ApprovalSlaHours = p.ApprovalSlaHours };
+    public int SlaHours => Math.Clamp(ApprovalSlaHours, 1, 720);
+}

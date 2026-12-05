@@ -97,3 +97,15 @@ public class ServiceEntryRulesTests
         Assert.False(ServiceEntryRules.MilestoneBlocked(false, PaymentType.Milestone, false));
     }
 }
+
+public class WorkflowSettingsTests
+{
+    [Fact]
+    public void FromConfigAndClamp()
+    {
+        var w = WorkflowSettings.From(new ProcurementSettings { RequireServiceEntryForMilestones = true, ApprovalSlaHours = 24 });
+        Assert.True(w.RequireServiceEntryForMilestones); Assert.Equal(24, w.SlaHours);
+        Assert.Equal(1, new WorkflowSettings { ApprovalSlaHours = 0 }.SlaHours);
+        Assert.Equal(720, new WorkflowSettings { ApprovalSlaHours = 5000 }.SlaHours);
+    }
+}

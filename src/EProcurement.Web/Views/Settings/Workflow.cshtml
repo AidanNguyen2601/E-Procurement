@@ -1,0 +1,26 @@
+@model WorkflowSettings
+@{ ViewData["Title"] = L["Quy trình duyệt & nghiệm thu"]; }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <h5 class="mb-0">@L["Quy trình duyệt & nghiệm thu"]</h5>
+</div>
+<div class="small text-muted mb-3">@L["Hạn xử lý mỗi bước duyệt (dùng cho trang SLA và khối Việc cần làm) và yêu cầu nghiệm thu dịch vụ trước khi thanh toán. Thay đổi có hiệu lực ngay."]</div>
+<form method="post" class="card"><div class="card-body">
+    <div class="row g-3 small">
+        <div class="col-md-4">
+            <label class="form-label">@L["Hạn SLA mỗi bước duyệt (giờ)"]</label>
+            <input type="number" name="slaHours" value="@Model.SlaHours" min="1" max="720" class="form-control form-control-sm" />
+            <div class="form-text">@L["Chứng từ chờ lâu hơn mức này bị tính là quá SLA (1–720 giờ)."]</div>
+        </div>
+        <div class="col-md-8">
+            <div class="form-check form-switch mt-md-4">
+                <input class="form-check-input" type="checkbox" name="requireServiceEntry" value="true" id="rse" checked="@Model.RequireServiceEntryForMilestones" />
+                <label class="form-check-label" for="rse">@L["Bắt buộc nghiệm thu dịch vụ trước khi đề nghị thanh toán đợt"]</label>
+            </div>
+            <div class="form-text">@L["Khi bật, đợt thanh toán hợp đồng (trừ tạm ứng) chỉ được đề nghị khi đã có biên bản nghiệm thu dịch vụ được xác nhận cho đợt đó."]</div>
+        </div>
+    </div>
+</div><div class="card-footer d-flex gap-2">
+    <button class="btn btn-primary btn-sm">@L["Lưu"]</button>
+    <button name="reset" value="true" class="btn btn-outline-secondary btn-sm" formnovalidate onclick="return confirm('@L["Khôi phục theo cấu hình mặc định?"]')">@L["Khôi phục mặc định"]</button>
+</div></form>

@@ -10,14 +10,15 @@ namespace EProcurement.Web.Controllers;
 [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director + "," + AppRoles.Buyer + "," + AppRoles.Accountant)]
 public class SlaController : Controller
 {
-    private readonly SlaService _svc; private readonly ProcurementSettings _s;
-    public SlaController(SlaService svc, IOptions<ProcurementSettings> s) { _svc = svc; _s = s.Value; }
+    private readonly SlaService _svc; private readonly ProcurementSettings _s; private readonly SettingsStore _store;
+    public SlaController(SlaService svc, IOptions<ProcurementSettings> s, SettingsStore store) { _svc = svc; _s = s.Value; _store = store; }
 
     public async Task<IActionResult> Index(int days = 90)
     {
-        ViewBag.Days = days; ViewBag.Sla = _s.ApprovalSlaHours;
+        var sla = (await _store.WorkflowAsync(_s)).SlaHours;
+        ViewBag.Days = days; ViewBag.Sla = sla;
         ViewBag.Steps = await _svc.StepsAsync(days);
-        ViewBag.Waiting = await _svc.WaitingAsync(_s.ApprovalSlaHours);
+        ViewBag.Waiting = await _svc.WaitingAsync(sla);
         ViewData["Title"] = "SLA xử lý chứng từ";
         return View();
     }

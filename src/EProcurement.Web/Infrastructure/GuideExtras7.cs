@@ -28,7 +28,7 @@ public static partial class GuideContent
                 {
                     "Trang chủ hiện khối **Việc cần làm** theo vai trò của bạn (mua hàng, kế toán, giám đốc / quản trị, người đề nghị) với số lượng và đường dẫn tới danh sách cần xử lý.",
                     "Mở **SLA xử lý chứng từ** để xem các chứng từ đang chờ quá hạn và thời gian chờ trung bình, trung vị, P90 của từng bước duyệt trong giai đoạn chọn.",
-                    "Hạn SLA mặc định 48 giờ, chỉnh trong cấu hình hệ thống (`Procurement:ApprovalSlaHours`).",
+                    "Hạn SLA mặc định 48 giờ, chỉnh ở **Thiết lập → Quy trình duyệt & nghiệm thu**.",
                 },
                 new[]
                 {
@@ -42,7 +42,7 @@ public static partial class GuideContent
                 {
                     "Ở hợp đồng, bấm **Nghiệm thu DV** (hoặc mở **Nghiệm thu dịch vụ → Lập mới**), chọn đợt thanh toán liên quan, kỳ thực hiện và nhập từng hạng mục dịch vụ.",
                     "Người nghiệm thu **khác người lập** mở biên bản, tích các hạng mục đạt và bấm **Nghiệm thu** (hoặc **Từ chối** kèm lý do). Số tiền nghiệm thu là tổng các hạng mục đạt.",
-                    "Đặt `Procurement:RequireServiceEntryForMilestones` = true trong cấu hình nếu muốn chặn đề nghị thanh toán đợt chưa có biên bản đã nghiệm thu.",
+                    "Bật **Bắt buộc nghiệm thu dịch vụ trước khi đề nghị thanh toán đợt** ở **Thiết lập → Quy trình duyệt & nghiệm thu** nếu muốn chặn đề nghị thanh toán đợt chưa có biên bản đã nghiệm thu.",
                 },
                 new[]
                 {
@@ -50,6 +50,6 @@ public static partial class GuideContent
                     "Biên bản nháp có thể hủy; biên bản đã nghiệm thu hoặc từ chối không sửa, mọi thao tác ghi vào lịch sử.",
                     "Người lập không tự nghiệm thu, trừ Quản trị; kiểm tra xung đột lợi ích áp dụng như các chứng từ khác.",
                 },
-                new[] { new GuideShot("service-entries", "Danh sách biên bản nghiệm thu dịch vụ"), new GuideShot("service-entry-details", "Biên bản nghiệm thu: hạng mục đạt và quyết định") }, "/ServiceEntries", "Mở Nghiệm thu dịch vụ"),
+                new[] { new GuideShot("service-entries", "Danh sách biên bản nghiệm thu dịch vụ"), new GuideShot("service-entry-details", "Biên bản nghiệm thu: hạng mục đạt và quyết định"), new GuideShot("workflow-settings", "Thiết lập hạn SLA và bắt buộc nghiệm thu dịch vụ") }, "/ServiceEntries", "Mở Nghiệm thu dịch vụ"),
         });
 }
