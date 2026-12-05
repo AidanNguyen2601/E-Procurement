@@ -252,6 +252,7 @@ public partial class PaymentsController : ProcControllerBase
             .Include(x => x.RequestedBy).Include(x => x.ApprovedBy).Include(x => x.PaidBy).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
         ViewBag.History = await HistoryAsync(DocType.Payment, id);
+        if (p.Status == PaymentStatus.Requested && p.Vendor != null) ViewBag.WithholdingPreview = await HttpContext.RequestServices.GetRequiredService<WithholdingService>().PreviewAsync(p.Vendor, p.Amount);
         ViewData["Title"] = $"Đề nghị thanh toán {p.Number}";
         return View(p);
     }
@@ -275,7 +276,13 @@ public partial class PaymentsController : ProcControllerBase
             if (sodErr != null) { TempData["Error"] = sodErr; return RedirectToAction(nameof(Details), new { id }); }
         }
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do từ chối."); return RedirectToAction(nameof(Details), new { id }); }
-        if (approve) { p.Status = PaymentStatus.Approved; p.ApprovedById = Me; p.ApprovedAt = DateTime.Now; }
+        if (approve)
+        {
+            p.Status = PaymentStatus.Approved; p.ApprovedById = Me; p.ApprovedAt = DateTime.Now;
+            var vendor = await Db.Vendors.AsNoTracking().FirstAsync(v => v.Id == p.VendorId);
+            await HttpContext.RequestServices.GetRequiredService<WithholdingService>().ApplyAsync(p, vendor);
+            if (p.WithholdingTotal > 0) Log(DocType.Payment, id, $"Khấu trừ thuế {p.WithholdingTotal.ToMoney()} đ", p.WithholdingNote);
+        }
         else
         {
             p.Status = PaymentStatus.Rejected; p.RejectReason = comment!.Trim(); if (p.Invoice != null) p.Invoice.Status = InvoiceStatus.Matched;

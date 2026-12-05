@@ -124,6 +124,7 @@ public static class NavMenu
                 pd ? L("Complaints", "Khiếu nại NCC & bảo hành", "shield-check", "Complaints") : null,
                 finance ? L("Invoices", "Hóa đơn", "receipt", "Invoices") : null,
                 finance ? L("CreditNotes", "Hóa đơn ghi có", "receipt", "CreditNotes") : null,
+                finance ? L("WithholdingRules", "Khấu trừ thuế", "coins", "WithholdingRules") : null,
                 finance ? L("Payments", "Đề nghị thanh toán", "coins", "Payments") : null),
 
             pd ? G("src", "Nguồn cung", "network",

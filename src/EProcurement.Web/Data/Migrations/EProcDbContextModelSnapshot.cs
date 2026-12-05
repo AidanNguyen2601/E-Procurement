@@ -3214,6 +3214,12 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("CreditDeduction")
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<decimal>("FctCitAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("FctVatAmount")
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<int?>("InvoiceId")
                         .HasColumnType("int");
 
@@ -3243,6 +3249,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("PenaltyAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("PitAmount")
                         .HasColumnType("decimal(18,0)");
 
                     b.Property<int?>("PriceAdjustmentId")
@@ -3277,6 +3286,10 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<int>("VendorId")
                         .HasColumnType("int");
+
+                    b.Property<string>("WithholdingNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.HasKey("Id");
 
@@ -5905,10 +5918,16 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SupplyKind")
+                        .HasColumnType("int");
+
                     b.Property<string>("TaxCode")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("TaxProfile")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -6872,6 +6891,52 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("WebhookSubscriptions");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.WithholdingRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IncomeTaxAccount")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("IncomeTaxRate")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Profile")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Supply")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Threshold")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("VatAccount")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WithholdingRules");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.AnomalyReview", b =>

@@ -129,6 +129,7 @@ public class EProcDbContext : DbContext
     public DbSet<QualityInspectionPhoto> QualityInspectionPhotos => Set<QualityInspectionPhoto>();
     public DbSet<VendorComplaint> VendorComplaints => Set<VendorComplaint>();
     public DbSet<BudgetTransfer> BudgetTransfers => Set<BudgetTransfer>();
+    public DbSet<WithholdingRule> WithholdingRules => Set<WithholdingRule>();
     public DbSet<AnomalyReview> AnomalyReviews => Set<AnomalyReview>();
     public DbSet<BackupLog> BackupLogs => Set<BackupLog>();
     public DbSet<TenderBidderCapability> TenderBidderCapabilities => Set<TenderBidderCapability>();

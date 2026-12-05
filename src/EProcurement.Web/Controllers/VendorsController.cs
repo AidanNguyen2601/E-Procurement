@@ -129,7 +129,7 @@ public class VendorsController : ProcControllerBase
         Vendor v;
         if (model.Id == 0)
         {
-            v = model;
+            v = model; if (!User.IsFinance()) { v.TaxProfile = TaxProfile.Domestic; v.SupplyKind = null; }
             v.CreatedAt = DateTime.Now;
             v.Rating = 0;
             v.Categories = new List<VendorCategory>();
@@ -142,6 +142,7 @@ public class VendorsController : ProcControllerBase
             v.Code = model.Code; v.Name = model.Name; v.TaxCode = model.TaxCode; v.Address = model.Address; v.Phone = model.Phone;
             v.Email = model.Email; v.ContactPerson = model.ContactPerson; v.ContactPhone = model.ContactPhone; // Tài khoản ngân hàng chỉ đổi qua VendorBankChanges
             v.PaymentTerms = model.PaymentTerms; v.Status = model.Status; v.Note = model.Note;
+            if (User.IsFinance()) { v.TaxProfile = model.TaxProfile; v.SupplyKind = model.TaxProfile == TaxProfile.ForeignContractor ? model.SupplyKind ?? SupplyKind.Services : null; } // diện thuế ảnh hưởng số tiền chi: chỉ kế toán đổi
             v.BusinessSector = string.IsNullOrWhiteSpace(model.BusinessSector) ? null : model.BusinessSector.Trim();
         }
 
