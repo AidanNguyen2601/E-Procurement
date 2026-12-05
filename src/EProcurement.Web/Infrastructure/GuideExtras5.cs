@@ -90,5 +90,36 @@ public static partial class GuideContent
                     "Ghi có không được trừ vào thanh toán|Chứng từ chưa xác nhận, hoặc lớn hơn số phải trả của đề nghị đó – chờ đề nghị lớn hơn.",
                 }
             },
+            new GuideSection("iqc", "Kiểm tra chất lượng đầu vào và truy xuất lô", "Nhân viên mua hàng, Kế toán; Giám đốc xem",
+                "Kiểm tra hàng ngay khi nhận: ghi số lượng lỗi từng dòng kèm ảnh chứng cứ. Kết quả cộng vào điểm rủi ro của nhà cung cấp; lô / hạn dùng / serial / bảo hành được lưu trên phiếu nhận để truy xuất.",
+                new[]
+                {
+                    "Khi lập phiếu nhận hàng, nhập thêm **số lô**, **hạn dùng**, **số serial** (mỗi dòng một số) và **số tháng bảo hành** cho từng dòng cần truy xuất.",
+                    "Đánh dấu **Kiểm tra khi nhận hàng** ở danh mục hàng hóa (hoặc bật `Procurement:InspectAllReceipts`) để hệ thống tự lập phiếu kiểm tra khi nhận mặt hàng đó.",
+                    "Mở **Kiểm tra chất lượng**, nhập số đã kiểm và số lỗi từng dòng; có lỗi thì bắt buộc ghi lý do và đính kèm ảnh (tối đa 8 ảnh).",
+                    "Kết quả: **Đạt**, **Đạt có điều kiện** (có lỗi ít) hoặc **Không đạt**. Từ phiếu có thể bấm **Lập phiếu trả hàng** (điền sẵn số lỗi) hoặc **Lập khiếu nại NCC**.",
+                },
+                new[]
+                {
+                    "Người nhận hàng nên khác người kiểm tra (quy tắc tách biệt nhiệm vụ **Nhận hàng & kiểm tra**).",
+                    "Tỷ lệ lỗi từ 5% cộng 6 điểm rủi ro, từ 10% cộng 12 điểm (cần kiểm tối thiểu 10 đơn vị trong 12 tháng).",
+                },
+                Array.Empty<GuideShot>(), "/QualityInspections", "Mở Kiểm tra chất lượng"),
+            new GuideSection("complaint", "Khiếu nại nhà cung cấp, CAPA và bảo hành", "Nhân viên mua hàng; Giám đốc đóng; NCC phản hồi qua cổng",
+                "Ghi nhận khiếu nại (chất lượng, thiếu hàng, giao trễ, bảo hành...) có hạn phản hồi; NCC trả lời bằng nguyên nhân gốc và hành động khắc phục / phòng ngừa (CAPA) trên cổng NCC.",
+                new[]
+                {
+                    "Từ phiếu kiểm tra chất lượng bấm **Lập khiếu nại NCC**, hoặc **Khiếu nại NCC & bảo hành → Theo dõi bảo hành → Yêu cầu bảo hành** cho hàng còn hạn bảo hành.",
+                    "Chọn loại, mức độ, mô tả và yêu cầu xử lý rồi bấm **Lưu**; bấm **Gửi NCC** để bắt đầu tính hạn: rất nghiêm trọng 3 ngày, nghiêm trọng 7 ngày, nhẹ 14 ngày.",
+                    "NCC đăng nhập cổng, mở **Khiếu nại & bảo hành** và gửi phản hồi CAPA. Bên mua nhận thông báo.",
+                    "Chấp nhận thì nhập kết luận và bấm **Chấp nhận & đóng**; chưa đạt thì bấm **Yêu cầu bổ sung** (gửi lại NCC với hạn mới).",
+                },
+                new[]
+                {
+                    "Khiếu nại nghiêm trọng bắt buộc NCC nêu hành động phòng ngừa.",
+                    "Khiếu nại nghiêm trọng đang mở và quá hạn phản hồi cộng điểm rủi ro NCC (tối đa 10).",
+                    "Cảnh báo **Khiếu nại quá hạn phản hồi** và **Bảo hành sắp hết** cấu hình ở Cấu hình hệ thống → Cảnh báo.",
+                },
+                Array.Empty<GuideShot>(), "/Complaints", "Mở Khiếu nại NCC"),
         });
 }
