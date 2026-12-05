@@ -2,7 +2,7 @@
 @{
     var hist = (List<ApprovalHistory>)ViewBag.History; var c = Model;
     var od = ComplaintRules.IsOverdue(c.Status, c.ResponseDueDate, DateTime.Today);
-    var canAct = User.IsInRole(AppRoles.Purchasing);
+    var canAct = User.IsPurchasing();
 }
 <div class="row g-3"><div class="col-lg-8">
 <div class="card mb-3"><div class="card-header">@c.Number · @c.Vendor?.Name · <span class="badge bg-secondary">@c.Status.GetDisplayName()</span></div><div class="card-body">
@@ -34,7 +34,7 @@
     {
         <form asp-action="RequestMore" asp-route-id="@c.Id" method="post" class="d-flex gap-2 mb-2"><input name="request" class="form-control form-control-sm" placeholder="@L["Nội dung cần NCC bổ sung"]" /><button class="btn btn-outline-warning btn-sm text-nowrap">@L["Yêu cầu bổ sung"]</button></form>
     }
-    @if ((User.IsInRole(AppRoles.Purchasing) || User.IsInRole(AppRoles.Director)) && c.Status is ComplaintStatus.Responded or ComplaintStatus.Sent)
+    @if ((User.IsPurchasing() || User.IsInRole(AppRoles.Director)) && c.Status is ComplaintStatus.Responded or ComplaintStatus.Sent)
     {
         <form asp-action="Close" asp-route-id="@c.Id" method="post" class="d-flex gap-2"><input name="resolution" class="form-control form-control-sm" placeholder="@L["Kết luận xử lý (đã đổi hàng, giảm giá...)"]" /><button class="btn btn-success btn-sm text-nowrap">@L["Chấp nhận & đóng"]</button></form>
     }

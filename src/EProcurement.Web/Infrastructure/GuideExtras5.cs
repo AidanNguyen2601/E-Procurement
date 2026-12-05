@@ -104,7 +104,7 @@ public static partial class GuideContent
                     "Người nhận hàng nên khác người kiểm tra (quy tắc tách biệt nhiệm vụ **Nhận hàng & kiểm tra**).",
                     "Tỷ lệ lỗi từ 5% cộng 6 điểm rủi ro, từ 10% cộng 12 điểm (cần kiểm tối thiểu 10 đơn vị trong 12 tháng).",
                 },
-                Array.Empty<GuideShot>(), "/QualityInspections", "Mở Kiểm tra chất lượng"),
+                new[] { new GuideShot("iqc-inspection", "Phiếu kiểm tra chất lượng: lô, hạn dùng, số kiểm, số lỗi và ảnh chứng cứ") }, "/QualityInspections", "Mở Kiểm tra chất lượng"),
             new GuideSection("complaint", "Khiếu nại nhà cung cấp, CAPA và bảo hành", "Nhân viên mua hàng; Giám đốc đóng; NCC phản hồi qua cổng",
                 "Ghi nhận khiếu nại (chất lượng, thiếu hàng, giao trễ, bảo hành...) có hạn phản hồi; NCC trả lời bằng nguyên nhân gốc và hành động khắc phục / phòng ngừa (CAPA) trên cổng NCC.",
                 new[]
@@ -120,6 +120,6 @@ public static partial class GuideContent
                     "Khiếu nại nghiêm trọng đang mở và quá hạn phản hồi cộng điểm rủi ro NCC (tối đa 10).",
                     "Cảnh báo **Khiếu nại quá hạn phản hồi** và **Bảo hành sắp hết** cấu hình ở Cấu hình hệ thống → Cảnh báo.",
                 },
-                Array.Empty<GuideShot>(), "/Complaints", "Mở Khiếu nại NCC"),
+                new[] { new GuideShot("complaint-capa", "Khiếu nại đã có phản hồi CAPA: chấp nhận & đóng hoặc yêu cầu bổ sung"), new GuideShot("portal-complaint", "Cổng NCC: form phản hồi CAPA"), new GuideShot("warranty", "Theo dõi bảo hành: còn hạn / sắp hết / hết hạn") }, "/Complaints", "Mở Khiếu nại NCC"),
         });
 }
