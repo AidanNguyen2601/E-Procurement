@@ -46,6 +46,7 @@ public class CreditNotesController : ProcControllerBase
             .Include(x => x.AppliedPayment).Include(x => x.CreatedBy).Include(x => x.DecidedBy).FirstOrDefaultAsync(x => x.Id == id);
         if (c == null) return NotFound();
         ViewBag.CanDecide = c.Status == CreditNoteStatus.Received && (User.IsInRole(AppRoles.Accountant) || User.IsAdmin()) && (c.CreatedById != Me || User.IsAdmin());
+        ViewBag.Pending = c.Status == CreditNoteStatus.Confirmed ? await Db.Payments.AsNoTracking().Where(p => p.VendorId == c.VendorId && p.Status == PaymentStatus.Requested && p.Type == PaymentType.Invoice && p.NetAmount >= c.Total).OrderBy(p => p.RequestedAt).ToListAsync() : new List<Payment>();
         ViewBag.History = await HistoryAsync(DocType.CreditNote, id);
         ViewData["Title"] = "Hóa đơn ghi có " + c.Number;
         return View(c);
@@ -111,6 +112,24 @@ public class CreditNotesController : ProcControllerBase
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã ghi nhận {0} – chờ xác nhận.", c.Number);
         return RedirectToAction(nameof(Details), new { id = c.Id });
+    }
+
+    /// <summary>Trừ ghi có đã xác nhận vào một đề nghị thanh toán đang chờ duyệt của cùng NCC (không phải chờ hóa đơn kế tiếp)</summary>
+    [Authorize(Roles = AppRoles.Finance)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApplyToPayment(int id, int paymentId)
+    {
+        var c = await Db.VendorCreditNotes.FirstOrDefaultAsync(x => x.Id == id);
+        var p = await Db.Payments.FirstOrDefaultAsync(x => x.Id == paymentId);
+        if (c == null || p == null) return NotFound();
+        if (CreditNoteApply.CanApplyToPending(c, p) is string err) { TempData["Error"] = I18n.T(err); return RedirectToAction(nameof(Details), new { id }); }
+        p.CreditDeduction += c.Total; p.NetAmount -= c.Total;
+        c.Status = CreditNoteStatus.Applied; c.AppliedPaymentId = p.Id; c.AppliedAmount = c.Total;
+        Log(DocType.CreditNote, id, $"Trừ vào đề nghị thanh toán {p.Number} (đang chờ duyệt)");
+        Log(DocType.Payment, p.Id, $"Trừ hóa đơn ghi có {c.Number}: −{c.Total.ToMoney()} đ", $"Thực chi còn {p.NetAmount.ToMoney()} đ");
+        await Db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã trừ {0} vào {1}: thực chi còn {2} đ.", c.Number, p.Number, p.NetAmount.ToMoney());
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     /// <summary>Kế toán (người khác người ghi nhận) xác nhận hoặc từ chối</summary>

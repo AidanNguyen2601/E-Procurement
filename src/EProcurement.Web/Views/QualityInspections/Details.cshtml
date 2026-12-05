@@ -1,0 +1,61 @@
+@using EProcurement.Web.Controllers
+@model QualityInspection
+@{
+    ViewData["Title"] = L["Kiểm tra chất lượng"] + " " + Model.Number;
+    bool canPerform = ViewBag.CanPerform; var photos = (System.Collections.IEnumerable)ViewBag.Photos;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="row g-3">
+<div class="col-lg-8">
+    <div class="card mb-3"><div class="card-header">@Model.Number · @Model.Vendor?.Name · <span class="badge @(Model.Status switch { InspectionStatus.Passed => "bg-success", InspectionStatus.Conditional => "bg-warning text-dark", InspectionStatus.Failed => "bg-danger", _ => "bg-secondary" })">@Model.Status.GetDisplayName()</span></div><div class="card-body">
+        <dl class="row small mb-3">
+            <dt class="col-3">@L["Phiếu nhận"]</dt><dd class="col-9"><a asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@Model.GoodsReceiptId">@Model.GoodsReceipt?.Number</a> · PO <a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@Model.PurchaseOrderId">@Model.PurchaseOrder?.Number</a></dd>
+            @if (Model.InspectedAt.HasValue) { <dt class="col-3">@L["Người kiểm"]</dt><dd class="col-9">@Model.Inspector?.FullName · @Model.InspectedAt.Value.ToString("dd/MM/yyyy HH:mm")</dd> }
+            @if (!string.IsNullOrEmpty(Model.Note)) { <dt class="col-3">@L["Nhận xét"]</dt><dd class="col-9">@Model.Note</dd> }
+        </dl>
+        <form asp-action="Perform" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
+        <table class="table table-sm small align-middle"><thead><tr><th>@L["Hàng hóa"]</th><th>@L["Lô"]</th><th class="text-end">@L["Đã nhận đạt"]</th><th style="width:110px">@L["Số kiểm"]</th><th style="width:110px">@L["Số lỗi"]</th><th>@L["Lý do lỗi"]</th></tr></thead><tbody>
+        @for (var i = 0; i < Model.Lines.Count; i++)
+        {
+            var l = Model.Lines.ElementAt(i); var g = l.GoodsReceiptLine!;
+            <tr><td>@g.PurchaseOrderLine?.Description<input type="hidden" name="Lines[@i].Id" value="@l.Id" /></td><td>@g.LotNo@(g.ExpiryDate.HasValue ? " · HSD " + g.ExpiryDate.Value.ToString("dd/MM/yyyy") : "")</td><td class="text-end">@g.QuantityAccepted.ToQty()</td>
+            @if (canPerform)
+            {
+                <td><input name="Lines[@i].Inspected" type="number" step="0.01" min="0" max="@g.QuantityAccepted.ToString(inv)" value="@l.QuantityInspected.ToString(inv)" class="form-control form-control-sm text-end" /></td>
+                <td><input name="Lines[@i].Defect" type="number" step="0.01" min="0" value="0" class="form-control form-control-sm text-end" /></td>
+                <td><input name="Lines[@i].Reason" class="form-control form-control-sm" maxlength="300" /></td>
+            }
+            else
+            {
+                <td class="text-end">@l.QuantityInspected.ToQty()</td><td class="text-end @(l.QuantityDefect > 0 ? "text-danger fw-bold" : "")">@l.QuantityDefect.ToQty()</td><td>@l.DefectReason</td>
+            }
+            </tr>
+        }
+        </tbody></table>
+        @if (canPerform)
+        {
+            <div class="row g-2">
+                <div class="col-12"><label class="form-label small">@L["Nhận xét"]</label><textarea name="Note" class="form-control" rows="2" maxlength="1000"></textarea></div>
+                <div class="col-12"><label class="form-label small">@L["Ảnh chứng cứ (bắt buộc khi có lỗi; tối đa 8 ảnh, 8 MB/ảnh)"]</label><input type="file" name="photos" accept="image/*" multiple class="form-control" /></div>
+            </div>
+            <button class="btn btn-primary mt-3">@L["Ghi kết quả kiểm tra"]</button>
+        }
+        </form>
+    </div></div>
+    @if (photos.Cast<object>().Any())
+    {
+        <div class="card mb-3"><div class="card-header">@L["Ảnh chứng cứ"]</div><div class="card-body d-flex flex-wrap gap-2">
+        @foreach (dynamic p in photos) { <a href="@Url.Action("Photo", new { id = p.Id })" target="_blank"><img src="@Url.Action("Photo", new { id = p.Id })" alt="@p.FileName" style="height:120px;border-radius:6px;border:1px solid #ddd" /></a> }
+        </div></div>
+    }
+</div>
+<div class="col-lg-4">
+    @if (Model.Status is InspectionStatus.Failed or InspectionStatus.Conditional && User.IsPurchasing())
+    {
+        <div class="card mb-3 border-warning"><div class="card-header">@L["Xử lý lô hàng lỗi"]</div><div class="card-body d-grid gap-2">
+            <a asp-controller="VendorReturns" asp-action="Create" asp-route-poId="@Model.PurchaseOrderId" asp-route-grnId="@Model.GoodsReceiptId" asp-route-inspectionId="@Model.Id" class="btn btn-outline-warning">@L["Lập phiếu trả hàng (điền sẵn số lỗi)"]</a>
+        </div></div>
+    }
+    <div class="card mb-3"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" /></div></div>
+</div>
+</div>

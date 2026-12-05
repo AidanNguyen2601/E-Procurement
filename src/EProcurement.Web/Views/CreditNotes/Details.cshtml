@@ -23,6 +23,16 @@
     </div></div>
 </div>
 <div class="col-lg-5">
+    @if (Model.Status == CreditNoteStatus.Confirmed && ((List<Payment>)ViewBag.Pending).Any() && (User.IsInRole(AppRoles.Accountant) || User.IsAdmin()))
+    {
+        <div class="card mb-3 border-info"><div class="card-header">@L["Trừ ngay vào đề nghị thanh toán đang chờ duyệt"]</div><ul class="list-group list-group-flush small">
+        @foreach (var p in (List<Payment>)ViewBag.Pending)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center"><span><a asp-controller="Payments" asp-action="Details" asp-route-id="@p.Id">@p.Number</a> · @L["thực chi"] @p.NetAmount.ToMoney() đ</span>
+                <form asp-action="ApplyToPayment" asp-route-id="@Model.Id" method="post"><input type="hidden" name="paymentId" value="@p.Id" /><button class="btn btn-sm btn-outline-primary">@L["Trừ vào đề nghị này"]</button></form></li>
+        }
+        </ul></div>
+    }
     @if (canDecide)
     {
         <div class="card mb-3 border-primary"><div class="card-header">@L["Xác nhận"]</div><div class="card-body">

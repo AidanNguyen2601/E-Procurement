@@ -136,3 +136,17 @@ public static class CreditNoteRules
         return null;
     }
 }
+
+public static class CreditNoteApply
+{
+    /// <summary>Có thể trừ ghi có vào đề nghị thanh toán đang chờ duyệt không (cùng NCC, đề nghị theo hóa đơn, còn đủ số phải chi)</summary>
+    public static string? CanApplyToPending(VendorCreditNote c, Payment p)
+    {
+        if (c.Status != CreditNoteStatus.Confirmed) return "Chứng từ ghi có chưa được xác nhận hoặc đã trừ.";
+        if (p.Status != PaymentStatus.Requested) return "Chỉ trừ vào đề nghị thanh toán đang chờ duyệt.";
+        if (p.VendorId != c.VendorId) return "Đề nghị thanh toán không thuộc cùng nhà cung cấp.";
+        if (p.Type != PaymentType.Invoice) return "Chỉ trừ vào đề nghị thanh toán theo hóa đơn.";
+        if (c.Total > p.NetAmount) return "Số ghi có lớn hơn số thực chi của đề nghị.";
+        return null;
+    }
+}

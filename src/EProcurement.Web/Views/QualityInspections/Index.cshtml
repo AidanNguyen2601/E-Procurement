@@ -1,0 +1,23 @@
+@model List<QualityInspection>
+@{
+    ViewData["Title"] = L["Kiểm tra chất lượng đầu vào"];
+    var counts = (Dictionary<InspectionStatus, int>)ViewBag.Counts; var status = ViewBag.Status as InspectionStatus?;
+}
+<div class="alert alert-info small py-2">@L["Phiếu kiểm tra tự lập khi nhận hàng có mặt hàng bắt buộc kiểm tra (đánh dấu ở danh mục hàng hóa) hoặc khi bật kiểm tra mọi lô. Người kiểm tra ghi số lượng lỗi và ảnh chứng cứ; kết quả cộng vào điểm rủi ro của nhà cung cấp."]</div>
+<div class="row g-3 mb-3">
+@foreach (var s in Enum.GetValues<InspectionStatus>())
+{
+    <div class="col-6 col-md-3"><a asp-action="Index" asp-route-status="@s" class="card stat text-decoration-none text-reset @(status == s ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@s.GetDisplayName()</div><div class="fs-5 fw-bold">@(counts.TryGetValue(s, out var n) ? n : 0)</div></div></a></div>
+}
+</div>
+@if (status.HasValue) { <a asp-action="Index" class="btn btn-link mb-2">@L["Bỏ lọc"]</a> }
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+    <thead><tr><th>@L["Số phiếu"]</th><th>@L["Phiếu nhận"]</th><th>@L["Nhà cung cấp"]</th><th>@L["PO"]</th><th>@L["Người kiểm"]</th><th>@L["Kết quả"]</th><th></th></tr></thead><tbody>
+    @foreach (var x in Model)
+    {
+        <tr><td class="fw-semibold">@x.Number</td><td>@x.GoodsReceipt?.Number</td><td>@x.Vendor?.Name</td><td>@x.PurchaseOrder?.Number</td><td>@x.Inspector?.FullName</td>
+            <td><span class="badge @(x.Status switch { InspectionStatus.Passed => "bg-success", InspectionStatus.Conditional => "bg-warning text-dark", InspectionStatus.Failed => "bg-danger", _ => "bg-secondary" })">@x.Status.GetDisplayName()</span></td>
+            <td><a asp-action="Details" asp-route-id="@x.Id">@L["Xem"]</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có phiếu kiểm tra."]</td></tr> }
+</tbody></table></div></div>

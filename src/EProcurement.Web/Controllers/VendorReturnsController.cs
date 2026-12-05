@@ -59,7 +59,7 @@ public class VendorReturnsController : ProcControllerBase
     private static bool Returnable(PurchaseOrder po) => po.Status is PoStatus.Issued or PoStatus.PartiallyReceived or PoStatus.Received;
 
     [Authorize(Roles = AppRoles.Purchasing)]
-    public async Task<IActionResult> Create(int poId, int? grnId)
+    public async Task<IActionResult> Create(int poId, int? grnId, int? inspectionId)
     {
         var po = await LoadPoAsync(poId);
         if (po == null) return NotFound();
@@ -67,11 +67,26 @@ public class VendorReturnsController : ProcControllerBase
         ViewBag.Po = po; ViewBag.Pending = await PendingAsync(poId);
         ViewBag.Receipts = await Db.GoodsReceipts.AsNoTracking().Where(g => g.PurchaseOrderId == poId).OrderByDescending(g => g.ReceiptDate).ToListAsync();
         ViewData["Title"] = "Lập phiếu trả hàng – " + po.Number;
-        return View(new ReturnForm
+        var form = new ReturnForm
         {
             PurchaseOrderId = poId, GoodsReceiptId = grnId,
             Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new ReturnLineInput { PurchaseOrderLineId = l.Id }).ToList()
-        });
+        };
+        if (inspectionId.HasValue) // điền sẵn từ kết quả kiểm tra chất lượng: số lỗi từng dòng, lý do lỗi
+        {
+            var qi = await Db.QualityInspections.AsNoTracking().Include(x => x.Lines).ThenInclude(l => l.GoodsReceiptLine).FirstOrDefaultAsync(x => x.Id == inspectionId && x.PurchaseOrderId == poId);
+            if (qi != null)
+            {
+                form.GoodsReceiptId ??= qi.GoodsReceiptId; form.Reason = ReturnReason.Defective; form.Note = "Kết quả kiểm tra chất lượng " + qi.Number;
+                var pend = (Dictionary<int, decimal>)ViewBag.Pending;
+                foreach (var l in qi.Lines.Where(l => l.QuantityDefect > 0))
+                {
+                    var fl = form.Lines.FirstOrDefault(x => x.PurchaseOrderLineId == l.GoodsReceiptLine!.PurchaseOrderLineId); var pl = po.Lines.FirstOrDefault(x => x.Id == l.GoodsReceiptLine!.PurchaseOrderLineId);
+                    if (fl != null && pl != null) { fl.Quantity = Math.Min(l.QuantityDefect, ReturnRules.Returnable(pl.ReceivedQuantity, pend.GetValueOrDefault(pl.Id))); fl.Note = l.DefectReason; }
+                }
+            }
+        }
+        return View(form);
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]

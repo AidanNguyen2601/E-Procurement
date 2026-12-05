@@ -142,6 +142,9 @@ public class Item : IVersioned
     [StringLength(100)][Display(Name = "Xuất xứ")] public string? Origin { get; set; }
     [StringLength(100)][Display(Name = "Thương hiệu")] public string? Brand { get; set; }
 
+    [Display(Name = "Bắt buộc kiểm tra chất lượng khi nhận hàng")]
+    public bool InspectOnReceipt { get; set; }
+
     [Display(Name = "Đang sử dụng")]
     public bool IsActive { get; set; } = true;
 }
@@ -673,6 +676,11 @@ public class GoodsReceiptLine
     [Column(TypeName = "decimal(18,2)")] public decimal QuantityAccepted { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal QuantityRejected { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Truy xuất lô: số lô, hạn dùng, số serial (mỗi dòng một số) và thời hạn bảo hành tính từ ngày nhận</summary>
+    [StringLength(50)] public string? LotNo { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    [StringLength(2000)] public string? SerialNumbers { get; set; }
+    public int? WarrantyMonths { get; set; }
 }
 
 public class VendorEvaluation : IEntityScoped

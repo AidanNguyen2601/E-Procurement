@@ -24,8 +24,8 @@
             <tr>
                 <td>@l.Description<input type="hidden" name="Lines[@i].PurchaseOrderLineId" value="@l.Id" /></td>
                 <td class="text-end">@l.ReceivedQuantity.ToQty() @l.Unit</td><td class="text-end">@pending.GetValueOrDefault(l.Id).ToQty()</td><td class="text-end fw-semibold">@max.ToQty()</td>
-                <td><input name="Lines[@i].Quantity" type="number" step="0.01" min="0" max="@max.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="0" class="form-control form-control-sm text-end" @(max <= 0 ? "disabled" : "") /></td>
-                <td><input name="Lines[@i].Note" class="form-control form-control-sm" maxlength="300" /></td>
+                <td><input name="Lines[@i].Quantity" type="number" step="0.01" min="0" max="@max.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="@Model.Lines[i].Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm text-end" @(max <= 0 ? "disabled" : "") /></td>
+                <td><input name="Lines[@i].Note" value="@Model.Lines[i].Note" class="form-control form-control-sm" maxlength="300" /></td>
             </tr>
         }
     </tbody></table></div></div>

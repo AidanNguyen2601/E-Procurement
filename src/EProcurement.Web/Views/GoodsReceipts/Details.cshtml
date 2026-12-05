@@ -9,6 +9,19 @@
         <thead><tr><th>@L["Hàng hóa"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL đặt"]</th><th class="money">@L["SL đạt"]</th><th class="money">@L["SL không đạt"]</th><th>@L["Ghi chú"]</th></tr></thead>
         <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.PurchaseOrderLine?.Description</td><td>@l.PurchaseOrderLine?.Unit</td><td class="money">@l.PurchaseOrderLine?.Quantity.ToQty()</td><td class="money">@l.QuantityAccepted.ToQty()</td><td class="money">@l.QuantityRejected.ToQty()</td><td>@l.Note</td></tr> }</tbody>
     </table>
+    @if (Model.Lines.Any(l => l.LotNo != null || l.ExpiryDate != null || l.SerialNumbers != null || l.WarrantyMonths != null))
+    {
+        <table class="table table-sm table-bordered small"><thead><tr><th>@L["Hàng hóa"]</th><th>@L["Số lô"]</th><th>@L["Hạn dùng"]</th><th>@L["Bảo hành đến"]</th><th>@L["Số serial"]</th></tr></thead><tbody>
+        @foreach (var l in Model.Lines.Where(l => l.LotNo != null || l.ExpiryDate != null || l.SerialNumbers != null || l.WarrantyMonths != null))
+        {
+            <tr><td>@l.PurchaseOrderLine?.Description</td><td>@l.LotNo</td><td>@(l.ExpiryDate?.ToString("dd/MM/yyyy"))</td><td>@(l.WarrantyMonths.HasValue ? $"{l.WarrantyMonths} {L["tháng"]} → {EProcurement.Web.Infrastructure.QualityRules.WarrantyEnd(Model.ReceiptDate, l.WarrantyMonths):dd/MM/yyyy}" : "")</td><td style="white-space:pre-line">@l.SerialNumbers</td></tr>
+        }
+        </tbody></table>
+    }
+    @if (ViewBag.Inspection is QualityInspection qi)
+    {
+        <p class="small no-print">@L["Kiểm tra chất lượng:"] <a asp-controller="QualityInspections" asp-action="Details" asp-route-id="@qi.Id">@qi.Number</a> – <b>@qi.Status.GetDisplayName()</b></p>
+    }
     @if (!string.IsNullOrEmpty(Model.Note)) { <p class="small">@L["Ghi chú:"] @Model.Note</p> }
     <div class="row text-center mt-5 small"><div class="col"><b>@L["NGƯỜI GIAO HÀNG"]</b><br />@L["(Ký, ghi rõ họ tên)"]</div><div class="col"><b>@L["NGƯỜI NHẬN HÀNG"]</b><br />@Model.ReceivedBy?.FullName</div></div>
 </div></div>

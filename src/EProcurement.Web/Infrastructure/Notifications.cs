@@ -108,6 +108,7 @@ public class NotificationService
         DocType.BankChange => $"/VendorBankChanges/Details/{id}",
         DocType.VendorReturn => $"/VendorReturns/Details/{id}",
         DocType.CreditNote => $"/CreditNotes/Details/{id}",
+        DocType.Inspection => $"/QualityInspections/Details/{id}",
         _ => "/"
     };
 

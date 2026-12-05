@@ -109,6 +109,9 @@ public class RiskInput
     public int Receipts { get; set; }
     public int LateReceipts { get; set; }
     public decimal SpendShare { get; set; }
+    /// <summary>Số lượng đã kiểm tra chất lượng đầu vào và số lượng lỗi trong 12 tháng</summary>
+    public decimal Inspected { get; set; }
+    public decimal Defect { get; set; }
     public List<RiskFin> Financials { get; set; } = new();
 }
 
@@ -155,6 +158,9 @@ public static class VendorRisk
             Add("late", I18n.T("Giao hàng trễ"), r >= 0.4m ? 15 : r >= 0.2m ? 8 : 0, I18n.T("{0}/{1} lần nhận hàng trễ so với ngày giao yêu cầu", i.LateReceipts, i.Receipts));
         }
 
+        // Chất lượng đầu vào (IQC)
+        Add("iqc", I18n.T("Chất lượng đầu vào"), QualityRules.RiskPoints(i.Inspected, i.Defect), I18n.T("Lỗi {0}/{1} đơn vị kiểm tra ({2}%) trong 12 tháng", i.Defect.ToString("0.##"), i.Inspected.ToString("0.##"), Math.Round(QualityRules.DefectRate(i.Inspected, i.Defect) * 100, 1)));
+
         // Phụ thuộc
         Add("share", I18n.T("Mức phụ thuộc vào NCC"), i.SpendShare >= 0.30m ? 8 : i.SpendShare >= 0.15m ? 4 : 0, I18n.T("Chiếm {0}% chi tiêu 12 tháng", Math.Round(i.SpendShare * 100, 1)));
 
@@ -195,6 +201,9 @@ public static class VendorRiskService
                 .Select(p => new { V = p.VendorId!.Value, p.SubTotal }).ToListAsync());
         var total = spend.Sum(s => s.SubTotal);
         var byVendor = spend.GroupBy(s => s.V).ToDictionary(g => g.Key, g => g.Sum(s => s.SubTotal));
+        var iqc = (await db.QualityInspectionLines.AsNoTracking().Where(l => ids.Contains(l.QualityInspection!.VendorId) && l.QualityInspection.Status != InspectionStatus.Pending && l.QualityInspection.InspectedAt >= since)
+                .Select(l => new { V = l.QualityInspection!.VendorId, l.QuantityInspected, l.QuantityDefect }).ToListAsync())
+            .GroupBy(x => x.V).ToDictionary(g => g.Key, g => (Ins: g.Sum(x => x.QuantityInspected), Def: g.Sum(x => x.QuantityDefect)));
         var fins = (await db.VendorFinancials.AsNoTracking().Where(f => ids.Contains(f.VendorId)).ToListAsync())
             .GroupBy(f => f.VendorId).ToDictionary(g => g.Key, g => g.Select(f => new RiskFin(f.Year, f.ProfitAfterTax, f.Equity, f.TotalDebt, f.Status)).ToList());
         return vendors.ToDictionary(v => v.Id, v => new RiskInput
@@ -202,7 +211,8 @@ public static class VendorRiskService
             Status = v.Status, Documents = docs.GetValueOrDefault(v.Id) ?? new(),
             EvalAverage = evals.TryGetValue(v.Id, out var e) ? Math.Round(e.Avg, 2) : null, EvalCount = evals.TryGetValue(v.Id, out e) ? e.N : 0,
             Receipts = rec.TryGetValue(v.Id, out var r) ? r.N : 0, LateReceipts = rec.TryGetValue(v.Id, out r) ? r.Late : 0,
-            SpendShare = total > 0 ? byVendor.GetValueOrDefault(v.Id) / total : 0, Financials = fins.GetValueOrDefault(v.Id) ?? new()
+            SpendShare = total > 0 ? byVendor.GetValueOrDefault(v.Id) / total : 0, Financials = fins.GetValueOrDefault(v.Id) ?? new(),
+            Inspected = iqc.TryGetValue(v.Id, out var q) ? q.Ins : 0, Defect = iqc.TryGetValue(v.Id, out q) ? q.Def : 0
         });
     }
 

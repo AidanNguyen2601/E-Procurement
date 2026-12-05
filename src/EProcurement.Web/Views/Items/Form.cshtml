@@ -14,6 +14,7 @@
         <div class="col-md-6"><label asp-for="Origin" class="form-label"></label><input asp-for="Origin" class="form-control" list="dl-origin" />@await Catalog.DatalistAsync(CatalogType.Origin)</div>
         <div class="col-12"><label asp-for="Specification" class="form-label"></label><textarea asp-for="Specification" class="form-control" rows="2"></textarea></div>
         <div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
+        <div class="col-12 form-check ms-2"><input asp-for="InspectOnReceipt" class="form-check-input" /><label asp-for="InspectOnReceipt" class="form-check-label"></label> <span class="small text-muted">@L["– nhận hàng mặt hàng này sẽ tự lập phiếu kiểm tra chất lượng đầu vào"]</span></div>
     </div>
     <div class="mt-4"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a></div>
 </form>
