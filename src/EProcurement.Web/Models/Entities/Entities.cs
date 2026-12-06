@@ -38,6 +38,10 @@ public class AppUser
     [Display(Name = "Cấp tập đoàn (xem hợp nhất mọi pháp nhân)")] public bool IsGroupLevel { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
+    /// <summary>Lần đặt / đổi mật khẩu gần nhất (null = chưa ghi nhận; tính hạn từ ngày tạo)</summary>
+    public DateTime? PasswordChangedAt { get; set; }
+    /// <summary>Bắt đổi mật khẩu ở lần truy cập tới (quản trị vừa đặt lại mật khẩu, hoặc bắt buộc thủ công)</summary>
+    public bool MustChangePassword { get; set; }
     [Display(Name = "Nhận thông báo qua email")] public bool EmailNotifications { get; set; } = true;
     /// <summary>Tùy chọn giao diện riêng (JSON: vị trí menu, màu, font, cỡ chữ); null = theo mặc định hệ thống</summary>
     [StringLength(1000)] public string? UiPrefs { get; set; }
@@ -848,6 +852,10 @@ public class VendorUser
     public int FailedLogins { get; set; }
     public DateTime? LockoutEnd { get; set; }
     public DateTime? LastLoginAt { get; set; }
+    /// <summary>Lần đặt / đổi mật khẩu gần nhất (null = chưa ghi nhận; tính hạn từ ngày tạo)</summary>
+    public DateTime? PasswordChangedAt { get; set; }
+    /// <summary>Bắt đổi mật khẩu ở lần truy cập tới (quản trị vừa đặt lại mật khẩu, hoặc bắt buộc thủ công)</summary>
+    public bool MustChangePassword { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 

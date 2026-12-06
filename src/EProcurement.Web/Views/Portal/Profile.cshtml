@@ -1,5 +1,6 @@
 @model Vendor
 @{ Layout = "_PortalLayout"; var docs = (List<VendorDocument>)ViewBag.Documents; var users = (List<VendorUser>)ViewBag.Users; }
+@if (ViewBag.MustChangePassword == true) { <div class="alert alert-warning">@L["Bạn phải đổi mật khẩu trước khi tiếp tục: mật khẩu vừa được đặt lại hoặc đã quá hạn theo chính sách. Dùng mục «Đổi mật khẩu» bên dưới."]</div> }
 <div class="row g-3">
     <div class="col-lg-6">
         <div class="card mb-3"><div class="card-header">@L["Thông tin công ty"]</div><div class="card-body">

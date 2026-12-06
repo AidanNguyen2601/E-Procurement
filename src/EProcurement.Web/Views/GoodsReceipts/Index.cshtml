@@ -8,7 +8,7 @@
     <div><label class="form-label small mb-1">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select" style="max-width:220px"><option value="">@L["-- Tất cả --"]</option>@foreach (var v in (List<KeyValuePair<int, string>>)ViewBag.Vendors) { <option value="@v.Key" selected="@(ViewBag.VendorId == v.Key)">@v.Value</option> }</select></div>
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
 </form>
-<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0">
+<div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0">
     <thead><tr><th>@L["Số phiếu"]</th><th>@L["Ngày nhận"]</th><th>@L["Đơn hàng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Phiếu giao NCC"]</th><th class="money">@L["SL đạt"]</th><th class="money">@L["SL không đạt"]</th><th>@L["Người nhận"]</th></tr></thead>
     <tbody>
     @foreach (var g in Model)
@@ -25,3 +25,5 @@
     @if (!Model.Any()) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa có phiếu nhận hàng."]</td></tr> }
     </tbody>
 </table></div></div>
+
+<partial name="_PagerQs" />

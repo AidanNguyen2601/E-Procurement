@@ -179,7 +179,7 @@ Hệ thống phục vụ nhiều pháp nhân trong một tập đoàn (bảng `L
 
 ## 18. Kiểm thử trình duyệt và đo hiệu năng trước khi nâng cấp
 
-**Kiểm thử trình duyệt (Playwright, Chromium trong Docker):** `bash tests/e2e/run.sh` (hệ thống chạy ở cổng 8110 và đã nạp dữ liệu mẫu; `SKIP_SLOW=1` bỏ bước chờ ngắt phiên, `ONLY=3,4` chạy riêng từng nhóm, `EPROC_URL` đổi địa chỉ). 44 kiểm tra: đăng nhập và phân quyền theo vai trò, quét 28 trang chính (lỗi 5xx / JavaScript), tạo PR → gửi duyệt → duyệt, nhập Excel (kiểm tra / bỏ qua lỗi / trùng), khóa tài khoản ngắt phiên, cổng nhà cung cấp. Dữ liệu thử có tiền tố `E2E` và được dọn sau khi chạy (`tests/e2e/cleanup.sql`). Mã thoát khác 0 nếu có kiểm tra thất bại, dùng được trong CI.
+**Kiểm thử trình duyệt (Playwright, Chromium trong Docker):** `bash tests/e2e/run.sh` (gồm `e2e.js`, `glossary.js`, `password.js`; hệ thống chạy ở cổng 8110 và đã nạp dữ liệu mẫu; `SKIP_SLOW=1` bỏ bước chờ ngắt phiên, `ONLY=3,4` chạy riêng từng nhóm, `EPROC_URL` đổi địa chỉ). 44 kiểm tra: đăng nhập và phân quyền theo vai trò, quét 28 trang chính (lỗi 5xx / JavaScript), tạo PR → gửi duyệt → duyệt, nhập Excel (kiểm tra / bỏ qua lỗi / trùng), khóa tài khoản ngắt phiên, cổng nhà cung cấp. Dữ liệu thử có tiền tố `E2E` và được dọn sau khi chạy (`tests/e2e/cleanup.sql`). Mã thoát khác 0 nếu có kiểm tra thất bại, dùng được trong CI.
 
 **Đo hiệu năng với dữ liệu lớn:** nạp `scripts/perf-seed.sql` (`-v N=30000`) bằng sqlcmd để nhân bản PO, PR, hóa đơn (số `PERF-xxxxxx`) và nhật ký; mở các trang danh sách đo thời gian; dọn bằng `scripts/perf-clean.sql` (xóa các chứng từ PERF-*). Chỉ chạy trên môi trường thử.
 
@@ -187,7 +187,7 @@ Hệ thống phục vụ nhiều pháp nhân trong một tập đoàn (bảng `L
 
 ## 19. Nhập dữ liệu nền, bàn giao nhân sự, xuất bút toán
 
-- **Nhập Excel** (`/DataImport`): chỉ thêm mới, không ghi đè; đủ 3 loại NCC / hàng hóa / ngân sách; kiểm tra rồi mới ghi; mọi bản ghi ở Nhật ký thay đổi dữ liệu.
+- **Nhập Excel** (`/DataImport`): chỉ thêm mới, không ghi đè; 6 loại NCC / hàng hóa / tồn kho đầu kỳ / ngân sách / hợp đồng / đơn hàng đang mở (ba loại sau cùng chỉ Quản trị / Giám đốc); kiểm tra rồi mới ghi; mọi bản ghi ở Nhật ký thay đổi dữ liệu.
 - **Bàn giao** (`/Handover`, Quản trị): khóa tài khoản trong Phân quyền người dùng → phiên đang mở bị ngắt sau tối đa 30 giây, ủy quyền liên quan bị thu hồi; chuyển chứng từ còn mở sang người khác theo pháp nhân.
 - **Xuất bút toán** (`/Accounting`, Kế toán): tài khoản mặc định theo Thông tư 200 do kế toán trưởng xác nhận; mỗi đợt xuất đánh dấu chứng từ (cột `AccountingBatchId` trên hóa đơn, chi tiền, hóa đơn ghi có); gỡ đánh dấu bằng SQL nếu cần xuất lại (xóa mã đợt trên chứng từ rồi xóa dòng `AccountingBatches`).
 - **File hóa đơn đính kèm** nằm cùng bảng `Invoices` nhưng được nạp riêng (table splitting) để danh sách không đọc file.
@@ -197,3 +197,41 @@ Hệ thống phục vụ nhiều pháp nhân trong một tập đoàn (bảng `L
 Quản trị chỉnh nội dung tại `/Glossary/Manage` (thêm / sửa / ẩn / khôi phục thuật ngữ và quy trình). Chỉnh sửa lưu trong bảng `AppSettings` (khóa `glossary`, dùng chung toàn tập đoàn, không cần migration); nội dung gốc nằm trong `Infrastructure/Glossary.cs`. Xóa dòng `glossary` trong `AppSettings` hoặc bấm **Khôi phục toàn bộ** để về nội dung gốc. Bộ kiểm thử trình duyệt `tests/e2e/glossary.js` bấm **Khôi phục toàn bộ** ở cuối nên chỉ chạy trên môi trường thử.
 
 Mọi thay đổi được ghi vào bảng `GlossaryChanges` (người sửa, thời gian, nội dung trước / sau) và xem tại `/Glossary/History`; có thể khôi phục một mục về trạng thái trước một thay đổi. Lịch sử không tự xóa.
+
+**Chạy tự động trên GitHub:** job `e2e` trong `.github/workflows/ci.yml` dựng bản Docker, chạy `tests/e2e/ci-prepare.sh` (chờ sẵn sàng, nạp dữ liệu mẫu) rồi chạy ba bộ kiểm thử. Job mới thêm, **chưa từng chạy trên máy chủ GitHub** nên đang đặt `continue-on-error: true`; khi chạy xanh ổn định thì bỏ dòng đó để thành bắt buộc. Bộ `password.js` làm mọi người dùng khác bị buộc đổi mật khẩu nên phải chạy cuối; `cleanup.sql` gỡ cờ này khi chạy cục bộ.
+
+## 21. Phân trang, chỉ mục và đo hiệu năng (cập nhật)
+
+- Hai chục màn hình danh sách dùng chung cơ chế phân trang phía máy chủ `Paging.PageAsync` (`?page=&pageSize=`, giữ nguyên bộ lọc, ghi nhớ cỡ trang theo người dùng). Danh sách mới nên dùng lại: truy vấn đã sắp xếp → `await q.OrderBy(...).PageAsync(this)` và thêm `<partial name="_PagerQs" />` vào view (đặt `data-paging="off"` cho bảng để tắt phân trang phía trình duyệt).
+- Chỉ mục theo trạng thái được thêm cho PR, PO, hóa đơn, RFQ, gói thầu, chỉ định thầu (migration `StatusIndexes`); tạo chỉ mục trên bảng lớn có thể mất vài chục giây khi nâng cấp.
+- `scripts/perf-seed.sql` tạo các chứng từ **độc lập** (bỏ liên kết gói / hợp đồng / PR và `Method`): nếu giữ liên kết thì hàng chục nghìn PO cùng trỏ vào vài chục PR / gói – không giống dữ liệu thật và làm số đo sai lệch; nếu để `Method` mà không có gói thì bước nâng cấp dữ liệu cũ khi khởi động (`Packages.EnsureLegacyAsync`) sẽ **sinh một gói cho từng PR**. Luôn dọn bằng `scripts/perf-clean.sql` (PO, PR, hóa đơn, nhật ký `PERF-*`) sau khi đo.
+- Kết quả đo gần nhất (30.000 PO / PR / hóa đơn): Dashboard 0,15 giây; hộp duyệt 1,2 giây; hóa đơn, PO, PR, hợp đồng, NCC, hàng hóa, gói mua sắm và các danh sách khác 20–110 ms.
+
+## 22. Mật khẩu hết hạn / buộc đổi
+
+`Users.PasswordChangedAt` và `Users.MustChangePassword` (migration `PasswordLifecycle`); chính sách ở `Settings/Security` (khóa `security`: `PasswordMaxAgeDays`, `ForceChangeOnReset`). Middleware `PasswordChangeEnforcementMiddleware` chuyển người bị buộc tới `/Account/ChangePassword?forced=1` (tra cứu qua bộ đệm 30 giây nên áp dụng gần như tức thì). Gỡ khẩn cấp bằng SQL: `UPDATE Users SET MustChangePassword = 0` và đặt `PasswordMaxAgeDays` về 0 trong `AppSettings`.
+
+## 23. Xuất toàn bộ kết quả lọc, lưu trữ theo lô, mật khẩu cổng NCC
+
+- **Xuất toàn bộ kết quả lọc**: danh sách dùng `Paging.PageAsync` có nút xuất mọi dòng khớp bộ lọc (`?exportAll=1`, tối đa `Paging.MaxExport` = 5.000 dòng): máy chủ trả toàn bộ dòng, trình duyệt tự bấm nút Xuất Excel của bảng rồi quay về danh sách thường. Nhiều hơn 5.000 dòng thì file bị cắt và trang báo rõ; dùng báo cáo / API cho khối lượng lớn.
+- **Sổ lưu trữ** (`ArchiveController.RowsAsync`) tính theo lô cho tối đa 500 gói bằng vài truy vấn; `RowAsync` (từng gói) vẫn dùng cho gói hồ sơ xuất ZIP. Hai cách đã được so sánh trên dữ liệu mẫu và cho kết quả giống hệt.
+- **Mật khẩu cổng NCC**: `VendorUsers.PasswordChangedAt` / `MustChangePassword` (migration `PasswordLifecycle`), chính sách hết hạn dùng chung với tài khoản nội bộ. Mua hàng bấm **Đặt lại mật khẩu** ở chi tiết NCC: mật khẩu tạm hiện một lần (qua `TempData`, không ghi nhật ký; `PasswordHash` luôn được che trong nhật ký thay đổi) và NCC chỉ vào được trang Hồ sơ cho tới khi đổi. Chưa có luồng «quên mật khẩu» tự phục vụ qua email.
+- **Nhập Excel**: thêm cột tùy chọn của hợp đồng (giữ lại, bảo lãnh thực hiện, hết hạn bảo hành) và loại «Mốc thanh toán hợp đồng».
+- `scripts/perf-seed.sql` nay tạo cả dòng hàng cho PO đo (để báo cáo chi tiêu / GRNI có dữ liệu); `perf-clean.sql` xóa chúng.
+
+## 24. Nhập hợp đồng đầy đủ từ Excel
+
+Thứ tự nên nhập khi chuyển từ hệ thống cũ: NCC → hàng hóa → **hợp đồng** (kèm cột phạt chậm giao, thu hồi tạm ứng, bảo đảm thực hiện) → **mốc thanh toán** → **bảo lãnh** → **điều khoản** (phạt chi tiết) → **công thức điều chỉnh giá** → **kỳ điều chỉnh giá** → đơn hàng đang mở → tồn kho đầu kỳ. Mỗi bước kiểm tra sự tồn tại của bước trước (theo số hợp đồng / mã số thuế / mã hàng).
+
+- Kỳ điều chỉnh giá và hợp đồng: chỉ Quản trị / Giám đốc nhập (đi thẳng vào trạng thái đang thực hiện hoặc, với kỳ điều chỉnh, chờ duyệt / đã duyệt). Đánh số kỳ điều chỉnh theo mẫu `DCG` ở Thiết lập → Mã tự sinh.
+- Kỳ điều chỉnh «Đã duyệt» làm phần tăng đủ điều kiện đề nghị thanh toán: **không** nhập kỳ đã thanh toán ở hệ thống cũ. Hợp đồng đã quyết toán không nhận kỳ mới.
+- Các bản ghi mang ghi chú «Nhập từ hệ thống cũ» và nằm trong Nhật ký thay đổi dữ liệu; xóa / sửa bằng màn hình hợp đồng như bản ghi thường.
+
+## 25. Nhập hợp đồng: nghĩa vụ, KPI, nghiệm thu dịch vụ, hợp đồng đã đóng
+
+Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **nghĩa vụ** → **chỉ tiêu KPI** → **kết quả đo KPI** → **nghiệm thu dịch vụ** (cần mốc thanh toán đã có nếu gắn đợt) → đơn hàng → tồn kho.
+
+- Biên bản nghiệm thu «Đã xác nhận» có `DecidedBy` là người nhập và ghi chú «Nhập từ hệ thống cũ (đã xác nhận)»; đủ điều kiện làm căn cứ thanh toán đợt – chỉ Quản trị / Giám đốc nhập.
+- Kết quả đo KPI chỉ phục vụ gợi ý phạt khi quyết toán (`ContractLifecycle.SuggestedPenalty`).
+- Hợp đồng trạng thái Chấm dứt / Đã thanh lý nhập không kèm bản ghi quyết toán; các loại nhập khác từ chối gắn vào hợp đồng đã đóng.
+- **Không** có nhập hàng loạt cho quyết toán, phiếu nhận hàng và thanh toán (sổ tiền thực tế, nhập từ hệ thống cũ nên đối chiếu số dư thay vì tái tạo từng bút toán).

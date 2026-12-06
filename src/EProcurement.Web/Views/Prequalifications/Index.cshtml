@@ -16,7 +16,7 @@
         <select name="status" class="form-select form-select-sm" style="width:auto" asp-items="statusItems" onchange="this.form.submit()"><option value="">@L["-- Mọi trạng thái --"]</option></select>
         @if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-sm btn-primary ms-auto">@Icon.Svg("plus", 14) @L["Lập đợt sơ tuyển"]</a> }
     </form>
-    <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+    <div class="card"><div class="card-body p-0"><div class="table-responsive"><table data-paging="off" class="table mb-0 align-middle">
         <thead><tr><th>@L["Số"]</th><th>@L["Đợt sơ tuyển"]</th><th>@L["Nhóm hàng"]</th><th>@L["Hạn nộp"]</th><th class="money">@L["Hồ sơ"]</th><th class="money">@L["Đạt"]</th><th>@L["Trạng thái"]</th></tr></thead>
         <tbody>
         @foreach (var p in Model)
@@ -33,7 +33,7 @@
 else
 {
     <div class="alert alert-light border small">@L["NCC tự đăng ký trên cổng NCC (trạng thái chờ thẩm định). Thẩm định hồ sơ pháp lý tại trang nhà cung cấp, hoặc mời tham dự đợt sơ tuyển của nhóm hàng – NCC đạt sơ tuyển được chuyển sang Đã duyệt khi Giám đốc phê duyệt kết quả."]</div>
-    <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+    <div class="card"><div class="card-body p-0"><div class="table-responsive"><table data-paging="off" class="table mb-0 align-middle">
         <thead><tr><th>@L["Nhà cung cấp"]</th><th>MST</th><th>@L["Nhóm hàng đăng ký"]</th><th>@L["Ngày đăng ký"]</th><th class="money">@L["Hồ sơ pháp lý"]</th><th class="money">@L["Đang dự sơ tuyển"]</th><th></th></tr></thead>
         <tbody>
         @foreach (var r in regs)
@@ -47,3 +47,5 @@ else
         </tbody>
     </table></div></div></div>
 }
+
+<partial name="_PagerQs" />

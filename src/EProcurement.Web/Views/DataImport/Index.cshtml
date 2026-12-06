@@ -4,17 +4,17 @@
     var canBudget = User.IsAdmin() || User.IsInRole(AppRoles.Director);
 }
 <div class="alert alert-info small">
-    @L["Nhập hàng loạt NCC, hàng hóa và ngân sách từ Excel. Quy trình: tải file mẫu → điền dữ liệu → bấm «Kiểm tra» để xem từng dòng (chưa ghi gì) → sửa lỗi nếu có → bấm «Nhập». Mặc định nếu còn dòng lỗi thì không nhập dòng nào; dòng trùng dữ liệu đã có được bỏ qua, không ghi đè."]
+    @L["Nhập hàng loạt NCC, hàng hóa, tồn kho đầu kỳ, ngân sách, hợp đồng và đơn hàng đang mở từ Excel. Quy trình: tải file mẫu → điền dữ liệu → bấm «Kiểm tra» để xem từng dòng (chưa ghi gì) → sửa lỗi nếu có → bấm «Nhập». Mặc định nếu còn dòng lỗi thì không nhập dòng nào; dòng trùng dữ liệu đã có được bỏ qua, không ghi đè."]
 </div>
 <div class="row g-3">
 @foreach (var kv in cols)
 {
-    var kind = kv.Key; var allowed = kind != ImportKind.Budgets || canBudget;
-    <div class="col-xl-4"><div class="card h-100"><div class="card-header fw-semibold">@L[ImportRules.KindTitle(kind)]</div><div class="card-body">
+    var kind = kv.Key; var allowed = !EProcurement.Web.Controllers.DataImportController.NeedsDirector(kind) || canBudget;
+    <div class="col-xl-4 col-md-6"><div class="card h-100"><div class="card-header fw-semibold">@L[ImportRules.KindTitle(kind)]</div><div class="card-body">
         <div class="small text-muted mb-2">@L["Cột bắt buộc:"] <b>@string.Join(", ", kv.Value.Where(c => c.Required).Select(c => L[c.Title].ToString()))</b></div>
         <div class="small text-muted mb-3">@L["Cột tùy chọn:"] @string.Join(", ", kv.Value.Where(c => !c.Required).Select(c => L[c.Title].ToString()))</div>
         <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Template" asp-route-kind="@kind">@L["Tải file mẫu (.xlsx)"]</a>
-        @if (!allowed) { <div class="small text-muted">@L["Chỉ Quản trị / Giám đốc nhập ngân sách."]</div> }
+        @if (!allowed) { <div class="small text-muted">@L["Chỉ Quản trị / Giám đốc nhập loại dữ liệu này (đi thẳng vào trạng thái đang thực hiện, không qua duyệt)."]</div> }
         else
         {
             <form asp-action="Run" method="post" enctype="multipart/form-data">

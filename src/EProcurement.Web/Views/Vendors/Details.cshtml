@@ -72,6 +72,7 @@
 @{ var portalUsers = (List<VendorUser>)ViewBag.PortalUsers; var vdocs = (List<VendorDocument>)ViewBag.Documents; var canManage = User.IsPurchasing(); }
 <div class="row g-3 mt-1">
     <div class="col-lg-5">
+@if (TempData["TempPassword"] is string tp && tp.Contains('|')) { var tpa = tp.Split('|', 2); <div class="alert alert-warning"><b>@L["Mật khẩu tạm của"] @tpa[0]:</b> <code class="fs-5 user-select-all">@tpa[1]</code><div class="small">@L["Chỉ hiện một lần. Chuyển cho nhà cung cấp qua kênh an toàn; họ phải đổi mật khẩu ngay khi đăng nhập."]</div></div> }
         <div class="card"><div class="card-header">@L["Tài khoản cổng NCC ("]@portalUsers.Count)</div><div class="card-body p-0"><table class="table table-sm mb-0 small align-middle">
             @foreach (var u in portalUsers)
             {
@@ -82,6 +83,7 @@
                     {
                         <form asp-action="PortalUser" asp-route-id="@Model.Id" method="post" class="d-inline"><input type="hidden" name="userId" value="@u.Id" />
                             @if (!u.IsApproved) { <button name="op" value="approve" class="btn btn-sm btn-success" data-confirm="@L["Xác nhận {0} thuộc {1}?", u.Email, Model.Name]">@L["Xác nhận"]</button> }
+                            <button name="op" value="resetpw" class="btn btn-sm btn-link" data-confirm="@L["Đặt lại mật khẩu cổng của {0}? Mật khẩu hiện tại sẽ mất hiệu lực.", u.Email]">@L["Đặt lại mật khẩu"]</button>
                             @if (u.IsActive) { <button name="op" value="lock" class="btn btn-sm btn-link text-danger">@L["Khóa"]</button> } else { <button name="op" value="unlock" class="btn btn-sm btn-link">@L["Mở khóa"]</button> }
                         </form>
                     }</td></tr>

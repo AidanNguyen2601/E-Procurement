@@ -38,7 +38,7 @@ public class SelectionPlansController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(x => x.Number.Contains(keyword) || x.Title.Contains(keyword));
         ViewBag.Status = status; ViewBag.Range = range; ViewBag.Keyword = keyword;
         ViewBag.Unplanned = await Db.ProcurementPackages.CountAsync(p => p.Status == PackageStatus.Draft && p.SelectionPlanId == null);
-        return View(await q.OrderByDescending(x => x.CreatedAt).ToListAsync());
+        return View(await q.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).PageAsync(this));
     }
 
     private async Task FillAsync(SelectionPlanForm vm) =>

@@ -163,6 +163,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<EProcurement.Web.Infrastructure.EntityContextMiddleware>(); // pháp nhân đang làm việc (holding)
 app.UseMiddleware<EProcurement.Web.Infrastructure.TwoFactorEnforcementMiddleware>(); // vai trò bắt buộc 2FA mà chưa bật → trang bảo mật
+app.UseMiddleware<EProcurement.Web.Infrastructure.PasswordChangeEnforcementMiddleware>(); // mật khẩu quá hạn / bị buộc đổi → trang đổi mật khẩu
 
 // Health check không cần đăng nhập: /health/live (tiến trình sống), /health/ready (CSDL, migration, sao lưu)
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false, ResponseWriter = EProcurement.Web.Infrastructure.ReadinessCheck.Write });

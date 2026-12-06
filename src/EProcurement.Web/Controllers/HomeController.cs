@@ -43,32 +43,39 @@ public class HomeController : ProcControllerBase
         vm.PrWaitingPurchase = await prQ.CountAsync(p => p.Status == PrStatus.Approved);
         vm.OpenRfqs = await Db.Rfqs.CountAsync(r => r.Status == RfqStatus.Open);
 
-        // Chi tiêu = PO đã duyệt trở lên (không tính nháp / chờ duyệt / hủy)
-        var pos = await Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Lines).ThenInclude(l => l.Item!).ThenInclude(i => i.Category)
-            .Where(p => p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled).AsNoTracking().ToListAsync();
-        vm.LatePos = pos.Count(p => p.IsLate);
-        vm.SpendThisMonth = pos.Where(p => p.OrderDate >= monthStart).Sum(p => p.SubTotal);
-        vm.SpendYtd = pos.Where(p => p.OrderDate >= yearStart).Sum(p => p.SubTotal);
+        // Chi tiêu = PO đã duyệt trở lên (không tính nháp / chờ duyệt / hủy). Mọi phép cộng làm ngay trong cơ sở dữ liệu:
+        // trước đây nạp toàn bộ PO kèm dòng hàng, hàng hóa, nhóm hàng vào bộ nhớ nên chậm dần theo số năm dữ liệu.
+        var spent = Db.PurchaseOrders.AsNoTracking().Where(p => p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled);
+        vm.LatePos = await Db.PurchaseOrders.CountAsync(p => (p.Status == PoStatus.Issued || p.Status == PoStatus.PartiallyReceived) && p.DeliveryDate < today);
+        vm.SpendThisMonth = await spent.Where(p => p.OrderDate >= monthStart).SumAsync(p => (decimal?)p.SubTotal) ?? 0;
+        vm.SpendYtd = await spent.Where(p => p.OrderDate >= yearStart).SumAsync(p => (decimal?)p.SubTotal) ?? 0;
+        var firstMonth = monthStart.AddMonths(-5);
+        var byMonth = await spent.Where(p => p.OrderDate >= firstMonth).GroupBy(p => new { p.OrderDate.Year, p.OrderDate.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(p => p.SubTotal) }).ToListAsync();
         for (var i = 5; i >= 0; i--)
         {
             var m = monthStart.AddMonths(-i);
-            vm.SpendByMonth.Add(($"T{m.Month}/{m:yy}", pos.Where(p => p.OrderDate >= m && p.OrderDate < m.AddMonths(1)).Sum(p => p.SubTotal)));
+            vm.SpendByMonth.Add(($"T{m.Month}/{m:yy}", byMonth.Where(x => x.Year == m.Year && x.Month == m.Month).Sum(x => x.Sum)));
         }
-        vm.SpendByCategory = pos.Where(p => p.OrderDate >= yearStart).SelectMany(p => p.Lines)
-            .GroupBy(l => l.Item?.Category?.Name ?? "Khác").Select(g => (g.Key, g.Sum(l => l.Amount)))
-            .OrderByDescending(x => x.Item2).ToList();
-        vm.TopVendors = pos.Where(p => p.OrderDate >= yearStart && p.Vendor != null).GroupBy(p => p.Vendor!)
-            .Select(g => (g.Key.Name, g.Sum(p => p.SubTotal), g.Key.Rating)).OrderByDescending(x => x.Item2).Take(5).ToList();
+        vm.SpendByCategory = (await Db.PurchaseOrderLines.AsNoTracking()
+                .Where(l => l.PurchaseOrder!.Status >= PoStatus.Approved && l.PurchaseOrder.Status != PoStatus.Cancelled && l.PurchaseOrder.OrderDate >= yearStart)
+                .GroupBy(l => l.Item!.Category!.Name).Select(g => new { Name = g.Key, Sum = g.Sum(l => l.Amount) }).ToListAsync())
+            .GroupBy(x => x.Name ?? "Khác").Select(g => (g.Key, g.Sum(x => x.Sum))).OrderByDescending(x => x.Item2).ToList();
+        var topVendors = await spent.Where(p => p.OrderDate >= yearStart && p.VendorId != null).GroupBy(p => p.VendorId!.Value)
+            .Select(g => new { VendorId = g.Key, Sum = g.Sum(p => p.SubTotal) }).OrderByDescending(x => x.Sum).Take(5).ToListAsync();
+        var vendorIds = topVendors.Select(x => x.VendorId).ToList();
+        var vendorInfo = await Db.Vendors.AsNoTracking().Where(v => vendorIds.Contains(v.Id)).Select(v => new { v.Id, v.Name, v.Rating }).ToDictionaryAsync(v => v.Id);
+        vm.TopVendors = topVendors.Where(x => vendorInfo.ContainsKey(x.VendorId)).Select(x => (vendorInfo[x.VendorId].Name, x.Sum, vendorInfo[x.VendorId].Rating)).ToList();
 
         // Tiết kiệm = dự toán PR – giá trị PO tương ứng
-        var prIds = pos.Where(p => p.PurchaseRequestId != null).Select(p => p.PurchaseRequestId!.Value).Distinct().ToList();
-        var prEstimates = await Db.PurchaseRequests.Where(p => prIds.Contains(p.Id)).SumAsync(p => p.EstimatedTotal);
-        vm.Savings = prEstimates - pos.Where(p => p.PurchaseRequestId != null).Sum(p => p.SubTotal);
+        var withPr = spent.Where(p => p.PurchaseRequestId != null);
+        var prEstimates = await Db.PurchaseRequests.Where(r => withPr.Any(p => p.PurchaseRequestId == r.Id)).SumAsync(r => (decimal?)r.EstimatedTotal) ?? 0;
+        vm.Savings = prEstimates - (await withPr.SumAsync(p => (decimal?)p.SubTotal) ?? 0);
 
         vm.MyRequests = await Db.PurchaseRequests.Where(p => p.RequesterId == Me).OrderByDescending(p => p.CreatedAt).Take(6).ToListAsync();
         if (User.IsPurchasing() || User.IsInRole(AppRoles.Director))
-            vm.OpenOrders = pos.Where(p => p.Status is PoStatus.Approved or PoStatus.Issued or PoStatus.PartiallyReceived)
-                .OrderBy(p => p.DeliveryDate).Take(8).ToList();
+            vm.OpenOrders = await Db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Where(p => p.Status == PoStatus.Approved || p.Status == PoStatus.Issued || p.Status == PoStatus.PartiallyReceived)
+                .OrderBy(p => p.DeliveryDate).Take(8).ToListAsync();
 
         // Việc cần làm theo vai trò
         var tasks = new List<RoleTask>();

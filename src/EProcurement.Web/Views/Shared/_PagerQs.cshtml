@@ -1,0 +1,31 @@
+@* Thanh phân trang cho danh sách dùng Paging.PageAsync: PagerModel ở ViewData["Pager"]; chế độ xuất toàn bộ ở ViewData["ExportAll"] *@
+@if (ViewData["ExportAll"] is ExportAllInfo ex)
+{
+    <div class="alert alert-info small mt-2" id="exportAllBox">
+        @L["Đang xuất {0} dòng ra Excel…", ex.Taken.ToString("N0")]
+        @if (ex.Total > ex.Taken) { <b class="text-danger"> @L["Có {0} dòng khớp bộ lọc nhưng mỗi lần xuất tối đa {1} dòng – thu hẹp bộ lọc để xuất đủ.", ex.Total.ToString("N0"), Paging.MaxExport.ToString("N0")]</b> }
+        <a href="@ex.BackUrl" class="ms-2">@L["Quay lại danh sách"]</a>
+    </div>
+    <script>
+        (function () {
+            var back = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ex.BackUrl)); var taken = @ex.Taken;
+            window.addEventListener('load', function () {
+                setTimeout(function () {
+                    var b = document.querySelector('.btn-outline-success.grid-cols-btn');
+                    if (b) b.click();
+                    setTimeout(function () { location.replace(back); }, taken > 2000 ? 6000 : 3000);
+                }, 700);
+            });
+        })();
+    </script>
+}
+else if (ViewData["Pager"] is PagerModel pager)
+{
+    <div class="mt-2 d-flex flex-wrap align-items-center gap-3">
+        <partial name="_Pager" model="pager" />
+        @if (pager.TotalCount > pager.PageSize)
+        {
+            <a class="btn btn-sm btn-outline-success" href="@Paging.ExportUrl(pager.Url(1, pager.PageSize))" title="@L["Xuất Excel toàn bộ kết quả đang lọc (tối đa {0} dòng), không chỉ trang này", Paging.MaxExport.ToString("N0")]">@L["Xuất toàn bộ kết quả lọc"] (@pager.TotalCount.ToString("N0"))</a>
+        }
+    </div>
+}

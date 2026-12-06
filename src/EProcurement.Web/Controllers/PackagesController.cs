@@ -44,7 +44,7 @@ public partial class PackagesController : ProcControllerBase
     public async Task<IActionResult> Index(PackageStatus? status, ProcurementMethod? method, string? q, string? field, int? year = null, DateTime? from = null, DateTime? to = null, int? buyerId = null)
     {
         var range = DateFilter.Resolve(year, from, to);
-        var query = Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.PurchaseRequests).Include(p => p.ExtraFields).Between(p => p.CreatedAt, range);
+        var query = Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.Buyer).Between(p => p.CreatedAt, range);
         if (buyerId.HasValue) query = query.Where(p => p.BuyerId == buyerId);
         ViewBag.Range = range; ViewBag.BuyerId = buyerId;
         ViewBag.Buyers = await Db.Users.AsNoTracking().Where(u => u.Role == AppRoles.Buyer || u.Role == AppRoles.Admin).OrderBy(u => u.FullName).Select(u => new KeyValuePair<int, string>(u.Id, u.FullName)).ToListAsync();
@@ -54,7 +54,12 @@ public partial class PackagesController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(p => p.Number.Contains(k) || p.Title.Contains(k) || p.PurchaseRequests.Any(r => r.Number.Contains(k))); }
         ViewBag.Status = status; ViewBag.Method = method; ViewBag.Q = q; ViewBag.Field = field;
         ViewBag.Waiting = await AvailablePrs().CountAsync();
-        return View(await query.OrderByDescending(p => p.CreatedAt).ToListAsync());
+        var pageItems = await query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).PageAsync(this);
+        // Danh sách chỉ cần số đề nghị của từng gói: nạp riêng (thay vì Include toàn bộ đề nghị của mọi gói)
+        var pkgIds = pageItems.Select(p => p.Id).ToList();
+        var prNums = await Db.PurchaseRequests.AsNoTracking().Where(r => r.PackageId != null && pkgIds.Contains(r.PackageId.Value)).Select(r => new { r.PackageId, r.Id, r.Number }).ToListAsync();
+        foreach (var p in pageItems) p.PurchaseRequests = prNums.Where(r => r.PackageId == p.Id).Select(r => new PurchaseRequest { Id = r.Id, Number = r.Number }).ToList();
+        return View(pageItems);
     }
 
     /// <summary>Giá dự toán – giá chọn – hợp đồng / đơn hàng – giá thực tế của một gói mua sắm (mọi hình thức)</summary>

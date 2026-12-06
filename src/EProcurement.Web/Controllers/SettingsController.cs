@@ -213,19 +213,32 @@ public class SettingsController : Controller
         ViewData["Title"] = "Bảo mật đăng nhập";
         ViewBag.Without2fa = await _db.Users.Where(u => u.IsActive && !u.TwoFactorEnabled).GroupBy(u => u.Role).ToDictionaryAsync(g => g.Key, g => g.Count());
         ViewBag.With2fa = await _db.Users.CountAsync(u => u.IsActive && u.TwoFactorEnabled);
+        var secNow = await _store.GetAsync(SettingsStore.Security, () => new SecuritySettings());
+        ViewBag.Expired = secNow.MaxAge == 0 ? 0 : (await _db.Users.Where(u => u.IsActive).Select(u => new { u.PasswordChangedAt, u.CreatedAt }).ToListAsync()).Count(u => secNow.MustChange(false, u.PasswordChangedAt, u.CreatedAt, DateTime.Now));
+        ViewBag.Forced = await _db.Users.CountAsync(u => u.IsActive && u.MustChangePassword);
         return View(await _store.GetAsync(SettingsStore.Security, () => new SecuritySettings()));
     }
 
     [Authorize(Roles = AppRoles.Admin)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Security(List<string>? roles, string? issuer)
+    public async Task<IActionResult> Security(List<string>? roles, string? issuer, int passwordMaxAgeDays = 0, bool forceChangeOnReset = false, bool forceAllNow = false)
     {
         var me = await _db.Users.FindAsync(User.GetUserId());
         var chosen = (roles ?? new()).Where(r => AppRoles.All.Contains(r)).Distinct().ToList();
         // tránh tự khóa mình: nếu vai trò của người đang thao tác bị bắt buộc mà họ chưa bật 2FA thì không cho lưu
         if (me != null && !me.TwoFactorEnabled && chosen.Contains(me.Role))
         { TempData["Error"] = I18n.T("Bạn chưa bật 2FA cho tài khoản của mình – bật trước (menu người dùng › Bảo mật tài khoản) rồi mới bắt buộc cho vai trò {0}.", AppRoles.DisplayName(me.Role)); return RedirectToAction(nameof(Security)); }
-        await _store.SaveAsync(SettingsStore.Security, new SecuritySettings { RequireTwoFactorRoles = chosen, TwoFactorIssuer = string.IsNullOrWhiteSpace(issuer) ? "E-Procurement" : issuer.Trim() });
+        await _store.SaveAsync(SettingsStore.Security, new SecuritySettings { RequireTwoFactorRoles = chosen, TwoFactorIssuer = string.IsNullOrWhiteSpace(issuer) ? "E-Procurement" : issuer.Trim(), PasswordMaxAgeDays = Math.Clamp(passwordMaxAgeDays, 0, 730), ForceChangeOnReset = forceChangeOnReset });
+        if (forceAllNow)
+        {
+            var meId = User.GetUserId(); var cache = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+            var others = await _db.Users.Where(u => u.IsActive && u.Id != meId).ToListAsync();
+            foreach (var u in others) { u.MustChangePassword = true; UserLifecycle.InvalidateSession(cache, u.Id); }
+            await _db.SaveChangesAsync();
+            TempData["Success"] = I18n.T("Đã bắt {0} người dùng đổi mật khẩu ở lần truy cập tới.", others.Count);
+            return RedirectToAction(nameof(Security));
+        }
+        foreach (var uid in await _db.Users.Select(u => u.Id).ToListAsync()) UserLifecycle.InvalidateSession(HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(), uid);
         return Saved(I18n.T("Đã lưu chính sách bảo mật. Người dùng thuộc vai trò bắt buộc mà chưa bật 2FA sẽ được chuyển tới trang bật 2FA khi truy cập."), nameof(Security));
     }
 

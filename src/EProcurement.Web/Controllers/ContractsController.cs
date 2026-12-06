@@ -27,7 +27,7 @@ public partial class ContractsController : ProcControllerBase
         ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Keyword = keyword;
         ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(c => c.Status == status);
-        var list = await q.OrderByDescending(c => c.SignedDate).ToListAsync();
+        var list = await q.OrderByDescending(c => c.SignedDate).ThenByDescending(c => c.Id).PageAsync(this);
         var ids = list.Select(c => c.Id).ToList();
         ViewBag.Used = await Db.PurchaseOrders.Where(p => p.ContractId != null && ids.Contains(p.ContractId.Value) && p.Status != PoStatus.Cancelled)
             .GroupBy(p => p.ContractId!.Value).Select(g => new { g.Key, Sum = g.Sum(p => p.SubTotal) }).ToDictionaryAsync(x => x.Key, x => x.Sum);

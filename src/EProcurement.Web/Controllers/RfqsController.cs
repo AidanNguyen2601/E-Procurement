@@ -27,7 +27,7 @@ public class RfqsController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(r => r.Number.Contains(keyword) || r.Title.Contains(keyword));
         ViewBag.Status = status; ViewBag.Range = range; ViewBag.BuyerId = buyerId; ViewBag.Keyword = keyword;
         ViewBag.Buyers = await Db.Users.AsNoTracking().Where(u => u.Role == AppRoles.Buyer || u.Role == AppRoles.Admin).OrderBy(u => u.FullName).Select(u => new KeyValuePair<int, string>(u.Id, u.FullName)).ToListAsync();
-        return View(await q.OrderByDescending(r => r.CreatedAt).ToListAsync());
+        return View(await q.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

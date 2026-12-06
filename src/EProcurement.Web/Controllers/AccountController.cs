@@ -110,6 +110,8 @@ public partial class AccountController : Controller
         if (weak.Count > 0) { foreach (var w in weak) ModelState.AddModelError(nameof(vm.NewPassword), I18n.T(w)); return View(vm); }
 
         user.PasswordHash = _hasher.HashPassword(user, vm.NewPassword);
+        user.PasswordChangedAt = DateTime.Now; user.MustChangePassword = false;
+        UserLifecycle.InvalidateSession(HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(), user.Id);
         await _db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đổi mật khẩu thành công.");
         return RedirectToAction("Index", "Home");

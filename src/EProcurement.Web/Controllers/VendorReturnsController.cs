@@ -36,7 +36,7 @@ public class VendorReturnsController : ProcControllerBase
         ViewBag.Status = status;
         ViewBag.Counts = await Db.VendorReturns.GroupBy(r => r.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         ViewData["Title"] = "Trả hàng cho NCC";
-        return View(await q.OrderByDescending(r => r.Id).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(r => r.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

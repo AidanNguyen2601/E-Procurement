@@ -22,7 +22,7 @@
 </form>
 <div class="row g-3">
     <div class="col-xl-8">
-        <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+        <div class="card"><div class="card-body p-0"><div class="table-responsive"><table data-paging="off" class="table mb-0 align-middle">
             <thead><tr><th>@L["Số"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Hóa đơn"]</th><th>PO</th><th class="money">@L["Tổng thanh toán"]</th><th>@L["Hạn TT"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
             @foreach (var i in Model)
             {
@@ -49,3 +49,5 @@
         </div></div>
     </div>
 </div>
+
+<partial name="_PagerQs" />

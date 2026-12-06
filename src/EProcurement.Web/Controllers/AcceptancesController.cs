@@ -44,7 +44,7 @@ public class AcceptancesController : ProcControllerBase
         if (status.HasValue) q = q.Where(a => a.Status == status);
         ViewBag.ContractId = contractId; ViewBag.Status = status;
         ViewBag.Paid = (await Db.Payments.AsNoTracking().Where(p => p.AcceptanceId != null && p.Status != PaymentStatus.Rejected).Select(p => p.AcceptanceId!.Value).ToListAsync()).ToHashSet();
-        return View(await q.OrderByDescending(a => a.CreatedAt).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).PageAsync(this));
     }
 
     private async Task<Contract?> LoadContractAsync(int id) =>

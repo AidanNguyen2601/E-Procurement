@@ -12,7 +12,7 @@
         @foreach (var s in Enum.GetValues<AcceptanceStatus>()) { <option value="@s" selected="@(ViewBag.Status == s)">@s.GetDisplayName()</option> }
     </select></div>
 </form>
-<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<div class="card"><div class="table-responsive"><table data-paging="off" class="table table-sm mb-0 align-middle">
     <thead><tr><th>@L["Số biên bản"]</th><th>@L["Hợp đồng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Đợt"]</th><th>@L["Ngày nghiệm thu"]</th><th class="text-end">@L["Giá trị (trước VAT)"]</th><th>@L["Trạng thái"]</th><th>@L["Thanh toán"]</th></tr></thead>
     <tbody>
     @foreach (var a in Model)
@@ -24,3 +24,5 @@
     @if (!Model.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Chưa có biên bản nghiệm thu khối lượng."]</td></tr> }
     </tbody>
 </table></div></div>
+
+<partial name="_PagerQs" />

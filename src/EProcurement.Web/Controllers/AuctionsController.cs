@@ -33,7 +33,7 @@ public class AuctionsController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(a => a.Number.Contains(keyword) || a.Title.Contains(keyword));
         if (status.HasValue) q = q.Where(a => a.Status == status);
         ViewBag.Status = status; ViewData["Title"] = "Đấu giá ngược";
-        return View(await q.OrderByDescending(a => a.Id).Take(200).ToListAsync());
+        return View(await q.OrderByDescending(a => a.Id).PageAsync(this));
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]

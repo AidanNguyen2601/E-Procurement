@@ -17,7 +17,7 @@
     <button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-sm btn-primary ms-auto">@Icon.Svg("plus", 14) @L["Lập KHLCNT"]</a> }
 </form>
-<div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+<div class="card"><div class="card-body p-0"><div class="table-responsive"><table data-paging="off" class="table mb-0 align-middle">
     <thead><tr><th>@L["Số"]</th><th>@L["Tên kế hoạch"]</th><th class="money">@L["Số gói"]</th><th class="money">@L["Tổng giá gói"]</th><th>@L["Người lập"]</th><th>@L["Phê duyệt"]</th><th>@L["Trạng thái"]</th></tr></thead>
     <tbody>
     @foreach (var p in Model)
@@ -30,3 +30,5 @@
     @if (!Model.Any()) { <tr><td colspan="7" class="text-muted p-3">@L["Chưa có kế hoạch lựa chọn nhà cung cấp."]</td></tr> }
     </tbody>
 </table></div></div></div>
+
+<partial name="_PagerQs" />

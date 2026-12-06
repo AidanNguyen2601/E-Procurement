@@ -39,7 +39,7 @@ public partial class TendersController : ProcControllerBase
         if (!User.IsPurchasing() && !IsDirector) q = q.Where(t => t.Committee.Any(m => m.UserId == Me) || t.Appraisals.Any(a => !a.IsVoid && a.AppraiserId == Me));
         if (status.HasValue) q = q.Where(t => t.Status == status);
         ViewBag.Status = status;
-        return View(await q.OrderByDescending(t => t.CreatedAt).ToListAsync());
+        return View(await q.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

@@ -12,7 +12,7 @@
 }
 </div>
 @if (status.HasValue) { <a asp-action="Index" class="btn btn-link mb-2">@L["Bỏ lọc"]</a> }
-<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+<div class="card"><div class="table-responsive"><table data-paging="off" class="table table-sm table-hover mb-0 small align-middle">
     <thead><tr><th>@L["Số chứng từ"]</th><th>@L["Nhà cung cấp"]</th><th>@L["PO"]</th><th>@L["Loại"]</th><th>@L["Số HĐ điều chỉnh"]</th><th class="text-end">@L["Tổng giảm trừ"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
     @foreach (var c in Model)
     {
@@ -20,3 +20,5 @@
     }
     @if (!Model.Any()) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa có hóa đơn ghi có."]</td></tr> }
 </tbody></table></div></div>
+
+<partial name="_PagerQs" />

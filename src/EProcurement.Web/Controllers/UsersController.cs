@@ -46,7 +46,7 @@ public class UsersController : Controller
         var mem = await _db.UserEntities.Where(x => x.UserId == u.Id).ToListAsync();
         return View("Form", new UserFormViewModel
         {
-            Id = u.Id, Username = u.Username, FullName = u.FullName, Email = u.Email, Department = u.Department, Role = u.Role, IsActive = u.IsActive,
+            Id = u.Id, MustChangePassword = u.MustChangePassword, Username = u.Username, FullName = u.FullName, Email = u.Email, Department = u.Department, Role = u.Role, IsActive = u.IsActive,
             IsGroupLevel = u.IsGroupLevel, EntityIds = mem.Select(x => x.CompanyId).ToList(), DefaultEntityId = mem.FirstOrDefault(x => x.IsDefault)?.CompanyId ?? mem.FirstOrDefault()?.CompanyId ?? 0
         });
     }
@@ -102,7 +102,11 @@ public class UsersController : Controller
         var roleChanged = vm.Id != 0 && user.Role != vm.Role;
         user.IsActive = vm.IsActive;
         user.IsGroupLevel = vm.IsGroupLevel;
-        if (!string.IsNullOrWhiteSpace(vm.Password)) { user.PasswordHash = _hasher.HashPassword(user, vm.Password); user.FailedLogins = 0; user.LockoutEnd = null; }
+        if (!string.IsNullOrWhiteSpace(vm.Password)) { user.PasswordHash = _hasher.HashPassword(user, vm.Password); user.FailedLogins = 0; user.LockoutEnd = null; user.PasswordChangedAt = DateTime.Now; }
+        // Mật khẩu do quản trị đặt: người đó phải đổi ngay (trừ khi quản trị tự đổi của mình); có thể tick bắt đổi thủ công
+        var sec = await HttpContext.RequestServices.GetRequiredService<SettingsStore>().GetAsync(SettingsStore.Security, () => new SecuritySettings());
+        if (vm.Id != User.GetUserId()) user.MustChangePassword = vm.MustChangePassword || (!string.IsNullOrWhiteSpace(vm.Password) && sec.ForceChangeOnReset);
+        else user.MustChangePassword = false;
         await _db.SaveChangesAsync();
         await SyncEntitiesAsync(user.Id, vm);
         var cache = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();

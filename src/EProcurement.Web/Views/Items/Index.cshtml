@@ -12,7 +12,7 @@
             <button class="btn btn-outline-primary">@L["Lọc"]</button>
             @if (canEdit) { <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Thêm hàng hóa"]</a> }
         </form>
-        <div class="card"><div class="card-body p-0"><table class="table table-hover mb-0">
+        <div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0">
             <thead><tr><th>@L["Mã"]</th><th>@L["Tên hàng hóa / dịch vụ"]</th><th>@L["Nhóm"]</th><th>@L["ĐVT"]</th><th class="money">@L["Giá tham khảo"]</th><th>@L["Trạng thái"]</th>@if (canEdit) { <th></th> }</tr></thead>
             <tbody>
             @foreach (var i in Model)
@@ -45,3 +45,5 @@
         </div>
     </div>
 </div>
+
+<partial name="_PagerQs" />

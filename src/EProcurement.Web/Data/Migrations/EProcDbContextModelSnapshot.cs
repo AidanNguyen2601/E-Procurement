@@ -239,6 +239,12 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<DateTime?>("LockoutEnd")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PasswordChangedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -2543,6 +2549,8 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("PurchaseRequestId");
 
+                    b.HasIndex("Status");
+
                     b.HasIndex("VendorId");
 
                     b.ToTable("DirectAwards");
@@ -3074,6 +3082,8 @@ namespace EProcurement.Web.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("Status", "InvoiceDate");
 
                     b.HasIndex("VendorId", "InvoiceNo", "Series");
 
@@ -4608,6 +4618,10 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("VendorId");
 
+                    b.HasIndex("Status", "DeliveryDate");
+
+                    b.HasIndex("Status", "OrderDate");
+
                     b.ToTable("PurchaseOrders");
                 });
 
@@ -4740,6 +4754,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("PackageId");
 
                     b.HasIndex("RequesterId");
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("PurchaseRequests");
                 });
@@ -5062,6 +5078,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("ProposedVendorId");
 
                     b.HasIndex("PurchaseRequestId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("Rfqs");
                 });
@@ -6028,6 +6046,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("PackageId");
 
                     b.HasIndex("PurchaseRequestId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("Tenders");
                 });
@@ -7622,6 +7642,12 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("LockoutEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PasswordChangedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("PasswordHash")

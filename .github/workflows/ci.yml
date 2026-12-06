@@ -48,3 +48,38 @@ jobs:
           if grep -qE "CreateTable|AddColumn|DropColumn|DropTable|AlterColumn|CreateIndex|DropIndex|AddForeignKey" "$f"; then
             echo "Mô hình EF lệch snapshot – thiếu migration:"; cat "$f"; exit 1
           fi
+
+  # Kiểm thử trình duyệt (Playwright): dựng đúng bản Docker như môi trường thật, nạp dữ liệu mẫu rồi chạy các luồng chính theo vai trò.
+  # Mới thêm, chưa từng chạy trên máy chủ GitHub: để continue-on-error cho tới khi xanh ổn định, rồi bỏ dòng này để thành bắt buộc.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      EPROC_SA_PASSWORD: "Ci_Passw0rd!x1"
+      EPROC_URL: "http://localhost:8110"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng hệ thống (SQL Server + web)
+        run: docker compose up -d --build
+      - name: Chờ sẵn sàng và nạp dữ liệu mẫu
+        run: bash tests/e2e/ci-prepare.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Cài Playwright
+        working-directory: tests/e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Kiểm thử trình duyệt
+        working-directory: tests/e2e
+        run: |
+          node e2e.js
+          node glossary.js
+          node import-more.js
+          node limits.js
+          node password.js    # chạy cuối: bước «bắt mọi người đổi mật khẩu» làm các tài khoản khác bị buộc đổi
+      - name: Nhật ký web khi lỗi
+        if: failure()
+        run: docker compose logs --tail 200 eproc-web

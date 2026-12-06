@@ -15,7 +15,7 @@
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Đăng ký NCC"]</a> }
 </form>
-<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0">
+<div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0">
     <thead><tr><th>@L["Mã"]</th><th>@L["Nhà cung cấp"]</th><th>MST</th><th>@L["Nhóm hàng"]</th><th>@L["Liên hệ"]</th><th>@L["Đánh giá"]</th><th class="money">@L["Giá trị đã mua"]</th><th>@L["Trạng thái"]</th></tr></thead>
     <tbody>
     @foreach (var v in Model)
@@ -33,3 +33,5 @@
     }
     </tbody>
 </table></div></div>
+
+<partial name="_PagerQs" />

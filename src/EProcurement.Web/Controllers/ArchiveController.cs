@@ -57,6 +57,80 @@ public class ArchiveController : ProcControllerBase
         return docs.DistinctBy(d => (d.Type, d.Id)).ToList();
     }
 
+    /// <summary>Tính các dòng sổ lưu trữ cho nhiều gói cùng lúc bằng vài truy vấn theo lô (thay vì 12–20 truy vấn cho mỗi gói); kết quả giống <see cref="RowAsync"/></summary>
+    internal static async Task<List<ArchiveRow>> RowsAsync(EProcDbContext db, List<ProcurementPackage> pkgs, int years)
+    {
+        if (pkgs.Count == 0) return new();
+        var pids = pkgs.Select(p => p.Id).ToList(); var pidN = pids.Select(i => (int?)i).ToList();
+        // chứng từ theo gói: (loại, id, gói)
+        var docs = new List<(DocType Type, int Id, int Pkg)>();
+        foreach (var p in pkgs) docs.Add((DocType.Package, p.Id, p.Id));
+        docs.AddRange((await db.PurchaseRequests.AsNoTracking().Where(x => x.PackageId != null && pids.Contains(x.PackageId.Value)).Select(x => new { x.Id, P = x.PackageId!.Value }).ToListAsync()).Select(x => (DocType.PR, x.Id, x.P)));
+        docs.AddRange((await db.Rfqs.AsNoTracking().Where(x => pidN.Contains(x.PackageId)).Select(x => new { x.Id, P = x.PackageId!.Value }).ToListAsync()).Select(x => (DocType.RFQ, x.Id, x.P)));
+        docs.AddRange((await db.DirectAwards.AsNoTracking().Where(x => pidN.Contains(x.PackageId)).Select(x => new { x.Id, P = x.PackageId!.Value }).ToListAsync()).Select(x => (DocType.DirectAward, x.Id, x.P)));
+        var tenders = await db.Tenders.AsNoTracking().Where(x => pidN.Contains(x.PackageId)).Select(x => new { x.Id, P = x.PackageId!.Value }).ToListAsync();
+        docs.AddRange(tenders.Select(x => (DocType.Tender, x.Id, x.P)));
+        var pos = await db.PurchaseOrders.AsNoTracking().Where(x => pidN.Contains(x.PackageId)).Select(x => new { x.Id, x.ContractId, P = x.PackageId!.Value }).ToListAsync();
+        docs.AddRange(pos.Select(x => (DocType.PO, x.Id, x.P)));
+        // hợp đồng: của gói thầu hoặc của PO trong gói
+        var tidN = tenders.Select(t => (int?)t.Id).ToList(); var poContractIds = pos.Where(o => o.ContractId != null).Select(o => o.ContractId!.Value).Distinct().ToList();
+        var contracts = await db.Contracts.AsNoTracking().Where(c => tidN.Contains(c.TenderId) || poContractIds.Contains(c.Id)).Select(c => new { c.Id, c.TenderId, c.Number, c.Status }).ToListAsync();
+        var pkgOfTender = tenders.ToDictionary(t => t.Id, t => t.P);
+        var contractPkgs = new List<(int Contract, int Pkg)>();
+        foreach (var c in contracts)
+        {
+            if (c.TenderId != null && pkgOfTender.TryGetValue(c.TenderId.Value, out var pk)) contractPkgs.Add((c.Id, pk));
+            foreach (var o in pos.Where(o => o.ContractId == c.Id)) contractPkgs.Add((c.Id, o.P));
+        }
+        docs.AddRange(contractPkgs.Distinct().Select(x => (DocType.Contract, x.Contract, x.Pkg)));
+        var poIds = pos.Select(o => o.Id).ToList();
+        var invoices = await db.Invoices.AsNoTracking().Where(i => poIds.Contains(i.PurchaseOrderId)).Select(i => new { i.Id, i.PurchaseOrderId }).ToListAsync();
+        var pkgOfPo = pos.ToDictionary(o => o.Id, o => o.P);
+        docs.AddRange(invoices.Select(i => (DocType.Invoice, i.Id, pkgOfPo[i.PurchaseOrderId])));
+        var cIdN = contracts.Select(c => (int?)c.Id).ToList(); var invIdN = invoices.Select(i => (int?)i.Id).ToList();
+        var pays = await db.Payments.AsNoTracking().Where(x => cIdN.Contains(x.ContractId) || invIdN.Contains(x.InvoiceId)).Select(x => new { x.Id, x.ContractId, x.InvoiceId }).ToListAsync();
+        var pkgOfInv = invoices.ToDictionary(i => i.Id, i => pkgOfPo[i.PurchaseOrderId]);
+        foreach (var x in pays)
+        {
+            if (x.ContractId != null) foreach (var cp in contractPkgs.Where(c => c.Contract == x.ContractId)) docs.Add((DocType.Payment, x.Id, cp.Pkg));
+            if (x.InvoiceId != null && pkgOfInv.TryGetValue(x.InvoiceId.Value, out var ip)) docs.Add((DocType.Payment, x.Id, ip));
+        }
+        docs = docs.Distinct().ToList();
+
+        // file đính kèm theo (loại, id)
+        var att = new Dictionary<(DocType, int), (int N, long B)>();
+        foreach (var g in docs.GroupBy(d => d.Type))
+        {
+            var ids = g.Select(d => d.Id).Distinct().ToList();
+            foreach (var a in await db.Attachments.AsNoTracking().Where(x => x.DocumentType == g.Key && ids.Contains(x.DocumentId)).GroupBy(x => x.DocumentId).Select(a => new { Id = a.Key, N = a.Count(), B = a.Sum(x => (long)x.Size) }).ToListAsync())
+                att[(g.Key, a.Id)] = (a.N, a.B);
+        }
+        // mốc đóng hồ sơ: lần cuối có nhật ký của gói / hợp đồng và ngày thanh lý
+        var pkgLast = (await db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.Package && pids.Contains(h.DocumentId)).GroupBy(h => h.DocumentId).Select(g => new { Id = g.Key, M = g.Max(h => (DateTime?)h.CreatedAt) }).ToListAsync()).ToDictionary(x => x.Id, x => x.M);
+        var cIds = contracts.Select(c => c.Id).ToList();
+        var conLast = (await db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.Contract && cIds.Contains(h.DocumentId)).GroupBy(h => h.DocumentId).Select(g => new { Id = g.Key, M = g.Max(h => (DateTime?)h.CreatedAt) }).ToListAsync()).ToDictionary(x => x.Id, x => x.M);
+        var settled = (await db.ContractSettlements.AsNoTracking().Where(s => cIds.Contains(s.ContractId)).GroupBy(s => s.ContractId).Select(g => new { Id = g.Key, M = g.Max(s => s.LiquidatedAt) }).ToListAsync()).ToDictionary(x => x.Id, x => x.M);
+        var cStatus = contracts.ToDictionary(c => c.Id, c => (c.Number, c.Status));
+
+        var rows = new List<ArchiveRow>();
+        foreach (var p in pkgs)
+        {
+            var mine = docs.Where(d => d.Pkg == p.Id).ToList();
+            var row = new ArchiveRow { Package = p, Documents = mine.Count };
+            foreach (var d in mine) if (att.TryGetValue((d.Type, d.Id), out var a)) { row.Attachments += a.N; row.Bytes += a.B; }
+            if (p.Status is not (PackageStatus.Completed or PackageStatus.Cancelled)) { row.OpenReason = I18n.T("Gói đang ở trạng thái {0}", p.Status.GetDisplayName()); rows.Add(row); continue; }
+            var myContracts = mine.Where(d => d.Type == DocType.Contract).Select(d => d.Id).ToList();
+            var open = myContracts.Where(id => cStatus[id].Status is ContractStatus.Active or ContractStatus.Completed).Select(id => cStatus[id].Number).FirstOrDefault();
+            if (open != null) { row.OpenReason = I18n.T("Hợp đồng {0} chưa thanh lý", open); rows.Add(row); continue; }
+            var last = new List<DateTime?> { pkgLast.GetValueOrDefault(p.Id) };
+            last.AddRange(myContracts.Select(id => settled.GetValueOrDefault(id))); last.AddRange(myContracts.Select(id => conLast.GetValueOrDefault(id)));
+            row.ClosedAt = last.Where(x => x.HasValue).Max() ?? p.CreatedAt;
+            row.KeepUntil = row.ClosedAt.Value.Date.AddYears(years);
+            rows.Add(row);
+        }
+        return rows;
+    }
+
     private async Task<ArchiveRow> RowAsync(ProcurementPackage p, int years)
     {
         var docs = await DocsAsync(p.Id);
@@ -89,7 +163,7 @@ public class ArchiveController : ProcControllerBase
         var q = Db.ProcurementPackages.AsNoTracking().Where(p => p.Status != PackageStatus.Draft);
         if (year.HasValue) q = q.Where(p => p.CreatedAt.Year == year);
         var rows = new List<ArchiveRow>();
-        foreach (var p in await q.OrderByDescending(p => p.CreatedAt).Take(500).ToListAsync()) rows.Add(await RowAsync(p, legal.ArchiveYears));
+        rows = await RowsAsync(Db, await q.OrderByDescending(p => p.CreatedAt).Take(500).ToListAsync(), legal.ArchiveYears);
         ViewBag.Counts = rows.GroupBy(r => r.State).ToDictionary(g => g.Key, g => g.Count());
         if (!string.IsNullOrEmpty(state)) rows = rows.Where(r => r.State == state).ToList();
         ViewBag.State = state; ViewBag.Year = year; ViewBag.Years = legal.ArchiveYears;

@@ -168,6 +168,14 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Vendor>().HasIndex(x => x.TaxCode).IsUnique();
         modelBuilder.Entity<VendorCategory>().HasIndex(x => new { x.VendorId, x.CategoryId }).IsUnique();
         modelBuilder.Entity<PurchaseRequest>().HasIndex(x => x.Number).IsUnique();
+        // Chỉ mục theo trạng thái cho các màn hình đếm / lọc chờ xử lý (Dashboard, Hộp duyệt, Gói mua sắm) – tránh quét toàn bảng khi dữ liệu lớn
+        modelBuilder.Entity<PurchaseRequest>().HasIndex(x => new { x.Status, x.CreatedAt });
+        modelBuilder.Entity<PurchaseOrder>().HasIndex(x => new { x.Status, x.DeliveryDate });
+        modelBuilder.Entity<PurchaseOrder>().HasIndex(x => new { x.Status, x.OrderDate });
+        modelBuilder.Entity<Invoice>().HasIndex(x => new { x.Status, x.InvoiceDate });
+        modelBuilder.Entity<Rfq>().HasIndex(x => x.Status);
+        modelBuilder.Entity<Tender>().HasIndex(x => x.Status);
+        modelBuilder.Entity<DirectAward>().HasIndex(x => x.Status);
         modelBuilder.Entity<Rfq>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<RfqVendor>().HasIndex(x => new { x.RfqId, x.VendorId }).IsUnique();
         modelBuilder.Entity<PurchaseOrder>().HasIndex(x => x.Number).IsUnique();

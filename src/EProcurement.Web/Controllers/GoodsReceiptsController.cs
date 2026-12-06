@@ -23,7 +23,7 @@ public class GoodsReceiptsController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(g => g.Number.Contains(keyword) || g.PurchaseOrder!.Number.Contains(keyword) || (g.DeliveryNoteNo != null && g.DeliveryNoteNo.Contains(keyword)));
         ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Keyword = keyword;
         ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
-        return View(await q.OrderByDescending(g => g.ReceiptDate).ThenByDescending(g => g.Id).Take(1000).ToListAsync());
+        return View(await q.OrderByDescending(g => g.ReceiptDate).ThenByDescending(g => g.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

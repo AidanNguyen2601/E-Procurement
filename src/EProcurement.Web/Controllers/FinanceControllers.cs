@@ -84,19 +84,18 @@ public partial class InvoicesController : ProcControllerBase
         if (overdue) q = q.Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Rejected && i.DueDate < DateTime.Today);
         ViewBag.Status = status; ViewBag.Overdue = overdue;
         ViewBag.Counts = await Db.Invoices.GroupBy(i => i.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
-        // PO đã nhận hàng còn phần chưa có hóa đơn: tính ngay trong cơ sở dữ liệu và chỉ lấy 200 PO cũ nhất (trước đây nạp toàn bộ PO + dòng hóa đơn lên bộ nhớ)
-        var uninv = await Db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor)
-            .Where(p => p.Status == PoStatus.Received || p.Status == PoStatus.PartiallyReceived)
-            .Select(p => new
-            {
-                Po = p,
-                Received = p.Lines.Sum(l => l.ReceivedQuantity * l.UnitPrice),
-                Invoiced = Db.InvoiceLines.Where(x => x.Invoice!.PurchaseOrderId == p.Id && x.Invoice.Status != InvoiceStatus.Rejected).Sum(x => (decimal?)(x.Quantity * x.UnitPrice)) ?? 0
-            })
-            .Where(x => x.Received - x.Invoiced > 1000).OrderBy(x => x.Po.OrderDate).Take(200).ToListAsync();
-        ViewBag.Uninvoiced = uninv.Select(x => (x.Po, Remaining: x.Received - x.Invoiced)).ToList();
+        // PO đã nhận hàng còn phần chưa có hóa đơn: hai truy vấn cộng gộp theo PO (mỗi bảng quét một lần) rồi ghép; chỉ lấy 200 PO cũ nhất
+        var receivedRows = await Db.PurchaseOrderLines.Where(l => l.PurchaseOrder!.Status == PoStatus.Received || l.PurchaseOrder.Status == PoStatus.PartiallyReceived)
+            .GroupBy(l => l.PurchaseOrderId).Select(g => new { PoId = g.Key, Received = g.Sum(l => l.ReceivedQuantity * l.UnitPrice), OrderDate = g.Max(l => l.PurchaseOrder!.OrderDate) }).ToListAsync();
+        var invoicedMap = await Db.InvoiceLines.Where(x => x.Invoice!.Status != InvoiceStatus.Rejected)
+            .GroupBy(x => x.Invoice!.PurchaseOrderId).Select(g => new { PoId = g.Key, Invoiced = g.Sum(x => x.Quantity * x.UnitPrice) }).ToDictionaryAsync(x => x.PoId, x => x.Invoiced);
+        var remainingRows = receivedRows.Select(r => new { Id = r.PoId, r.OrderDate, Remaining = r.Received - invoicedMap.GetValueOrDefault(r.PoId) })
+            .Where(x => x.Remaining > 1000).OrderBy(x => x.OrderDate).Take(200).ToList();
+        var remainingIds = remainingRows.Select(x => x.Id).ToList();
+        var uninvPos = await Db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Where(p => remainingIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+        ViewBag.Uninvoiced = remainingRows.Where(x => uninvPos.ContainsKey(x.Id)).Select(x => (uninvPos[x.Id], Remaining: x.Remaining)).ToList();
         ViewData["Title"] = "Hóa đơn nhà cung cấp";
-        return View(await q.OrderByDescending(i => i.CreatedAt).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id).PageAsync(this));
     }
 
     private Task<PurchaseOrder?> LoadPoAsync(int id) =>
@@ -255,7 +254,7 @@ public partial class PaymentsController : ProcControllerBase
         ViewBag.Status = status;
         ViewBag.Counts = await Db.Payments.GroupBy(p => p.Status).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.NetAmount) }).ToDictionaryAsync(x => x.Key, x => (x.N, x.S));
         ViewData["Title"] = "Thanh toán";
-        return View(await q.OrderByDescending(p => p.RequestedAt).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(p => p.RequestedAt).ThenByDescending(p => p.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

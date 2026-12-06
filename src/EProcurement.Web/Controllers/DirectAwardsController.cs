@@ -43,7 +43,7 @@ public class DirectAwardsController : ProcControllerBase
             .Select(g => (Name: g.Key, Count: g.Count(), Value: g.Sum(d => d.NegotiatedTotal))).OrderByDescending(x => x.Value).ToList();
         ViewBag.ByReason = approved.GroupBy(d => d.Reason)
             .Select(g => (Name: g.Key.GetDisplayName(), Count: g.Count(), Value: g.Sum(d => d.NegotiatedTotal))).OrderByDescending(x => x.Value).ToList();
-        return View(await q.OrderByDescending(d => d.CreatedAt).ToListAsync());
+        return View(await q.OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

@@ -22,12 +22,10 @@ public class VendorsController : ProcControllerBase
         if (categoryId.HasValue) q = q.Where(v => v.Categories.Any(c => c.CategoryId == categoryId));
         ViewBag.Keyword = keyword; ViewBag.Status = status; ViewBag.CategoryId = categoryId;
         ViewBag.Categories = await Db.Categories.OrderBy(c => c.Name).ToListAsync();
-        var list = await q.OrderBy(v => v.Code).ToListAsync();
+        var list = await q.OrderBy(v => v.Code).PageAsync(this);
         var ids = list.Select(v => v.Id).ToList();
-        ViewBag.Spend = (await Db.PurchaseOrders.Where(p => p.VendorId != null && ids.Contains(p.VendorId.Value)
-                                                          && p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled)
-                .Select(p => new { p.VendorId, p.SubTotal }).ToListAsync())
-            .GroupBy(x => x.VendorId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.SubTotal));
+        ViewBag.Spend = await Db.PurchaseOrders.Where(p => p.VendorId != null && ids.Contains(p.VendorId.Value) && p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled)
+            .GroupBy(p => p.VendorId!.Value).Select(g => new { g.Key, Sum = g.Sum(p => p.SubTotal) }).ToDictionaryAsync(x => x.Key, x => x.Sum);
         return View(list);
     }
 
@@ -58,6 +56,17 @@ public class VendorsController : ProcControllerBase
             case "approve": u.IsApproved = true; u.IsActive = true; break;
             case "lock": u.IsActive = false; break;
             case "unlock": u.IsActive = true; u.FailedLogins = 0; u.LockoutEnd = null; break;
+            case "resetpw":
+                {
+                    // Mật khẩu tạm đạt chính sách, chỉ hiện một lần cho người mua hàng chuyển cho NCC; NCC phải đổi ngay ở lần đăng nhập tới
+                    var temp = PasswordPolicy.Generate();
+                    u.PasswordHash = HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Identity.IPasswordHasher<VendorUser>>().HashPassword(u, temp);
+                    u.PasswordChangedAt = DateTime.Now; u.MustChangePassword = true; u.FailedLogins = 0; u.LockoutEnd = null;
+                    await Db.SaveChangesAsync();
+                    TempData["TempPassword"] = u.Email + "|" + temp;
+                    TempData["Success"] = I18n.T("Đã đặt lại mật khẩu cổng cho {0}. Mật khẩu tạm chỉ hiện một lần – chuyển cho NCC qua kênh an toàn; NCC phải đổi ngay khi đăng nhập.", u.Email);
+                    return RedirectToAction(nameof(Details), new { id });
+                }
             default: return BadRequest();
         }
         await Db.SaveChangesAsync();
