@@ -37,7 +37,7 @@ public static partial class GuideContent
                     "Phòng ban của ngân sách phải đúng tên trong Danh mục dùng chung; nhập ngân sách chỉ dành cho Quản trị và Giám đốc. Mọi bản ghi mới nằm trong Nhật ký thay đổi dữ liệu như thao tác thường.",
                     "Chưa nhập hàng loạt: **biên bản quyết toán** (hệ thống tính từ thanh toán thực tế, nhập tay dễ lệch sổ – hợp đồng cũ đã đóng nhập bằng trạng thái «Đã thanh lý»), phiếu nhận hàng riêng (số đã nhận ghi thẳng trên dòng PO) và thanh toán. Mọi loại nhập chỉ **thêm mới** – sửa hoặc xóa dòng đã nhập bằng màn hình tương ứng (ví dụ công thức điều chỉnh giá trên màn hình hợp đồng). Đơn hàng nhập không kèm phiếu nhận hàng: số «đã nhận» ghi thẳng trên dòng PO. Chưa có nhập hàng loạt cho phiếu nhận hàng, hóa đơn hay thanh toán.",
                 },
-                new[] { new GuideShot("import-index", "Ba loại dữ liệu nhập được, tải file mẫu"), new GuideShot("import-result", "Kết quả kiểm tra từng dòng trước khi ghi") }, "/DataImport", "Mở nhập dữ liệu"),
+                new[] { new GuideShot("import-index", "Các loại dữ liệu nhập được (15 loại), tải file mẫu cho từng loại"), new GuideShot("import-result", "Kết quả kiểm tra từng dòng trước khi ghi"), new GuideShot("import-price-adjustment", "Kỳ điều chỉnh giá: hệ số và tiền điều chỉnh tự tính; thiếu chỉ số thành phần thì báo lỗi") }, "/DataImport", "Mở nhập dữ liệu"),
             new GuideSection("handover", "Bàn giao công việc khi nhân sự thay đổi", "Quản trị hệ thống",
                 "Khi một người nghỉ việc hoặc chuyển vị trí: khóa tài khoản, thu hồi ủy quyền và chuyển chứng từ còn mở cho người khác.",
                 new[]
@@ -72,7 +72,7 @@ public static partial class GuideContent
                     "Chính sách chỉ áp khi **đặt hoặc đổi** mật khẩu, không áp khi đăng nhập; tài khoản mẫu (Abc@123) vẫn vào được và nên đổi trước khi dùng thật.",
                     "Phiên đăng nhập hết hạn sau 8 giờ không hoạt động. Không có kiểm tra mật khẩu đã lộ trên internet. Chính sách hết hạn mật khẩu áp dụng cho cả tài khoản nhà cung cấp trên cổng.",
                 },
-                new[] { new GuideShot("password-hint", "Gợi ý chính sách mật khẩu khi đổi") }, "/Account/ChangePassword", "Đổi mật khẩu"),
+                new[] { new GuideShot("password-hint", "Gợi ý chính sách mật khẩu khi đổi"), new GuideShot("security-policy", "Quản trị: hết hạn mật khẩu và buộc đổi mật khẩu"), new GuideShot("vendor-reset-password", "Mua hàng đặt lại mật khẩu cổng nhà cung cấp: mật khẩu tạm chỉ hiện một lần") }, "/Account/ChangePassword", "Đổi mật khẩu"),
             new GuideSection("accounting-export", "Xuất bút toán kế toán", "Kế toán",
                 "Đưa hóa đơn, chi tiền và hóa đơn ghi có sang phần mềm kế toán thành bút toán dạng cặp Nợ / Có, không xuất trùng.",
                 new[]
@@ -128,7 +128,7 @@ public static partial class GuideContent
                 "Hai bộ công cụ chạy trước khi nâng cấp hoặc đưa lên môi trường thật để biết các luồng chính vẫn đúng và trang không chậm khi dữ liệu lớn.",
                 new[]
                 {
-                    "**Kiểm thử trình duyệt**: chạy **bash tests/e2e/run.sh** (cần Docker, hệ thống đang chạy cổng 8110 và có dữ liệu mẫu). Bộ kiểm thử mở trình duyệt thật theo từng vai trò: đăng nhập và phân quyền, quét 29 trang chính tìm lỗi 5xx / lỗi JavaScript, người đề nghị tạo PR rồi cấp trên duyệt, nhập Excel (kiểm tra, bỏ qua lỗi, trùng), khóa tài khoản ngắt phiên, cổng nhà cung cấp. Chạy xong tự dọn dữ liệu thử.",
+                    "**Kiểm thử trình duyệt**: chạy **bash tests/e2e/run.sh** (cần Docker, hệ thống đang chạy cổng 8110 và có dữ liệu mẫu). Sáu bộ kiểm thử (khoảng 120 kiểm tra) mở trình duyệt thật theo từng vai trò: đăng nhập và phân quyền, quét 29 trang chính tìm lỗi 5xx / lỗi JavaScript, người đề nghị tạo PR rồi cấp trên duyệt, nhập Excel (NCC, hàng hóa, hợp đồng và toàn bộ chuỗi mốc / bảo lãnh / điều khoản / điều chỉnh giá / nghĩa vụ / KPI / nghiệm thu, đơn hàng, tồn kho), khóa tài khoản ngắt phiên, mật khẩu hết hạn / buộc đổi, đặt lại mật khẩu cổng nhà cung cấp, xuất toàn bộ kết quả lọc, trang Từ viết tắt và lịch sử. Dọn dữ liệu thử trước và sau khi chạy; mã thoát khác 0 nếu có kiểm tra thất bại. Cũng chạy được trong CI (job e2e).",
                     "**Đo hiệu năng**: **scripts/perf-seed.sql** nhân bản chứng từ thành hàng chục nghìn dòng (số PERF-xxxxxx), đo thời gian mở các trang danh sách, rồi **scripts/perf-clean.sql** dọn. Đã đo với 30.000 PO, PR, hóa đơn và 230.000 dòng nhật ký.",
                     "Sau các đợt đo đã sửa: **hầu hết danh sách** (PO, PR, hợp đồng, NCC, hàng hóa, gói mua sắm, gói thầu, RFQ, hóa đơn, thanh toán, nhận hàng, ghi có, nghiệm thu, khiếu nại… – 20 màn hình) phân trang phía máy chủ với thanh chọn số dòng / trang, giữ nguyên bộ lọc (trước đây một số bị cắt cứng ở 200–1.000 dòng nên không xem được dòng cũ); Dashboard cộng dồn chi tiêu ngay trong cơ sở dữ liệu thay vì nạp mọi PO; hộp duyệt giới hạn 200 mục mỗi nhóm, kiểm tra ngân sách cho 60 đề nghị đầu; danh sách hóa đơn không kéo kèm file đính kèm; thêm chỉ mục theo trạng thái cho PR, PO, hóa đơn, RFQ, gói thầu, chỉ định thầu.",
                     "**Xuất Excel khi danh sách nhiều trang**: nút Xuất Excel của bảng chỉ xuất dòng đang hiển thị; dùng nút **Xuất toàn bộ kết quả lọc (N)** cạnh thanh phân trang để xuất mọi dòng khớp bộ lọc (tối đa 5.000 dòng mỗi lần – thu hẹp bộ lọc nếu nhiều hơn). Trang tự tải file rồi quay lại đúng trang và cỡ trang đang xem.",
@@ -138,6 +138,6 @@ public static partial class GuideContent
                     "Kết quả đo ở 30.000 PO / PR / hóa đơn (chứng từ độc lập): Lưu trữ hồ sơ 0,10 giây (trước 3,0 giây, tính theo lô thay vì từng gói); báo cáo giao hàng 194 KB (trước 4,2 MB, bảng PO trễ hạn chỉ liệt kê 300 PO trễ nhiều nhất); hóa đơn 0,09 giây (ban đầu 12 giây); PO 0,09 giây (ban đầu 1,4 giây và 14 MB); Dashboard 0,15 giây (ban đầu 1,4–2,3 giây); hộp duyệt 1,2 giây (ban đầu 27 giây); mọi danh sách còn lại 20–110 ms. Số liệu đo trên máy phát triển với dữ liệu nhân bản, chỉ mang tính tham khảo; các báo cáo tiêu chuẩn đo được 0,03–0,5 giây (báo cáo đấu thầu 1,4 giây vì tính từng gói); báo cáo động chưa đo.",
                     "Kiểm thử trình duyệt chạy trên dữ liệu mẫu và một trình duyệt (Chromium); chưa có chạy tự động trên máy chủ CI và chưa kiểm thử các trình duyệt khác hay thiết bị di động.",
                 },
-                Array.Empty<GuideShot>(), null, null),
+                new[] { new GuideShot("export-all", "Danh sách nhiều trang: chọn số dòng / trang và nút Xuất toàn bộ kết quả lọc") }, "/Vendors", "Mở danh sách nhà cung cấp"),
         });
 }

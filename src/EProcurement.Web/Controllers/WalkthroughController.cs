@@ -360,20 +360,38 @@ public class WalkthroughController : Controller
                         L(("Mẫu RFx", "/RfxTemplates"), ("Tạo RFQ", "/Rfqs/Create"))),
                 }),
 
-            new("go-live", "25. Đưa vào vận hành: nhập Excel, bàn giao, bút toán, công nợ NCC", "database",
-                "Thử các chức năng đưa hệ thống vào dùng thật. Cần nạp \"Dữ liệu mẫu\" và \"Kịch bản nghiệp vụ mẫu\" ở trang Dữ liệu mẫu.",
+            new("go-live", "25. Đưa vào vận hành: nhập Excel, bàn giao, bút toán, công nợ NCC, mật khẩu", "database",
+                "Thử các chức năng đưa hệ thống vào dùng thật. Cần nạp \"Dữ liệu mẫu\" và \"Kịch bản nghiệp vụ mẫu\" ở trang Dữ liệu mẫu. Các bước nhập Excel nên làm trên môi trường thử và xóa bản ghi thử sau đó.",
                 new()
                 {
-                    new("Nhập Excel", "buyer", "Tải file mẫu nhà cung cấp, điền thêm vài dòng (cố ý để sai mã số thuế một dòng và trùng một mã số thuế có sẵn), bấm Kiểm tra và đọc kết quả từng dòng; thử Nhập khi còn lỗi (không ghi gì) rồi chọn Bỏ qua dòng lỗi.",
-                        L(("Nhập dữ liệu từ Excel", "/DataImport"), ("Nhà cung cấp", "/Vendors"))),
+                    new("Nhập Excel – nhà cung cấp, hàng hóa", "buyer", "Mở Nhập dữ liệu từ Excel, tải file mẫu nhà cung cấp, điền thêm vài dòng (cố ý để sai mã số thuế một dòng và trùng một mã số thuế có sẵn), bấm Kiểm tra và đọc kết quả từng dòng; thử Nhập khi còn lỗi (không ghi gì) rồi chọn Bỏ qua dòng lỗi. Làm tương tự với hàng hóa và tồn kho đầu kỳ.",
+                        L(("Nhập dữ liệu từ Excel", "/DataImport"), ("Nhà cung cấp", "/Vendors"), ("Tồn kho", "/Inventory"))),
+                    new("Nhập Excel – chuỗi hợp đồng", "admin hoặc director", "Theo thứ tự: hợp đồng (thử thêm cột phạt chậm giao, thu hồi tạm ứng, trạng thái Đã thanh lý cho một hợp đồng cũ) → mốc thanh toán (cố ý để tổng vượt 100%) → bảo lãnh tạm ứng → điều khoản phạt → công thức điều chỉnh giá → kỳ điều chỉnh giá (xem hệ số và tiền tính tự động) → nghĩa vụ → KPI và kết quả đo → nghiệm thu dịch vụ → đơn hàng đang mở. Mở màn hình Quản lý hợp đồng kiểm tra từng phần; người mua hàng (buyer) không thấy các ô hợp đồng, đơn hàng, kỳ điều chỉnh giá, nghiệm thu.",
+                        L(("Nhập dữ liệu từ Excel", "/DataImport"), ("Hợp đồng", "/Contracts"), ("Nghiệm thu dịch vụ", "/ServiceEntries"), ("Đơn mua hàng", "/PurchaseOrders"))),
+                    new("Danh sách nhiều trang và xuất Excel", "mọi vai trò", "Mở danh sách có nhiều dòng (Nhà cung cấp, PO, Hóa đơn…), đổi số dòng / trang, lọc rồi bấm Xuất toàn bộ kết quả lọc: trang tự tải file Excel đủ mọi dòng khớp (tối đa 5.000) rồi quay lại đúng trang.",
+                        L(("Nhà cung cấp", "/Vendors"), ("Đơn mua hàng", "/PurchaseOrders"), ("Hóa đơn", "/Invoices"))),
                     new("Bàn giao công việc", "admin", "Mở Bàn giao công việc, chọn buyer2: xem số gói, PO còn mở; chuyển một nhóm sang buyer rồi xem thông báo của buyer. Khóa một tài khoản thử trong Phân quyền người dùng để thấy phiên bị ngắt.",
                         L(("Bàn giao công việc", "/Handover"), ("Phân quyền người dùng", "/Users"))),
-                    new("Mật khẩu", "mọi vai trò", "Thử đổi mật khẩu thành Password2027, rồi thành một chuỗi ngắn, rồi thành tên đăng nhập kèm vài số: xem từng lỗi của chính sách mật khẩu; cuối cùng đặt một mật khẩu mạnh.",
-                        L(("Đổi mật khẩu", "/Account/ChangePassword"))),
+                    new("Mật khẩu: chính sách, hết hạn, buộc đổi", "mọi vai trò; admin", "Thử đổi mật khẩu thành Password2027, rồi thành một chuỗi ngắn, rồi thành tên đăng nhập kèm vài số: xem từng lỗi của chính sách; cuối cùng đặt một mật khẩu mạnh. Với admin: ở Bảo mật đăng nhập đặt số ngày hết hạn mật khẩu và thử Bắt mọi người dùng khác đổi mật khẩu ngay (người dùng khác sẽ bị chuyển tới trang đổi mật khẩu); khi đặt mật khẩu cho một người ở form người dùng, người đó cũng bị buộc đổi ở lần đăng nhập tới.",
+                        L(("Đổi mật khẩu", "/Account/ChangePassword"), ("Bảo mật đăng nhập (admin)", "/Settings/Security"), ("Phân quyền người dùng (admin)", "/Users"))),
                     new("Xuất bút toán", "ketoan.tt", "Chọn kỳ có dữ liệu mẫu, Xem trước, mở khối Tài khoản kế toán để ánh xạ nhóm hàng VPP sang 6422, Chốt & tải CSV; bấm Xuất lần nữa để thấy chứng từ không bị xuất trùng; tải lại đợt cũ.",
                         L(("Xuất bút toán kế toán", "/Accounting"))),
-                    new("Công nợ nhà cung cấp", "NCC mẫu (ncc1@ncc-mau.vn, mật khẩu Abc@123)", "Đăng nhập cổng nhà cung cấp, mở Công nợ & thanh toán: xem hóa đơn quá hạn, khoản đã chi và hóa đơn ghi có.",
-                        L(("Cổng nhà cung cấp", "/PortalAccount/Login"))),
+                    new("Công nợ nhà cung cấp và đặt lại mật khẩu NCC", "NCC mẫu (ncc1@ncc-mau.vn, mật khẩu Abc@123); buyer", "Đăng nhập cổng nhà cung cấp, mở Công nợ & thanh toán: xem hóa đơn quá hạn, khoản đã chi và hóa đơn ghi có. Với buyer: mở chi tiết một nhà cung cấp → Tài khoản cổng → Đặt lại mật khẩu cho một tài khoản thử, ghi lại mật khẩu tạm (chỉ hiện một lần), đăng nhập cổng bằng mật khẩu đó và đổi mật khẩu theo yêu cầu. Chỉ làm với tài khoản thử, không dùng ncc1 nếu còn cần mật khẩu mẫu.",
+                        L(("Cổng nhà cung cấp", "/PortalAccount/Login"), ("Nhà cung cấp", "/Vendors"))),
+                }),
+
+            new("glossary", "26. Từ viết tắt & quy trình: tra cứu và tự chỉnh nội dung", "book",
+                "Tra cứu nghĩa các từ viết tắt dùng trong hệ thống và các bước dùng; quản trị bổ sung thuật ngữ riêng của công ty, xem lịch sử thay đổi và khôi phục.",
+                new()
+                {
+                    new("Tra cứu", "mọi vai trò", "Mở Từ viết tắt & quy trình (menu tài khoản hoặc Thiết lập): gõ \"bao gia\" vào ô tìm kiếm (không cần gõ dấu), lọc theo nhóm, mở Cách dùng trong hệ thống của một thuật ngữ rồi bấm nút mở thẳng chức năng. Sang tab Quy trình, bấm mã màu xanh ở một bước để nhảy tới giải thích của thuật ngữ đó.",
+                        L(("Từ viết tắt & quy trình", "/Glossary"))),
+                    new("Thêm thuật ngữ riêng", "admin", "Bấm Chỉnh nội dung trang này → Thêm thuật ngữ: nhập từ viết tắt riêng của công ty, nhóm mới, các bước và liên kết (thử nhập //evil.com sẽ bị từ chối, chỉ nhận đường dẫn nội bộ dạng /PurchaseOrders). Đăng nhập vai trò khác để xem thuật ngữ vừa thêm.",
+                        L(("Thiết lập từ viết tắt", "/Glossary/Manage"), ("Từ viết tắt & quy trình", "/Glossary"))),
+                    new("Sửa, ẩn và khôi phục", "admin", "Sửa ý nghĩa của PO, ẩn PR, thêm một quy trình riêng với bước dạng «Nội dung | MÃ»; rồi dùng Khôi phục để đưa mục có sẵn về bản gốc.",
+                        L(("Thiết lập từ viết tắt", "/Glossary/Manage"))),
+                    new("Lịch sử thay đổi", "admin", "Mở Lịch sử thay đổi: xem ai sửa gì lúc nào, bấm Xem chi tiết để đọc bảng Trước – Sau, rồi Khôi phục về trước một thay đổi (kể cả hoàn tác việc ẩn hoặc xóa). Việc khôi phục cũng được ghi vào lịch sử.",
+                        L(("Lịch sử thay đổi", "/Glossary/History"))),
                 }),
         };
 

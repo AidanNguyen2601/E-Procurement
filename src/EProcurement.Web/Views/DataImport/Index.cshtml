@@ -4,14 +4,15 @@
     var canBudget = User.IsAdmin() || User.IsInRole(AppRoles.Director);
 }
 <div class="alert alert-info small">
-    @L["Nhập hàng loạt NCC, hàng hóa, tồn kho đầu kỳ, ngân sách, hợp đồng và đơn hàng đang mở từ Excel. Quy trình: tải file mẫu → điền dữ liệu → bấm «Kiểm tra» để xem từng dòng (chưa ghi gì) → sửa lỗi nếu có → bấm «Nhập». Mặc định nếu còn dòng lỗi thì không nhập dòng nào; dòng trùng dữ liệu đã có được bỏ qua, không ghi đè."]
+    @L["Nhập hàng loạt dữ liệu nền từ Excel: nhà cung cấp, hàng hóa, tồn kho đầu kỳ, ngân sách, hợp đồng và các phần đi kèm (mốc thanh toán, bảo lãnh, điều khoản phạt, điều chỉnh giá, nghĩa vụ, KPI, nghiệm thu dịch vụ), đơn hàng đang mở. Quy trình: tải file mẫu → điền dữ liệu → bấm «Kiểm tra» để xem từng dòng (chưa ghi gì) → sửa lỗi nếu có → bấm «Nhập». Mặc định nếu còn dòng lỗi thì không nhập dòng nào; dòng trùng dữ liệu đã có được bỏ qua, không ghi đè."]<br />
+    <b>@L["Thứ tự nên nhập"]:</b> @L["nhà cung cấp → hàng hóa → hợp đồng → mốc thanh toán → bảo lãnh → điều khoản → công thức điều chỉnh giá → kỳ điều chỉnh giá → nghĩa vụ → KPI → kết quả đo → nghiệm thu dịch vụ → đơn hàng → tồn kho. Mỗi bước kiểm tra sự tồn tại của bước trước (theo số hợp đồng, mã số thuế, mã hàng)."]
 </div>
 <div class="row g-3">
 @foreach (var kv in cols)
 {
     var kind = kv.Key; var allowed = !EProcurement.Web.Controllers.DataImportController.NeedsDirector(kind) || canBudget;
     <div class="col-xl-4 col-md-6"><div class="card h-100"><div class="card-header fw-semibold">@L[ImportRules.KindTitle(kind)]</div><div class="card-body">
-        <div class="small text-muted mb-2">@L["Cột bắt buộc:"] <b>@string.Join(", ", kv.Value.Where(c => c.Required).Select(c => L[c.Title].ToString()))</b></div>
+        @if (kv.Value.Any(c => !c.Required)) { <div class="small text-muted mb-3">@L["Cột tùy chọn:"] @string.Join(", ", kv.Value.Where(c => !c.Required).Select(c => L[c.Title].ToString()))</div> } else { <div class="mb-3"></div> }
         <div class="small text-muted mb-3">@L["Cột tùy chọn:"] @string.Join(", ", kv.Value.Where(c => !c.Required).Select(c => L[c.Title].ToString()))</div>
         <a class="btn btn-outline-secondary btn-sm mb-3" asp-action="Template" asp-route-kind="@kind">@L["Tải file mẫu (.xlsx)"]</a>
         @if (!allowed) { <div class="small text-muted">@L["Chỉ Quản trị / Giám đốc nhập loại dữ liệu này (đi thẳng vào trạng thái đang thực hiện, không qua duyệt)."]</div> }
