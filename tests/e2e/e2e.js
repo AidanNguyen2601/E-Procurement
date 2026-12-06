@@ -67,7 +67,7 @@ async function suiteAccess() {
 async function suiteSweep(pages) {
   console.log('\n[2] Quét các trang chính: không lỗi 5xx, không lỗi JavaScript');
   const list = ['/', '/Approvals', '/PurchaseRequests', '/PurchaseOrders', '/Packages', '/Tenders', '/Rfqs', '/Contracts', '/Invoices', '/Payments', '/Vendors', '/Items', '/Budgets', '/Reports', '/Kraljic',
-    '/CashFlow', '/Audit', '/Sla', '/Settings', '/Settings/Backup', '/Users', '/Handover', '/DataImport', '/Accounting', '/Guide', '/Walkthrough', '/GoodsReceipts', '/Plans'];
+    '/CashFlow', '/Audit', '/Sla', '/Settings', '/Settings/Backup', '/Users', '/Handover', '/DataImport', '/Accounting', '/Guide', '/Glossary', '/Walkthrough', '/GoodsReceipts', '/Plans'];
   const p = pages.admin; let bad = [];
   for (const u of list) { const r = await status(p, u); if (r.code >= 500 || r.code === 404) bad.push(`${u} → ${r.code}`); }
   ok(`${list.length} trang không lỗi 5xx / 404`, bad.length === 0, bad.join('; '));

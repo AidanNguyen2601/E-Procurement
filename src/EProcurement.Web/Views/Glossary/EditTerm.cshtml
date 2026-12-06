@@ -1,0 +1,18 @@
+@model EProcurement.Web.Controllers.GlossaryController.TermForm
+<div class="mb-3"><a asp-action="Manage" asp-route-tab="terms" class="btn btn-outline-secondary btn-sm">← @L["Quay lại"]</a></div>
+@if (ViewBag.Errors is List<string> errs && errs.Count > 0) { <div class="alert alert-danger small"><ul class="mb-0">@foreach (var e in errs) { <li>@e</li> }</ul></div> }
+<form asp-action="SaveTerm" method="post" class="card"><div class="card-body">
+    <input type="hidden" name="original" value="@Model.Original" />
+    <div class="row g-3">
+        <div class="col-md-3"><label class="form-label">@L["Từ viết tắt"] *</label><input name="Edit.Abbr" value="@Model.Edit.Abbr" class="form-control" maxlength="40" readonly="@Model.BuiltIn" required />
+            @if (Model.BuiltIn) { <div class="form-text">@L["Mã của thuật ngữ có sẵn không đổi được."]</div> }</div>
+        <div class="col-md-5"><label class="form-label">@L["Nghĩa đầy đủ"] *</label><input name="Edit.Full" value="@Model.Edit.Full" class="form-control" maxlength="150" required /></div>
+        <div class="col-md-4"><label class="form-label">@L["Tên tiếng Anh"]</label><input name="Edit.English" value="@Model.Edit.English" class="form-control" maxlength="150" /></div>
+        <div class="col-md-4"><label class="form-label">@L["Nhóm"] *</label><input name="Edit.Group" value="@Model.Edit.Group" class="form-control" list="gl-groups" maxlength="60" required />
+            <datalist id="gl-groups">@foreach (var g in Model.Groups) { <option value="@g"></option> }</datalist><div class="form-text">@L["Chọn nhóm có sẵn hoặc gõ tên nhóm mới."]</div></div>
+        <div class="col-md-4"><label class="form-label">@L["Liên kết chức năng"]</label><input name="Edit.Url" value="@Model.Edit.Url" class="form-control" placeholder="/PurchaseOrders" maxlength="200" /><div class="form-text">@L["Đường dẫn nội bộ bắt đầu bằng /, để trống nếu không có."]</div></div>
+        <div class="col-md-4"><label class="form-label">@L["Nhãn nút"]</label><input name="Edit.UrlLabel" value="@Model.Edit.UrlLabel" class="form-control" placeholder="@L["Mở đơn mua hàng"]" maxlength="80" /></div>
+        <div class="col-12"><label class="form-label">@L["Ý nghĩa"] *</label><textarea name="Edit.Meaning" rows="3" class="form-control" maxlength="800" required>@Model.Edit.Meaning</textarea><div class="form-text">@L["Dùng **chữ** để in đậm."]</div></div>
+        <div class="col-12"><label class="form-label">@L["Các bước sử dụng"] *</label><textarea name="Edit.Steps" rows="6" class="form-control" required>@Model.Edit.Steps</textarea><div class="form-text">@L["Mỗi dòng một bước (tối đa 15); dùng **chữ** để in đậm tên màn hình hoặc nút."]</div></div>
+    </div>
+</div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Lưu"]</button></div></form>

@@ -1,0 +1,96 @@
+@using EProcurement.Web.Infrastructure
+@model GlossaryView
+@{
+    var terms = Model.Terms; var byKey = terms.ToDictionary(t => t.Abbr, t => t);
+}
+<style>
+    .gl-chip { display:inline-block; padding:.1rem .5rem; border-radius:1rem; background:#eef0fb; color:#3b3fb5; font-size:.78rem; text-decoration:none; font-weight:600; }
+    .gl-chip:hover { background:#dfe2f8; }
+    .gl-step { display:flex; gap:.6rem; align-items:flex-start; padding:.35rem 0; }
+    .gl-num { flex:0 0 1.6rem; height:1.6rem; border-radius:50%; background:#4f46e5; color:#fff; font-size:.8rem; display:flex; align-items:center; justify-content:center; margin-top:.1rem; }
+    .gl-term:target { box-shadow:0 0 0 2px #4f46e5; }
+    .gl-abbr { font-weight:700; font-size:1.05rem; color:#312e81; }
+</style>
+@if (User.IsAdmin()) { <div class="text-end mb-2"><a asp-action="Manage" class="btn btn-outline-primary btn-sm">@L["Chỉnh nội dung trang này"]</a></div> }
+<div class="alert alert-info small">@L["Tra cứu nhanh các từ viết tắt dùng trong hệ thống (PR, PO, RFQ, GRN, HSMT…), ý nghĩa của chúng và các bước dùng. Phần «Quy trình» nối các từ thành chuỗi công việc; bấm vào mã màu xanh để xem giải thích."]</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link active" href="#" data-gl-tab="terms">@L["Từ viết tắt"] (@terms.Count)</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-gl-tab="procs">@L["Quy trình"] (@Model.Processes.Count)</a></li>
+</ul>
+
+<div id="gl-terms">
+    <div class="toolbar">
+        <div style="min-width:280px"><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input id="glSearch" class="form-control" placeholder="@L["Gõ từ viết tắt, nghĩa hoặc việc cần làm…"]" autocomplete="off" /></div>
+        <div><label class="form-label small mb-1">@L["Nhóm"]</label>
+            <select id="glGroup" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var g in Model.Groups) { <option value="@g">@L[g]</option> }</select></div>
+        <div class="ms-auto small text-muted align-self-end" id="glCount"></div>
+    </div>
+    @foreach (var g in Model.Groups)
+    {
+        <h6 class="mt-3 text-muted gl-group" data-group="@g">@L[g]</h6>
+        <div class="row g-3">
+        @foreach (var t in terms.Where(t => t.Group == g))
+        {
+            var used = Model.Processes.Where(p => p.Steps.Any(s => s.Term == t.Abbr)).ToList();
+            <div class="col-lg-6 gl-item" data-group="@g" data-text="@((t.Abbr + " " + t.Full + " " + t.English + " " + t.Meaning + " " + string.Join(" ", t.Steps)))">
+                <div class="card h-100 gl-term" id="@t.Key"><div class="card-body">
+                    <div class="d-flex flex-wrap align-items-baseline gap-2"><span class="gl-abbr">@t.Abbr</span><span class="fw-semibold">@L[t.Full]</span><span class="small text-muted">@t.English</span></div>
+                    <div class="small mt-1">@Html.Raw(Glossary.Rich(L[t.Meaning].ToString()))</div>
+                    <details class="mt-2 small"><summary class="text-primary" style="cursor:pointer">@L["Cách dùng trong hệ thống"]</summary>
+                        <ol class="mb-1 mt-2 ps-3">@foreach (var s in t.Steps) { <li>@Html.Raw(Glossary.Rich(L[s].ToString()))</li> }</ol>
+                    </details>
+                    @if (t.Url != null) { <a class="btn btn-sm btn-outline-primary mt-1" href="@t.Url">@L[t.UrlLabel ?? "Mở"] →</a> }
+                    @if (used.Count > 0) { <div class="small text-muted mt-2">@L["Dùng trong quy trình:"] @foreach (var p in used) { <a href="#" data-gl-proc="@p.Key" class="me-2">@L[p.Title]</a> }</div> }
+                </div></div>
+            </div>
+        }
+        </div>
+    }
+    <div id="glEmpty" class="text-center text-muted p-4 d-none">@L["Không tìm thấy từ nào khớp."]</div>
+</div>
+
+<div id="gl-procs" class="d-none">
+@foreach (var p in Model.Processes)
+{
+    var n = 0;
+    <div class="card mb-3" id="proc-@p.Key"><div class="card-header fw-semibold">@L[p.Title]</div><div class="card-body">
+        <div class="small text-muted mb-2">@L[p.When]</div>
+        @foreach (var (step, term) in p.Steps)
+        {
+            n++;
+            <div class="gl-step"><span class="gl-num">@n</span><div>@L[step] @if (term != null && byKey.ContainsKey(term)) { <a class="gl-chip ms-1" href="#@byKey[term].Key" data-gl-term="@byKey[term].Key" title="@L[byKey[term].Full]">@term</a> }</div></div>
+        }
+        @if (p.Note != null) { <div class="small text-muted mt-2">@L[p.Note]</div> }
+    </div></div>
+}
+</div>
+
+<script>
+(function () {
+    const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+    const tabs = $$('[data-gl-tab]');
+    function showTab(name) {
+        tabs.forEach(a => a.classList.toggle('active', a.dataset.glTab === name));
+        $('#gl-terms').classList.toggle('d-none', name !== 'terms'); $('#gl-procs').classList.toggle('d-none', name !== 'procs');
+    }
+    tabs.forEach(a => a.addEventListener('click', e => { e.preventDefault(); showTab(a.dataset.glTab); }));
+    function norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'); }
+    const items = $$('.gl-item'); items.forEach(i => i.dataset.n = norm(i.dataset.text));
+    function filter() {
+        const q = norm($('#glSearch').value.trim()), g = $('#glGroup').value; let shown = 0;
+        items.forEach(i => { const ok = (!g || i.dataset.group === g) && (!q || q.split(/\s+/).every(w => i.dataset.n.includes(w))); i.classList.toggle('d-none', !ok); if (ok) shown++; });
+        $$('.gl-group').forEach(h => { const any = items.some(i => i.dataset.group === h.dataset.group && !i.classList.contains('d-none')); h.classList.toggle('d-none', !any); });
+        $('#glEmpty').classList.toggle('d-none', shown > 0); $('#glCount').textContent = shown + ' / ' + items.length;
+    }
+    $('#glSearch').addEventListener('input', filter); $('#glGroup').addEventListener('change', filter); filter();
+    function goTerm(key) {
+        showTab('terms'); $('#glSearch').value = ''; $('#glGroup').value = ''; filter();
+        const el = document.getElementById(key);
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const d = el.querySelector('details'); if (d) d.open = true; history.replaceState(null, '', '#' + key); }
+    }
+    $$('[data-gl-term]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goTerm(a.dataset.glTerm); }));
+    $$('[data-gl-proc]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); showTab('procs'); const el = document.getElementById('proc-' + a.dataset.glProc); if (el) el.scrollIntoView({ behavior: 'smooth' }); }));
+    if (location.hash.length > 1) { const k = location.hash.slice(1); if (k.startsWith('proc-')) showTab('procs'); else if (document.getElementById(k)) goTerm(k); }
+})();
+</script>

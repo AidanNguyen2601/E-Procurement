@@ -191,3 +191,9 @@ Hệ thống phục vụ nhiều pháp nhân trong một tập đoàn (bảng `L
 - **Bàn giao** (`/Handover`, Quản trị): khóa tài khoản trong Phân quyền người dùng → phiên đang mở bị ngắt sau tối đa 30 giây, ủy quyền liên quan bị thu hồi; chuyển chứng từ còn mở sang người khác theo pháp nhân.
 - **Xuất bút toán** (`/Accounting`, Kế toán): tài khoản mặc định theo Thông tư 200 do kế toán trưởng xác nhận; mỗi đợt xuất đánh dấu chứng từ (cột `AccountingBatchId` trên hóa đơn, chi tiền, hóa đơn ghi có); gỡ đánh dấu bằng SQL nếu cần xuất lại (xóa mã đợt trên chứng từ rồi xóa dòng `AccountingBatches`).
 - **File hóa đơn đính kèm** nằm cùng bảng `Invoices` nhưng được nạp riêng (table splitting) để danh sách không đọc file.
+
+## 20. Nội dung trang «Từ viết tắt & quy trình»
+
+Quản trị chỉnh nội dung tại `/Glossary/Manage` (thêm / sửa / ẩn / khôi phục thuật ngữ và quy trình). Chỉnh sửa lưu trong bảng `AppSettings` (khóa `glossary`, dùng chung toàn tập đoàn, không cần migration); nội dung gốc nằm trong `Infrastructure/Glossary.cs`. Xóa dòng `glossary` trong `AppSettings` hoặc bấm **Khôi phục toàn bộ** để về nội dung gốc. Bộ kiểm thử trình duyệt `tests/e2e/glossary.js` bấm **Khôi phục toàn bộ** ở cuối nên chỉ chạy trên môi trường thử.
+
+Mọi thay đổi được ghi vào bảng `GlossaryChanges` (người sửa, thời gian, nội dung trước / sau) và xem tại `/Glossary/History`; có thể khôi phục một mục về trạng thái trước một thay đổi. Lịch sử không tự xóa.

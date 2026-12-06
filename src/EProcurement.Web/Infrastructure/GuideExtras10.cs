@@ -86,6 +86,27 @@ public static partial class GuideContent
                     "Hóa đơn bị từ chối không hiện. Số thực nhận đã trừ phạt, tạm ứng, giữ lại, chiết khấu thanh toán sớm và thuế khấu trừ (nếu có).",
                 },
                 new[] { new GuideShot("portal-payments", "Công nợ và thanh toán của nhà cung cấp") }, "/PortalPayments", "Mở công nợ (cổng NCC)"),
+            new GuideSection("glossary", "Từ viết tắt và quy trình sử dụng", "Mọi người dùng",
+                "Tra cứu nghĩa các từ viết tắt (PR, PO, RFQ, GRN, HSMT, MST…) và các bước dùng từng khái niệm trong hệ thống.",
+                new[]
+                {
+                    "Mở **Từ viết tắt & quy trình** ở menu **Thiết lập** hoặc ở menu tài khoản (góc trên bên phải) – người dùng nào cũng thấy được.",
+                    "Tab **Từ viết tắt**: gõ vào ô tìm kiếm (không cần gõ dấu, gõ nghĩa hoặc việc cần làm cũng ra, ví dụ \"bao gia\") hoặc lọc theo nhóm. Mỗi thẻ có nghĩa đầy đủ, tên tiếng Anh, ý nghĩa; bấm **Cách dùng trong hệ thống** để xem các bước và **Mở …** để vào thẳng chức năng.",
+                    "Tab **Quy trình**: 5 quy trình thường gặp (mua thông thường, đấu thầu, thực hiện hợp đồng, đưa NCC mới vào làm việc, thanh toán). Mỗi bước có mã màu xanh – bấm vào để nhảy tới giải thích của thuật ngữ đó.",
+                    "Có thể gửi đường dẫn trực tiếp tới một thuật ngữ, ví dụ **/Glossary#grn**.",
+                    "**Quản trị** chỉnh nội dung ngay trên giao diện: bấm **Chỉnh nội dung trang này** (hoặc **Thiết lập → Tổng quan thiết lập → Từ viết tắt & quy trình**). Hai tab **Thuật ngữ** và **Quy trình** liệt kê mục có sẵn (**Có sẵn**), mục đã sửa (**Đã sửa**), mục công ty tự thêm (**Tự thêm**) và mục đang ẩn.",
+                    "**+ Thêm thuật ngữ**: nhập từ viết tắt, nghĩa đầy đủ, tên tiếng Anh, nhóm (chọn nhóm có sẵn hoặc gõ nhóm mới), ý nghĩa, các bước (mỗi dòng một bước, dùng **chữ** để in đậm) và liên kết tới chức năng (đường dẫn nội bộ bắt đầu bằng /, ví dụ /PurchaseOrders). **Sửa** áp dụng cho cả mục có sẵn; **Ẩn** / **Hiện lại**; **Khôi phục** đưa mục có sẵn về bản gốc; **Xóa** chỉ cho mục tự thêm.",
+                    "**+ Thêm quy trình**: mỗi dòng một bước theo dạng «Nội dung | MÃ» – ví dụ **Nhận hàng, lập phiếu | GRN** – mã là tùy chọn và hiện thành nút bấm xem giải thích; mã phải có trong danh sách thuật ngữ. **Khôi phục toàn bộ** xóa mọi chỉnh sửa và quay về nội dung có sẵn.",
+                    "Mọi thay đổi của quản trị được ghi vào **Lịch sử thay đổi** (nút ở đầu trang thiết lập, hoặc nút **Lịch sử** ở từng dòng): thời gian, người sửa, loại (Thêm / Sửa / Ẩn / Hiện lại / Khôi phục / Xóa), tóm tắt các trường đã đổi và bảng **Trước – Sau** khi bấm **Xem chi tiết**. Lọc theo loại, mã hoặc tìm theo người / nội dung.",
+                    "Bấm **Khôi phục về trước** ở một dòng để đưa thuật ngữ / quy trình đó về trạng thái ngay trước thay đổi (kể cả hoàn tác một lần xóa). Việc khôi phục cũng được ghi vào lịch sử; nhãn **Đã đổi sau đó** cho biết nội dung hiện tại đã khác kết quả của dòng đó.",
+                },
+                new[]
+                {
+                    "Lịch sử giữ vô thời hạn (xem 200 dòng mới nhất); chỉ ghi thay đổi từ khi có tính năng này. Có sẵn 58 thuật ngữ và 5 quy trình. Chỉnh sửa lưu chung cho toàn tập đoàn (không theo từng pháp nhân) và có hiệu lực ngay cho mọi người dùng; chỉ Quản trị chỉnh được. Mô tả luật, thuế chỉ ở mức hướng dẫn sử dụng, không thay văn bản pháp luật.",
+                    "Liên kết ngoài hệ thống (http://, //, javascript:) bị từ chối; nội dung nhập được mã hóa nên không chèn được HTML. Phần giải thích do công ty tự thêm không có bản dịch tiếng Anh.",
+                    "Tiếng Anh: tên thuật ngữ tiếng Anh luôn hiển thị; phần giải thích chi tiết hiện bằng tiếng Việt.",
+                },
+                new[] { new GuideShot("glossary-terms", "Danh sách từ viết tắt, tìm kiếm và lọc theo nhóm"), new GuideShot("glossary-procs", "Quy trình nối các thuật ngữ thành chuỗi bước"), new GuideShot("glossary-manage", "Quản trị: thiết lập thuật ngữ và quy trình"), new GuideShot("glossary-edit", "Form sửa một thuật ngữ"), new GuideShot("glossary-history", "Lịch sử thay đổi kèm bảng Trước – Sau") }, "/Glossary", "Mở từ viết tắt & quy trình"),
             new GuideSection("quality-gates", "Kiểm thử trình duyệt và đo hiệu năng", "Quản trị, người triển khai",
                 "Hai bộ công cụ chạy trước khi nâng cấp hoặc đưa lên môi trường thật để biết các luồng chính vẫn đúng và trang không chậm khi dữ liệu lớn.",
                 new[]
