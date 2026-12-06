@@ -22,6 +22,7 @@
         (L["Hệ thống"], "database", "Sao lưu & phục hồi", "Sao lưu cơ sở dữ liệu, diễn tập phục hồi, phiên bản lược đồ (migration)", ViewBag.BackupState as string ?? "", Url.Action("Backup"), true),
         (L["Hệ thống"], "tag", "Thiết lập mã tự sinh", "Mẫu số chứng từ: PR-2026-0001, PO/2026/11/001…", (bool)ViewBag.Numbering ? "Đã tùy chỉnh" : "Mặc định MÃ-NĂM-STT", Url.Action("Numbering"), true),
         (L["Hệ thống"], "network", "Phân cấp hàng hóa dịch vụ", "Cây nhóm hàng nhiều cấp", $"{c["categories"]} nhóm", Url.Action("Index", "Categories"), false),
+        (L["Hệ thống"], "book", "Từ viết tắt & quy trình", "Sửa, ẩn, thêm thuật ngữ và quy trình trên trang tra cứu cho người dùng", "Nội dung tra cứu", Url.Action("Manage", "Glossary"), true),
         (L["Hệ thống"], "file-text", "Biểu mẫu", "Thư viện file mẫu; thông tin công ty in trên chứng từ", $"{c["forms"]} biểu mẫu", Url.Action("Index", "FormTemplates"), false),
     };
 }

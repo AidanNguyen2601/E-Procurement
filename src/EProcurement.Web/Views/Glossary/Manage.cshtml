@@ -1,0 +1,57 @@
+@using EProcurement.Web.Infrastructure
+@model EProcurement.Web.Controllers.GlossaryController.ManagePage
+@functions {
+    string Badge(GlossaryOrigin o) => o switch { GlossaryOrigin.BuiltIn => "<span class='badge bg-light text-dark border'>" + I18n.T("Có sẵn") + "</span>", GlossaryOrigin.Edited => "<span class='badge bg-info text-dark'>" + I18n.T("Đã sửa") + "</span>",
+        GlossaryOrigin.Custom => "<span class='badge bg-success'>" + I18n.T("Tự thêm") + "</span>", _ => "<span class='badge bg-secondary'>" + I18n.T("Đang ẩn") + "</span>" };
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-controller="Settings" asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">@L["Xem trang tra cứu"]</a>
+    <a asp-action="History" class="btn btn-outline-secondary btn-sm">@L["Lịch sử thay đổi"]</a>
+    <form asp-action="ResetAll" method="post" class="ms-auto" data-confirm="@L["Khôi phục toàn bộ nội dung có sẵn? Mọi thuật ngữ, quy trình đã sửa, ẩn hoặc tự thêm sẽ mất."]"><button class="btn btn-outline-danger btn-sm">@L["Khôi phục toàn bộ"]</button></form>
+</div>
+<div class="small text-muted mb-3">@L["Chỉnh nội dung trang «Từ viết tắt & quy trình»: sửa hoặc ẩn thuật ngữ / quy trình có sẵn, thêm thuật ngữ riêng của công ty. Thay đổi có hiệu lực ngay cho mọi người dùng; bản có sẵn luôn khôi phục được."]</div>
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "terms" ? "active" : "")" asp-action="Manage" asp-route-tab="terms">@L["Thuật ngữ"] (@Model.Terms.Count)</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "procs" ? "active" : "")" asp-action="Manage" asp-route-tab="procs">@L["Quy trình"] (@Model.Processes.Count)</a></li>
+</ul>
+@if (Model.Tab != "procs")
+{
+    <div class="card"><div class="card-header d-flex align-items-center">@L["Thuật ngữ"]<a asp-action="EditTerm" class="btn btn-primary btn-sm ms-auto">@L["+ Thêm thuật ngữ"]</a></div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>@L["Từ viết tắt"]</th><th>@L["Nghĩa đầy đủ"]</th><th>@L["Nhóm"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+        @foreach (var t in Model.Terms)
+        {
+            var builtIn = Glossary.Terms.Any(x => string.Equals(x.Abbr, t.Abbr, StringComparison.OrdinalIgnoreCase));
+            <tr class="@(t.Origin == GlossaryOrigin.Hidden ? "text-muted" : "")"><td><b>@t.Abbr</b></td><td>@t.Full</td><td class="small">@L[t.Group]</td><td>@Html.Raw(Badge(t.Origin))</td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="EditTerm" asp-route-abbr="@t.Abbr" class="btn btn-sm btn-outline-secondary">@L["Sửa"]</a>
+                    <a asp-action="History" asp-route-kind="Term" asp-route-key="@t.Abbr" class="btn btn-sm btn-outline-secondary" title="@L["Lịch sử thay đổi"]">@L["Lịch sử"]</a>
+                    @if (t.Origin == GlossaryOrigin.Hidden) { <form asp-action="ShowTerm" method="post" class="d-inline"><input type="hidden" name="abbr" value="@t.Abbr" /><button class="btn btn-sm btn-outline-primary">@L["Hiện lại"]</button></form> }
+                    else { <form asp-action="HideTerm" method="post" class="d-inline"><input type="hidden" name="abbr" value="@t.Abbr" /><button class="btn btn-sm btn-outline-secondary">@L["Ẩn"]</button></form> }
+                    @if (builtIn && t.Origin is GlossaryOrigin.Edited or GlossaryOrigin.Hidden) { <form asp-action="ResetTerm" method="post" class="d-inline"><input type="hidden" name="abbr" value="@t.Abbr" /><button class="btn btn-sm btn-outline-warning">@L["Khôi phục"]</button></form> }
+                    @if (!builtIn) { <form asp-action="DeleteTerm" method="post" class="d-inline" data-confirm="@L["Xóa thuật ngữ này?"]"><input type="hidden" name="abbr" value="@t.Abbr" /><button class="btn btn-sm btn-outline-danger">@L["Xóa"]</button></form> }
+                </td></tr>
+        }
+        </tbody></table></div></div>
+}
+else
+{
+    <div class="card"><div class="card-header d-flex align-items-center">@L["Quy trình"]<a asp-action="EditProcess" class="btn btn-primary btn-sm ms-auto">@L["+ Thêm quy trình"]</a></div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>@L["Quy trình"]</th><th>@L["Số bước"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead><tbody>
+        @foreach (var p in Model.Processes)
+        {
+            var builtIn = Glossary.Processes.Any(x => string.Equals(x.Key, p.Key, StringComparison.OrdinalIgnoreCase));
+            <tr class="@(p.Origin == GlossaryOrigin.Hidden ? "text-muted" : "")"><td><b>@p.Title</b></td><td>@p.Steps</td><td>@Html.Raw(Badge(p.Origin))</td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="EditProcess" asp-route-key="@p.Key" class="btn btn-sm btn-outline-secondary">@L["Sửa"]</a>
+                    <a asp-action="History" asp-route-kind="Process" asp-route-key="@p.Key" class="btn btn-sm btn-outline-secondary" title="@L["Lịch sử thay đổi"]">@L["Lịch sử"]</a>
+                    @if (p.Origin == GlossaryOrigin.Hidden) { <form asp-action="ShowProcess" method="post" class="d-inline"><input type="hidden" name="key" value="@p.Key" /><button class="btn btn-sm btn-outline-primary">@L["Hiện lại"]</button></form> }
+                    else { <form asp-action="HideProcess" method="post" class="d-inline"><input type="hidden" name="key" value="@p.Key" /><button class="btn btn-sm btn-outline-secondary">@L["Ẩn"]</button></form> }
+                    @if (builtIn && p.Origin is GlossaryOrigin.Edited or GlossaryOrigin.Hidden) { <form asp-action="ResetProcess" method="post" class="d-inline"><input type="hidden" name="key" value="@p.Key" /><button class="btn btn-sm btn-outline-warning">@L["Khôi phục"]</button></form> }
+                    @if (!builtIn) { <form asp-action="DeleteProcess" method="post" class="d-inline" data-confirm="@L["Xóa quy trình này?"]"><input type="hidden" name="key" value="@p.Key" /><button class="btn btn-sm btn-outline-danger">@L["Xóa"]</button></form> }
+                </td></tr>
+        }
+        </tbody></table></div></div>
+}

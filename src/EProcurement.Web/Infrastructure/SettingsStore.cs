@@ -15,7 +15,7 @@ public class SettingsStore
     public SettingsStore(EProcDbContext db, IMemoryCache cache, ICurrentEntity? entity = null) { _db = db; _cache = cache; _entity = entity; }
 
     /// <summary>Cấu hình mặc định của tập đoàn, pháp nhân ghi đè riêng (khóa "key@id"). Mã tự sinh luôn dùng chung.</summary>
-    private int? Scope(string key) => key == Numbering || _entity is not { All: false, Id: not null } ? null : _entity.Id;
+    private int? Scope(string key) => key == Numbering || key == Glossary || _entity is not { All: false, Id: not null } ? null : _entity.Id;
     private static string Key(string key, int? scope) => scope == null ? key : key + "@" + scope;
 
     public const string Alerts = "alerts", Email = "email", Templates = "notify.templates", Numbering = "numbering",
@@ -56,7 +56,7 @@ public class SettingsStore
         _cache.Remove("set:" + key);
     }
 
-    public const string Workflow = "workflow";
+    public const string Workflow = "workflow", Glossary = "glossary";
     /// <summary>Quy trình duyệt và nghiệm thu: ưu tiên giá trị đã lưu trên giao diện, không có thì lấy từ appsettings.json</summary>
     public Task<WorkflowSettings> WorkflowAsync(ProcurementSettings fallback) => GetAsync(Workflow, () => WorkflowSettings.From(fallback));
 

@@ -72,6 +72,7 @@ public class EProcDbContext : DbContext
     public DbSet<ReportDefinition> ReportDefinitions => Set<ReportDefinition>();
     public DbSet<CatalogEntry> CatalogEntries => Set<CatalogEntry>();
     public DbSet<AccountingBatch> AccountingBatches => Set<AccountingBatch>();
+    public DbSet<GlossaryChange> GlossaryChanges => Set<GlossaryChange>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<ApprovalLimit> ApprovalLimits => Set<ApprovalLimit>();
@@ -282,6 +283,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Invoice>().HasOne(x => x.Attachment).WithOne().HasForeignKey<InvoiceFile>(f => f.Id);
         modelBuilder.Entity<Invoice>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<AccountingBatch>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        modelBuilder.Entity<GlossaryChange>().HasIndex(x => new { x.Kind, x.Key, x.At });
+        modelBuilder.Entity<GlossaryChange>().HasIndex(x => x.At);
         modelBuilder.Entity<Invoice>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);

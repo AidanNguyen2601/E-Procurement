@@ -1,0 +1,50 @@
+@using EProcurement.Web.Infrastructure
+@using EProcurement.Web.Models.Entities
+@model EProcurement.Web.Controllers.GlossaryController.HistoryPage
+@functions {
+    string Cls(GlossaryAction a) => a switch { GlossaryAction.Add => "bg-success", GlossaryAction.Delete => "bg-danger", GlossaryAction.Hide => "bg-secondary", GlossaryAction.Show => "bg-info text-dark", GlossaryAction.Restore => "bg-warning text-dark", _ => "bg-primary" };
+    string Txt(GlossaryAction a) => a switch { GlossaryAction.Add => "Thêm", GlossaryAction.Delete => "Xóa", GlossaryAction.Hide => "Ẩn", GlossaryAction.Show => "Hiện lại", GlossaryAction.Restore => "Khôi phục", _ => "Sửa" };
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Manage" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập từ viết tắt & quy trình"]</a>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">@L["Xem trang tra cứu"]</a>
+</div>
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Loại"]</label><select name="kind" class="form-select"><option value="">@L["-- Tất cả --"]</option>
+        <option value="Term" selected="@(Model.Kind == GlossaryKind.Term)">@L["Thuật ngữ"]</option><option value="Process" selected="@(Model.Kind == GlossaryKind.Process)">@L["Quy trình"]</option></select></div>
+    <div><label class="form-label small mb-1">@L["Mã thuật ngữ / khóa quy trình"]</label><input name="key" value="@Model.Key" class="form-control" /></div>
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="q" value="@Model.Q" class="form-control" placeholder="@L["Người sửa, tóm tắt, tên"]" /></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+</form>
+<div class="small text-muted mb-2">@L["Mỗi lần lưu, ẩn, khôi phục hay xóa đều được ghi lại kèm nội dung trước và sau. Có thể khôi phục một thuật ngữ / quy trình về trạng thái trước một thay đổi; việc khôi phục cũng được ghi vào lịch sử. Hiển thị tối đa 200 dòng mới nhất."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0" data-grid="off">
+    <thead><tr><th style="width:150px">@L["Thời gian"]</th><th>@L["Người thay đổi"]</th><th>@L["Mục"]</th><th>@L["Thay đổi"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        var c = r.Change;
+        <tr class="gl-hist-row">
+            <td class="small">@c.At.ToString("dd/MM/yyyy HH:mm:ss")</td>
+            <td>@c.UserName</td>
+            <td><span class="badge bg-light text-dark border">@(c.Kind == GlossaryKind.Term ? L["Thuật ngữ"] : L["Quy trình"])</span> <b>@(c.Kind == GlossaryKind.Term ? c.Key : c.Label)</b></td>
+            <td><span class="badge @Cls(c.Action)">@L[Txt(c.Action)]</span> <span class="small">@c.Summary</span>
+                @if (!string.IsNullOrEmpty(c.Note)) { <span class="badge bg-light text-dark border ms-1">@c.Note</span> }
+                @if (r.Fields.Count > 0 || c.Action is GlossaryAction.Add or GlossaryAction.Delete)
+                {
+                    <details class="mt-1 small"><summary class="text-primary" style="cursor:pointer">@L["Xem chi tiết"]</summary>
+                        @if (r.Fields.Count > 0)
+                        {
+                            <table class="table table-sm table-bordered mt-2 mb-1" data-grid="off"><thead><tr><th style="width:140px">@L["Trường"]</th><th>@L["Trước"]</th><th>@L["Sau"]</th></tr></thead><tbody>
+                            @foreach (var f in r.Fields) { <tr><td>@L[f.Label]</td><td style="white-space:pre-wrap" class="@(f.Old == null ? "text-muted" : "")">@(f.Old ?? "—")</td><td style="white-space:pre-wrap" class="@(f.New == null ? "text-muted" : "")">@(f.New ?? "—")</td></tr> }
+                            </tbody></table>
+                        }
+                    </details>
+                }</td>
+            <td class="text-end text-nowrap">
+                @if (r.ChangedSince) { <span class="badge bg-light text-dark border" title="@L["Nội dung hiện tại khác với kết quả của thay đổi này (đã có thay đổi sau đó)"]">@L["Đã đổi sau đó"]</span> }
+                <form asp-action="Revert" method="post" class="d-inline" data-confirm="@L["Đưa mục này về trạng thái trước thay đổi đó?"]"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-sm btn-outline-warning">@L["Khôi phục về trước"]</button></form>
+            </td>
+        </tr>
+    }
+    @if (!Model.Rows.Any()) { <tr><td colspan="5" class="text-center text-muted p-4">@L["Chưa có thay đổi nào."]</td></tr> }
+    </tbody></table></div></div>

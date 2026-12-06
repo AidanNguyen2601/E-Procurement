@@ -171,6 +171,7 @@ public static class NavMenu
             purchasing ? G("sys", "Thiết lập", "settings",
                 L("set-Index", "Tổng quan thiết lập", "layout", "Settings"),
                 L("Guide", "Sổ tay hướng dẫn", "book", "Guide"),
+                L("Glossary", "Từ viết tắt & quy trình", "book", "Glossary"),
                 L("Walkthrough", "Kịch bản nghiệp vụ", "layout", "Walkthrough"),
                 admin ? L("Users", "Phân quyền người dùng", "users", "Users") : null,
                 admin ? L("Handover", "Bàn giao công việc", "users", "Handover") : null,

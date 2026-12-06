@@ -52,7 +52,7 @@
             <h1 class="page-title d-flex align-items-center gap-2">@if (pageIcon != null) { <span class="text-primary d-inline-flex">@Icon.Svg(pageIcon, 20)</span> }@L[ViewData["Title"]?.ToString() ?? ""]</h1>
             <div class="d-flex align-items-center gap-2">
                 <a class="btn btn-primary btn-sm" asp-controller="PurchaseRequests" asp-action="Create">@Icon.Svg("plus", 14)<span>@L["Đề nghị mua hàng"]</span></a>
-                @if (Context.Request.Method == "GET" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" && !new[] { "Home", "Account", "Guide", "Walkthrough", "Notifications", "Settings", "Approvals" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString())) { @await Component.InvokeAsync("SavedFilters", new { area = ViewContext.RouteData.Values["controller"]?.ToString() }) }
+                @if (Context.Request.Method == "GET" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" && !new[] { "Home", "Account", "Guide", "Glossary", "Walkthrough", "Notifications", "Settings", "Approvals" }.Contains(ViewContext.RouteData.Values["controller"]?.ToString())) { @await Component.InvokeAsync("SavedFilters", new { area = ViewContext.RouteData.Values["controller"]?.ToString() }) }
                 <partial name="_EntitySwitch" />
                 <partial name="_LangSwitch" />
                 @await Component.InvokeAsync("NotificationBell")
@@ -66,6 +66,7 @@
                         <li><a class="dropdown-item" asp-controller="Notifications" asp-action="Index">@L["Thông báo"]</a></li>
                         @if (!User.IsAdmin() && (User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver))) { <li><a class="dropdown-item" asp-controller="ApprovalSettings" asp-action="Index">@L["Ủy quyền duyệt"]</a></li> }
                         <li><a class="dropdown-item" asp-controller="Guide" asp-action="Index">@L["Sổ tay hướng dẫn"]</a></li>
+                        <li><a class="dropdown-item" asp-controller="Glossary" asp-action="Index">@L["Từ viết tắt & quy trình"]</a></li>
                         <li><a class="dropdown-item" asp-controller="Walkthrough" asp-action="Index">@L["Kịch bản nghiệp vụ"]</a></li>
                         <li><a class="dropdown-item" asp-controller="Appearance" asp-action="Index">@L["Giao diện"]</a></li>
                         <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">@L["Đổi mật khẩu"]</a></li>

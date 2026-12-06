@@ -1,0 +1,14 @@
+@model EProcurement.Web.Controllers.GlossaryController.ProcForm
+<div class="mb-3"><a asp-action="Manage" asp-route-tab="procs" class="btn btn-outline-secondary btn-sm">← @L["Quay lại"]</a></div>
+@if (ViewBag.Errors is List<string> errs && errs.Count > 0) { <div class="alert alert-danger small"><ul class="mb-0">@foreach (var e in errs) { <li>@e</li> }</ul></div> }
+<form asp-action="SaveProcess" method="post" class="card"><div class="card-body">
+    <input type="hidden" name="original" value="@Model.Original" />
+    <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">@L["Tên quy trình"] *</label><input name="Edit.Title" value="@Model.Edit.Title" class="form-control" maxlength="150" required /></div>
+        <div class="col-md-6"><label class="form-label">@L["Khi nào dùng"]</label><input name="Edit.When" value="@Model.Edit.When" class="form-control" maxlength="300" /></div>
+        <div class="col-12"><label class="form-label">@L["Các bước"] *</label><textarea name="Edit.Steps" rows="10" class="form-control" required>@Model.Edit.Steps</textarea>
+            <div class="form-text">@L["Mỗi dòng một bước, dạng «Nội dung | MÃ» – mã thuật ngữ là tùy chọn và hiện thành nút bấm xem giải thích. Ví dụ: Nhận hàng, lập phiếu | GRN"]</div></div>
+        <div class="col-12"><label class="form-label">@L["Ghi chú"]</label><input name="Edit.Note" value="@Model.Edit.Note" class="form-control" maxlength="300" /></div>
+        <div class="col-12 small text-muted">@L["Mã thuật ngữ hiện có:"] @string.Join(", ", Model.Terms)</div>
+    </div>
+</div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Lưu"]</button></div></form>
