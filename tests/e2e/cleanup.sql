@@ -30,12 +30,15 @@ DELETE FROM ContractPriceAdjustments WHERE ContractId IN (SELECT Id FROM Contrac
 DELETE FROM ContractPriceIndices WHERE ContractId IN (SELECT Id FROM Contracts WHERE Number LIKE 'E2E-HD-%');
 DELETE FROM Contracts WHERE Number LIKE 'E2E-HD-%';
 DELETE FROM ItemStockPolicies WHERE ItemId IN (SELECT Id FROM Items WHERE Code = 'IT-MON-24') AND Note IS NULL AND Opening = 250;
--- NCC thử đăng ký qua cổng
-DELETE FROM Notifications WHERE UserId IN (SELECT Id FROM Users WHERE 1 = 0);
-DELETE FROM VendorCategories WHERE VendorId IN (SELECT VendorId FROM VendorUsers WHERE Email = 'e2e.ncc@example.vn');
-DELETE FROM VendorDocuments WHERE VendorId IN (SELECT VendorId FROM VendorUsers WHERE Email = 'e2e.ncc@example.vn');
+-- NCC thử đăng ký qua cổng (tìm theo email của tài khoản cổng HOẶC mã số thuế thử, để dọn được cả khi lần dọn trước dang dở)
 DECLARE @e2eVendor TABLE (Id INT);
 INSERT @e2eVendor SELECT VendorId FROM VendorUsers WHERE Email = 'e2e.ncc@example.vn';
-DELETE FROM VendorUsers WHERE Email = 'e2e.ncc@example.vn';
+INSERT @e2eVendor SELECT Id FROM Vendors WHERE TaxCode = '0999888777' AND Id NOT IN (SELECT Id FROM @e2eVendor);
+DELETE FROM VendorRiskSnapshots WHERE VendorId IN (SELECT Id FROM @e2eVendor);   -- tác vụ nền chụp điểm rủi ro cho NCC mới đăng ký
+DELETE FROM VendorEvaluations WHERE VendorId IN (SELECT Id FROM @e2eVendor);
+DELETE FROM VendorFinancials WHERE VendorId IN (SELECT Id FROM @e2eVendor);
+DELETE FROM VendorCategories WHERE VendorId IN (SELECT Id FROM @e2eVendor);
+DELETE FROM VendorDocuments WHERE VendorId IN (SELECT Id FROM @e2eVendor);
+DELETE FROM VendorUsers WHERE VendorId IN (SELECT Id FROM @e2eVendor);
 DELETE FROM Vendors WHERE Id IN (SELECT Id FROM @e2eVendor);
 PRINT 'đã dọn NCC thử';

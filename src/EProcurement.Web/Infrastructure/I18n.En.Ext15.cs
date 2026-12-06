@@ -20,5 +20,7 @@ public static partial class I18n
         ["nháp"] = "draft",
         ["đã xác nhận"] = "confirmed",
         ["dòng"] = "lines",
+        ["Thứ tự nên nhập"] = "Recommended order",
+        ["nhà cung cấp → hàng hóa → hợp đồng → mốc thanh toán → bảo lãnh → điều khoản → công thức điều chỉnh giá → kỳ điều chỉnh giá → nghĩa vụ → KPI → kết quả đo → nghiệm thu dịch vụ → đơn hàng → tồn kho. Mỗi bước kiểm tra sự tồn tại của bước trước (theo số hợp đồng, mã số thuế, mã hàng)."] = "vendors → items → contracts → payment milestones → guarantees → clauses → price formula → price adjustment periods → obligations → KPIs → KPI readings → service acceptance → purchase orders → opening stock. Each step checks that the previous one exists (by contract number, tax code, item code).",
     };
 }
