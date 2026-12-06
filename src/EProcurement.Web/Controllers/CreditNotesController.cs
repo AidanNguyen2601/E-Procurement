@@ -37,7 +37,7 @@ public class CreditNotesController : ProcControllerBase
         ViewBag.Status = status;
         ViewBag.Counts = await Db.VendorCreditNotes.GroupBy(c => c.Status).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.Total) }).ToDictionaryAsync(x => x.Key, x => (x.N, x.S));
         ViewData["Title"] = "Hóa đơn ghi có";
-        return View(await q.OrderByDescending(c => c.Id).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(c => c.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

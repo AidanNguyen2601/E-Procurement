@@ -35,3 +35,24 @@ public class PasswordPolicyTests
     [Fact]
     public void Too_long_is_rejected() => Assert.NotEmpty(PasswordPolicy.Check(new string('a', 60) + "B1#" + new string('c', 60)));
 }
+
+public class PasswordGeneratorTests
+{
+    [Fact]
+    public void Generated_passwords_always_satisfy_the_policy_and_are_not_repeated()
+    {
+        var seen = new HashSet<string>();
+        for (var i = 0; i < 300; i++)
+        {
+            var p = PasswordPolicy.Generate();
+            Assert.Equal(12, p.Length);
+            Assert.Empty(PasswordPolicy.Check(p, "someone", "someone@cty.vn"));
+            Assert.DoesNotContain(p, c => "0O1lI".Contains(c));
+            seen.Add(p);
+        }
+        Assert.True(seen.Count > 295);
+    }
+
+    [Theory] [InlineData(3, 10)] [InlineData(20, 20)] [InlineData(500, 100)]
+    public void Length_is_clamped(int asked, int expected) => Assert.Equal(expected, PasswordPolicy.Generate(asked).Length);
+}

@@ -215,6 +215,7 @@ public class UserFormViewModel
     [Required(ErrorMessage = "Nhập phòng ban"), StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
     [StringLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự")][DataType(DataType.Password)][Display(Name = "Mật khẩu")]
     public string? Password { get; set; }
+    [Display(Name = "Bắt đổi mật khẩu ở lần đăng nhập tới")] public bool MustChangePassword { get; set; }
     [Required][Display(Name = "Vai trò")] public string Role { get; set; } = AppRoles.Requester;
     [Display(Name = "Kích hoạt")] public bool IsActive { get; set; } = true;
     [Display(Name = "Cấp tập đoàn (xem hợp nhất mọi pháp nhân)")] public bool IsGroupLevel { get; set; }

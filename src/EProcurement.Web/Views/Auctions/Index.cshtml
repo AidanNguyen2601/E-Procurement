@@ -14,7 +14,7 @@
     @if (User.IsPurchasing()) { <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Lập phiên đấu giá"]</a> }
 </form>
 <div class="small text-muted mb-2">@L["Các nhà cung cấp được mời cùng hạ giá chào trong một khung giờ; phiên tự gia hạn khi có giá chào sát giờ đóng. Dùng cho hàng hóa / dịch vụ có tiêu chuẩn rõ, khi giá là tiêu chí quyết định."]</div>
-<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0 small align-middle">
+<div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0 small align-middle">
     <thead><tr><th>@L["Số phiên"]</th><th>@L["Tiêu đề"]</th><th>@L["Thời gian"]</th><th class="money">@L["Giá khởi điểm"]</th><th class="money">@L["Giá tốt nhất"]</th><th class="text-center">@L["NCC / lượt chào"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
     @foreach (var a in Model)
     {
@@ -25,3 +25,5 @@
     }
     @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có phiên đấu giá."]</td></tr> }
     </tbody></table></div></div>
+
+<partial name="_PagerQs" />

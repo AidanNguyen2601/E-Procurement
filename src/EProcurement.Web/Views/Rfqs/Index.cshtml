@@ -13,7 +13,7 @@
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Tạo RFQ"]</a> }
 </form>
-<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0">
+<div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0">
     <thead><tr><th>@L["Số RFQ"]</th><th>@L["Tiêu đề"]</th><th>@L["Từ PR"]</th><th>@L["Hạn báo giá"]</th><th class="text-center">@L["NCC đã báo giá"]</th><th>@L["NCC trúng"]</th><th>@L["Phụ trách"]</th><th>@L["Trạng thái"]</th></tr></thead>
     <tbody>
     @foreach (var r in Model)
@@ -33,3 +33,5 @@
     @if (!Model.Any()) { <tr><td colspan="8" class="text-center text-muted p-4">@L["Chưa có RFQ."]</td></tr> }
     </tbody>
 </table></div></div>
+
+<partial name="_PagerQs" />

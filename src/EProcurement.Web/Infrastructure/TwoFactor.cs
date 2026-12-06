@@ -76,6 +76,14 @@ public class SecuritySettings
     /// <summary>Vai trò bắt buộc bật xác thực hai lớp (rỗng = không bắt buộc). Người chưa bật bị chuyển tới trang bảo mật.</summary>
     public List<string> RequireTwoFactorRoles { get; set; } = new();
     public string TwoFactorIssuer { get; set; } = "E-Procurement";
+    /// <summary>Mật khẩu hết hạn sau ngần này ngày kể từ lần đổi gần nhất (0 = không hết hạn); 0–730</summary>
+    public int PasswordMaxAgeDays { get; set; }
+    /// <summary>Mật khẩu do quản trị đặt / đặt lại phải được người dùng đổi ngay ở lần đăng nhập tới</summary>
+    public bool ForceChangeOnReset { get; set; } = true;
+
+    public int MaxAge => Math.Clamp(PasswordMaxAgeDays, 0, 730);
+    /// <summary>Phải đổi mật khẩu ngay: bị buộc, hoặc đã quá hạn theo chính sách</summary>
+    public bool MustChange(bool forced, DateTime? changedAt, DateTime createdAt, DateTime now) => forced || (MaxAge > 0 && now.Date > (changedAt ?? createdAt).Date.AddDays(MaxAge));
     public bool Requires(string role) => RequireTwoFactorRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
 }
 

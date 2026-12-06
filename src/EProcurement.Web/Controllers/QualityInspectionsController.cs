@@ -36,7 +36,7 @@ public class QualityInspectionsController : ProcControllerBase
         ViewBag.Status = status;
         ViewBag.Counts = await Db.QualityInspections.GroupBy(x => x.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         ViewData["Title"] = "Kiểm tra chất lượng đầu vào";
-        return View(await q.OrderBy(x => x.Status == InspectionStatus.Pending ? 0 : 1).ThenByDescending(x => x.Id).Take(300).ToListAsync());
+        return View(await q.OrderBy(x => x.Status == InspectionStatus.Pending ? 0 : 1).ThenByDescending(x => x.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

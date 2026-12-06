@@ -59,7 +59,7 @@ public class PrequalificationsController : ProcControllerBase
             v.Categories.Select(c => c.Category?.Name ?? "").ToList(), docs.TryGetValue(v.Id, out var d) ? d.N : 0, d?.V ?? 0, apps.GetValueOrDefault(v.Id))).ToList();
         var q = Db.Prequalifications.AsNoTracking().Include(p => p.Category).Include(p => p.Applications).AsQueryable();
         if (status.HasValue) q = q.Where(p => p.Status == status);
-        return View(await q.OrderByDescending(p => p.CreatedAt).ToListAsync());
+        return View(await q.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).PageAsync(this));
     }
 
     public record RegistrationRow(int Id, string Code, string Name, string TaxCode, DateTime CreatedAt, List<string> Categories, int Docs, int Verified, int Applications);

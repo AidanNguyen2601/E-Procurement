@@ -35,7 +35,7 @@ public class ComplaintsController : ProcControllerBase
         ViewBag.Status = status;
         ViewBag.Counts = await Db.VendorComplaints.GroupBy(c => c.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         ViewData["Title"] = "Khiếu nại nhà cung cấp";
-        return View(await q.OrderByDescending(c => c.Id).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(c => c.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

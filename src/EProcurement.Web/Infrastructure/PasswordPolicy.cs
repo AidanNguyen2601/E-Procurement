@@ -33,6 +33,19 @@ public static class PasswordPolicy
         return errs;
     }
 
+    /// <summary>Mật khẩu tạm ngẫu nhiên (mặc định 12 ký tự) đạt chính sách: đủ 4 nhóm, không dùng ký tự dễ nhầm (0 O 1 l I)</summary>
+    public static string Generate(int length = 12)
+    {
+        const string lower = "abcdefghijkmnopqrstuvwxyz", upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", digits = "23456789", symbols = "!@#$%&*?";
+        var all = lower + upper + digits + symbols; length = Math.Clamp(length, 10, MaxLength);
+        var rng = System.Security.Cryptography.RandomNumberGenerator.Create();
+        char Pick(string set) { var b = new byte[4]; rng.GetBytes(b); return set[(int)(BitConverter.ToUInt32(b) % (uint)set.Length)]; }
+        var chars = new List<char> { Pick(lower), Pick(upper), Pick(digits), Pick(symbols) };
+        while (chars.Count < length) chars.Add(Pick(all));
+        for (var i = chars.Count - 1; i > 0; i--) { var b = new byte[4]; rng.GetBytes(b); var j = (int)(BitConverter.ToUInt32(b) % (uint)(i + 1)); (chars[i], chars[j]) = (chars[j], chars[i]); }
+        return new string(chars.ToArray());
+    }
+
     // "Admin@123456" → "Admin@" không có ý nghĩa; bỏ chữ số cuối để bắt dạng "Password2025" "Admin123"
     private static string StripTail(string p) => p.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '!', '@', '#', '$');
 }

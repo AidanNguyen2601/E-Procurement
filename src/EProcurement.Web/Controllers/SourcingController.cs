@@ -24,7 +24,7 @@ public class SourcingController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(e => e.Number.Contains(keyword) || e.Title.Contains(keyword));
         if (kind.HasValue) q = q.Where(e => e.Kind == kind); if (status.HasValue) q = q.Where(e => e.Status == status);
         ViewBag.Kind = kind; ViewBag.Status = status; ViewData["Title"] = "RFI / RFP";
-        return View(await q.OrderByDescending(e => e.Id).Take(200).ToListAsync());
+        return View(await q.OrderByDescending(e => e.Id).PageAsync(this));
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]

@@ -15,7 +15,7 @@
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     <a asp-controller="Packages" asp-action="ActualsSummary" class="btn btn-outline-secondary btn-sm ms-auto">@L["Dự toán – hợp đồng – thực tế"]</a>
 </form>
-<div class="card"><div class="card-body p-0"><table class="table mb-0">
+<div class="card"><div class="card-body p-0"><table data-paging="off" class="table mb-0">
     <thead><tr><th>@L["Số HĐ"]</th><th>@L["Tên hợp đồng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Hiệu lực"]</th><th class="money">@L["Giá trị"]</th><th class="money">@L["Đã thực hiện"]</th><th>@L["Bảo lãnh TH"]</th><th>@L["Trạng thái"]</th></tr></thead>
     <tbody>
     @foreach (var c in Model)
@@ -37,3 +37,5 @@
     @if (!Model.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Chưa có hợp đồng nào."]</td></tr> }
     </tbody>
 </table></div></div>
+
+<partial name="_PagerQs" />

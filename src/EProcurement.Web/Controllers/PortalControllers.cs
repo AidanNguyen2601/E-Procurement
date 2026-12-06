@@ -120,7 +120,7 @@ public class PortalAccountController : Controller
             foreach (var c in validCats) vendor.Categories.Add(new VendorCategory { CategoryId = c });
             _db.Vendors.Add(vendor);
         }
-        var u = new VendorUser { Vendor = vendor!, Email = vm.Email, FullName = vm.FullName.Trim(), Phone = vm.Mobile, Position = vm.Position, IsApproved = isNew };
+        var u = new VendorUser { Vendor = vendor!, Email = vm.Email, FullName = vm.FullName.Trim(), Phone = vm.Mobile, Position = vm.Position, IsApproved = isNew, PasswordChangedAt = DateTime.Now };
         u.PasswordHash = _hasher.HashPassword(u, vm.Password);
         _db.VendorUsers.Add(u);
         await _db.SaveChangesAsync();
@@ -169,6 +169,18 @@ public abstract class PortalControllerBase : Controller
             await HttpContext.SignOutAsync(PortalAuth.Scheme);
             context.Result = RedirectToAction("Login", "PortalAccount");
             return;
+        }
+        // Mật khẩu hết hạn / mua hàng vừa đặt lại: chỉ được vào trang hồ sơ (đổi mật khẩu) cho tới khi đổi
+        var sec = await context.HttpContext.RequestServices.GetRequiredService<SettingsStore>().GetAsync(SettingsStore.Security, () => new SecuritySettings());
+        if (sec.MustChange(me.MustChangePassword, me.PasswordChangedAt, me.CreatedAt, DateTime.Now))
+        {
+            var ctrl = context.RouteData.Values["controller"]?.ToString(); var act = context.RouteData.Values["action"]?.ToString();
+            if (!(string.Equals(ctrl, "Portal", StringComparison.OrdinalIgnoreCase) && (string.Equals(act, "Profile", StringComparison.OrdinalIgnoreCase) || string.Equals(act, "ChangePassword", StringComparison.OrdinalIgnoreCase))))
+            {
+                context.Result = context.HttpContext.Request.Method == "GET" ? RedirectToAction("Profile", "Portal", new { forced = 1 }) : new StatusCodeResult(403);
+                return;
+            }
+            ViewBag.MustChangePassword = true;
         }
         Me = me;
         ViewBag.PortalUser = me;
@@ -335,7 +347,7 @@ public class PortalController : PortalControllerBase
         if (_hasher.VerifyHashedPassword(Me, Me.PasswordHash, currentPassword ?? "") == PasswordVerificationResult.Failed) TempData["Error"] = I18n.T("Mật khẩu hiện tại không đúng.");
         else if (PasswordPolicy.Check(newPassword, Me.Email, Me.Email, newPassword == currentPassword) is { Count: > 0 } weak) TempData["Error"] = string.Join(" ", weak.Select(w => I18n.T(w)));
         else if (newPassword != confirmPassword) TempData["Error"] = I18n.T("Mật khẩu nhập lại không khớp.");
-        else { Me.PasswordHash = _hasher.HashPassword(Me, newPassword); await Db.SaveChangesAsync(); TempData["Success"] = I18n.T("Đã đổi mật khẩu."); }
+        else { Me.PasswordHash = _hasher.HashPassword(Me, newPassword); Me.PasswordChangedAt = DateTime.Now; Me.MustChangePassword = false; await Db.SaveChangesAsync(); TempData["Success"] = I18n.T("Đã đổi mật khẩu."); }
         return RedirectToAction(nameof(Profile));
     }
 }

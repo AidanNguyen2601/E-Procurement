@@ -15,6 +15,8 @@ public class ApprovalsController : ProcControllerBase
 {
     /// <summary>Mỗi nhóm chờ duyệt chỉ hiện tối đa ngần này mục (cũ nhất / ưu tiên nhất trước) để hộp thư luôn mở nhanh dù tồn đọng lớn</summary>
     public const int Cap = 200;
+    /// <summary>Cảnh báo vượt ngân sách chỉ tính cho ngần này đề nghị đầu (mỗi đề nghị tốn vài truy vấn); các đề nghị còn lại vẫn được kiểm tra khi mở chi tiết / duyệt</summary>
+    public const int BudgetFlagCap = 60;
 
     public ApprovalsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
@@ -35,7 +37,7 @@ public class ApprovalsController : ProcControllerBase
         var budgets = HttpContext.RequestServices.GetRequiredService<BudgetService>();
         var flags = new Dictionary<int, string>();
         if (!string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase))
-            foreach (var p in vm.Requests)
+            foreach (var p in vm.Requests.Take(BudgetFlagCap))
                 if (BudgetService.Problem(await budgets.CheckAsync(p)) is string problem) flags[p.Id] = problem;
         ViewBag.BudgetFlags = flags;
 

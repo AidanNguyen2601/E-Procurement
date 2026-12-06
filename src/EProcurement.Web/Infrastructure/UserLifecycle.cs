@@ -103,9 +103,24 @@ public static class UserLifecycle
     }
 
     // ---- Phiên đăng nhập: khóa / hạ quyền có hiệu lực ngay (tối đa vài chục giây) thay vì chờ cookie hết hạn ----
-    public record SessionState(bool Active, string Role);
+    public record SessionState(bool Active, string Role, bool MustChangePassword = false);
     public static string SessionKey(int userId) => "sess:" + userId;
     public static void InvalidateSession(IMemoryCache cache, int userId) => cache.Remove(SessionKey(userId));
+
+    /// <summary>Trạng thái người dùng cho phiên (lưu đệm 30 giây): còn hoạt động, vai trò, có phải đổi mật khẩu ngay không</summary>
+    public static async Task<SessionState?> StateAsync(IServiceProvider sp, int id)
+    {
+        var cache = sp.GetRequiredService<IMemoryCache>();
+        return await cache.GetOrCreateAsync(SessionKey(id), async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+            var db = sp.GetRequiredService<EProcDbContext>();
+            var u = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == id).Select(x => new { x.IsActive, x.Role, x.MustChangePassword, x.PasswordChangedAt, x.CreatedAt }).FirstOrDefaultAsync();
+            if (u == null) return new SessionState(false, "");
+            var sec = await sp.GetRequiredService<SettingsStore>().GetAsync(SettingsStore.Security, () => new SecuritySettings());
+            return new SessionState(u.IsActive, u.Role, sec.MustChange(u.MustChangePassword, u.PasswordChangedAt, u.CreatedAt, DateTime.Now));
+        });
+    }
 
     public static async Task ValidateSessionAsync(CookieValidatePrincipalContext ctx)
     {
@@ -113,20 +128,39 @@ public static class UserLifecycle
         if (p?.Identity?.IsAuthenticated != true || p.IsVendorPrincipal()) return;   // cổng NCC có phiên riêng
         var id = p.GetUserId();
         if (id == 0) return;
-        var sp = ctx.HttpContext.RequestServices;
-        var cache = sp.GetRequiredService<IMemoryCache>();
-        var state = await cache.GetOrCreateAsync(SessionKey(id), async e =>
-        {
-            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
-            var db = sp.GetRequiredService<EProcDbContext>();
-            var u = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == id).Select(x => new { x.IsActive, x.Role }).FirstOrDefaultAsync();
-            return u == null ? new SessionState(false, "") : new SessionState(u.IsActive, u.Role);
-        });
+        var state = await StateAsync(ctx.HttpContext.RequestServices, id);
         var role = p.FindFirstValue(ClaimTypes.Role);
         if (state == null || !state.Active || (role != null && !string.Equals(role, state.Role, StringComparison.Ordinal)))
         {
             ctx.RejectPrincipal();
             await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         }
+    }
+}
+
+/// <summary>Người dùng bị buộc đổi mật khẩu (quản trị vừa đặt lại, hoặc quá hạn theo chính sách) chỉ được vào trang đổi mật khẩu và đăng xuất</summary>
+public class PasswordChangeEnforcementMiddleware
+{
+    private readonly RequestDelegate _next;
+    public PasswordChangeEnforcementMiddleware(RequestDelegate next) => _next = next;
+    private static readonly string[] Allowed = { "/Account/ChangePassword", "/Account/Logout", "/lib/", "/css/", "/js/", "/health", "/Lang", "/favicon" };
+
+    public async Task InvokeAsync(HttpContext ctx)
+    {
+        var u = ctx.User;
+        if (u.Identity?.IsAuthenticated == true && !u.IsVendorPrincipal())
+        {
+            var path = ctx.Request.Path.Value ?? "";
+            if (!Allowed.Any(a => path.StartsWith(a, StringComparison.OrdinalIgnoreCase)))
+            {
+                var id = u.GetUserId();
+                if (id != 0 && (await UserLifecycle.StateAsync(ctx.RequestServices, id)) is { MustChangePassword: true })
+                {
+                    if (HttpMethods.IsGet(ctx.Request.Method)) { ctx.Response.Redirect("/Account/ChangePassword?forced=1"); return; }
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return;
+                }
+            }
+        }
+        await _next(ctx);
     }
 }

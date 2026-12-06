@@ -35,7 +35,7 @@ public class ServiceEntriesController : ProcControllerBase
         ViewBag.Status = status; ViewBag.ContractId = contractId;
         ViewBag.Counts = await Db.ServiceEntries.GroupBy(s => s.Status).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         ViewData["Title"] = "Nghiệm thu dịch vụ";
-        return View(await q.OrderByDescending(s => s.Id).Take(300).ToListAsync());
+        return View(await q.OrderByDescending(s => s.Id).PageAsync(this));
     }
 
     public async Task<IActionResult> Details(int id)

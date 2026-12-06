@@ -1,11 +1,10 @@
-@model PagedList<PurchaseOrder>
+@model List<PurchaseOrder>
 @{
     ViewData["Title"] = "Đơn mua hàng (PO)";
     var status = ViewBag.Status as PoStatus?;
     var statusItems = Html.GetEnumSelectList<PoStatus>().ToList();
     foreach (var i in statusItems) i.Selected = status.HasValue && i.Value == ((int)status.Value).ToString();
-    var range = (DateRange)ViewBag.Range; var keyword = (string?)ViewBag.Keyword; var late = ViewBag.Late == true; var vendorId = ViewBag.VendorId as int?; var method = ViewBag.Method as ProcurementMethod?;
-    Func<int, int, string> pageUrl = (pg, size) => Url.Action("Index", new { status, keyword, late, page = pg, pageSize = size, year = range.Year, from = range.InputFrom?.ToString("yyyy-MM-dd"), to = range.InputTo?.ToString("yyyy-MM-dd"), vendorId, method })!;
+
 }
 <form method="get" class="toolbar">
     <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Số PO, nhà cung cấp"]" /></div>
@@ -20,7 +19,7 @@
 <div class="card"><div class="card-body p-0"><table class="table table-hover mb-0">
     <thead><tr><th>@L["Số PO"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Ngày đặt"]</th><th>@L["Ngày giao"]</th><th class="money">@L["Tổng giá trị"]</th><th>@L["Người lập"]</th><th>@L["Trạng thái"]</th></tr></thead>
     <tbody>
-    @foreach (var p in Model.Items)
+    @foreach (var p in Model)
     {
         <tr class="@(p.IsLate ? "table-danger" : "")">
             <td><a asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a></td>
@@ -30,7 +29,7 @@
             <td><partial name="_Badge" model="p.Status" /></td>
         </tr>
     }
-    @if (!Model.Items.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Không có đơn hàng."]</td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Không có đơn hàng."]</td></tr> }
     </tbody>
 </table></div></div>
-<partial name="_Pager" model="new PagerModel(Model.Page, Model.TotalPages, Model.TotalCount, Model.PageSize, pageUrl)" />
+<partial name="_PagerQs" />

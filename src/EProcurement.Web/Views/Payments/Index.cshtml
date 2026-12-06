@@ -18,7 +18,7 @@
     <div><label class="form-label small mb-1">@L["Loại"]</label><select name="type" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var t in Enum.GetValues<PaymentType>()) { <option value="@((int)t)" selected="@(ViewBag.Type == t)">@t.GetDisplayName()</option> }</select></div>
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
 </form>
-<div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table mb-0 align-middle">
+<div class="card"><div class="card-body p-0"><div class="table-responsive"><table data-paging="off" class="table mb-0 align-middle">
     <thead><tr><th>@L["Số"]</th><th>@L["Loại"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Căn cứ"]</th><th class="money">@L["Thực chi"]</th><th>@L["Đề nghị lúc"]</th><th>@L["Trạng thái"]</th></tr></thead><tbody>
     @foreach (var p in Model)
     {
@@ -29,3 +29,5 @@
     }
     @if (!Model.Any()) { <tr><td colspan="7" class="text-muted p-3">@L["Chưa có đề nghị thanh toán."]</td></tr> }
 </tbody></table></div></div></div>
+
+<partial name="_PagerQs" />

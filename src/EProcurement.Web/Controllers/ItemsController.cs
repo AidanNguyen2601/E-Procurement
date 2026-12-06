@@ -23,7 +23,7 @@ public class ItemsController : ProcControllerBase
         ViewBag.Keyword = keyword;
         ViewBag.Categories = CategoriesController.Options(allCats, categoryId);
         ViewBag.CategoryList = await Db.Categories.OrderBy(c => c.Code).ToListAsync();
-        return View(await q.OrderBy(i => i.Code).ToListAsync());
+        return View(await q.OrderBy(i => i.Code).PageAsync(this));
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]

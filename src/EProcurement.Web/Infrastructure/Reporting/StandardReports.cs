@@ -261,6 +261,9 @@ public partial class StandardReports
     }
 
     // ------------------------------------------------------------------ 4. Giao hàng & chất lượng
+    /// <summary>Bảng PO trễ hạn chỉ liệt kê ngần này dòng (trễ nhiều nhất); số liệu tổng và bảng theo NCC vẫn tính trên toàn bộ</summary>
+    private const int MaxLateRows = 300;
+
     private async Task<ReportResult> DeliveryAsync(ReportFilter f)
     {
         var r = New("delivery");
@@ -300,9 +303,9 @@ public partial class StandardReports
         });
         r.Tables.Add(new ReportTable
         {
-            Title = "Đơn hàng đang trễ hạn",
+            Title = rows.Count(x => x.OpenLate) > MaxLateRows ? $"Đơn hàng đang trễ hạn ({MaxLateRows} PO trễ nhiều nhất trong {rows.Count(x => x.OpenLate):N0})" : "Đơn hàng đang trễ hạn",
             Columns = { new("Số PO"), new("Nhà cung cấp"), new("Ngày giao cam kết", ColumnKind.Date), new("Số ngày trễ", ColumnKind.Days) },
-            Rows = rows.Where(x => x.OpenLate).OrderByDescending(x => x.LateDays).Select(x => new object?[] { x.Number, x.Vendor, x.DeliveryDate, Math.Round(x.LateDays, 0) }).ToList()
+            Rows = rows.Where(x => x.OpenLate).OrderByDescending(x => x.LateDays).Take(MaxLateRows).Select(x => new object?[] { x.Number, x.Vendor, x.DeliveryDate, Math.Round(x.LateDays, 0) }).ToList()
         });
         return r;
     }

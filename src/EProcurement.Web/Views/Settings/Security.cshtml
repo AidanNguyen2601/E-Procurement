@@ -19,5 +19,16 @@
         }
     </div>
     <div class="row g-2 small"><div class="col-md-4"><label class="form-label">@L["Tên hiển thị trong ứng dụng xác thực"]</label><input name="issuer" value="@Model.TwoFactorIssuer" maxlength="40" class="form-control form-control-sm" /></div></div>
+    <hr />
+    <h6>@L["Mật khẩu"]</h6>
+    <div class="row g-3 small">
+        <div class="col-md-4"><label class="form-label">@L["Hết hạn sau (ngày)"]</label><input type="number" name="passwordMaxAgeDays" value="@Model.PasswordMaxAgeDays" min="0" max="730" class="form-control form-control-sm" />
+            <div class="form-text">@L["0 = không hết hạn. Người dùng quá hạn bị chuyển tới trang đổi mật khẩu; hạn tính từ lần đổi gần nhất (hoặc ngày tạo tài khoản nếu chưa có)."] @if ((int)ViewBag.Expired > 0) { <b class="text-danger">@L["Hiện có {0} người đã quá hạn theo mức này.", (int)ViewBag.Expired]</b> }</div></div>
+        <div class="col-md-8"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="forceChangeOnReset" value="true" id="fcr" checked="@Model.ForceChangeOnReset" />
+            <label class="form-check-label" for="fcr">@L["Bắt đổi mật khẩu ngay khi quản trị đặt hoặc đặt lại mật khẩu cho người dùng"]</label></div>
+            <div class="form-text">@L["Đang có {0} người dùng bị bắt đổi mật khẩu ở lần truy cập tới.", (int)ViewBag.Forced]</div></div>
+    </div>
+    <div class="mt-3"><button name="forceAllNow" value="true" class="btn btn-outline-warning btn-sm" onclick="return confirm('@L["Bắt mọi người dùng khác đổi mật khẩu ở lần truy cập tới?"]')">@L["Bắt mọi người dùng khác đổi mật khẩu ngay"]</button>
+        <span class="small text-muted ms-2">@L["Tài khoản của bạn không bị ảnh hưởng. Cũng lưu các thiết lập ở trên."]</span></div>
     <div class="small text-muted mt-3">@L["Đã bật 2FA:"] <b>@with</b> @L["người dùng đang hoạt động. Khuyến nghị bắt buộc tối thiểu cho Quản trị, Giám đốc và Kế toán (người duyệt và chi tiền)."]</div>
 </div><div class="card-footer"><button class="btn btn-primary btn-sm">@L["Lưu"]</button></div></form>
