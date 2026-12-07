@@ -31,8 +31,8 @@ public class InternalAuthConvention : IControllerModelConvention
     public InternalAuthConvention(AuthorizeFilter filter) => _filter = filter;
     public void Apply(ControllerModel controller)
     {
-        // Cổng NCC (cookie riêng) và REST API (API key) có cơ chế xác thực riêng
-        var isApi = controller.Attributes.Any(a => a.GetType().Name == "ApiKeyAttribute");
+        // Cổng NCC (cookie riêng), REST API (API key) và API điện thoại (mã Bearer) có cơ chế xác thực riêng
+        var isApi = controller.Attributes.Any(a => a.GetType().Name == "ApiKeyAttribute") || controller.ControllerName == "MobileApi";
         if (!controller.ControllerName.StartsWith("Portal", StringComparison.Ordinal) && !isApi) controller.Filters.Add(_filter);
     }
 }

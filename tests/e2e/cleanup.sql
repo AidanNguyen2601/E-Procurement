@@ -4,6 +4,7 @@ DECLARE @pr TABLE (Id INT);
 INSERT @pr SELECT Id FROM PurchaseRequests WHERE Title LIKE N'E2E %';
 DELETE FROM Notifications WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
 DELETE FROM ApprovalHistories WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
+DELETE FROM DocumentSignatures WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
 DELETE FROM PurchaseRequestLines WHERE PurchaseRequestId IN (SELECT Id FROM @pr);
 DELETE FROM PurchaseRequests WHERE Id IN (SELECT Id FROM @pr);
 DELETE FROM Items WHERE Code LIKE 'E2E-%';
@@ -47,3 +48,8 @@ PRINT 'đã dọn NCC thử';
 DELETE FROM DashboardLayouts WHERE UserId IN (SELECT Id FROM Users WHERE Username IN ('buyer', 'requester', 'admin')) OR Role IN ('Requester', 'Buyer');
 DELETE FROM ReportDefinitions WHERE Name LIKE N'E2E %';
 PRINT 'đã dọn Dashboard E2E';
+-- Phiên điện thoại và tài khoản tạm của kiểm thử
+DELETE FROM MobileSessions WHERE Device = 'e2e' OR UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.mob');
+DELETE FROM UserEntities WHERE UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.mob');
+DELETE FROM Notifications WHERE UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.mob');
+DELETE FROM Users WHERE Username = 'e2e.mob';
