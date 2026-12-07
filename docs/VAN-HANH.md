@@ -235,3 +235,9 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - Kết quả đo KPI chỉ phục vụ gợi ý phạt khi quyết toán (`ContractLifecycle.SuggestedPenalty`).
 - Hợp đồng trạng thái Chấm dứt / Đã thanh lý nhập không kèm bản ghi quyết toán; các loại nhập khác từ chối gắn vào hợp đồng đã đóng.
 - **Không** có nhập hàng loạt cho quyết toán, phiếu nhận hàng và thanh toán (sổ tiền thực tế, nhập từ hệ thống cũ nên đối chiếu số dư thay vì tái tạo từng bút toán).
+
+## 26. Dashboard dạng widget và phạm vi pháp nhân của báo cáo động
+
+- Bố cục lưu ở bảng `DashboardLayouts` (migration `DashboardLayouts` và `DashboardLayoutCompany`): mỗi người (`UserId`) hoặc vai trò (`Role`) có một dòng dùng chung (`CompanyId` = 0) và có thể thêm một dòng cho từng pháp nhân. Xóa dòng là quay về mặc định; JSON hỏng cũng tự quay về mặc định.
+- Mỗi widget tải dữ liệu riêng; widget lỗi chỉ hiện thông báo trong ô của nó, chi tiết nằm ở log (`Không tải được widget`).
+- **Báo cáo động lọc theo pháp nhân đang làm việc** (trình thiết kế, xuất Excel / SQL và widget). Trước bản này SQL của báo cáo động không lọc pháp nhân; khi nâng cấp hệ thống nhiều pháp nhân, số liệu của người không ở cấp tập đoàn sẽ nhỏ hơn trước. Thêm nguồn dữ liệu mới thì phải khai báo `EntityColumn` (test `ReportScopeTests` bắt thiếu sót).

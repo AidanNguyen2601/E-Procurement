@@ -1,0 +1,39 @@
+@using EProcurement.Web.Infrastructure.Reporting
+@model ReportTable
+@* Bảng / biểu đồ gọn cho widget Dashboard (biểu đồ thì không kèm bảng) *@
+@if (Model.Chart != ChartKind.None)
+{
+    var points = Model.Rows.Select(r => (Label: ReportFormat.Cell(r.ElementAtOrDefault(Model.ChartLabel), Model.Columns[Model.ChartLabel].Kind), Value: ReportFormat.ToDecimal(r.ElementAtOrDefault(Model.ChartValue)) ?? 0m)).ToList();
+    var max = points.Count == 0 ? 0 : points.Max(p => p.Value);
+    var kind = Model.Columns[Model.ChartValue].Kind;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    <div class="card h-100"><div class="card-header">@L[Model.Title]</div><div class="card-body">
+        @if (Model.Chart == ChartKind.Column)
+        {
+            <div class="cols">
+                @foreach (var p in points)
+                {
+                    <div class="col-item" title="@p.Label: @ReportFormat.Cell(p.Value, kind)"><div class="v">@(points.Count <= 12 && p.Value > 0 ? (kind == ColumnKind.Money ? p.Value.ToShortMoney() : ReportFormat.Cell(p.Value, kind)) : "")</div><div class="colbar" style="height:@((max <= 0 || p.Value <= 0 ? 0 : (int)(p.Value * 140 / max)))px"></div><div class="mt-1 text-muted small">@p.Label</div></div>
+                }
+            </div>
+        }
+        else
+        {
+            foreach (var p in points)
+            {
+                <div class="bar-row" title="@p.Label: @ReportFormat.Cell(p.Value, kind)"><div class="lbl">@p.Label</div><div class="bar"><div style="width:@((max <= 0 || p.Value <= 0 ? 0m : Math.Round(p.Value * 100 / max, 1)).ToString(inv))%"></div></div><div class="val">@(kind == ColumnKind.Money ? p.Value.ToShortMoney() : ReportFormat.Cell(p.Value, kind))</div></div>
+            }
+        }
+        @if (!points.Any()) { <div class="small text-muted">@L["Không có dữ liệu."]</div> }
+    </div></div>
+}
+else
+{
+    <div class="card h-100"><div class="card-header">@L[Model.Title]</div><div class="card-body p-0 table-responsive">
+        <table class="table table-sm mb-0" data-grid="off"><thead><tr>@foreach (var c in Model.Columns) { <th>@L[c.Title]</th> }</tr></thead><tbody>
+            @foreach (var r in Model.Rows) { <tr>@for (var i = 0; i < Model.Columns.Count; i++) { <td class="@(Model.Columns[i].Kind is ColumnKind.Money or ColumnKind.Number ? "money" : "")">@ReportFormat.Cell(r.ElementAtOrDefault(i), Model.Columns[i].Kind)</td> }</tr> }
+            @if (!Model.Rows.Any()) { <tr><td colspan="@Model.Columns.Count" class="text-muted p-3">@L["Không có dữ liệu."]</td></tr> }
+        </tbody></table>
+        @if (Model.Note != null) { <div class="small text-muted p-2">@L[Model.Note]</div> }
+    </div></div>
+}

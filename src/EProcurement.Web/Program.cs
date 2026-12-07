@@ -94,6 +94,7 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.NotificationService>(
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.BudgetService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.AccountingExportService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.GlossaryService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.DashboardService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.WithholdingService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SlaService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.ApprovalMatrix>();

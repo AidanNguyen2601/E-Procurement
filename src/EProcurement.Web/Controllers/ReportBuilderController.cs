@@ -61,7 +61,7 @@ public class ReportBuilderController : ProcControllerBase
     {
         var vm = await FromFormAsync(form);
         if (vm.Errors.Count > 0) return View(nameof(Designer), vm);
-        var r = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design);
+        var r = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design, Db.RawSqlCompanyId);
         var title = string.IsNullOrWhiteSpace(vm.Name) ? "Báo cáo động" : vm.Name;
         var ds = DynamicReports.Dataset(vm.Design.Dataset)!;
         var table = new ReportTable { Title = title, Columns = r.Columns, Rows = r.Rows, Note = r.Truncated ? $"Đã giới hạn {vm.Design.Top} dòng đầu." : null };
@@ -74,7 +74,7 @@ public class ReportBuilderController : ProcControllerBase
     {
         var vm = await FromFormAsync(form);
         if (vm.Errors.Count > 0) return View(nameof(Designer), vm);
-        var sql = DynamicReports.ExportSql(vm.Design, vm.Name);
+        var sql = DynamicReports.ExportSql(vm.Design, vm.Name, Db.RawSqlCompanyId);
         return File(new UTF8Encoding(true).GetBytes(sql), "application/sql", FileName(string.IsNullOrWhiteSpace(vm.Name) ? "bao-cao" : vm.Name, "sql"));
     }
 
@@ -179,8 +179,8 @@ public class ReportBuilderController : ProcControllerBase
     {
         try
         {
-            vm.Result = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design);
-            vm.Sql = DynamicReports.ExportSql(vm.Design, vm.Name);
+            vm.Result = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design, Db.RawSqlCompanyId);
+            vm.Sql = DynamicReports.ExportSql(vm.Design, vm.Name, Db.RawSqlCompanyId);
         }
         catch (Microsoft.Data.SqlClient.SqlException ex)
         {

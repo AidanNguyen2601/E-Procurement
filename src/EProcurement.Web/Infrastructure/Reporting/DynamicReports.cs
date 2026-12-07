@@ -49,6 +49,8 @@ public class DatasetDef
     public string From { get; init; } = "";
     /// <summary>Điều kiện cố định luôn áp dụng (vd. bỏ chứng từ hủy) – có thể rỗng</summary>
     public string? BaseWhere { get; init; }
+    /// <summary>Cột pháp nhân của chứng từ gốc – dùng để lọc theo pháp nhân đang làm việc. Rỗng = dữ liệu dùng chung (vd. danh mục NCC)</summary>
+    public string? EntityColumn { get; init; }
     public List<FieldDef> Fields { get; init; } = new();
     public FieldDef? Field(string key) => Fields.FirstOrDefault(f => f.Key == key);
 }
@@ -143,7 +145,7 @@ public static class DynamicReports
     {
         new DatasetDef
         {
-            Key = "po_lines", Label = "Dòng đơn mua hàng (chi tiêu)", Description = "Mỗi dòng hàng trên PO, kèm NCC, nhóm hàng, phòng ban, hình thức. Phân tích chi tiêu chi tiết.",
+            Key = "po_lines", EntityColumn = "po.CompanyId", Label = "Dòng đơn mua hàng (chi tiêu)", Description = "Mỗi dòng hàng trên PO, kèm NCC, nhóm hàng, phòng ban, hình thức. Phân tích chi tiêu chi tiết.",
             From = "PurchaseOrderLines l JOIN PurchaseOrders po ON po.Id = l.PurchaseOrderId LEFT JOIN Vendors v ON v.Id = po.VendorId " +
                    "LEFT JOIN Items i ON i.Id = l.ItemId LEFT JOIN Categories c ON c.Id = i.CategoryId LEFT JOIN PurchaseRequests pr ON pr.Id = po.PurchaseRequestId " +
                    "LEFT JOIN Users b ON b.Id = po.BuyerId",
@@ -159,7 +161,7 @@ public static class DynamicReports
         },
         new DatasetDef
         {
-            Key = "purchase_orders", Label = "Đơn mua hàng", Description = "Mỗi PO một dòng: giá trị, trạng thái, tiến độ giao hàng.",
+            Key = "purchase_orders", EntityColumn = "po.CompanyId", Label = "Đơn mua hàng", Description = "Mỗi PO một dòng: giá trị, trạng thái, tiến độ giao hàng.",
             From = "PurchaseOrders po LEFT JOIN Vendors v ON v.Id = po.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = po.PurchaseRequestId LEFT JOIN Users b ON b.Id = po.BuyerId",
             Fields = new List<FieldDef>
             {
@@ -173,7 +175,7 @@ public static class DynamicReports
         },
         new DatasetDef
         {
-            Key = "purchase_requests", Label = "Đề nghị mua hàng", Description = "Mỗi PR một dòng: phòng ban, dự toán, trạng thái, hình thức.",
+            Key = "purchase_requests", EntityColumn = "pr.CompanyId", Label = "Đề nghị mua hàng", Description = "Mỗi PR một dòng: phòng ban, dự toán, trạng thái, hình thức.",
             From = "PurchaseRequests pr LEFT JOIN Users u ON u.Id = pr.RequesterId",
             Fields = new List<FieldDef>
             {
@@ -184,7 +186,7 @@ public static class DynamicReports
         },
         new DatasetDef
         {
-            Key = "rfq_quotes", Label = "Báo giá chào hàng cạnh tranh", Description = "Mỗi NCC được mời trong một RFQ: phản hồi, giá chào, kết quả kỹ thuật, trúng / không.",
+            Key = "rfq_quotes", EntityColumn = "r.CompanyId", Label = "Báo giá chào hàng cạnh tranh", Description = "Mỗi NCC được mời trong một RFQ: phản hồi, giá chào, kết quả kỹ thuật, trúng / không.",
             From = "RfqVendors rv JOIN Rfqs r ON r.Id = rv.RfqId JOIN Vendors v ON v.Id = rv.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = r.PurchaseRequestId",
             Fields = new List<FieldDef>
             {
@@ -197,8 +199,9 @@ public static class DynamicReports
         },
         new DatasetDef
         {
-            Key = "tender_bids", Label = "Hồ sơ dự thầu", Description = "Mỗi nhà thầu trong một gói thầu: nộp HSDT, giá, kết quả đánh giá, trúng thầu.",
-            From = "TenderBidders tb JOIN Tenders t ON t.Id = tb.TenderId JOIN Vendors v ON v.Id = tb.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = t.PurchaseRequestId",
+            Key = "tender_bids", EntityColumn = "t.CompanyId", Label = "Hồ sơ dự thầu", Description = "Mỗi nhà thầu trong một gói thầu: nộp HSDT, giá, kết quả đánh giá, trúng thầu.",
+            From = "TenderBidders tb JOIN Tenders t ON t.Id = tb.TenderId JOIN Vendors v ON v.Id = tb.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = t.PurchaseRequestId " +
+                   "OUTER APPLY (SELECT AVG(CAST(s.TechnicalScore AS decimal(9,2))) AS TechAvg FROM TenderScores s WHERE s.TenderBidderId = tb.Id) ts",
             Fields = new List<FieldDef>
             {
                 T("tender_number", "Số gói thầu", "t.Number"), T("tender_title", "Tên gói thầu", "t.Title"), E<TenderStatus>("tender_status", "Trạng thái gói thầu", "t.Status"),
@@ -207,14 +210,14 @@ public static class DynamicReports
                 M("bid_price", "Giá dự thầu", "CASE WHEN t.OpenedAt IS NOT NULL AND (t.EnvelopeMethod = 1 OR t.FinancialOpenedAt IS NOT NULL) THEN tb.BidPrice END"),
                 N("discount", "Giảm giá (%)", "CASE WHEN t.OpenedAt IS NOT NULL AND (t.EnvelopeMethod = 1 OR t.FinancialOpenedAt IS NOT NULL) THEN tb.DiscountPercent END"),
                 B("valid", "Hợp lệ", "tb.Valid"), B("qualified", "Đạt năng lực", "tb.Qualified"),
-                N("tech_avg", "Điểm KT trung bình", "(SELECT AVG(CAST(s.TechnicalScore AS decimal(9,2))) FROM TenderScores s WHERE s.TenderBidderId = tb.Id)"),
+                N("tech_avg", "Điểm KT trung bình", "ts.TechAvg"),
                 B("awarded", "Trúng thầu", "CASE WHEN t.AwardedVendorId = tb.VendorId AND t.Status IN (6,7) THEN 1 ELSE 0 END"),
                 M("award_price", "Giá trúng thầu", "CASE WHEN t.AwardedVendorId = tb.VendorId AND t.Status IN (6,7) THEN t.AwardPrice END")
             }.Concat(Period("published", "Ngày phát hành", "t.PublishedAt")).ToList()
         },
         new DatasetDef
         {
-            Key = "direct_awards", Label = "Tờ trình chỉ định thầu", Description = "Tờ trình chỉ định: căn cứ, giá chào / thương thảo, cảnh báo chia nhỏ gói.",
+            Key = "direct_awards", EntityColumn = "d.CompanyId", Label = "Tờ trình chỉ định thầu", Description = "Tờ trình chỉ định: căn cứ, giá chào / thương thảo, cảnh báo chia nhỏ gói.",
             From = "DirectAwards d JOIN Vendors v ON v.Id = d.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = d.PurchaseRequestId",
             Fields = new List<FieldDef>
             {
@@ -226,19 +229,20 @@ public static class DynamicReports
         },
         new DatasetDef
         {
-            Key = "contracts", Label = "Hợp đồng", Description = "Hợp đồng ký từ đấu thầu: giá trị, đã thực hiện, hiệu lực, bảo lãnh.",
-            From = "Contracts k JOIN Vendors v ON v.Id = k.VendorId LEFT JOIN Tenders t ON t.Id = k.TenderId",
+            Key = "contracts", EntityColumn = "k.CompanyId", Label = "Hợp đồng", Description = "Hợp đồng ký từ đấu thầu: giá trị, đã thực hiện, hiệu lực, bảo lãnh.",
+            From = "Contracts k JOIN Vendors v ON v.Id = k.VendorId LEFT JOIN Tenders t ON t.Id = k.TenderId " +
+                   "OUTER APPLY (SELECT ISNULL(SUM(p.SubTotal), 0) AS Executed FROM PurchaseOrders p WHERE p.ContractId = k.Id AND p.Status <> 7) ks",
             Fields = new List<FieldDef>
             {
                 T("number", "Số HĐ", "k.Number"), T("title", "Tên hợp đồng", "k.Title"), T("vendor", "Nhà cung cấp", "v.Name"), T("tender", "Gói thầu", "t.Number"),
                 B("framework", "Hợp đồng khung", "k.IsFramework"), E<ContractStatus>("status", "Trạng thái", "k.Status"), D("signed", "Ngày ký", "k.SignedDate"),
                 D("end_date", "Hiệu lực đến", "k.EndDate"), D("security_expiry", "Bảo lãnh đến", "k.PerformanceSecurityExpiry"), M("value", "Giá trị HĐ", "k.Value"),
-                M("executed", "Đã thực hiện", "(SELECT ISNULL(SUM(p.SubTotal), 0) FROM PurchaseOrders p WHERE p.ContractId = k.Id AND p.Status <> 7)")
+                M("executed", "Đã thực hiện", "ks.Executed")
             }.Concat(Period("signed", "Ngày ký", "k.SignedDate")).ToList()
         },
         new DatasetDef
         {
-            Key = "receipts", Label = "Nhận hàng", Description = "Mỗi dòng phiếu nhận hàng: số lượng đạt / không đạt, NCC, giao đúng hạn hay trễ.",
+            Key = "receipts", EntityColumn = "g.CompanyId", Label = "Nhận hàng", Description = "Mỗi dòng phiếu nhận hàng: số lượng đạt / không đạt, NCC, giao đúng hạn hay trễ.",
             From = "GoodsReceiptLines gl JOIN GoodsReceipts g ON g.Id = gl.GoodsReceiptId JOIN PurchaseOrderLines pl ON pl.Id = gl.PurchaseOrderLineId " +
                    "JOIN PurchaseOrders po ON po.Id = g.PurchaseOrderId LEFT JOIN Vendors v ON v.Id = po.VendorId",
             Fields = new List<FieldDef>
@@ -252,13 +256,14 @@ public static class DynamicReports
         new DatasetDef
         {
             Key = "vendors", Label = "Nhà cung cấp", Description = "Danh sách NCC: trạng thái, điểm đánh giá, tổng giá trị mua.",
-            From = "Vendors v",
+            From = "Vendors v OUTER APPLY (SELECT ISNULL(SUM(p.SubTotal), 0) AS Spend, COUNT(*) AS PoCount FROM PurchaseOrders p " +
+                   "WHERE p.VendorId = v.Id AND p.Status BETWEEN 3 AND 6 /*entity:p.CompanyId*/) vs",
             Fields = new List<FieldDef>
             {
                 T("code", "Mã NCC", "v.Code"), T("name", "Tên NCC", "v.Name"), T("tax_code", "MST", "v.TaxCode"), E<VendorStatus>("status", "Trạng thái", "v.Status"),
                 N("rating", "Điểm đánh giá", "v.Rating"),
-                M("spend", "Tổng giá trị mua (PO đã duyệt)", "(SELECT ISNULL(SUM(p.SubTotal), 0) FROM PurchaseOrders p WHERE p.VendorId = v.Id AND p.Status BETWEEN 3 AND 6)"),
-                N("po_count", "Số PO", "(SELECT COUNT(*) FROM PurchaseOrders p WHERE p.VendorId = v.Id AND p.Status BETWEEN 3 AND 6)"),
+                M("spend", "Tổng giá trị mua (PO đã duyệt)", "vs.Spend"),
+                N("po_count", "Số PO", "vs.PoCount"),
                 D("created", "Ngày tạo", "v.CreatedAt")
             }
         }
@@ -351,7 +356,8 @@ public static class DynamicReports
 
     /// <summary>Sinh câu SELECT có tham số từ thiết kế đã kiểm tra</summary>
     /// <param name="probe">true: lấy dư 1 dòng để biết kết quả có bị cắt (dùng khi chạy trong app)</param>
-    public static BuiltSql Build(ReportDesign d, bool probe = true)
+    /// <param name="companyId">Chỉ lấy dữ liệu của pháp nhân này; null = xem toàn tập đoàn</param>
+    public static BuiltSql Build(ReportDesign d, bool probe = true, int? companyId = null)
     {
         var ds = Dataset(d.Dataset)!;
         var ps = new List<(string, object)>();
@@ -374,6 +380,8 @@ public static class DynamicReports
         }
         var where = new List<string>();
         if (!string.IsNullOrEmpty(ds.BaseWhere)) where.Add(ds.BaseWhere);
+        var company = companyId is int cid ? P(cid) : null;
+        if (company != null && ds.EntityColumn != null) where.Add($"{ds.EntityColumn} = {company}");
         foreach (var fl in d.Filters)
         {
             var f = ds.Field(fl.Field)!;
@@ -397,15 +405,17 @@ public static class DynamicReports
         if (where.Count > 0) sb.Append("\nWHERE ").Append(string.Join("\n  AND ", where));
         if (groupBy.Count > 0) sb.Append("\nGROUP BY ").Append(string.Join(", ", groupBy));
         sb.Append("\nORDER BY ").Append(string.Join(", ", order));
-        return new BuiltSql(sb.ToString(), ps, labels, kinds);
+        // điều kiện pháp nhân nằm trong truy vấn con (cột tính)
+        var text = System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"\s?/\*entity:([\w.]+)\*/", m => company == null ? "" : $" AND {m.Groups[1].Value} = {company}");
+        return new BuiltSql(text, ps, labels, kinds);
     }
 
     private static string EscapeLike(string s) => s.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 
     /// <summary>Bản SQL để xuất ra file: khai báo tham số + câu lệnh với tên cột tiếng Việt (chạy được trên SSMS)</summary>
-    public static string ExportSql(ReportDesign d, string? title)
+    public static string ExportSql(ReportDesign d, string? title, int? companyId = null)
     {
-        var b = Build(d, probe: false);
+        var b = Build(d, probe: false, companyId);
         var ds = Dataset(d.Dataset)!;
         var sb = new StringBuilder();
         sb.AppendLine($"-- Báo cáo: {title ?? "(chưa đặt tên)"}");
@@ -432,9 +442,9 @@ public static class DynamicReports
     }
 
     /// <summary>Chạy câu lệnh chỉ-đọc, giới hạn số dòng và thời gian</summary>
-    public static async Task<DynamicResult> RunAsync(DbConnection conn, ReportDesign d)
+    public static async Task<DynamicResult> RunAsync(DbConnection conn, ReportDesign d, int? companyId)
     {
-        var b = Build(d);
+        var b = Build(d, companyId: companyId);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var close = conn.State != ConnectionState.Open;
         if (close) await conn.OpenAsync();

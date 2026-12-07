@@ -12,6 +12,8 @@ public class EProcDbContext : DbContext
     /// <summary>Xem hợp nhất mọi pháp nhân (hoặc không có ngữ cảnh pháp nhân: tác vụ nền, cổng nhà cung cấp, kiểm thử)</summary>
     private bool FilterAll => _entity == null || _entity.All;
     private int FilterCompanyId => _entity?.Id ?? 0;
+    /// <summary>Phạm vi pháp nhân cho truy vấn SQL thô (báo cáo động) – cùng quy tắc với query filter; null = toàn tập đoàn</summary>
+    public int? RawSqlCompanyId => FilterAll ? null : FilterCompanyId;
     public DbSet<LegalEntity> LegalEntities => Set<LegalEntity>();
     public DbSet<UserEntity> UserEntities => Set<UserEntity>();
 
@@ -73,6 +75,7 @@ public class EProcDbContext : DbContext
     public DbSet<CatalogEntry> CatalogEntries => Set<CatalogEntry>();
     public DbSet<AccountingBatch> AccountingBatches => Set<AccountingBatch>();
     public DbSet<GlossaryChange> GlossaryChanges => Set<GlossaryChange>();
+    public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<ApprovalLimit> ApprovalLimits => Set<ApprovalLimit>();
@@ -293,6 +296,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<AccountingBatch>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         modelBuilder.Entity<GlossaryChange>().HasIndex(x => new { x.Kind, x.Key, x.At });
         modelBuilder.Entity<GlossaryChange>().HasIndex(x => x.At);
+        modelBuilder.Entity<DashboardLayout>().HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique().HasFilter("[UserId] IS NOT NULL");
+        modelBuilder.Entity<DashboardLayout>().HasIndex(x => new { x.Role, x.CompanyId }).IsUnique().HasFilter("[Role] IS NOT NULL");
         modelBuilder.Entity<Invoice>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);

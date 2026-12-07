@@ -42,3 +42,8 @@ DELETE FROM VendorDocuments WHERE VendorId IN (SELECT Id FROM @e2eVendor);
 DELETE FROM VendorUsers WHERE VendorId IN (SELECT Id FROM @e2eVendor);
 DELETE FROM Vendors WHERE Id IN (SELECT Id FROM @e2eVendor);
 PRINT 'đã dọn NCC thử';
+
+-- Bố cục Dashboard và báo cáo do kiểm thử tạo
+DELETE FROM DashboardLayouts WHERE UserId IN (SELECT Id FROM Users WHERE Username IN ('buyer', 'requester', 'admin')) OR Role IN ('Requester', 'Buyer');
+DELETE FROM ReportDefinitions WHERE Name LIKE N'E2E %';
+PRINT 'đã dọn Dashboard E2E';

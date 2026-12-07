@@ -393,6 +393,19 @@ public class WalkthroughController : Controller
                     new("Lịch sử thay đổi", "admin", "Mở Lịch sử thay đổi: xem ai sửa gì lúc nào, bấm Xem chi tiết để đọc bảng Trước – Sau, rồi Khôi phục về trước một thay đổi (kể cả hoàn tác việc ẩn hoặc xóa). Việc khôi phục cũng được ghi vào lịch sử.",
                         L(("Lịch sử thay đổi", "/Glossary/History"))),
                 }),
+            new("dashboard", "27. Dashboard widget: tự sắp xếp trang chủ", "layout",
+                "Mỗi người chọn số liệu cần theo dõi ở trang chủ; quản trị đặt bố cục mặc định cho từng vai trò.",
+                new()
+                {
+                    new("Tùy chỉnh của cá nhân", "buyer", "Bấm Tùy chỉnh Dashboard: xóa Top nhà cung cấp, đặt biểu đồ chi tiêu 12 tháng rộng 12/12, kéo Đơn hàng đang chờ giao lên đầu, rồi Lưu bố cục.",
+                        L(("Tùy chỉnh Dashboard", "/?edit=true"))),
+                    new("Lưu một báo cáo chia sẻ", "buyer", "Ở Báo cáo động chọn nguồn dữ liệu, đặt tên, tick Chia sẻ và lưu.",
+                        L(("Báo cáo động", "/ReportBuilder/Designer"))),
+                    new("Đưa báo cáo lên Dashboard", "buyer", "Thêm widget Báo cáo đã lưu, chọn báo cáo vừa lưu, dạng thanh ngang, đặt tiêu đề rồi Lưu bố cục.",
+                        L(("Tùy chỉnh Dashboard", "/?edit=true"))),
+                    new("Mặc định theo vai trò", "admin", "Ở chế độ tùy chỉnh bấm vai trò Người đề nghị, bỏ ô RFQ đang nhận báo giá và lưu; đăng nhập requester để thấy bố cục mới. Người đã tự tùy chỉnh chỉ đổi theo khi tick Áp dụng cả cho người đã tự tùy chỉnh. Xong thì Về mặc định.",
+                        L(("Mặc định cho Người đề nghị", "/?role=Requester"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)
