@@ -75,7 +75,9 @@ public class EntityContextMiddleware
             if (allowed.Count == 0) allowed = active.Where(e => e.Id == LegalEntities.RootId).ToList();
             var home = allowed.FirstOrDefault(e => member.Any(m => m.CompanyId == e.Id && m.IsDefault)) ?? allowed.FirstOrDefault();
 
-            var cookie = ctx.Request.Cookies[LegalEntities.Cookie];
+            // ứng dụng điện thoại không dùng cookie: chọn pháp nhân bằng header, vẫn đối chiếu với danh sách được phép
+            var cookie = ctx.Request.Path.StartsWithSegments("/api/mobile")
+                ? ctx.Request.Headers["X-Entity"].FirstOrDefault() : ctx.Request.Cookies[LegalEntities.Cookie];
             cur.IsGroupLevel = isGroup; cur.Allowed = allowed;
             if (isGroup && (cookie == null || cookie == LegalEntities.AllValue) && allowed.Count > 1) { cur.All = true; cur.Id = null; cur.WorkId = home?.Id ?? LegalEntities.RootId; cur.Name = null; cur.Code = null; }
             else

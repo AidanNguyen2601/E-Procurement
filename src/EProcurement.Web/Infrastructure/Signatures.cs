@@ -90,6 +90,31 @@ public class SignatureService
     }
 }
 
+/// <summary>Ký bằng mật khẩu: kiểm tra (đếm lần sai như đăng nhập) và nhãn chữ ký – dùng chung cho web và ứng dụng điện thoại</summary>
+public static class SignaturePassword
+{
+    /// <summary>null = đúng mật khẩu (bộ đếm sai được đặt lại, lưu cùng lần SaveChanges kế tiếp)</summary>
+    public static async Task<string?> CheckAsync(EProcDbContext db, IPasswordHasher<AppUser> hasher, int userId, string? password)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return "Không xác định được người ký.";
+        if (LoginGuard.IsLocked(user.LockoutEnd)) return LoginGuard.LockedMessage(user.LockoutEnd!.Value);
+        if (string.IsNullOrEmpty(password)) return "Nhập mật khẩu để ký xác nhận quyết định.";
+        if (hasher.VerifyHashedPassword(user, user.PasswordHash, password) == PasswordVerificationResult.Failed)
+        {
+            int f = user.FailedLogins; DateTime? until = user.LockoutEnd;
+            var locked = LoginGuard.Fail(ref f, ref until);
+            user.FailedLogins = f; user.LockoutEnd = until; await db.SaveChangesAsync();
+            return locked ? LoginGuard.LockedMessage(until!.Value) : "Mật khẩu ký không đúng – quyết định chưa được ghi nhận.";
+        }
+        user.FailedLogins = 0;
+        return null;
+    }
+
+    public static string Label(bool approve, DocType type) =>
+        (approve ? "Ký duyệt" : "Ký quyết định không duyệt / từ chối") + " – " + type.GetDisplayName().ToLowerInvariant();
+}
+
 /// <summary>
 /// Thao tác quyết định (duyệt / từ chối) phải ký: nhập lại mật khẩu (form field signPassword). Sau khi thao tác thành công,
 /// lưu chữ ký gắn mã băm nội dung chứng từ. Tắt bằng Procurement:RequireSignature = false.
@@ -105,21 +130,9 @@ public class RequireSignatureAttribute : Attribute, IAsyncActionFilter
         var sp = ctx.HttpContext.RequestServices;
         if (!sp.GetRequiredService<IOptions<ProcurementSettings>>().Value.RequireSignature) { await next(); return; }
         var http = ctx.HttpContext;
-        var db = sp.GetRequiredService<EProcDbContext>();
         var me = http.User.GetUserId();
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == me);
         var pwd = http.Request.HasFormContentType ? http.Request.Form["signPassword"].ToString() : "";
-        string? error = null;
-        if (user == null) error = "Không xác định được người ký.";
-        else if (LoginGuard.IsLocked(user.LockoutEnd)) error = LoginGuard.LockedMessage(user.LockoutEnd!.Value);
-        else if (string.IsNullOrEmpty(pwd)) error = "Nhập mật khẩu để ký xác nhận quyết định.";
-        else if (sp.GetRequiredService<IPasswordHasher<AppUser>>().VerifyHashedPassword(user, user.PasswordHash, pwd) == PasswordVerificationResult.Failed)
-        {
-            int f = user.FailedLogins; DateTime? until = user.LockoutEnd;
-            var locked = LoginGuard.Fail(ref f, ref until);
-            user.FailedLogins = f; user.LockoutEnd = until; await db.SaveChangesAsync();
-            error = locked ? LoginGuard.LockedMessage(until!.Value) : "Mật khẩu ký không đúng – quyết định chưa được ghi nhận.";
-        }
+        var error = await SignaturePassword.CheckAsync(sp.GetRequiredService<EProcDbContext>(), sp.GetRequiredService<IPasswordHasher<AppUser>>(), me, pwd);
         if (error != null)
         {
             var tempData = sp.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(http);
@@ -128,7 +141,6 @@ public class RequireSignatureAttribute : Attribute, IAsyncActionFilter
             ctx.Result = Uri.TryCreate(back, UriKind.Absolute, out var u) && u.Host == http.Request.Host.Host ? new RedirectResult(u.PathAndQuery) : new RedirectResult("/");
             return;
         }
-        user!.FailedLogins = 0;
         var executed = await next();
         if (executed.Exception != null && !executed.ExceptionHandled) return;
         if (executed.Result is not (RedirectResult or RedirectToActionResult or LocalRedirectResult)) return; // lỗi nghiệp vụ hiển thị lại form
@@ -136,7 +148,7 @@ public class RequireSignatureAttribute : Attribute, IAsyncActionFilter
         if (!ctx.ActionArguments.TryGetValue("id", out var idObj) || idObj is not int id) return;
         var form = http.Request.Form;
         var approve = form["approve"].ToString() is "true" || form["accept"].ToString() is "true" || form["agree"].ToString() is "true";
-        var label = (approve ? "Ký duyệt" : "Ký quyết định không duyệt / từ chối") + " – " + Type.GetDisplayName().ToLowerInvariant()
+        var label = SignaturePassword.Label(approve, Type)
                     + (ctx.ActionDescriptor.RouteValues["action"] is string a && a.Contains("Plan") ? " (kế hoạch & HSMT)" : "")
                     + (ctx.ActionDescriptor.RouteValues["action"] is string b && b.Contains("Amendment") ? " (phụ lục)" : "")
                     + (ctx.ActionDescriptor.RouteValues["action"] is string c && c == "DecideResult" ? " (kết quả)" : "")

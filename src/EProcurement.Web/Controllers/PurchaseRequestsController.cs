@@ -172,15 +172,11 @@ public class PurchaseRequestsController : ProcControllerBase
     }
 
     /// <summary>Kiểm tra ngân sách theo chế độ cấu hình: trả về thông điệp vượt / thiếu ngân sách (null = ổn hoặc đã tắt kiểm soát)</summary>
-    private async Task<string?> BudgetProblemAsync(PurchaseRequest pr)
-    {
-        if (string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase)) return null;
-        if (!Db.Entry(pr).Collection(p => p.Lines).IsLoaded) await Db.Entry(pr).Collection(p => p.Lines).LoadAsync();
-        var svc = HttpContext.RequestServices.GetRequiredService<BudgetService>();
-        return BudgetService.Problem(await svc.CheckAsync(pr));
-    }
+    private Task<string?> BudgetProblemAsync(PurchaseRequest pr) => Decisions.BudgetProblemAsync(pr);
 
-    private bool BudgetBlocks => string.Equals(Settings.BudgetControl, "Block", StringComparison.OrdinalIgnoreCase);
+    private bool BudgetBlocks => Decisions.BudgetBlocks;
+
+    private ApprovalDecisions Decisions => HttpContext.RequestServices.GetRequiredService<ApprovalDecisions>();
 
     private async Task<IActionResult> DoSubmit(PurchaseRequest pr)
     {
@@ -217,42 +213,13 @@ public class PurchaseRequestsController : ProcControllerBase
         var pr = await Db.PurchaseRequests.FindAsync(id);
         if (pr == null) return NotFound();
         if (!CanApprove(pr)) return Forbid();
-        if (!approve && string.IsNullOrWhiteSpace(comment))
+        var decision = await Decisions.RequestAsync(pr, approve, comment);
+        if (!decision.Ok)
         {
-            TempData["Error"] = I18n.T("Vui lòng nhập lý do từ chối.");
+            TempData["Error"] = decision.Error;
             return RedirectToAction(nameof(Details), new { id });
         }
-
-        var level = pr.Status == PrStatus.Submitted ? "Trưởng bộ phận" : "Giám đốc";
-        if (approve && await BudgetProblemAsync(pr) is string budget)
-        {
-            if (BudgetBlocks)
-            {
-                TempData["Error"] = I18n.T("Không duyệt được – vượt / chưa có ngân sách: ") + budget;
-                return RedirectToAction(nameof(Details), new { id });
-            }
-            if (string.IsNullOrWhiteSpace(comment))
-            {
-                TempData["Error"] = I18n.T("Đề nghị vượt / chưa có ngân sách – nhập ý kiến (lý do chấp thuận) khi duyệt. ") + budget;
-                return RedirectToAction(nameof(Details), new { id });
-            }
-            comment = $"{comment.Trim()} [Duyệt vượt ngân sách: {budget}]";
-        }
-        if (!approve)
-        {
-            pr.Status = PrStatus.Rejected;
-            Log(DocType.PR, id, $"{level} từ chối", comment);
-        }
-        else if (pr.Status == PrStatus.Submitted)
-        {
-            pr.Status = pr.EstimatedTotal > await Matrix.PrDirectorAsync(pr.Department) ? PrStatus.PendingDirector : PrStatus.Approved;
-            Log(DocType.PR, id, "Trưởng bộ phận duyệt", comment);
-        }
-        else
-        {
-            pr.Status = PrStatus.Approved;
-            Log(DocType.PR, id, "Giám đốc duyệt", comment);
-        }
+        Log(DocType.PR, id, decision.Action, decision.Comment);
         await Db.SaveChangesAsync();
         TempData["Success"] = $"{pr.Number}: {pr.Status.GetDisplayName()}.";
         return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
@@ -281,14 +248,5 @@ public class PurchaseRequestsController : ProcControllerBase
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private bool CanApprove(PurchaseRequest pr)
-    {
-        if (pr.RequesterId == Me && !User.IsAdmin()) return false; // không tự duyệt
-        return pr.Status switch
-        {
-            PrStatus.Submitted => User.IsAdmin() || (User.IsInRole(AppRoles.Approver) && pr.Department == User.GetDepartment()),
-            PrStatus.PendingDirector => User.IsAdmin() || User.IsInRole(AppRoles.Director),
-            _ => false
-        };
-    }
+    private bool CanApprove(PurchaseRequest pr) => ApprovalRules.CanDecide(pr, User);
 }

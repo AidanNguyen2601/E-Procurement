@@ -40,15 +40,7 @@ public abstract class ProcControllerBase : Controller
 
     protected void Log(DocType type, int id, string action, string? comment = null)
     {
-        if (User.DelegationNote(action) is string note) comment = string.IsNullOrWhiteSpace(comment) ? note : comment + " " + note;
-        // Cột Action tối đa 100 ký tự, Comment 1000: phần thừa của Action chuyển sang Comment thay vì làm lỗi lưu
-        if (action.Length > 100)
-        {
-            comment = string.IsNullOrWhiteSpace(comment) ? "…" + action[99..] : "…" + action[99..] + " | " + comment;
-            action = action[..99] + "…";
-        }
-        if (comment?.Length > 1000) comment = comment[..999] + "…";
-        var h = new ApprovalHistory { DocumentType = type, DocumentId = id, UserId = Me, Action = action, Comment = comment, CreatedAt = DateTime.Now };
+        var h = ApprovalLog.Entry(User, type, id, action, comment);
         Db.ApprovalHistories.Add(h);
         _logged.Add(h);
     }
@@ -63,6 +55,13 @@ public abstract class ProcControllerBase : Controller
     {
         var executed = await next();
         if (executed.Exception != null && !executed.ExceptionHandled) return;
+        await PublishEventsAsync();
+    }
+
+    /// <summary>Sinh thông báo từ các dòng nhật ký đã lưu. Tách riêng để API điện thoại gọi sau khi dùng lại action của web</summary>
+    [NonAction]
+    public async Task PublishEventsAsync()
+    {
         var saved = _logged.Where(h => h.Id > 0 && Db.Entry(h).State == EntityState.Unchanged)
             .Select(h => new DocEvent(h.DocumentType, h.DocumentId, h.UserId, h.Action, h.Comment)).ToList();
         if (saved.Count == 0) return;
@@ -133,7 +132,5 @@ public abstract class ProcControllerBase : Controller
     }
 
     /// <summary>Quyền xem PR: người đề nghị, trưởng bộ phận cùng phòng, Giám đốc, mua hàng, quản trị</summary>
-    protected bool CanViewPr(PurchaseRequest pr) =>
-        pr.RequesterId == Me || User.IsInRole(AppRoles.Director) || User.IsPurchasing()
-        || (User.IsInRole(AppRoles.Approver) && pr.Department == User.GetDepartment());
+    protected bool CanViewPr(PurchaseRequest pr) => ApprovalRules.CanView(pr, User);
 }

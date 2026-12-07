@@ -76,6 +76,7 @@ public class EProcDbContext : DbContext
     public DbSet<AccountingBatch> AccountingBatches => Set<AccountingBatch>();
     public DbSet<GlossaryChange> GlossaryChanges => Set<GlossaryChange>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
+    public DbSet<MobileSession> MobileSessions => Set<MobileSession>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<ApprovalLimit> ApprovalLimits => Set<ApprovalLimit>();
@@ -302,6 +303,9 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<ApiClient>().HasIndex(x => x.KeyHash).IsUnique();
+        modelBuilder.Entity<MobileSession>().HasIndex(x => x.TokenHash).IsUnique();
+        modelBuilder.Entity<MobileSession>().HasIndex(x => x.UserId);
+        modelBuilder.Entity<MobileSession>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
         modelBuilder.Entity<DocumentSignature>().HasIndex(x => new { x.DocumentType, x.DocumentId });
         modelBuilder.Entity<ProcurementPlan>().HasIndex(x => new { x.CompanyId, x.Year, x.Department }).IsUnique();
         modelBuilder.Entity<ProcurementPlan>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);

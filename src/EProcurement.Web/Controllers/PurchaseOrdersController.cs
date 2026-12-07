@@ -281,15 +281,9 @@ public class PurchaseOrdersController : ProcControllerBase
         var po = await Db.PurchaseOrders.FindAsync(id);
         if (po == null) return NotFound();
         if (po.Status != PoStatus.PendingApproval) return BadRequest();
-        if (await ConflictBlockAsync(po.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
-        if (approve && await SodGuardAsync(Sod.PoApprove, new int?[] { await Sod.PoCreatorAsync(Db, id) }, I18n.T("người lập PO không được tự duyệt PO đó")) is string sod) { TempData["Error"] = sod; return RedirectToAction(nameof(Details), new { id }); }
-        if (!approve && string.IsNullOrWhiteSpace(comment))
-        {
-            TempData["Error"] = I18n.T("Vui lòng nhập lý do trả lại.");
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        po.Status = approve ? PoStatus.Approved : PoStatus.Draft;
-        Log(DocType.PO, id, approve ? "Giám đốc duyệt" : "Giám đốc trả lại", comment);
+        var decision = await HttpContext.RequestServices.GetRequiredService<ApprovalDecisions>().OrderAsync(po, User, approve, comment);
+        if (!decision.Ok) { TempData["Error"] = decision.Error; return RedirectToAction(nameof(Details), new { id }); }
+        Log(DocType.PO, id, decision.Action, decision.Comment);
         await Db.SaveChangesAsync();
         TempData["Success"] = approve ? I18n.T("Đã duyệt {0}.", po.Number) : I18n.T("Đã trả lại {0} để chỉnh sửa.", po.Number);
         return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });

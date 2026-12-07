@@ -406,6 +406,14 @@ public class WalkthroughController : Controller
                     new("Mặc định theo vai trò", "admin", "Ở chế độ tùy chỉnh bấm vai trò Người đề nghị, bỏ ô RFQ đang nhận báo giá và lưu; đăng nhập requester để thấy bố cục mới. Người đã tự tùy chỉnh chỉ đổi theo khi tick Áp dụng cả cho người đã tự tùy chỉnh. Xong thì Về mặc định.",
                         L(("Mặc định cho Người đề nghị", "/?role=Requester"))),
                 }),
+            new("mobile", "28. Duyệt trên điện thoại", "layout",
+                "Đề nghị lập trên web được trưởng bộ phận duyệt từ ứng dụng điện thoại, có ký bằng mật khẩu.",
+                new()
+                {
+                    new("Lập đề nghị trên web", "requester", "Lập một đề nghị mua hàng và gửi duyệt.", L(("Tạo đề nghị", "/PurchaseRequests/Create"))),
+                    new("Duyệt trên điện thoại", "approver", "Mở ứng dụng (thư mục mobile/, chạy theo mobile/README.md), đăng nhập approver, vào Chờ duyệt, mở đề nghị, bấm Duyệt và nhập mật khẩu.", L(("Chờ tôi duyệt (đối chiếu trên web)", "/Approvals"))),
+                    new("Theo dõi kết quả", "requester", "Trên web hoặc ứng dụng: đề nghị đã đổi trạng thái, lịch sử có ý kiến duyệt và chữ ký; có thông báo.", L(("Đề nghị mua hàng", "/PurchaseRequests"))),
+                }),
         };
 
         var accounts = await _db.Users.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Role).ThenBy(x => x.Username)

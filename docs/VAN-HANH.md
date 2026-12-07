@@ -241,3 +241,16 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - Bố cục lưu ở bảng `DashboardLayouts` (migration `DashboardLayouts` và `DashboardLayoutCompany`): mỗi người (`UserId`) hoặc vai trò (`Role`) có một dòng dùng chung (`CompanyId` = 0) và có thể thêm một dòng cho từng pháp nhân. Xóa dòng là quay về mặc định; JSON hỏng cũng tự quay về mặc định.
 - Mỗi widget tải dữ liệu riêng; widget lỗi chỉ hiện thông báo trong ô của nó, chi tiết nằm ở log (`Không tải được widget`).
 - **Báo cáo động lọc theo pháp nhân đang làm việc** (trình thiết kế, xuất Excel / SQL và widget). Trước bản này SQL của báo cáo động không lọc pháp nhân; khi nâng cấp hệ thống nhiều pháp nhân, số liệu của người không ở cấp tập đoàn sẽ nhỏ hơn trước. Thêm nguồn dữ liệu mới thì phải khai báo `EntityColumn` (test `ReportScopeTests` bắt thiếu sót).
+
+## 27. API và ứng dụng điện thoại
+
+- Mã nguồn ứng dụng ở `mobile/` (Flutter, xem `mobile/README.md`); API ở `/api/mobile` (`MobileApiController`).
+- Xác thực bằng header `Authorization: Bearer …`; **không** nhận cookie web và mã này không mở được trang web. Bảng `MobileSessions` chỉ lưu bản băm SHA-256.
+- Phiên hết hạn sau 30 ngày hoặc 7 ngày không dùng; khóa tài khoản, đổi mật khẩu, chính sách bắt đổi mật khẩu / bắt 2FA có hiệu lực ngay. Thu hồi mọi phiên của một người: `UPDATE MobileSessions SET RevokedAt = GETDATE() WHERE UserId = …`.
+- Đăng nhập giới hạn 20 lần / phút / địa chỉ máy, cộng với khóa tài khoản sau nhiều lần sai.
+- Phân quyền theo vai trò (Thiết lập → Phân quyền) áp cả cho API: tắt chức năng đề nghị / đơn hàng thì ứng dụng cũng không dùng được. Chọn pháp nhân bằng header `X-Entity` (đối chiếu danh sách được phép).
+- Duyệt đề nghị / đơn hàng dùng chung `ApprovalRules`, `ApprovalDecisions` với web. Bảy loại hồ sơ còn lại và việc lập đề nghị **gọi thẳng action của web** (`MobileApiController.Web.cs`): bộ lọc MVC không chạy nên API tự kiểm vai trò, phân quyền chức năng và chữ ký – thêm loại mới phải giữ đủ ba bước này.
+- Đổi mật khẩu (`auth/password`) gọi được khi chưa đăng nhập để xử lý tài khoản bị buộc đổi: cần mật khẩu hiện tại (và mã 2FA), cùng khóa tài khoản và giới hạn tần suất như đăng nhập.
+- Thông báo trên máy do ứng dụng tự hỏi máy chủ (mỗi phút khi đang mở, 15 phút khi đã đóng); không gửi dữ liệu qua dịch vụ đẩy bên ngoài.
+- CI có job `mobile` (phân tích, kiểm thử, build APK debug).
+- Bắt buộc **HTTPS** ở môi trường thật.

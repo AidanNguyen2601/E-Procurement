@@ -30,6 +30,8 @@ public class SecuritySweepTests
         "Home.Error", "Lang.Set",
         // Thông báo mời thầu công khai (phạm vi, yêu cầu, kết quả mở thầu một túi hồ sơ, kết quả trúng thầu) – không có giá dự toán, điểm đánh giá, hồ sơ chưa mở
         "Tenders.Public", "Tenders.Notice",
+        // Đăng nhập của ứng dụng điện thoại (trả mã Bearer): khóa tài khoản sau nhiều lần sai, giới hạn tần suất theo địa chỉ máy, đòi 2FA
+        "MobileApi.Login", "MobileApi.ChangePassword",   // đổi mật khẩu khi bị buộc đổi: xác thực bằng mật khẩu hiện tại + 2FA, cùng khóa và giới hạn như đăng nhập
     };
 
     [Fact]

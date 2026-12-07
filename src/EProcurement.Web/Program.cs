@@ -39,7 +39,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.AccessDeniedPath = "/PortalAccount/Login";
         o.ExpireTimeSpan = TimeSpan.FromHours(4);
         o.SlidingExpiration = true;
-    });
+    })
+    // Ứng dụng điện thoại: mã Bearer, chỉ áp cho /api/mobile
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, EProcurement.Web.Infrastructure.MobileAuthHandler>(EProcurement.Web.Infrastructure.MobileAuthHandler.SchemeName, null);
 
 // ---------- SSO (OpenID Connect) – tùy chọn, bật bằng Sso:Enabled ----------
 builder.Services.Configure<EProcurement.Web.Infrastructure.SsoOptions>(builder.Configuration.GetSection("Sso"));
@@ -95,6 +97,7 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.BudgetService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.AccountingExportService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.GlossaryService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.DashboardService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.ApprovalDecisions>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.WithholdingService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SlaService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.ApprovalMatrix>();
@@ -137,6 +140,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("api", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
         ctx.Request.Headers["X-Api-Key"].ToString(),
         _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    // Đăng nhập từ ứng dụng điện thoại: giới hạn theo địa chỉ máy, thêm vào khóa tài khoản sau nhiều lần sai
+    o.AddPolicy("mobile-login", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();

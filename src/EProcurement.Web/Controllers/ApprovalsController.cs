@@ -24,15 +24,7 @@ public class ApprovalsController : ProcControllerBase
     {
         var vm = new ApprovalInboxViewModel();
         var prQ = Db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).AsNoTracking();
-        if (User.IsAdmin())
-            vm.Requests = await prQ.Where(p => p.Status == PrStatus.Submitted || p.Status == PrStatus.PendingDirector).OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
-        else if (User.IsInRole(AppRoles.Director))
-            vm.Requests = await prQ.Where(p => p.Status == PrStatus.PendingDirector).OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
-        else
-        {
-            var dept = User.GetDepartment();
-            vm.Requests = await prQ.Where(p => p.Status == PrStatus.Submitted && p.Department == dept && p.RequesterId != Me).OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
-        }
+        vm.Requests = await ApprovalRules.PendingRequests(prQ, User).OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
         vm.Requests = vm.Requests.OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).ToList();
         var budgets = HttpContext.RequestServices.GetRequiredService<BudgetService>();
         var flags = new Dictionary<int, string>();

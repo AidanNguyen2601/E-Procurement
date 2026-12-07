@@ -80,7 +80,31 @@ jobs:
           node import-more.js
           node limits.js
           node dashboard.js
+          node mobile-api.js
           node password.js    # chạy cuối: bước «bắt mọi người đổi mật khẩu» làm các tài khoản khác bị buộc đổi
       - name: Nhật ký web khi lỗi
         if: failure()
         run: docker compose logs --tail 200 eproc-web
+
+  # Ứng dụng điện thoại: phân tích, kiểm thử và build thử gói Android (máy chạy của GitHub có sẵn Android SDK)
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Cài Flutter (đúng phiên bản dự án dùng, từ kho chính thức)
+        working-directory: .
+        run: |
+          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter config --no-analytics
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug
