@@ -27,21 +27,6 @@ public class ChangePasswordViewModel
     public string ConfirmPassword { get; set; } = string.Empty;
 }
 
-public class DashboardViewModel
-{
-    public int MyPendingApprovals { get; set; }
-    public int PrWaitingPurchase { get; set; }
-    public int OpenRfqs { get; set; }
-    public int LatePos { get; set; }
-    public decimal SpendThisMonth { get; set; }
-    public decimal SpendYtd { get; set; }
-    public decimal Savings { get; set; }
-    public List<(string Month, decimal Amount)> SpendByMonth { get; set; } = new();
-    public List<(string Name, decimal Amount)> SpendByCategory { get; set; } = new();
-    public List<(string Name, decimal Amount, decimal Rating)> TopVendors { get; set; } = new();
-    public List<PurchaseRequest> MyRequests { get; set; } = new();
-    public List<PurchaseOrder> OpenOrders { get; set; } = new();
-}
 
 /// <summary>Dòng chứng từ dùng chung cho form PR / RFQ / PO</summary>
 public class LineInput

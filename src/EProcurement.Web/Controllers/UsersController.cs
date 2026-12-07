@@ -97,9 +97,9 @@ public class UsersController : Controller
         user.FullName = vm.FullName;
         user.Email = vm.Email;
         user.Department = vm.Department.Trim();
+        var roleChanged = vm.Id != 0 && user.Role != vm.Role;   // so trước khi gán
         user.Role = vm.Role;
         var wasActive = user.IsActive && vm.Id != 0;
-        var roleChanged = vm.Id != 0 && user.Role != vm.Role;
         user.IsActive = vm.IsActive;
         user.IsGroupLevel = vm.IsGroupLevel;
         if (!string.IsNullOrWhiteSpace(vm.Password)) { user.PasswordHash = _hasher.HashPassword(user, vm.Password); user.FailedLogins = 0; user.LockoutEnd = null; user.PasswordChangedAt = DateTime.Now; }

@@ -328,3 +328,13 @@ body.grid-resizing { cursor: col-resize; user-select: none; }
 .text-bg-info { color: #000 !important; background-color: #0dcaf0 !important; }
 .text-bg-light { color: #000 !important; background-color: #f8f9fa !important; }
 .text-bg-dark { color: #fff !important; background-color: #212529 !important; }
+
+/* Dashboard dạng widget */
+.dash-editing .dash-handle { cursor: move; }
+.dash-item.dragging { opacity: .45; }
+/* chế độ tùy chỉnh: thanh chỉnh sửa + thân widget xếp dọc, thân không được cao 100% (sẽ tràn xuống hàng dưới) */
+.dash-editing .dash-item { display: flex; flex-direction: column; }
+.dash-editing .dash-item > .card:not(.dash-edit) { height: auto !important; flex: 1 1 auto; }
+/* kéo bằng ngón tay trên tiêu đề widget thì không cuộn trang (trang tự cuộn khi tới mép) */
+.dash-editing .dash-handle { touch-action: none; user-select: none; }
+body.dash-dragging { cursor: move; user-select: none; }
