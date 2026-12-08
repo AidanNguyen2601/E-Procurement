@@ -4,6 +4,7 @@ import 'alerts.dart';
 import 'api.dart';
 import 'screens/login.dart';
 import 'screens/shell.dart';
+import 'theme.dart';
 
 void main() => runApp(EProcApp(api: Api(store: const SecureSessionStore()), alerts: DeviceAlerts()));
 
@@ -51,7 +52,7 @@ class _EProcAppState extends State<EProcApp> {
       locale: const Locale('vi'),
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF4F46E5)),
+      theme: buildTheme(),
       home: !_ready
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : widget.api.signedIn

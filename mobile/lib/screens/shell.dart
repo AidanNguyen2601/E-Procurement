@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../alerts.dart';
 import '../api.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import 'password.dart';
 import 'tabs.dart';
@@ -124,9 +126,34 @@ class _ShellState extends State<Shell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(me['fullName'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
-          Text('${me['role']} · ${me['department']}', style: Theme.of(context).textTheme.bodySmall),
+        toolbarHeight: 76,
+        backgroundColor: AppColors.brandDark,
+        foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        // Container không có con thì chiếm hết thanh đầu trang
+        flexibleSpace: Container(decoration: const BoxDecoration(gradient: AppColors.headerGradient)),
+        titleSpacing: 16,
+        title: Row(children: [
+          CircleAvatar(
+            radius: 21,
+            backgroundColor: Colors.white.withValues(alpha: 0.18),
+            child: Text(_initials(me['fullName'] as String? ?? ''),
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(me['fullName'] as String? ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+              Text('${me['role']} · ${me['department']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFC7CAFF), fontSize: 12, fontWeight: FontWeight.w400)),
+            ]),
+          ),
         ]),
         actions: [
           if (entities.length > 1)
@@ -148,7 +175,7 @@ class _ShellState extends State<Shell> {
           PopupMenuButton<String>(
             key: const Key('account'),
             tooltip: 'Tài khoản',
-            icon: const Icon(Icons.account_circle),
+            icon: const Icon(Icons.more_vert),
             onSelected: (v) => v == 'password' ? _changePassword(me['username'] as String? ?? '') : _logout(),
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'password', child: Text('Đổi mật khẩu')),
@@ -175,4 +202,12 @@ class _ShellState extends State<Shell> {
       ),
     );
   }
+}
+
+/// Hai chữ cái đầu của họ và tên (vd. "Nguyễn Văn Đức" → "NĐ").
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '?';
+  final first = parts.first.substring(0, 1);
+  return (parts.length == 1 ? first : first + parts.last.substring(0, 1)).toUpperCase();
 }

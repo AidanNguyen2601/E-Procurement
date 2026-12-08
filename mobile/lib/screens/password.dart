@@ -60,11 +60,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
 
   Widget _field(Key key, TextEditingController c, String label) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
-            key: key,
-            controller: c,
-            obscureText: true,
-            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())),
+        child: TextField(key: key, controller: c, obscureText: true, decoration: InputDecoration(labelText: label)),
       );
 
   @override
@@ -81,7 +77,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
               key: const Key('code'),
               controller: _code,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Mã xác thực hai lớp', border: OutlineInputBorder())),
+              decoration: const InputDecoration(labelText: 'Mã xác thực hai lớp')),
         if (_error != null)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

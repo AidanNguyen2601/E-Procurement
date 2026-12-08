@@ -221,7 +221,8 @@ void main() {
     await tester.tap(find.text('Gói máy chủ'));
     await tester.pumpAndSettle();
     expect(find.text('Đây là bản tóm tắt.'), findsOneWidget);
-    expect(find.text('Đàm phán hạng 1: thành công\n= 5.000.000 đ'), findsOneWidget);
+    expect(find.text('Đàm phán hạng 1: thành công'), findsOneWidget);
+    expect(find.text('5.000.000 đ'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const Key('approve'))).onPressed, isNull,
         reason: 'bị chặn thì không duyệt được');
 
