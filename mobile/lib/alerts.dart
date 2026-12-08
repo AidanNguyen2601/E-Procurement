@@ -84,8 +84,9 @@ void checkInBackground() {
       final api = Api(store: const SecureSessionStore());
       await api.restore();
       if (api.signedIn) await NotificationPoller(api, DeviceAlerts()).poll();
-    } catch (_) {
-      // mất mạng, máy chủ tắt: lần sau thử lại
+    } catch (e) {
+      // mất mạng, máy chủ tắt: lần sau thử lại. Ghi log vì Android vẫn coi tác vụ là thành công
+      debugPrint('eproc: kiểm tra thông báo nền thất bại: $e');
     }
     return true;
   });
