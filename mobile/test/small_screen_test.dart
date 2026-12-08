@@ -131,7 +131,7 @@ void main() {
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.tapAt(const Offset(10, 10)); // đóng phiếu
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('newRequest')));
     await tester.pumpAndSettle();
@@ -140,7 +140,7 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'form đề nghị');
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('account')));

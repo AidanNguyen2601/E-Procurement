@@ -47,6 +47,10 @@ class _EProcAppState extends State<EProcApp> {
       title: 'eProcurement',
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
+      // lịch, nút Hủy / OK… của hệ thống cũng bằng tiếng Việt
+      locale: const Locale('vi'),
+      supportedLocales: const [Locale('vi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(colorSchemeSeed: const Color(0xFF4F46E5)),
       home: !_ready
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))

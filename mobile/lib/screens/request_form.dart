@@ -91,7 +91,10 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
 
   Future<void> _addFromCatalog() async {
     final item = await showModalBottomSheet<Map<String, dynamic>>(
-        context: context, isScrollControlled: true, builder: (_) => ItemSearchSheet(api: widget.api));
+        useSafeArea: true,
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => ItemSearchSheet(api: widget.api));
     if (item == null) return;
     setState(() => _lines.add(LineDraft(
         itemId: item['id'] as int,
@@ -297,7 +300,8 @@ class _ItemSearchSheetState extends State<ItemSearchSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.6,
+        // co theo phần màn hình còn lại khi bàn phím mở
+        height: (MediaQuery.of(context).size.height - MediaQuery.of(context).viewInsets.bottom) * 0.75,
         child: Column(children: [
           Padding(
               padding: const EdgeInsets.all(12),

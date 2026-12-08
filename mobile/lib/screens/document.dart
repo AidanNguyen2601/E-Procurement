@@ -40,6 +40,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
 
   Future<void> _decide(bool approve) async {
     final message = await showModalBottomSheet<String>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       builder: (_) => DecisionSheet(

@@ -166,7 +166,9 @@ class _ShellState extends State<Shell> {
         destinations: [
           for (final t in tabs)
             NavigationDestination(
-              icon: t.$1 == 'Thông báo' && unread > 0 ? Badge(label: Text('$unread'), child: Icon(t.$2)) : Icon(t.$2),
+              icon: t.$1 == 'Thông báo' && unread > 0
+                  ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: Icon(t.$2))
+                  : Icon(t.$2),
               label: t.$1,
             ),
         ],
