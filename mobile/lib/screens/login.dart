@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import 'password.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -19,6 +21,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   final _code = TextEditingController();
   bool _needCode = false;
+  bool _showPassword = false;
+  bool _showServer = false;
   bool _busy = false;
   String? _error;
 
@@ -74,58 +78,108 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final message = _error ?? widget.notice;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('eProcurement', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 24),
-              if (message != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(message, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ),
-              TextField(
-                key: const Key('username'),
-                controller: _username,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Tên đăng nhập', border: OutlineInputBorder()),
+    // nền tối: giờ / pin trên thanh trạng thái phải màu sáng
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.brandDark,
+        body: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(22)),
+                      child: const Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 38),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('eProcurement',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
+                  const Text('Mua sắm và phê duyệt mọi lúc',
+                      textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFC7CAFF), fontSize: 13.5)),
+                  const SizedBox(height: 28),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (message != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(message, style: const TextStyle(color: AppColors.danger)),
+                          ),
+                        TextField(
+                          key: const Key('username'),
+                          controller: _username,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          decoration:
+                              const InputDecoration(labelText: 'Tên đăng nhập', prefixIcon: Icon(Icons.person_outline)),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const Key('password'),
+                          controller: _password,
+                          obscureText: !_showPassword,
+                          onSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: 'Mật khẩu',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
+                              onPressed: () => setState(() => _showPassword = !_showPassword),
+                              icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                            ),
+                          ),
+                        ),
+                        if (_needCode) ...[
+                          const SizedBox(height: 12),
+                          TextField(
+                            key: const Key('code'),
+                            controller: _code,
+                            keyboardType: TextInputType.number,
+                            onSubmitted: (_) => _submit(),
+                            decoration: const InputDecoration(
+                                labelText: 'Mã xác thực hai lớp', prefixIcon: Icon(Icons.shield_outlined)),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          key: const Key('signIn'),
+                          onPressed: _busy ? null : _submit,
+                          child: Text(_busy ? 'Đang đăng nhập…' : 'Đăng nhập'),
+                        ),
+                        if (_showServer) ...[
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _server,
+                            keyboardType: TextInputType.url,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                                labelText: 'Địa chỉ máy chủ', prefixIcon: Icon(Icons.dns_outlined)),
+                          ),
+                        ],
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _showServer = !_showServer),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFC7CAFF)),
+                    icon: const Icon(Icons.settings_outlined, size: 18),
+                    label: Text(_showServer ? 'Ẩn cài đặt máy chủ' : 'Cài đặt máy chủ'),
+                  ),
+                ]),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('password'),
-                controller: _password,
-                obscureText: true,
-                onSubmitted: (_) => _submit(),
-                decoration: const InputDecoration(labelText: 'Mật khẩu', border: OutlineInputBorder()),
-              ),
-              if (_needCode) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('code'),
-                  controller: _code,
-                  keyboardType: TextInputType.number,
-                  onSubmitted: (_) => _submit(),
-                  decoration: const InputDecoration(labelText: 'Mã xác thực hai lớp', border: OutlineInputBorder()),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('signIn'),
-                onPressed: _busy ? null : _submit,
-                child: Text(_busy ? 'Đang đăng nhập…' : 'Đăng nhập'),
-              ),
-              const SizedBox(height: 24),
-              TextField(
-                controller: _server,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Địa chỉ máy chủ', isDense: true),
-              ),
-            ]),
+            ),
           ),
         ),
       ),

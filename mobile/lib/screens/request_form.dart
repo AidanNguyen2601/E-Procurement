@@ -91,7 +91,10 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
 
   Future<void> _addFromCatalog() async {
     final item = await showModalBottomSheet<Map<String, dynamic>>(
-        context: context, isScrollControlled: true, builder: (_) => ItemSearchSheet(api: widget.api));
+        useSafeArea: true,
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => ItemSearchSheet(api: widget.api));
     if (item == null) return;
     setState(() => _lines.add(LineDraft(
         itemId: item['id'] as int,
@@ -147,7 +150,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
             key: const Key('prTitle'),
             controller: _title,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Nội dung đề nghị', border: OutlineInputBorder())),
+            decoration: const InputDecoration(labelText: 'Nội dung đề nghị')),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Ngày cần hàng'),
@@ -157,7 +160,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
         ),
         DropdownButtonFormField<int>(
           initialValue: _priority,
-          decoration: const InputDecoration(labelText: 'Mức độ', border: OutlineInputBorder()),
+          decoration: const InputDecoration(labelText: 'Mức độ'),
           items: [for (final p in priorities.entries) DropdownMenuItem(value: p.key, child: Text(p.value))],
           onChanged: (v) => _priority = v ?? 1,
         ),
@@ -166,7 +169,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
             controller: _purpose,
             maxLines: 2,
             maxLength: 1000,
-            decoration: const InputDecoration(labelText: 'Mục đích sử dụng', border: OutlineInputBorder())),
+            decoration: const InputDecoration(labelText: 'Mục đích sử dụng')),
         for (var i = 0; i < _lines.length; i++) _lineCard(i, _lines[i]),
         Wrap(spacing: 8, children: [
           OutlinedButton.icon(
@@ -297,7 +300,8 @@ class _ItemSearchSheetState extends State<ItemSearchSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.6,
+        // co theo phần màn hình còn lại khi bàn phím mở
+        height: (MediaQuery.of(context).size.height - MediaQuery.of(context).viewInsets.bottom) * 0.75,
         child: Column(children: [
           Padding(
               padding: const EdgeInsets.all(12),

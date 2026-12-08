@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../format.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import 'request_form.dart';
 
-/// Chi tiết đề nghị mua hàng / đơn mua hàng, kèm nút duyệt khi đến lượt người dùng.
+/// Chi tiết một hồ sơ, kèm nút duyệt khi đến lượt người dùng.
 class DocumentScreen extends StatefulWidget {
   const DocumentScreen(
       {super.key, required this.api, required this.type, required this.id, required this.requireSignature});
@@ -40,8 +41,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
 
   Future<void> _decide(bool approve) async {
     final message = await showModalBottomSheet<String>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (_) => DecisionSheet(
         approve: approve,
         requireSignature: widget.requireSignature,
@@ -69,95 +72,168 @@ class _DocumentScreenState extends State<DocumentScreen> {
       appBar: AppBar(title: Text(doc?['number'] as String? ?? 'Chứng từ'), actions: [
         if (existing != null)
           IconButton(
-              key: const Key('edit'), tooltip: 'Sửa', onPressed: () => _edit(existing), icon: const Icon(Icons.edit)),
+              key: const Key('edit'),
+              tooltip: 'Sửa',
+              onPressed: () => _edit(existing),
+              icon: const Icon(Icons.edit_outlined)),
       ]),
       body: doc == null
-          ? Center(
-              child: _error == null
-                  ? const CircularProgressIndicator()
-                  : Column(mainAxisSize: MainAxisSize.min, children: [
-                      Padding(padding: const EdgeInsets.all(16), child: Text(_error!, textAlign: TextAlign.center)),
-                      FilledButton(onPressed: _load, child: const Text('Thử lại')),
-                    ]),
-            )
-          : _body(context, doc),
+          ? (_error == null
+              ? const Center(child: CircularProgressIndicator())
+              : ErrorState(message: _error!, retry: _load))
+          : _body(doc),
       bottomNavigationBar: !canDecide
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('reject'),
-                      onPressed: () => _decide(false),
-                      child: Text(widget.type == 'pr' ? 'Từ chối' : 'Trả lại'),
+          : Container(
+              decoration: const BoxDecoration(
+                  color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('reject'),
+                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                        onPressed: () => _decide(false),
+                        icon: const Icon(Icons.close, size: 18),
+                        label: Text(widget.type == 'pr' ? 'Từ chối' : 'Trả lại'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      key: const Key('approve'),
-                      onPressed: doc?['warningBlocks'] == true ? null : () => _decide(true),
-                      child: const Text('Duyệt'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('approve'),
+                        onPressed: doc?['warningBlocks'] == true ? null : () => _decide(true),
+                        icon: const Icon(Icons.check, size: 18),
+                        label: const Text('Duyệt'),
+                      ),
                     ),
-                  ),
-                ]),
+                  ]),
+                ),
               ),
             ),
     );
   }
 
-  Widget _body(BuildContext context, Map<String, dynamic> doc) {
-    final theme = Theme.of(context);
+  Widget _body(Map<String, dynamic> doc) {
     final fields = (doc['fields'] as List).cast<Map<String, dynamic>>();
     final lines = (doc['lines'] as List).cast<Map<String, dynamic>>();
     final history = (doc['history'] as List).cast<Map<String, dynamic>>();
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      Text(doc['title'] as String? ?? '', style: theme.textTheme.titleLarge),
-      const SizedBox(height: 4),
-      if (doc['amount'] != null) Text(money(doc['amount'] as num?), style: theme.textTheme.headlineSmall),
-      Text(doc['status'] as String? ?? ''),
-      if (doc['warning'] != null)
-        Card(
-          color: theme.colorScheme.errorContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(doc['warning'] as String, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
-          ),
-        ),
-      const SizedBox(height: 8),
-      for (final f in fields)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 120, child: Text(f['label'] as String, style: theme.textTheme.bodySmall)),
-            Expanded(child: Text(f['value'] as String)),
+    final kind = DocumentKind.of(widget.type);
+    const muted = TextStyle(fontSize: 12.5, color: AppColors.muted);
+
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              Pill(kind.label, color: kind.color),
+              Pill(doc['status'] as String? ?? '', color: statusColor(doc['status'] as String?)),
+            ]),
+            const SizedBox(height: 12),
+            Text(doc['title'] as String? ?? '',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.35)),
+            if (doc['amount'] != null) ...[
+              const SizedBox(height: 8),
+              Text(money(doc['amount'] as num?),
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.brandDark)),
+            ],
           ]),
+        ),
+      ),
+      if (doc['warning'] != null)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.warning.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+            const SizedBox(width: 10),
+            Expanded(child: Text(doc['warning'] as String)),
+          ]),
+        ),
+      if (fields.isNotEmpty)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(children: [
+              for (final (n, f) in fields.indexed) ...[
+                if (n > 0) const Divider(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(width: 112, child: Text(f['label'] as String, style: muted)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(f['value'] as String, style: const TextStyle(fontWeight: FontWeight.w500))),
+                  ]),
+                ),
+              ],
+            ]),
+          ),
         ),
       if (doc['note'] != null)
         Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(doc['note'] as String, style: theme.textTheme.bodySmall)),
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.info_outline, size: 16, color: AppColors.muted),
+            const SizedBox(width: 6),
+            Expanded(child: Text(doc['note'] as String, style: muted)),
+          ]),
+        ),
       SectionTitle('${doc['note'] == null ? 'Hàng hóa / dịch vụ' : 'Nội dung'} (${lines.length})'),
-      for (final l in lines)
+      if (lines.isNotEmpty)
         Card(
-          child: ListTile(
-            title: Text(l['description'] as String? ?? ''),
-            // đề nghị / đơn hàng gửi số lượng và đơn giá; hồ sơ khác gửi sẵn dòng mô tả
-            subtitle: Text([
-              l['detail'] as String? ??
-                  '${quantity(l['quantity'] as num?)} ${l['unit'] ?? ''} × ${money(l['price'] as num?)}',
-              if (l['amount'] != null) '= ${money(l['amount'] as num?)}',
-            ].join('\n')),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (n, l) in lines.indexed) ...[
+                if (n > 0) const Divider(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(l['description'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    // đề nghị / đơn hàng gửi số lượng và đơn giá; hồ sơ khác gửi sẵn dòng mô tả
+                    Text(
+                        l['detail'] as String? ??
+                            '${quantity(l['quantity'] as num?)} ${l['unit'] ?? ''} × ${money(l['price'] as num?)}',
+                        style: muted),
+                    if (l['amount'] != null)
+                      Text(money(l['amount'] as num?),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.brandDark)),
+                  ]),
+                ),
+              ],
+            ]),
           ),
         ),
       if (history.isNotEmpty) const SectionTitle('Lịch sử xử lý'),
-      for (final h in history)
-        ListTile(
-          dense: true,
-          title: Text('${h['action']} – ${h['who'] ?? ''}'),
-          subtitle: Text([dayTime(h['date'] as String?), h['comment']].whereType<String>().join('\n')),
+      for (final (n, h) in history.indexed)
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              margin: const EdgeInsets.only(top: 5, right: 12),
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: n == history.length - 1 ? AppColors.brand : AppColors.border),
+            ),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${h['action']}', style: const TextStyle(fontWeight: FontWeight.w500)),
+                Text('${h['who'] ?? ''} · ${dayTime(h['date'] as String?)}', style: muted),
+                if (h['comment'] != null) Text(h['comment'] as String, style: const TextStyle(fontSize: 13)),
+              ]),
+            ),
+          ]),
         ),
     ]);
   }
@@ -216,34 +292,43 @@ class _DecisionSheetState extends State<DecisionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+    final color = widget.approve ? AppColors.success : AppColors.danger;
+    // cuộn được để không tràn khi bàn phím mở trên máy nhỏ
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.approve ? 'Duyệt chứng từ' : 'Không duyệt', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
+        Row(children: [
+          IconBubble(widget.approve ? Icons.verified_outlined : Icons.undo, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(widget.approve ? 'Duyệt chứng từ' : 'Không duyệt',
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 16),
         TextField(
           key: const Key('comment'),
           controller: _comment,
           maxLength: 500,
           maxLines: 2,
-          decoration: InputDecoration(
-              labelText: widget.approve ? 'Ý kiến (tùy chọn)' : 'Lý do', border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: widget.approve ? 'Ý kiến (tùy chọn)' : 'Lý do'),
         ),
         if (widget.requireSignature)
           TextField(
             key: const Key('signPassword'),
             controller: _password,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Mật khẩu để ký', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Mật khẩu để ký', prefixIcon: Icon(Icons.lock_outline)),
           ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         FilledButton(
           key: const Key('confirm'),
+          style: FilledButton.styleFrom(backgroundColor: widget.approve ? null : AppColors.danger),
           onPressed: _busy ? null : _submit,
           child: Text(_busy ? 'Đang gửi…' : 'Xác nhận'),
         ),

@@ -221,7 +221,8 @@ void main() {
     await tester.tap(find.text('Gói máy chủ'));
     await tester.pumpAndSettle();
     expect(find.text('Đây là bản tóm tắt.'), findsOneWidget);
-    expect(find.text('Đàm phán hạng 1: thành công\n= 5.000.000 đ'), findsOneWidget);
+    expect(find.text('Đàm phán hạng 1: thành công'), findsOneWidget);
+    expect(find.text('5.000.000 đ'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const Key('approve'))).onPressed, isNull,
         reason: 'bị chặn thì không duyệt được');
 
@@ -233,5 +234,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Đã trả lại kết quả.'), findsOneWidget);
     expect(seen.any((r) => r.url.path.endsWith('documents/tender-result/9/decision')), isTrue);
+  });
+
+  testWidgets('trên điện thoại: lịch tiếng Việt, huy hiệu rút gọn, bảng tìm hàng không lấn thanh trạng thái',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.reset);
+    final api = await signedIn(fake(
+        [],
+        (path, _) => switch (path) {
+              'me' => json({...me, 'unread': 3897}),
+              'items' => json([
+                  {'id': 1, 'code': 'A', 'name': 'Mũ bảo hộ', 'unit': 'Cái', 'price': 1000}
+                ]),
+              _ => null,
+            }));
+    await tester.pumpWidget(EProcApp(api: api));
+    await tester.pumpAndSettle();
+    expect(find.text('99+'), findsOneWidget);
+
+    await tester.tap(find.text('Đề nghị'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('newRequest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ngày cần hàng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Huỷ'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+    await tester.tap(find.text('Huỷ'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('addFromCatalog')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const Key('itemSearch'))).dy, greaterThanOrEqualTo(40));
+    expect(tester.takeException(), isNull);
   });
 }
