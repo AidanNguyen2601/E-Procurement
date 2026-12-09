@@ -1,4 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import '../l10n.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import '../ui_text.dart';
 
 import '../api.dart';
 import '../format.dart';
@@ -150,7 +153,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
             key: const Key('prTitle'),
             controller: _title,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Nội dung đề nghị')),
+            decoration: InputDecoration(labelText: tr('Nội dung đề nghị'))),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Ngày cần hàng'),
@@ -160,7 +163,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
         ),
         DropdownButtonFormField<int>(
           initialValue: _priority,
-          decoration: const InputDecoration(labelText: 'Mức độ'),
+          decoration: InputDecoration(labelText: tr('Mức độ')),
           items: [for (final p in priorities.entries) DropdownMenuItem(value: p.key, child: Text(p.value))],
           onChanged: (v) => _priority = v ?? 1,
         ),
@@ -169,7 +172,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
             controller: _purpose,
             maxLines: 2,
             maxLength: 1000,
-            decoration: const InputDecoration(labelText: 'Mục đích sử dụng')),
+            decoration: InputDecoration(labelText: tr('Mục đích sử dụng'))),
         for (var i = 0; i < _lines.length; i++) _lineCard(i, _lines[i]),
         Wrap(spacing: 8, children: [
           OutlinedButton.icon(
@@ -228,7 +231,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
                 child: TextField(
                     key: Key('lineName$index'), controller: line.description, decoration: dec('Hàng hóa / dịch vụ'))),
             IconButton(
-                tooltip: 'Xóa dòng',
+                tooltip: tr('Xóa dòng'),
                 onPressed: () {
                   setState(() => _lines.remove(line));
                   // hủy sau khi ô nhập đã rời khỏi màn hình
@@ -310,7 +313,7 @@ class _ItemSearchSheetState extends State<ItemSearchSheet> {
                   autofocus: true,
                   onChanged: _search,
                   decoration:
-                      const InputDecoration(labelText: 'Tìm theo mã hoặc tên', prefixIcon: Icon(Icons.search)))),
+                      InputDecoration(labelText: tr('Tìm theo mã hoặc tên'), prefixIcon: const Icon(Icons.search)))),
           if (_error != null) Text(_error!),
           Expanded(
             child: ListView(children: [

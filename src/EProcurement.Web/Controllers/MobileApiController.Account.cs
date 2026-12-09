@@ -29,7 +29,7 @@ public partial class MobileApiController
     public async Task<IActionResult> RevokeSession(int id)
     {
         var s = await _db.MobileSessions.FirstOrDefaultAsync(x => x.Id == id && x.UserId == Me);
-        if (s == null) return NotFound(new { error = "Không tìm thấy thiết bị." });
+        if (s == null) return NotFound(new { error = I18n.T("Không tìm thấy thiết bị.") });
         s.RevokedAt ??= DateTime.Now;
         await _db.SaveChangesAsync();
         return Ok(new { current = id == CurrentSessionId });
@@ -111,7 +111,7 @@ public partial class MobileApiController
     public async Task<IActionResult> Attachments(string type, int id)
     {
         if (!MayOpenAttachments) return Ok(Array.Empty<object>());
-        if (!AttachmentTypes.TryGetValue(type, out var docType)) return BadRequest(new { error = "Loại hồ sơ không hợp lệ." });
+        if (!AttachmentTypes.TryGetValue(type, out var docType)) return BadRequest(new { error = I18n.T("Loại hồ sơ không hợp lệ.") });
         var list = await _db.Attachments.AsNoTracking().Where(a => a.DocumentType == docType && a.DocumentId == id).OrderBy(a => a.UploadedAt)
             .Select(a => new { a.Id, name = a.FileName, a.Size, a.ContentType, a.Note, uploaded = a.UploadedAt }).ToListAsync();
         return Ok(list);
@@ -122,7 +122,7 @@ public partial class MobileApiController
     {
         if (!MayOpenAttachments) return Forbid(MobileAuthHandler.SchemeName);
         var a = await _db.Attachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        if (a == null) return NotFound(new { error = "Không tìm thấy tệp." });
+        if (a == null) return NotFound(new { error = I18n.T("Không tìm thấy tệp.") });
         return File(a.Data, a.ContentType, a.FileName);
     }
 }

@@ -87,11 +87,15 @@ final server = MockClient((request) async {
           {'who': 'Nguyễn Văn A', 'action': long, 'comment': long, 'date': '2026-12-01T08:00:00'}
         ]
       },
+    'delegations' => {'canDelegate': true, 'items': [{'id': 1, 'from': long, 'to': long, 'start': '2026-12-01T00:00:00', 'end': '2026-12-20T00:00:00', 'reason': long, 'active': true, 'revoked': false, 'mine': true}]},
+    'delegations/candidates' => [{'id': 5, 'name': long, 'role': 'Approver', 'department': long}],
+    'documents/payment/9' => {'type': 'payment', 'id': 9, 'number': 'TT-9', 'title': long, 'status': 'Chá» duyá»‡t', 'amount': 123456789012, 'needsSignature': true, 'canDecide': true, 'warning': long, 'warningBlocks': false, 'note': long, 'fields': [{'label': 'NhÃ  cung cáº¥p', 'value': long}], 'lines': [{'description': long, 'detail': long, 'amount': 5000000}], 'history': []},
     _ => {},
   });
 });
 
 void main() {
+  moreScreens();
   testWidgets('không màn hình nào tràn trên điện thoại nhỏ', (tester) async {
     tester.view.physicalSize = const Size(360, 700);
     tester.view.devicePixelRatio = 1;
@@ -148,5 +152,43 @@ void main() {
     await tester.tap(find.text('Đổi mật khẩu'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'đổi mật khẩu');
+  });
+}
+
+void moreScreens() {
+  testWidgets('giao diện tối + English: cài đặt, ủy quyền, chứng từ thanh toán không tràn trên máy nhỏ', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final store = MemorySessionStore();
+    await store.write('token', 't');
+    await store.write('pref:theme', 'dark');
+    await store.write('pref:lang', 'en');
+    await tester.pumpWidget(EProcApp(api: Api(store: store, client: server)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'trang chủ tối');
+
+    await tester.tap(find.byKey(const Key('account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'cài đặt');
+    await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'cuối cài đặt');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approval delegation'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'ủy quyền');
+    await tester.tap(find.byKey(const Key('newDelegation')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'lập ủy quyền');
   });
 }

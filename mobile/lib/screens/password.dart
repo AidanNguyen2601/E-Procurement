@@ -1,4 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import '../l10n.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import '../ui_text.dart';
 
 import '../api.dart';
 
@@ -77,7 +80,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
               key: const Key('code'),
               controller: _code,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Mã xác thực hai lớp')),
+              decoration: InputDecoration(labelText: tr('Mã xác thực hai lớp'))),
         if (_error != null)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

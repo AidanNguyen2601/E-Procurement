@@ -64,6 +64,12 @@ jobs:
         run: docker compose up -d --build
       - name: Chờ sẵn sàng và nạp dữ liệu mẫu
         run: bash tests/e2e/ci-prepare.sh
+      - name: Nạp chứng từ thử cho API điện thoại
+        run: |
+          docker cp tests/e2e/seed-mobile-more.sql eproc-sqlserver:/tmp/seed.sql
+          docker cp tests/e2e/seed-receiving.sql eproc-sqlserver:/tmp/seed-rc.sql
+          docker exec eproc-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d EPROC_DB -i /tmp/seed-rc.sql -W'
+          docker exec eproc-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d EPROC_DB -i /tmp/seed.sql -W'
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -82,6 +88,8 @@ jobs:
           node dashboard.js
           node mobile-api.js
           node mobile-account.js
+          node mobile-more.js
+          node mobile-receiving.js
           node topmenu.js
           node dialogs.js
           node password-meter.js

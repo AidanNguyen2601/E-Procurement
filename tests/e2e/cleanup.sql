@@ -17,8 +17,11 @@ UPDATE Users SET MustChangePassword = 0 WHERE MustChangePassword = 1;
 UPDATE AppSettings SET Value = JSON_MODIFY(Value, '$.PasswordMaxAgeDays', 0) WHERE [Key] LIKE 'security%' AND ISJSON(Value) = 1;
 PRINT 'đã dọn dữ liệu mật khẩu E2E';
 -- Dữ liệu nhập Excel của kiểm thử (hợp đồng, PO, tồn kho)
+DELETE FROM GoodsReceiptLines WHERE PurchaseOrderLineId IN (SELECT l.Id FROM PurchaseOrderLines l JOIN PurchaseOrders p ON p.Id = l.PurchaseOrderId WHERE p.Number LIKE 'E2E-PO-%');
+DELETE FROM GoodsReceipts WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-%');
 DELETE FROM PurchaseOrderLines WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-%');
 DELETE FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-%';
+DELETE FROM Items WHERE Code LIKE 'E2E-%';
 DELETE FROM ServiceEntryLines WHERE ServiceEntryId IN (SELECT Id FROM ServiceEntries WHERE Number LIKE 'E2E-NT-%');
 DELETE FROM ServiceEntries WHERE Number LIKE 'E2E-NT-%';
 DELETE FROM ContractObligations WHERE ContractId IN (SELECT Id FROM Contracts WHERE Number LIKE 'E2E-HD-%');
@@ -53,3 +56,32 @@ DELETE FROM MobileSessions WHERE Device = 'e2e' OR UserId IN (SELECT Id FROM Use
 DELETE FROM UserEntities WHERE UserId IN (SELECT Id FROM Users WHERE Username LIKE 'e2e.mob%');
 DELETE FROM Notifications WHERE UserId IN (SELECT Id FROM Users WHERE Username LIKE 'e2e.mob%');
 DELETE FROM Users WHERE Username LIKE 'e2e.mob%';
+-- Chứng từ thử của mobile-more.js
+DELETE FROM ApprovalHistories WHERE (DocumentType = 8 AND DocumentId IN (SELECT Id FROM Payments WHERE Number = 'E2E-TT-1')) OR (DocumentType = 7 AND DocumentId IN (SELECT Id FROM Invoices WHERE Number = 'E2E-HDN-1'))
+  OR (DocumentType = 16 AND DocumentId IN (SELECT Id FROM VendorBankChanges WHERE NewBankAccount = 'E2E-0001')) OR (DocumentType = 9 AND DocumentId IN (SELECT Id FROM ProcurementPlans WHERE Year = 2099))
+  OR (DocumentType = 21 AND DocumentId IN (SELECT Id FROM BudgetTransfers WHERE Number = 'E2E-CNS-1'));
+DELETE FROM Payments WHERE Number = 'E2E-TT-1';
+DELETE FROM Invoices WHERE Number = 'E2E-HDN-1';
+DELETE FROM VendorBankChanges WHERE NewBankAccount = 'E2E-0001';
+DELETE FROM ProcurementPlanLines WHERE PlanId IN (SELECT Id FROM ProcurementPlans WHERE Year = 2099);
+DELETE FROM ProcurementPlans WHERE Year = 2099;
+DELETE FROM BudgetTransfers WHERE Number = 'E2E-CNS-1';
+DELETE FROM ContractAmendments WHERE Number = 'E2E-PL-1';
+DELETE FROM ContractSettlements WHERE Number = 'E2E-QT-1';
+DELETE FROM ContractPriceAdjustments WHERE Number = 'E2E-DG-1';
+DELETE FROM MobileErrorReports WHERE Message LIKE 'E2E %';
+DELETE FROM ApprovalDelegations WHERE Reason = N'E2E delegation';
+PRINT 'đã dọn chứng từ thử mobile-more';
+DELETE FROM ApprovalHistories WHERE Comment LIKE N'E2E mobile-more%';
+DELETE FROM DocumentSignatures WHERE UserAgent LIKE N'%Playwright%' AND DocumentType IN (6, 7, 8, 9, 16);
+UPDATE Users SET FailedLogins = 0, LockoutEnd = NULL WHERE Username = 'director';
+-- nhận hàng bằng quét mã (mobile-receiving.js)
+DELETE FROM QualityInspectionLines WHERE QualityInspectionId IN (SELECT Id FROM QualityInspections WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%'));
+DELETE FROM QualityInspections WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%');
+DELETE FROM GoodsReceiptLines WHERE GoodsReceiptId IN (SELECT Id FROM GoodsReceipts WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%'));
+DELETE FROM GoodsReceipts WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%');
+DELETE FROM ApprovalHistories WHERE DocumentType = 2 AND DocumentId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%');
+DELETE FROM PurchaseOrderLines WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%');
+DELETE FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%';
+DELETE FROM Items WHERE Code LIKE 'E2E-RC-%' OR Code LIKE 'E2E-BC-%';
+PRINT 'đã dọn dữ liệu thử nhận hàng';

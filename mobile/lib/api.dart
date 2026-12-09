@@ -5,6 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import 'device_security.dart';
+import 'l10n.dart';
+import 'version.dart';
+
 /// Địa chỉ mặc định: trong giả lập Android, 10.0.2.2 là máy tính đang chạy giả lập.
 const defaultServer = 'http://10.0.2.2:8110';
 
@@ -61,9 +65,10 @@ class MemorySessionStore implements SessionStore {
 }
 
 class Api {
-  Api({required this.store, http.Client? client}) : _client = client ?? http.Client();
+  Api({required this.store, http.Client? client, this.biometrics = const NoBiometrics()}) : _client = client ?? http.Client();
 
   final SessionStore store;
+  final Biometrics biometrics;
   final http.Client _client;
 
   String server = defaultServer;
@@ -80,7 +85,65 @@ class Api {
   Future<void> restore() async {
     server = await store.read('server') ?? defaultServer;
     _token = await store.read('token');
+    lockEnabled.value = await pref('lock') == '1';
+    themeMode.value = await pref('theme') ?? 'system';
+    language.value = await pref('lang') ?? 'vi';
+    Lang.en = language.value == 'en';
   }
+
+  // ---- tùy chọn trên máy (giữ lại sau khi đăng xuất vì thuộc về thiết bị, không phải tài khoản)
+  Future<String?> pref(String key) => store.read('pref:$key');
+  Future<void> setPref(String key, String? value) => store.write('pref:$key', value);
+
+  /// Giao diện: 'system' (theo máy) | 'light' | 'dark'.
+  final themeMode = ValueNotifier<String>('system');
+
+  /// Ngôn ngữ giao diện: 'vi' | 'en'. Gửi kèm mọi yêu cầu để máy chủ trả thông báo bằng đúng ngôn ngữ.
+  final language = ValueNotifier<String>('vi');
+  Future<void> setLanguage(String code) async {
+    await setPref('lang', code == 'vi' ? null : code);
+    Lang.en = code == 'en';
+    language.value = code;
+  }
+  Future<void> setTheme(String mode) async {
+    await setPref('theme', mode == 'system' ? null : mode);
+    themeMode.value = mode;
+  }
+
+  /// Khóa ứng dụng (vân tay / mã máy) khi quay lại sau khi rời đi.
+  final lockEnabled = ValueNotifier<bool>(false);
+  Future<void> setLock(bool on) async {
+    await setPref('lock', on ? '1' : null);
+    lockEnabled.value = on;
+  }
+
+  // ---- ký duyệt bằng vân tay / khuôn mặt: máy chủ cấp một khóa ký cho thiết bị sau khi nhập mật khẩu một lần;
+  // khóa nằm trong kho bảo mật của máy, chỉ lấy ra sau khi xác nhận sinh trắc học. Mật khẩu không được lưu.
+  Future<bool> hasSigningKey() async => await store.read('signKey') != null;
+
+  Future<void> enableBiometricSigning(String password) async {
+    final data = await _send('POST', 'auth/signing-key', body: {'password': password});
+    await store.write('signKey', data['key'] as String);
+  }
+
+  Future<void> disableBiometricSigning() async {
+    try {
+      await _send('POST', 'auth/signing-key/clear');
+    } on ApiException {
+      // máy chủ không liên lạc được thì vẫn bỏ khóa trên máy
+    }
+    await store.write('signKey', null);
+  }
+
+  /// Hỏi vân tay / khuôn mặt rồi trả khóa ký; null nếu không có khóa hoặc không xác nhận được.
+  Future<String?> unlockSigningKey(String reason) async {
+    final key = await store.read('signKey');
+    if (key == null || !await biometrics.confirm(reason)) return null;
+    return key;
+  }
+
+  /// Máy chủ báo khóa không còn hiệu lực (phiên bị thu hồi…): bỏ khóa trên máy để quay lại nhập mật khẩu.
+  Future<void> dropSigningKey() => store.write('signKey', null);
 
   Future<void> login(String serverUrl, String username, String password, {String? code}) async {
     server = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
@@ -114,6 +177,7 @@ class Api {
     staleSince.value = null;
     await store.write('token', null);
     await store.write('lastNotification', null);
+    await store.write('signKey', null);
     await store.removeWithPrefix(_cachePrefix); // dữ liệu nghiệp vụ không ở lại máy sau khi đăng xuất
   }
 
@@ -180,9 +244,10 @@ class Api {
       };
 
   /// Duyệt hoặc từ chối; trả về thông báo kết quả.
-  Future<String> decide(String type, int id, {required bool approve, String? comment, String? password}) async {
+  Future<String> decide(String type, int id,
+      {required bool approve, String? comment, String? password, String? signKey}) async {
     final data = await _send('POST', '${documentPath(type, id)}/decision',
-        body: {'approve': approve, 'comment': comment, 'password': password});
+        body: {'approve': approve, 'comment': comment, 'password': password, 'signKey': signKey});
     return data['message'] as String;
   }
 
@@ -199,6 +264,40 @@ class Api {
     await forget();
   }
 
+  /// POST tùy ý; trả về phần thân JSON.
+  Future<dynamic> post(String path, {Map<String, dynamic>? body}) => _send('POST', path, body: body ?? {});
+
+  /// Hỏi máy chủ phiên bản tối thiểu / mới nhất; null nếu không liên lạc được (không chặn người dùng).
+  Future<VersionStatus?> checkVersion() async {
+    try {
+      final d = await _send('GET', 'version', anonymous: true) as Map<String, dynamic>;
+      return VersionStatus(min: d['min'] as String?, latest: d['latest'] as String?, url: d['url'] as String?);
+    } on ApiException {
+      return null;
+    }
+  }
+
+  final _reported = <String>{};
+
+  /// Gửi lỗi không lường trước về máy chủ của chính tổ chức (không qua dịch vụ ngoài). Lỗi mạng và lỗi API đã được xử lý nên không gửi.
+  /// Mỗi lỗi một lần mỗi lần mở ứng dụng, tối đa 10 lỗi; không bao giờ làm hỏng ứng dụng.
+  Future<void> reportError(Object error, StackTrace? stack) async {
+    if (error is ApiException || !signedIn || _reported.length >= 10) return;
+    final text = '$error';
+    final message = text.length > 500 ? text.substring(0, 500) : text;
+    if (!_reported.add(message)) return;
+    try {
+      await _send('POST', 'errors', body: {
+        'version': appVersion,
+        'device': 'Flutter ${defaultTargetPlatform.name}',
+        'message': message,
+        'stack': stack?.toString(),
+      });
+    } catch (_) {
+      // báo lỗi thất bại thì thôi
+    }
+  }
+
   Future<void> markRead(int id) => _send('POST', 'notifications/$id/read');
 
   Future<dynamic> _send(String method, String path, {Map<String, dynamic>? body, bool anonymous = false}) async {
@@ -206,6 +305,7 @@ class Api {
     try {
       final request = http.Request(method, Uri.parse('$server/api/mobile/$path'));
       request.headers['Accept'] = 'application/json';
+      request.headers['Accept-Language'] = language.value;
       if (!anonymous && _token != null) request.headers['Authorization'] = 'Bearer $_token';
       if (entity != null) request.headers['X-Entity'] = entity!;
       if (body != null) {

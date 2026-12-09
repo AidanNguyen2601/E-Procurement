@@ -1,5 +1,8 @@
+import '../l10n.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import '../ui_text.dart';
 
 import '../api.dart';
 import '../theme.dart';
@@ -122,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
                           decoration:
-                              const InputDecoration(labelText: 'Tên đăng nhập', prefixIcon: Icon(Icons.person_outline)),
+                              InputDecoration(labelText: tr('Tên đăng nhập'), prefixIcon: const Icon(Icons.person_outline)),
                         ),
                         const SizedBox(height: 12),
                         TextField(
@@ -131,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           obscureText: !_showPassword,
                           onSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
-                            labelText: 'Mật khẩu',
+                            labelText: tr('Mật khẩu'),
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
                               tooltip: _showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
@@ -147,8 +150,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _code,
                             keyboardType: TextInputType.number,
                             onSubmitted: (_) => _submit(),
-                            decoration: const InputDecoration(
-                                labelText: 'Mã xác thực hai lớp', prefixIcon: Icon(Icons.shield_outlined)),
+                            decoration: InputDecoration(
+                                labelText: tr('Mã xác thực hai lớp'), prefixIcon: const Icon(Icons.shield_outlined)),
                           ),
                         ],
                         const SizedBox(height: 18),
@@ -163,8 +166,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _server,
                             keyboardType: TextInputType.url,
                             autocorrect: false,
-                            decoration: const InputDecoration(
-                                labelText: 'Địa chỉ máy chủ', prefixIcon: Icon(Icons.dns_outlined)),
+                            decoration: InputDecoration(
+                                labelText: tr('Địa chỉ máy chủ'), prefixIcon: const Icon(Icons.dns_outlined)),
                           ),
                         ],
                       ]),

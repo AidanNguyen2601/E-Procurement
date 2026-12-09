@@ -1,13 +1,19 @@
+import '../l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import '../ui_text.dart';
 
 import '../alerts.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'delegation.dart';
 import 'devices.dart';
+import 'receiving.dart';
+import 'settings.dart';
 import 'password.dart';
 import 'security.dart';
 import 'tabs.dart';
@@ -140,6 +146,12 @@ class _ShellState extends State<Shell> {
         });
       case 'security':
         _push(SecurityScreen(api: widget.api));
+      case 'receiving':
+        _push(ReceivingListScreen(api: widget.api));
+      case 'delegation':
+        _push(DelegationScreen(api: widget.api));
+      case 'settings':
+        _push(SettingsScreen(api: widget.api));
       case 'devices':
         _push(DevicesScreen(
             api: widget.api,
@@ -174,7 +186,7 @@ class _ShellState extends State<Shell> {
     final unread = me['unread'] as int? ?? 0;
     final entities = (me['entities'] as List).cast<Map<String, dynamic>>();
     final tabs = <(String, IconData, Widget)>[
-      ('Trang chủ', Icons.dashboard_outlined, HomeTab(api: widget.api)),
+      ('Trang chủ', Icons.dashboard_outlined, HomeTab(api: widget.api, onReceive: me['canReceive'] == true ? () => _push(ReceivingListScreen(api: widget.api)) : null)),
       if (me['canApprove'] == true)
         ('Chờ duyệt', Icons.task_alt, ApprovalsTab(api: widget.api, requireSignature: requireSignature)),
       ('Đề nghị', Icons.description_outlined, RequestsTab(api: widget.api, requireSignature: requireSignature)),
@@ -185,6 +197,10 @@ class _ShellState extends State<Shell> {
       ),
     ];
     final index = _tab == _lastTab ? tabs.length - 1 : (_tab < tabs.length ? _tab : 0);
+    final wide = MediaQuery.of(context).size.width >= 600;
+    Widget destinationIcon((String, IconData, Widget) t) => t.$1 == 'Thông báo' && unread > 0
+        ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: Icon(t.$2))
+        : Icon(t.$2);
 
     return Scaffold(
       appBar: AppBar(
@@ -220,7 +236,7 @@ class _ShellState extends State<Shell> {
         actions: [
           if (entities.length > 1)
             PopupMenuButton<String>(
-              tooltip: 'Chọn pháp nhân',
+              tooltip: tr('Chọn pháp nhân'),
               icon: const Icon(Icons.business),
               onSelected: _switchEntity,
               itemBuilder: (_) => [
@@ -236,37 +252,49 @@ class _ShellState extends State<Shell> {
             ),
           PopupMenuButton<String>(
             key: const Key('account'),
-            tooltip: 'Tài khoản',
+            tooltip: tr('Tài khoản'),
             icon: const Icon(Icons.more_vert),
             onSelected: (v) => _onAccount(v, me['username'] as String? ?? ''),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'password', child: Text('Đổi mật khẩu')),
-              PopupMenuItem(value: 'security', child: Text('Xác thực hai lớp')),
-              PopupMenuItem(value: 'devices', child: Text('Thiết bị đăng nhập')),
-              PopupMenuItem(value: 'logout', child: Text('Đăng xuất')),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'password', child: Text('Đổi mật khẩu')),
+              const PopupMenuItem(value: 'security', child: Text('Xác thực hai lớp')),
+              if (me['canReceive'] == true) const PopupMenuItem(value: 'receiving', child: Text('Nhận hàng')),
+              if (me['canApprove'] == true) const PopupMenuItem(value: 'delegation', child: Text('Ủy quyền duyệt')),
+              const PopupMenuItem(value: 'settings', child: Text('Cài đặt')),
+              const PopupMenuItem(value: 'devices', child: Text('Thiết bị đăng nhập')),
+              const PopupMenuItem(value: 'logout', child: Text('Đăng xuất')),
             ],
           ),
         ],
       ),
       body: entities.isEmpty
           ? const Empty('Tài khoản chưa được gán pháp nhân.')
-          : Column(children: [
-              StaleBanner(api: widget.api, onRetry: () => setState(() => _version++)),
-              Expanded(child: KeyedSubtree(key: ValueKey('${tabs[index].$1}-$_version'), child: tabs[index].$3)),
+          : Row(children: [
+              // máy tính bảng / màn hình ngang: thanh điều hướng dọc bên trái, đỡ tốn chiều cao
+              if (wide)
+                NavigationRail(
+                  key: const Key('rail'),
+                  selectedIndex: index,
+                  labelType: NavigationRailLabelType.all,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  destinations: [for (final t in tabs) NavigationRailDestination(icon: destinationIcon(t), label: Text(t.$1))],
+                ),
+              Expanded(
+                child: Column(children: [
+                  StaleBanner(api: widget.api, onRetry: () => setState(() => _version++)),
+                  Expanded(child: KeyedSubtree(key: ValueKey('${tabs[index].$1}-$_version'), child: tabs[index].$3)),
+                ]),
+              ),
             ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          for (final t in tabs)
-            NavigationDestination(
-              icon: t.$1 == 'Thông báo' && unread > 0
-                  ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: Icon(t.$2))
-                  : Icon(t.$2),
-              label: t.$1,
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: [
+                for (final t in tabs) NavigationDestination(icon: destinationIcon(t), label: tr(t.$1)),
+              ],
             ),
-        ],
-      ),
     );
   }
 }

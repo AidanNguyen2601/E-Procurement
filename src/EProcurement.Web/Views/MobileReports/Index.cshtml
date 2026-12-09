@@ -1,0 +1,23 @@
+@model List<MobileErrorReport>
+@{
+    ViewData["Title"] = L["Lỗi ứng dụng điện thoại"];
+    var users = (Dictionary<int, string>)ViewBag.Users;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h5 class="mb-0">@L["Lỗi ứng dụng điện thoại"]</h5>
+    <span class="small text-muted">@L["Ứng dụng tự gửi khi gặp lỗi không lường trước; lưu trong hệ thống của bạn, không qua dịch vụ ngoài. Không kèm mật khẩu hay nội dung chứng từ."]</span>
+    <form asp-action="Clear" method="post" class="ms-auto d-flex gap-2" data-confirm="@L["Xóa các báo cáo lỗi?"]">
+        <button class="btn btn-sm btn-outline-secondary">@L["Xóa báo cáo cũ hơn 30 ngày"]</button>
+        <button class="btn btn-sm btn-outline-danger" name="all" value="true">@L["Xóa tất cả"]</button>
+    </form>
+</div>
+<div class="small text-muted mb-2">@L["{0} lỗi trong 30 ngày qua.", (int)ViewBag.Total]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>@L["Thời điểm"]</th><th>@L["Người dùng"]</th><th>@L["Phiên bản"]</th><th>@L["Thiết bị"]</th><th>@L["Lỗi"]</th></tr></thead>
+    @foreach (var r in Model)
+    {
+        <tr><td class="text-nowrap">@r.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@(r.UserId.HasValue && users.TryGetValue(r.UserId.Value, out var n) ? n : "")</td><td>@r.AppVersion</td><td>@r.Device</td>
+            <td><div class="fw-semibold">@r.Message</div>@if (!string.IsNullOrEmpty(r.Stack)) { <details><summary class="text-muted">@L["Chi tiết"]</summary><pre class="small mb-0" style="white-space:pre-wrap">@r.Stack</pre></details> }</td></tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="text-center text-muted py-3">@L["Chưa có lỗi nào."]</td></tr> }
+</table></div></div>

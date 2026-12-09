@@ -16,7 +16,7 @@ public partial class MobileApiController
     public async Task<IActionResult> Items(string? q)
     {
         var query = _db.Items.AsNoTracking().Where(i => i.IsActive);
-        if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(i => i.Code.Contains(k) || i.Name.Contains(k)); }
+        if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(i => i.Code.Contains(k) || i.Name.Contains(k) || i.Barcode == k); }
         return Ok(await query.OrderBy(i => i.Code).Take(30).Select(i => new { i.Id, i.Code, i.Name, i.Unit, price = i.ReferencePrice }).ToListAsync());
     }
 
@@ -24,7 +24,7 @@ public partial class MobileApiController
     public async Task<IActionResult> SaveRequest(MobileRequest m)
     {
         if (await DeniedAsync("PurchaseRequests")) return Forbid(MobileAuthHandler.SchemeName);
-        if (m.Id != 0 && !await _db.PurchaseRequests.AnyAsync(p => p.Id == m.Id)) return NotFound(new { error = "Không tìm thấy đề nghị." });
+        if (m.Id != 0 && !await _db.PurchaseRequests.AnyAsync(p => p.Id == m.Id)) return NotFound(new { error = I18n.T("Không tìm thấy đề nghị.") });
         var vm = new PrFormViewModel
         {
             Id = m.Id, Number = "(tự sinh)", Title = m.Title?.Trim() ?? "", NeededDate = m.NeededDate.Date, Priority = m.Priority, Purpose = m.Purpose,

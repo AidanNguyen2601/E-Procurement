@@ -30,7 +30,7 @@ public partial class MobileApiController
     /// <summary>Ký → gọi action duyệt của web → lưu chữ ký → thông báo</summary>
     private async Task<IActionResult> DecideOnWebAsync<T>(DocType type, int id, MobileDecision m, Func<T, Task<IActionResult>> action) where T : ProcControllerBase
     {
-        if (_settings.RequireSignature && await SignaturePassword.CheckAsync(_db, _hasher, Me, m.Password) is string sign) return Fail(400, sign);
+        if (await CheckSignatureAsync(m) is IActionResult badSign) return badSign;
         var web = Web<T>();
         try { await action(web); }
         catch (DbUpdateConcurrencyException) { return Fail(409, "Chứng từ vừa được người khác xử lý – tải lại rồi thử lại."); }

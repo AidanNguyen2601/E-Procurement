@@ -156,6 +156,7 @@ public static class NavMenu
                 pd || director || approver || accountant ? L("Kraljic", "Ma trận Kraljic nhóm hàng", "network", "Kraljic") : null,
                 admin || director ? L("Consolidated", "Báo cáo hợp nhất theo pháp nhân", "bar-chart", "LegalEntities", "Consolidated") : null,
                 admin || director ? L("Audit", "Nhật ký thay đổi dữ liệu", "clock", "Audit") : null,
+                admin ? L("MobileReports", "Lỗi ứng dụng điện thoại", "alert", "MobileReports") : null,
                 admin || director || accountant ? L("Sod", "Phân tách nhiệm vụ (SoD)", "shield-check", "Sod") : null,
                 pd || accountant ? L("Anomalies", "Phát hiện bất thường", "alert", "Anomalies") : null) : null,
 

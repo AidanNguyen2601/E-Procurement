@@ -265,3 +265,26 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - Menu ngang (trên / dưới) luôn một hàng, thiếu chỗ thì thu dần rồi dồn vào "Mục khác" (`fitHorizontalNav` trong `site.js`).
 - Chỉ báo độ mạnh mật khẩu (`password-meter.js`): thêm thuộc tính `data-password-meter` vào ô mật khẩu mới; số ký tự tối thiểu lấy từ `PasswordPolicy.MinLength`.
 - Kiểm thử `narrow.js` mở mọi trang trong menu ở 390px và 768px và báo trang nào tràn ngang – thêm trang mới thì chạy lại.
+
+## 29. Ứng dụng điện thoại: duyệt thêm loại hồ sơ, ký bằng sinh trắc, bảo mật máy, ngôn ngữ, cập nhật
+
+- **Thêm 8 loại chờ duyệt** (`MobileApiController.More.cs`): thanh toán, hóa đơn (ngoại lệ), đổi tài khoản NCC, kế hoạch năm, chuyển ngân sách, phụ lục / quyết toán / điều chỉnh giá hợp đồng. Chỉ Quản trị / Giám đốc, và chỉ khi chức năng tương ứng chưa bị tắt ở Phân quyền. Chuyển ngân sách không đòi chữ ký (giống web); loại khác ký như thường. Hóa đơn từ chối và đổi tài khoản NCC do Kế toán xử lý vẫn làm trên web.
+- **Khóa ký thiết bị:** `POST auth/signing-key {password}` cấp khóa ngẫu nhiên, máy chủ chỉ lưu SHA-256 (`MobileSessions.SignHash`), khóa chỉ dùng được ở đúng phiên đó. Ứng dụng cất khóa trong kho bảo mật và chỉ lấy ra sau khi người dùng xác nhận vân tay / khuôn mặt, rồi gửi `signKey` thay cho mật khẩu. Đổi mật khẩu, đăng xuất, thu hồi phiên hoặc `auth/signing-key/clear` làm khóa mất hiệu lực. Không có sinh trắc thì vẫn ký bằng mật khẩu.
+- **Khóa ứng dụng** (vân tay / PIN của máy) và **chặn chụp màn hình** (`FLAG_SECURE`, tự tắt ở bản debug) làm ở phía máy, không có cấu hình máy chủ.
+- **Duyệt hàng loạt:** ứng dụng duyệt lần lượt từng hồ sơ đã chọn bằng một lần ký; hồ sơ nào lỗi thì báo riêng, không dừng cả lô.
+- **Danh sách:** tham số `?take=N` (mặc định 50, tối đa 500); ứng dụng tải 30 dòng, "Tải thêm" mỗi lần 30. Lọc / sắp xếp thực hiện trên máy.
+- **Ủy quyền trong ứng dụng:** `delegations`, `delegations/candidates`, `POST delegations`, `POST delegations/{id}/revoke` gọi lại action của web nên giữ nguyên quy tắc (tối đa 90 ngày, không ủy quyền cho nhân viên mua hàng, trưởng bộ phận chỉ trong phòng).
+- **Ngôn ngữ:** ứng dụng gửi `Accept-Language`; `MobileLanguageAttribute` đặt ngôn ngữ cho phản hồi và thông báo lỗi dịch qua `I18n` (`I18n.En.Ext18.cs`). Tên hồ sơ, tiêu đề và dữ liệu nhập vẫn giữ nguyên.
+- **Phiên bản:** `GET /api/mobile/version` (không cần đăng nhập) đọc cấu hình `Mobile:MinVersion`, `Mobile:LatestVersion`, `Mobile:UpdateUrl`. Bản thấp hơn `MinVersion` bị chặn kèm nút tải bản mới; thấp hơn `LatestVersion` chỉ hiện dải nhắc. Để trống = không kiểm tra.
+- **Báo lỗi tự lưu:** ứng dụng gửi lỗi chưa xử lý tới `POST errors` (tối đa 200 / giờ, bảng `MobileErrorReports`; không gửi dịch vụ ngoài). Quản trị xem và xóa ở menu **Lỗi ứng dụng điện thoại** (`MobileReportsController`).
+- Kiểm thử: `tests/e2e/mobile-more.js` (cần dữ liệu `seed-mobile-more.sql`, `run.sh` tự nạp và dọn), `MobileMoreTests`, `mobile/test/{device,more,release}_test.dart`.
+- **Chưa làm:** bản iPhone (cần máy Mac và tài khoản Apple), thông báo đẩy Firebase (cần dự án Firebase của đơn vị).
+
+## 30. Ứng dụng điện thoại: quét mã vạch / QR nhận hàng
+
+- **Mã vạch mặt hàng:** trường `Item.Barcode` (Danh mục → Mặt hàng, nhập tay hoặc dán từ máy quét). Duy nhất trong danh mục (chỉ mục lọc `Barcode IS NOT NULL`); trùng thì báo "Mã vạch đã gán cho mặt hàng khác". Nhập Excel chưa có cột Mã vạch.
+- **QR đơn hàng:** trang in PO có mã QR chứa `EPROC:PO:<Số PO>` (QRCoder, tạo trên máy chủ, không gọi dịch vụ ngoài). Quét ở ứng dụng để mở thẳng đơn cần nhận.
+- **API** (`MobileApiController.Receiving.cs`): `receiving/orders?q=` (PO đã phát hành / nhận một phần), `receiving/orders/{id}`, `receiving/lookup?code=&orderId=` (nhận ra PO hoặc mặt hàng; 404 nếu lạ, 409 nếu PO không còn nhận được), `POST receiving/orders/{id}` tạo phiếu nhập kho bằng chính action của web nên giữ kiểm tra tách nhiệm, kiểm định chất lượng và số lượng còn lại. Quyền: Quản trị / Nhân viên mua hàng và chức năng Phiếu nhập kho chưa bị tắt; `/me` trả `canReceive`.
+- **Ứng dụng:** Trang chủ → "Nhận hàng" hoặc menu. Quét mã mặt hàng cộng 1 vào dòng tương ứng (không vượt số còn lại), quét QR PO để mở đơn; có đèn pin và nhập mã tay. Cần quyền Camera; từ chối quyền vẫn dùng được nhập tay.
+- Kiểm thử: `ReceivingScanTests`, `tests/e2e/mobile-receiving.js` (+ `seed-receiving.sql`, `run.sh` tự nạp và dọn), `mobile/test/receiving_test.dart`.
+- **Giới hạn:** đã kiểm tra thật việc mở camera ảo và nhập mã tay trên emulator; giải mã mã vạch thật bằng camera cần thử trên điện thoại thật.

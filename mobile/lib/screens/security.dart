@@ -1,5 +1,8 @@
+import '../l10n.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import '../ui_text.dart';
 
 import '../api.dart';
 import '../theme.dart';
@@ -96,7 +99,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       : required
                           ? 'Vai trò của bạn bắt buộc bật xác thực hai lớp.'
                           : 'Thêm một mã 6 số từ ứng dụng xác thực mỗi lần đăng nhập.',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                  style: TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ]),
             ),
@@ -119,7 +122,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
           child: const Text('Bật xác thực hai lớp'),
         )
       else if (required)
-        const Text('Không thể tắt vì vai trò của bạn bắt buộc xác thực hai lớp.',
+        Text('Không thể tắt vì vai trò của bạn bắt buộc xác thực hai lớp.',
             style: TextStyle(color: AppColors.muted))
       else ...[
         const SectionTitle('Tắt xác thực hai lớp'),
@@ -127,14 +130,14 @@ class _SecurityScreenState extends State<SecurityScreen> {
             key: const Key('disablePassword'),
             controller: _password,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Mật khẩu', prefixIcon: Icon(Icons.lock_outline))),
+            decoration: InputDecoration(labelText: tr('Mật khẩu'), prefixIcon: const Icon(Icons.lock_outline))),
         const SizedBox(height: 10),
         TextField(
             key: const Key('disableCode'),
             controller: _code,
             keyboardType: TextInputType.number,
             decoration:
-                const InputDecoration(labelText: 'Mã 6 số hoặc mã khôi phục', prefixIcon: Icon(Icons.shield_outlined))),
+                InputDecoration(labelText: tr('Mã 6 số hoặc mã khôi phục'), prefixIcon: const Icon(Icons.shield_outlined))),
         const SizedBox(height: 12),
         OutlinedButton(
           key: const Key('disable2fa'),
@@ -170,7 +173,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
             const SizedBox(height: 6),
             Text('Tài khoản: ${_setup!['account']} · Loại: theo thời gian',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                style: TextStyle(fontSize: 12, color: AppColors.muted)),
             TextButton.icon(
                 key: const Key('copySecret'),
                 onPressed: () => _copy(secret, 'khóa'),
@@ -187,7 +190,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
           controller: _code,
           keyboardType: TextInputType.number,
           maxLength: 6,
-          decoration: const InputDecoration(labelText: 'Mã 6 số', prefixIcon: Icon(Icons.pin_outlined))),
+          decoration: InputDecoration(labelText: tr('Mã 6 số'), prefixIcon: const Icon(Icons.pin_outlined))),
       if (_error != null)
         Padding(
             padding: const EdgeInsets.only(bottom: 8),

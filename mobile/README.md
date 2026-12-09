@@ -78,3 +78,12 @@ Máy chủ phải dùng **HTTPS** khi phát hành; nhập địa chỉ máy ch�
 - **Xác thực hai lớp:** menu tài khoản → *Xác thực hai lớp* (nhập khóa vào ứng dụng xác thực rồi xác nhận mã 6 số; lưu mã khôi phục).
 - **Tệp đính kèm:** xem và tải ở màn hình chi tiết hồ sơ, đúng quyền như web (Giám đốc, Mua hàng, Quản trị). Chưa tải tệp lên từ điện thoại vì web cũng chỉ cho đính kèm khi hồ sơ còn đang soạn.
 - **Bấm thông báo:** mở thẳng hồ sơ liên quan.
+
+## Tính năng bổ sung (phiên bản 0.2.0)
+
+- Duyệt thêm: thanh toán, hóa đơn, đổi tài khoản NCC, kế hoạch năm, chuyển ngân sách, phụ lục / quyết toán / điều chỉnh giá hợp đồng; duyệt hàng loạt; tìm, lọc, sắp xếp, tải thêm.
+- Bảo mật: ký bằng vân tay / khuôn mặt (khóa ký của thiết bị), khóa ứng dụng, chặn chụp màn hình (bản release).
+- Cài đặt: ngôn ngữ Việt / Anh, giao diện sáng / tối, thông báo (loại, giờ im lặng), ủy quyền duyệt, chia sẻ hồ sơ (văn bản + liên kết web).
+- Máy tính bảng / ngang: thanh điều hướng bên trái khi rộng từ 600dp.
+- Nhận hàng bằng quét mã: Trang chủ → **Nhận hàng**; quét QR trên bản in PO (`EPROC:PO:<Số PO>`) hoặc mã vạch mặt hàng (`Item.Barcode`) để cộng 1 vào dòng tương ứng, rồi xác nhận tạo phiếu nhập kho. Cần quyền **Camera** (`mobile_scanner`, ML Kit); từ chối quyền vẫn nhập mã tay được. Trên emulator camera ảo chỉ mở được cảnh giả, muốn thử giải mã thật phải dùng điện thoại thật hoặc đưa ảnh mã vào cảnh của emulator. Test: `test/receiving_test.dart` (camera giả qua `CameraBuilder`).
+- Vận hành: kiểm tra phiên bản bắt buộc / khuyến nghị (`Mobile:MinVersion`, `LatestVersion`, `UpdateUrl` ở máy chủ), tự gửi báo lỗi về máy chủ. Khi phát hành nhớ tăng `version` trong `pubspec.yaml` và `appVersion` trong `lib/version.dart`.
