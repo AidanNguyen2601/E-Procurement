@@ -6,6 +6,8 @@ public static partial class I18n
     private static Dictionary<string, string> Ext16() => new(StringComparer.Ordinal)
     {
         ["+ Thêm widget"] = "+ Add widget",
+        ["Mục khác"] = "More",
+        ["Chứng từ tôi theo dõi"] = "Documents I follow",
         ["Kéo tiêu đề để đổi chỗ (bằng chuột hoặc ngón tay; kéo tới mép màn hình thì trang tự cuộn) hoặc dùng nút mũi tên, chọn độ rộng và tham số, thêm hoặc xóa widget. Số liệu hiện ngay; bấm «Lưu bố cục» để giữ lại."] = "Drag a title to move it (mouse or finger; the page scrolls when you reach an edge) or use the arrow buttons, pick width and options, add or remove widgets. Data appears right away; click «Save layout» to keep it.",
         ["Chỉ áp dụng cho pháp nhân"] = "Only for legal entity",
         ["Áp dụng cả cho người đã tự tùy chỉnh"] = "Also apply to users who customised their own",

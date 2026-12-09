@@ -234,27 +234,47 @@ dl.info dt { color: #64748b; font-weight: 500; }
 .nav-link { color: var(--accent-dark); }
 .progress-bar { background-color: var(--accent); }
 
-/* ===== Menu ngang (vị trí trên / dưới) ===== */
-.hnav { display: none; align-items: center; gap: 2px; flex-wrap: wrap; background: var(--sidebar-bg); color: var(--sidebar-fg); padding: 0 12px; min-height: 48px; border-bottom: 1px solid var(--sb-line); }
-.hnav-brand { font-size: 1.2rem; font-weight: 700; color: var(--sb-strong); text-decoration: none; margin-right: 12px; white-space: nowrap; }
+/* ===== Menu ngang (vị trí trên / dưới): luôn một hàng, thiếu chỗ thì thu dần (site.js: fitHorizontalNav) ===== */
+.hnav { display: none; align-items: center; gap: 10px; flex-wrap: nowrap; background: var(--sidebar-bg); color: var(--sidebar-fg); padding: 0 14px; height: 56px; border-bottom: 1px solid var(--sb-line); }
+.hnav-brand { display: flex; align-items: center; gap: 9px; flex: none; font-size: 1.15rem; font-weight: 700; color: var(--sb-strong); text-decoration: none; margin-right: 6px; white-space: nowrap; }
 .hnav-brand:hover { color: var(--sb-strong); }
-.hnav-brand span { font-weight: 300; color: var(--sb-brand2); }
-.hnav-menu { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; gap: 2px; flex: 1; }
-.hnav-link { display: flex; align-items: center; gap: 6px; padding: 12px 10px; color: var(--sidebar-fg); text-decoration: none; background: none; border: 0; border-bottom: 3px solid transparent; white-space: nowrap; font-size: .95rem; }
+.hnav-brand img { border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+.hnav-name span { font-weight: 300; color: var(--sb-brand2); }
+.hnav-menu { display: flex; flex-wrap: nowrap; align-items: center; list-style: none; margin: 0; padding: 0; gap: 2px; flex: 1; min-width: 0; }
+.hnav-menu > li { flex: none; }
+.hnav-sep { width: 1px; height: 22px; margin: 0 6px; background: var(--sb-line); }
+.hnav-link { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 11px; color: var(--sidebar-fg); text-decoration: none; background: none; border: 0; border-radius: 9px; white-space: nowrap; font-size: .9rem; transition: background-color .12s, color .12s; }
+.hnav-link .ico { opacity: .75; }
+.hnav-link.dropdown-toggle::after { margin-left: 0; opacity: .55; vertical-align: middle; }
 .hnav-link:hover, .hnav-link.show { color: var(--sb-strong); background: var(--sb-hover); }
-.hnav-link.active { color: var(--sb-active-fg); background: var(--sb-active); border-bottom-color: var(--sb-active-line); }
-.hnav .dropdown-menu { font-size: .92rem; }
-.hnav-drop { min-width: 250px; }
-.hnav-drop .dropdown-item { display: flex; align-items: center; gap: 8px; padding: 6px 14px; }
+.hnav-link.active { color: var(--sb-active-fg); background: var(--sb-active); font-weight: 600; box-shadow: inset 0 -2px 0 var(--sb-active-line); }
+.hnav-link.active .ico { opacity: 1; }
+/* bước 1: sát hơn */
+.hnav-compact .hnav-link { padding: 0 8px; gap: 5px; font-size: .86rem; }
+.hnav-compact .hnav-menu .dropdown > .hnav-link .ico { display: none; }
+.hnav-compact .hnav-sep { margin: 0 3px; }
+/* bước 2: lối tắt chỉ còn biểu tượng (di chuột hiện tên) */
+.hnav-iconic .hnav-quick .hnav-link span { display: none; }
+.hnav-iconic .hnav-name { display: none; }
+.hnav .dropdown-menu { font-size: .92rem; border: 1px solid #e8eaf2; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 8px 6px; }
+/* không bao giờ rộng / cao hơn cửa sổ: cột tự xuống hàng, dài quá thì cuộn */
+.hnav-drop { min-width: 250px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow-y: auto; }
+.hnav-drop .dropdown-item { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 7px; }
 .hnav-drop .dropdown-item .ico { opacity: .7; }
 .hnav-drop .dropdown-item.active { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
 .hnav-drop .dropdown-header { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-dark); text-transform: uppercase; font-size: .72rem; letter-spacing: .05em; }
-.hnav-cols { display: flex; gap: 4px; padding: 0 4px; }
+.hnav-mega { width: max-content; }
+.hnav-cols { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px; }
 .hnav-col { min-width: 230px; }
-.hnav-col + .hnav-col { border-left: 1px solid #eef0f6; }
+.hnav-col + .hnav-col { border-left: 1px solid #eef0f6; padding-left: 4px; }
+.hnav-more .hnav-drop { max-width: min(calc(100vw - 16px), 760px); }
+.hnav-more .hnav-col + .hnav-col { border-left: 0; padding-left: 0; }
 .hnav-search-menu { width: 330px; }
 .hnav-search-menu .dropdown-item { display: flex; align-items: center; gap: 8px; }
-@media (max-width: 1599.98px) { .hnav-menu .hnav-link .ico { display: none; } .hnav-link { padding-left: 9px; padding-right: 9px; } }
+.hnav-search-btn { flex: none; }
+.hnav-link:focus-visible { outline: 2px solid var(--sb-active-line); outline-offset: 1px; box-shadow: none; }
+.hnav-link:focus { box-shadow: none; }
+.hnav-link.active:focus { box-shadow: inset 0 -2px 0 var(--sb-active-line); }
 
 @media (min-width: 992px) {
   html[data-nav="top"] .sidebar, html[data-nav="bottom"] .sidebar { display: none; }
@@ -263,9 +283,8 @@ dl.info dt { color: #64748b; font-weight: 500; }
   html[data-nav="top"] body.nav-mini .main, html[data-nav="bottom"] body.nav-mini .main { margin: 0; }
   html[data-nav="top"] .hnav { position: sticky; top: 0; z-index: 1030; }
   html[data-nav="bottom"] .hnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; border-bottom: 0; border-top: 1px solid var(--sb-line); box-shadow: 0 -4px 16px rgba(15,23,42,.12); }
-  html[data-nav="bottom"] .main { padding-bottom: 50px; }
-  html[data-nav="bottom"] .hnav-link { border-bottom: 0; border-top: 3px solid transparent; }
-  html[data-nav="bottom"] .hnav-link.active { border-top-color: var(--sb-active-line); }
+  html[data-nav="bottom"] .main { padding-bottom: 56px; }
+  html[data-nav="bottom"] .hnav-link.active { box-shadow: inset 0 2px 0 var(--sb-active-line); }
   html[data-menu="light"][data-nav="top"] .hnav { box-shadow: 0 1px 4px rgba(15,23,42,.06); }
 
   /* Menu bên phải */

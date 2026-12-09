@@ -81,6 +81,7 @@ jobs:
           node limits.js
           node dashboard.js
           node mobile-api.js
+          node topmenu.js
           node password.js    # chạy cuối: bước «bắt mọi người đổi mật khẩu» làm các tài khoản khác bị buộc đổi
       - name: Nhật ký web khi lỗi
         if: failure()
