@@ -7,15 +7,17 @@
     }
 }
 <nav class="hnav" aria-label="@L["Menu chính"]">
-    <a class="hnav-brand" asp-controller="Home" asp-action="Index">e<span>Procurement</span></a>
+    <a class="hnav-brand" asp-controller="Home" asp-action="Index" title="eProcurement"><img src="~/icon.svg" alt="" width="28" height="28" /><span class="hnav-name">e<span>Procurement</span></span></a>
     <ul class="hnav-menu">
+        @{ var separated = false; }
         @foreach (var m in Model)
         {
             if (!m.IsGroup)
             {
-                <li><a class="hnav-link @(m.Active ? "active" : "")" href="@m.Href">@Icon.Svg(m.Icon)<span>@m.Label</span></a></li>
+                <li class="hnav-quick"><a class="hnav-link @(m.Active ? "active" : "")" href="@m.Href" title="@m.Label">@Icon.Svg(m.Icon)<span>@m.Label</span></a></li>
                 continue;
             }
+            if (!separated) { separated = true; <li class="hnav-sep" aria-hidden="true"></li> }
             var subs = m.Children.Where(c => c.IsGroup).ToList();
             var loose = m.Children.Where(c => !c.IsGroup).ToList();
             <li class="dropdown">
@@ -47,6 +49,10 @@
                 </div>
             </li>
         }
+        <li class="dropdown hnav-more d-none">
+            <button type="button" class="hnav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">@Icon.Svg("menu")<span>@L["Mục khác"]</span></button>
+            <div class="dropdown-menu dropdown-menu-end hnav-drop hnav-mega"><div class="hnav-cols"></div></div>
+        </li>
     </ul>
     <div class="dropdown">
         <button type="button" class="hnav-link hnav-search-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="@L["Tìm chức năng"]" aria-label="@L["Tìm chức năng"]">@Icon.Svg("search")</button>

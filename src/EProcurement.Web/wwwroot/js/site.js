@@ -189,6 +189,7 @@ window.eprocUi = {
             if (link.getAttribute('href') !== p.fontHref) link.href = p.fontHref;
         }
         this.dropDirection();
+        if (typeof fitHorizontalNav === "function") requestAnimationFrame(fitHorizontalNav);   // xem trước giao diện: đổi vị trí menu, phông, cỡ chữ
     },
     // Menu ở dưới: danh sách thả lên trên
     dropDirection() {
@@ -196,6 +197,41 @@ window.eprocUi = {
         document.querySelectorAll('.hnav .dropdown').forEach(d => { d.classList.toggle('dropup', up); d.classList.toggle('dropdown', !up); });
     }
 };
+// Menu ngang luôn một hàng: thu khoảng cách → lối tắt còn biểu tượng → đưa các nhóm cuối vào "Thêm"
+function fitHorizontalNav() {
+    const nav = document.querySelector('.hnav');
+    if (!nav || !nav.offsetWidth) return;   // đang dùng menu dọc
+    const menu = nav.querySelector('.hnav-menu'), more = menu.querySelector('.hnav-more'), cols = more.querySelector('.hnav-cols');
+    const items = [...menu.children].filter(li => li !== more);
+    nav.classList.remove('hnav-compact', 'hnav-iconic');
+    items.forEach(li => li.classList.remove('d-none'));
+    more.classList.add('d-none');
+    cols.replaceChildren();
+    const fits = () => {
+        const last = [...menu.children].filter(li => !li.classList.contains('d-none')).pop();
+        return !last || last.getBoundingClientRect().right <= menu.getBoundingClientRect().right + 0.5;
+    };
+    if (fits()) return;
+    nav.classList.add('hnav-compact');
+    if (fits()) return;
+    nav.classList.add('hnav-iconic');
+    if (fits()) return;
+    more.classList.remove('d-none');
+    const hidden = [];
+    for (let i = items.length - 1; i >= 0 && !fits(); i--) {
+        items[i].classList.add('d-none');
+        if (items[i].classList.contains('dropdown') || items[i].classList.contains('dropup')) hidden.unshift(items[i]);
+    }
+    hidden.forEach(li => {
+        const col = document.createElement('div'); col.className = 'hnav-col';
+        const head = document.createElement('h6'); head.className = 'dropdown-header';
+        head.textContent = li.querySelector(':scope > .hnav-link').textContent.trim();
+        col.append(head, ...[...li.querySelectorAll('.dropdown-menu .dropdown-item')].map(a => a.cloneNode(true)));
+        cols.append(col);
+    });
+    more.querySelector(':scope > .hnav-link').classList.toggle('active', hidden.some(li => li.querySelector(':scope > .hnav-link.active')));
+}
+
 (function () {
     const hnav = document.querySelector('.hnav');
     if (!hnav) return;
@@ -217,6 +253,13 @@ window.eprocUi = {
     box?.addEventListener('keydown', e => {
         if (e.key === 'Enter') { const a = out.querySelector('a'); if (a) { e.preventDefault(); location.href = a.href; } }
     });
+    // đo lại khi đổi kích thước cửa sổ và khi phông chữ tải xong (làm đổi bề rộng chữ)
+    let pending = 0;
+    const refit = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(fitHorizontalNav); };
+    fitHorizontalNav();
+    window.addEventListener('resize', refit);
+    window.addEventListener('load', refit);
+    document.fonts?.ready.then(refit);
 })();
 
 // ===== Chèn tiêu chí từ thư viện bộ tiêu chí (sơ tuyển, hồ sơ mời thầu) =====
