@@ -1,7 +1,7 @@
 name: eprocurement_mobile
 description: Ứng dụng điện thoại cho hệ thống E-Procurement (phê duyệt, việc cần làm, đề nghị, thông báo).
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.5.0
@@ -16,6 +16,9 @@ dependencies:
   workmanager: ^0.10.10
   path_provider: ^2.1.6
   open_filex: ^5.0.0
+  local_auth: ^2.3.0
+  local_auth_android: ^1.0.0
+  mobile_scanner: ^7.5.0
 
 dev_dependencies:
   flutter_test:

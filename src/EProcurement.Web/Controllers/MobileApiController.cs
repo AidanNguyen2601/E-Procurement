@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace EProcurement.Web.Controllers;
 
 public record MobileLogin(string? Username, string? Password, string? Code, string? Device);
-public record MobileDecision(bool Approve, string? Comment, string? Password);
+public record MobileDecision(bool Approve, string? Comment, string? Password, string? SignKey = null);
 public record MobilePassword(string? Username, string? CurrentPassword, string? NewPassword, string? Code);
 
 /// <summary>
@@ -19,11 +19,15 @@ public record MobilePassword(string? Username, string? CurrentPassword, string? 
 /// Quy tắc xem / duyệt dùng chung với web (<see cref="ApprovalRules"/>, <see cref="ApprovalDecisions"/>).
 /// </summary>
 [ApiController]
+[MobileLanguage]
 [Route("api/mobile")]
 [Authorize(AuthenticationSchemes = MobileAuthHandler.SchemeName)]
 public partial class MobileApiController : ControllerBase
 {
     private const int Cap = 50;
+
+    /// <summary>Số dòng mỗi nguồn trả về (mặc định 50, ứng dụng xin thêm bằng ?take=, tối đa 500) – để "tải thêm"</summary>
+    private int PageSize => int.TryParse(Request.Query["take"], out var t) ? Math.Clamp(t, 1, 500) : Cap;
     private readonly EProcDbContext _db;
     private readonly ProcurementSettings _settings;
     private readonly SettingsStore _store;
@@ -34,7 +38,7 @@ public partial class MobileApiController : ControllerBase
 
     private int Me => User.GetUserId();
     private T Service<T>() where T : notnull => HttpContext.RequestServices.GetRequiredService<T>();
-    private ObjectResult Fail(int status, string error, bool needCode = false) => StatusCode(status, new { error, needCode });
+    private ObjectResult Fail(int status, string error, bool needCode = false) => StatusCode(status, new { error = I18n.T(error), needCode });
 
     /// <summary>Chức năng bị quản trị tắt cho vai trò này (Thiết lập → Phân quyền) thì ứng dụng điện thoại cũng không dùng được</summary>
     private async Task<bool> DeniedAsync(string feature)
@@ -58,7 +62,7 @@ public partial class MobileApiController : ControllerBase
         if (sec.MustChange(user.MustChangePassword, user.PasswordChangedAt, user.CreatedAt, now))
         {
             await _db.SaveChangesAsync();   // mã 2FA vừa dùng không dùng lại được
-            return StatusCode(403, new { error = "Bạn cần đổi mật khẩu trước khi tiếp tục.", mustChange = true });
+            return StatusCode(403, new { error = I18n.T("Bạn cần đổi mật khẩu trước khi tiếp tục."), mustChange = true });
         }
 
         var token = MobileSessions.NewToken();
@@ -154,6 +158,7 @@ public partial class MobileApiController : ControllerBase
             department = User.GetDepartment(),
             role = AppRoles.DisplayName(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? ""),
             canApprove = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver),
+            canReceive = await MayReceiveAsync(),
             requireSignature = _settings.RequireSignature,
             unread = await _db.Notifications.CountAsync(n => n.UserId == Me && n.ReadAt == null),
             // pháp nhân: gửi lại header X-Entity để chuyển
@@ -171,10 +176,10 @@ public partial class MobileApiController : ControllerBase
         var stats = new List<object>();
         foreach (var t in Dashboards.Catalog.Where(t => t.Key.StartsWith("kpi-", StringComparison.Ordinal) && DashboardService.CanSee(t, User)))
             if ((await dash.ViewAsync(new WidgetItem { Id = t.Key, Type = t.Key }, User)).Data is StatData s)
-                stats.Add(new { key = t.Key, title = t.Title, value = s.Value, alert = s.Css == "text-danger" });
+                stats.Add(new { key = t.Key, title = I18n.T(t.Title), value = s.Value, alert = s.Css == "text-danger" });
         return Ok(new
         {
-            tasks = (tasks.Data as IEnumerable<RoleTask> ?? Enumerable.Empty<RoleTask>()).Select(x => new { label = x.Label, count = x.Count, alert = x.Alert }),
+            tasks = (tasks.Data as IEnumerable<RoleTask> ?? Enumerable.Empty<RoleTask>()).Select(x => new { label = I18n.T(x.Label), count = x.Count, alert = x.Alert }).ToList(),
             stats
         });
     }
@@ -191,7 +196,7 @@ public partial class MobileApiController : ControllerBase
         if (!await DeniedAsync("PurchaseRequests"))
         {
             var prs = await ApprovalRules.PendingRequests(_db.PurchaseRequests.AsNoTracking(), User)
-                .OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap)
+                .OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(PageSize)
                 .Select(p => new { p.Id, p.Number, p.Title, who = p.Requester!.FullName, p.Department, p.EstimatedTotal, p.SubmittedAt, p.Priority }).ToListAsync();
             items.AddRange(prs.Select(p => (object)new
             {
@@ -203,7 +208,7 @@ public partial class MobileApiController : ControllerBase
         {
             if (!await DeniedAsync("PurchaseOrders"))
             {
-                var pos = await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval).OrderBy(p => p.CreatedAt).Take(Cap)
+                var pos = await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval).OrderBy(p => p.CreatedAt).Take(PageSize)
                     .Select(p => new { p.Id, p.Number, vendor = p.Vendor!.Name, buyer = p.Buyer!.FullName, p.Total, p.CreatedAt }).ToListAsync();
                 items.AddRange(pos.Select(p => (object)new
                 {
@@ -211,9 +216,10 @@ public partial class MobileApiController : ControllerBase
                 }));
             }
             await AddOtherApprovalsAsync(items);
+            await AddMoreApprovalsAsync(items);
         }
         // việc cần nhập nội dung dài: chỉ nhắc để mở web
-        async Task Count(string label, Task<int> count) { var n = await count; if (n > 0) others.Add(new { label, count = n }); }
+        async Task Count(string label, Task<int> count) { var n = await count; if (n > 0) others.Add(new { label = I18n.T(label), count = n }); }
         if (ApprovalRules.CanDecideOrders(User) && !await DeniedAsync("Tenders"))
             await Count("Kiến nghị đấu thầu chưa giải quyết", _db.TenderComplaints.CountAsync(c => c.ResolvedAt == null && c.Tender!.Status == TenderStatus.Awarded));
         await Count("Báo cáo thẩm định được giao cho bạn", _db.TenderAppraisals.CountAsync(a => a.AppraiserId == Me && !a.IsVoid && a.CompletedAt == null && a.Tender!.Status == TenderStatus.PendingResultApproval));
@@ -225,7 +231,7 @@ public partial class MobileApiController : ControllerBase
     public async Task<IActionResult> MyRequests()
     {
         if (await DeniedAsync("PurchaseRequests")) return Forbid(MobileAuthHandler.SchemeName);
-        var list = await _db.PurchaseRequests.AsNoTracking().Where(p => p.RequesterId == Me).OrderByDescending(p => p.CreatedAt).Take(Cap)
+        var list = await _db.PurchaseRequests.AsNoTracking().Where(p => p.RequesterId == Me).OrderByDescending(p => p.CreatedAt).Take(PageSize)
             .Select(p => new { p.Id, p.Number, p.Title, p.EstimatedTotal, p.RequestDate, p.Status }).ToListAsync();
         return Ok(list.Select(p => new { p.Id, p.Number, p.Title, amount = p.EstimatedTotal, date = p.RequestDate, status = p.Status.GetDisplayName(), state = p.Status.ToString() }));
     }
@@ -235,7 +241,7 @@ public partial class MobileApiController : ControllerBase
     {
         if (await DeniedAsync("PurchaseRequests")) return Forbid(MobileAuthHandler.SchemeName);
         var pr = await _db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == id);
-        if (pr == null) return NotFound(new { error = "Không tìm thấy đề nghị." });
+        if (pr == null) return NotFound(new { error = I18n.T("Không tìm thấy đề nghị.") });
         if (!ApprovalRules.CanView(pr, User)) return Forbid(MobileAuthHandler.SchemeName);
         var canDecide = ApprovalRules.CanDecide(pr, User);
         var decisions = Service<ApprovalDecisions>();
@@ -262,7 +268,7 @@ public partial class MobileApiController : ControllerBase
     {
         if (await DeniedAsync("PurchaseRequests")) return Forbid(MobileAuthHandler.SchemeName);
         var pr = await _db.PurchaseRequests.FirstOrDefaultAsync(p => p.Id == id);
-        if (pr == null) return NotFound(new { error = "Không tìm thấy đề nghị." });
+        if (pr == null) return NotFound(new { error = I18n.T("Không tìm thấy đề nghị.") });
         if (!ApprovalRules.CanDecide(pr, User)) return Fail(409, "Đề nghị này không còn chờ bạn duyệt.");
         return await DecideAsync(DocType.PR, id, m, () => Service<ApprovalDecisions>().RequestAsync(pr, m.Approve, m.Comment), () => $"{pr.Number}: {pr.Status.GetDisplayName()}.");
     }
@@ -273,7 +279,7 @@ public partial class MobileApiController : ControllerBase
     {
         if (!ApprovalRules.CanViewOrders(User) || await DeniedAsync("PurchaseOrders")) return Forbid(MobileAuthHandler.SchemeName);
         var po = await _db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest).Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == id);
-        if (po == null) return NotFound(new { error = "Không tìm thấy đơn hàng." });
+        if (po == null) return NotFound(new { error = I18n.T("Không tìm thấy đơn hàng.") });
         var reasons = string.Join("; ", new[] { po.PriceDeviationReason, po.StandardPriceReason }.Where(x => !string.IsNullOrWhiteSpace(x)));
         return Ok(new
         {
@@ -293,7 +299,7 @@ public partial class MobileApiController : ControllerBase
     {
         if (!ApprovalRules.CanDecideOrders(User) || await DeniedAsync("PurchaseOrders")) return Forbid(MobileAuthHandler.SchemeName);
         var po = await _db.PurchaseOrders.FirstOrDefaultAsync(p => p.Id == id);
-        if (po == null) return NotFound(new { error = "Không tìm thấy đơn hàng." });
+        if (po == null) return NotFound(new { error = I18n.T("Không tìm thấy đơn hàng.") });
         if (po.Status != PoStatus.PendingApproval) return Fail(409, "Đơn hàng này không còn chờ duyệt.");
         return await DecideAsync(DocType.PO, id, m, () => Service<ApprovalDecisions>().OrderAsync(po, User, m.Approve, m.Comment), () => $"{po.Number}: {po.Status.GetDisplayName()}.");
     }
@@ -301,7 +307,7 @@ public partial class MobileApiController : ControllerBase
     /// <summary>Cùng trình tự như web: ký bằng mật khẩu → áp quy tắc → ghi nhật ký → lưu chữ ký → thông báo</summary>
     private async Task<IActionResult> DecideAsync(DocType type, int id, MobileDecision m, Func<Task<Decision>> decide, Func<string> done)
     {
-        if (_settings.RequireSignature && await SignaturePassword.CheckAsync(_db, _hasher, Me, m.Password) is string sign) return Fail(400, sign);
+        if (await CheckSignatureAsync(m) is IActionResult badSign) return badSign;
         var decision = await decide();
         if (!decision.Ok) return Fail(400, decision.Error!);
         var history = ApprovalLog.Entry(User, type, id, decision.Action, decision.Comment);
@@ -324,13 +330,13 @@ public partial class MobileApiController : ControllerBase
     [HttpGet("notifications")]
     public async Task<IActionResult> Notifications()
     {
-        var list = await _db.Notifications.AsNoTracking().Where(n => n.UserId == Me).OrderByDescending(n => n.CreatedAt).Take(Cap)
+        var list = await _db.Notifications.AsNoTracking().Where(n => n.UserId == Me).OrderByDescending(n => n.CreatedAt).Take(PageSize)
             .Select(n => new { n.Id, n.Title, n.Message, n.CreatedAt, n.ReadAt, n.DocumentType, n.DocumentId }).ToListAsync();
         return Ok(list.Select(n => new
         {
             n.Id, n.Title, n.Message, date = n.CreatedAt, read = n.ReadAt != null,
-            // chỉ hai loại chứng từ mở được trong ứng dụng
-            type = n.DocumentType == DocType.PR ? "pr" : n.DocumentType == DocType.PO ? "po" : null, documentId = n.DocumentId
+            // chỉ các loại chứng từ mở được trong ứng dụng
+            type = KindOf(n.DocumentType), documentId = n.DocumentId
         }));
     }
 
@@ -345,7 +351,7 @@ public partial class MobileApiController : ControllerBase
     }
 
     private static IEnumerable<object> Fields(params (string Label, string? Value)[] f) =>
-        f.Where(x => !string.IsNullOrWhiteSpace(x.Value)).Select(x => (object)new { label = x.Label, value = x.Value });
+        f.Where(x => !string.IsNullOrWhiteSpace(x.Value)).Select(x => (object)new { label = I18n.T(x.Label), value = x.Value }).ToList();
 
     private async Task<IEnumerable<object>> HistoryAsync(DocType type, int id) =>
         (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == type && h.DocumentId == id).OrderBy(h => h.CreatedAt)

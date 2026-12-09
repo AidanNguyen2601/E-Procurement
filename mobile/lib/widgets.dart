@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import 'ui_text.dart';
 
 import 'api.dart';
 import 'format.dart';
@@ -93,7 +95,7 @@ class Empty extends StatelessWidget {
         child: Column(children: [
           IconBubble(icon, color: AppColors.muted, size: 64),
           const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         ]),
       );
 }
@@ -149,19 +151,30 @@ class DocumentKind {
     'selection-plan': DocumentKind('KHLCNT', Icons.event_note_outlined, Color(0xFF8A5A2B)),
     'prequalification': DocumentKind('Sơ tuyển', Icons.verified_outlined, Color(0xFF0369A1)),
     'price-list': DocumentKind('Bảng giá', Icons.sell_outlined, Color(0xFFBE185D)),
+    'payment': DocumentKind('Thanh toán', Icons.payments_outlined, Color(0xFF15803D)),
+    'invoice': DocumentKind('Hóa đơn lệch', Icons.receipt_long_outlined, Color(0xFFB45309)),
+    'bank-change': DocumentKind('Đổi tài khoản NCC', Icons.account_balance_outlined, Color(0xFFB91C1C)),
+    'plan': DocumentKind('Kế hoạch năm', Icons.calendar_month_outlined, Color(0xFF4F46E5)),
+    'budget-transfer': DocumentKind('Chuyển ngân sách', Icons.swap_horiz, Color(0xFF0F766E)),
+    'contract-amendment': DocumentKind('Phụ lục HĐ', Icons.edit_document, Color(0xFF7C3AED)),
+    'contract-settlement': DocumentKind('Quyết toán HĐ', Icons.fact_check_outlined, Color(0xFF9333EA)),
+    'contract-price': DocumentKind('Điều chỉnh giá', Icons.price_change_outlined, Color(0xFFA21CAF)),
   };
 
   static DocumentKind of(String? type) =>
-      _kinds[type] ?? const DocumentKind('Hồ sơ', Icons.description_outlined, AppColors.muted);
+      _kinds[type] ?? DocumentKind('Hồ sơ', Icons.description_outlined, AppColors.muted);
 }
 
 /// Màu theo chữ trạng thái do máy chủ gửi.
 Color statusColor(String? status) {
   final s = (status ?? '').toLowerCase();
-  if (s.contains('từ chối') || s.contains('hủy') || s.contains('trả lại')) return AppColors.danger;
-  if (s.contains('chờ')) return AppColors.warning;
-  if (s.contains('nháp')) return AppColors.muted;
-  if (s.contains('đã duyệt') || s.contains('phê duyệt') || s.contains('hoàn') || s.contains('đã có kết quả')) {
+  if (s.contains('từ chối') || s.contains('hủy') || s.contains('trả lại') || s.contains('reject') || s.contains('cancel') || s.contains('return')) {
+    return AppColors.danger;
+  }
+  if (s.contains('chờ') || s.contains('await') || s.contains('pending')) return AppColors.warning;
+  if (s.contains('nháp') || s.contains('draft')) return AppColors.muted;
+  if (s.contains('đã duyệt') || s.contains('phê duyệt') || s.contains('hoàn') || s.contains('đã có kết quả') ||
+      s.contains('approved') || s.contains('complete') || s.contains('paid')) {
     return AppColors.success;
   }
   return AppColors.info;
@@ -195,4 +208,23 @@ class StaleBanner extends StatelessWidget {
                 ),
               ),
       );
+}
+
+/// Nhóm loại hồ sơ: bộ lọc "Chờ duyệt" và tùy chọn thông báo.
+const kindGroups = <String, Set<String>>{
+  'Đề nghị': {'pr'},
+  'Đơn hàng': {'po'},
+  'Tài chính': {'payment', 'invoice', 'bank-change', 'budget-transfer'},
+  'Hợp đồng': {'contract-amendment', 'contract-settlement', 'contract-price'},
+  'Lựa chọn NCC': {'rfq', 'da', 'tender-plan', 'tender-result', 'selection-plan', 'prequalification', 'price-list'},
+  'Kế hoạch': {'plan'},
+};
+
+/// Tên nhóm của một loại hồ sơ; thông báo không gắn hồ sơ thuộc nhóm [otherGroup].
+const otherGroup = 'Khác';
+String kindGroupOf(String? type) {
+  for (final g in kindGroups.entries) {
+    if (g.value.contains(type)) return g.key;
+  }
+  return otherGroup;
 }

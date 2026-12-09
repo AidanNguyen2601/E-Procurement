@@ -15,4 +15,18 @@ public class MobileSession
     public DateTime LastUsedAt { get; set; } = DateTime.Now;
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
+    /// <summary>Bản băm khóa ký của thiết bị (cấp sau khi nhập mật khẩu ký một lần; máy mở khóa bằng vân tay/khuôn mặt). Thu hồi phiên là mất khóa</summary>
+    [StringLength(64)] public string? SignHash { get; set; }
+}
+
+/// <summary>Lỗi do ứng dụng điện thoại tự gửi về (tự lưu trong hệ thống, không qua dịch vụ ngoài). Không chứa mật khẩu hay nội dung chứng từ</summary>
+public class MobileErrorReport
+{
+    public int Id { get; set; }
+    public int? UserId { get; set; }
+    [StringLength(30)] public string? AppVersion { get; set; }
+    [StringLength(100)] public string? Device { get; set; }
+    [Required, StringLength(500)] public string Message { get; set; } = string.Empty;
+    [StringLength(4000)] public string? Stack { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
 }

@@ -6,6 +6,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'api.dart';
+import 'l10n.dart';
+import 'widgets.dart';
 
 /// Hiện thông báo trên máy và hẹn kiểm tra khi ứng dụng đã đóng.
 /// Không dùng dịch vụ đẩy bên ngoài: máy tự hỏi máy chủ.
@@ -142,14 +144,55 @@ class NotificationPoller {
     final fresh = all.where((n) => (n['id'] as int) > last && n['read'] != true).toList()
       ..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));
     if (newest > last) await api.store.write(lastKey, '$newest');
-    if (fresh.length > maxAtOnce) {
-      await alerts.show(0, 'eProcurement', 'Bạn có ${fresh.length} thông báo mới.', payload: 'notifications');
+    // tùy chọn của người dùng: nhóm bị tắt và giờ yên lặng chỉ ẩn thông báo trên máy (danh sách trong ứng dụng vẫn đủ)
+    final prefs = await NotificationPrefs.load(api);
+    final now = DateTime.now();
+    final shown = fresh.where((n) => prefs.allows(n['type'] as String?, now)).toList();
+    if (shown.length > maxAtOnce) {
+      await alerts.show(0, 'eProcurement', tr('Bạn có ${shown.length} thông báo mới.'), payload: 'notifications');
     } else {
-      for (final n in fresh) {
+      for (final n in shown) {
         final doc = n['type'] != null && n['documentId'] != null ? '${n['type']}:${n['documentId']}' : 'notifications';
         await alerts.show(n['id'] as int, n['title'] as String, n['message'] as String?, payload: doc);
       }
     }
     return fresh.length;
   }
+}
+
+/// Tùy chọn thông báo trên máy này: tắt theo nhóm hồ sơ và giờ yên lặng. Chỉ ảnh hưởng thông báo hiện trên máy;
+/// danh sách Thông báo trong ứng dụng vẫn đủ.
+class NotificationPrefs {
+  const NotificationPrefs({this.muted = const {}, this.quietFrom, this.quietTo});
+
+  final Set<String> muted;
+
+  /// Giờ yên lặng, tính bằng phút trong ngày (vd. 22:00 = 1320); có thể qua nửa đêm.
+  final int? quietFrom;
+  final int? quietTo;
+
+  bool get hasQuiet => quietFrom != null && quietTo != null;
+
+  static Future<NotificationPrefs> load(Api api) async {
+    final muted = (await api.pref('notify.muted') ?? '').split('|').where((s) => s.isNotEmpty).toSet();
+    final quiet = (await api.pref('notify.quiet') ?? '').split('-');
+    return NotificationPrefs(
+        muted: muted,
+        quietFrom: quiet.length == 2 ? int.tryParse(quiet[0]) : null,
+        quietTo: quiet.length == 2 ? int.tryParse(quiet[1]) : null);
+  }
+
+  Future<void> save(Api api) async {
+    await api.setPref('notify.muted', muted.isEmpty ? null : muted.join('|'));
+    await api.setPref('notify.quiet', hasQuiet ? '$quietFrom-$quietTo' : null);
+  }
+
+  bool inQuietHours(DateTime now) {
+    if (!hasQuiet) return false;
+    final m = now.hour * 60 + now.minute;
+    return quietFrom! <= quietTo! ? (m >= quietFrom! && m < quietTo!) : (m >= quietFrom! || m < quietTo!);
+  }
+
+  /// Có hiện thông báo của [type] vào lúc [now] không.
+  bool allows(String? type, DateTime now) => !muted.contains(kindGroupOf(type)) && !inQuietHours(now);
 }

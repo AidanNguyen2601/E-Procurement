@@ -77,6 +77,7 @@ public class EProcDbContext : DbContext
     public DbSet<GlossaryChange> GlossaryChanges => Set<GlossaryChange>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<MobileSession> MobileSessions => Set<MobileSession>();
+    public DbSet<MobileErrorReport> MobileErrorReports => Set<MobileErrorReport>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<ApprovalLimit> ApprovalLimits => Set<ApprovalLimit>();
@@ -168,6 +169,7 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<ApprovalLimit>().HasIndex(x => new { x.CompanyId, x.Type, x.Department });
         modelBuilder.Entity<Category>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<Item>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<Item>().HasIndex(x => x.Barcode).IsUnique().HasFilter("[Barcode] IS NOT NULL");
         modelBuilder.Entity<Vendor>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<Vendor>().HasIndex(x => x.TaxCode).IsUnique();
         modelBuilder.Entity<VendorCategory>().HasIndex(x => new { x.VendorId, x.CategoryId }).IsUnique();

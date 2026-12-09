@@ -27,39 +27,44 @@ public partial class MobileApiController
             items.Add(new { type, id, number, title = title ?? number, subtitle, amount, date, urgent = false });
 
         if (await MayDecideOtherAsync("rfq"))
-            foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.ProposedVendor).Include(x => x.Vendors).Where(x => x.Status == RfqStatus.PendingApproval).OrderBy(x => x.CreatedAt).Take(Cap).ToListAsync())
+            foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.ProposedVendor).Include(x => x.Vendors).Where(x => x.Status == RfqStatus.PendingApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
                 Add("rfq", r.Id, r.Number, r.Title, $"Kết quả chào hàng · đề xuất {r.ProposedVendor?.Name}", r.Vendors.FirstOrDefault(v => v.VendorId == r.ProposedVendorId)?.TotalAmount, r.CreatedAt);
         if (await MayDecideOtherAsync("da"))
-            foreach (var d in await _db.DirectAwards.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == DirectAwardStatus.PendingApproval).OrderBy(x => x.SubmittedAt).Take(Cap).ToListAsync())
+            foreach (var d in await _db.DirectAwards.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == DirectAwardStatus.PendingApproval).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("da", d.Id, d.Number, d.Title, $"Chỉ định thầu · {d.Vendor?.Name}", d.NegotiatedTotal, d.SubmittedAt);
         if (await MayDecideOtherAsync("tender-plan"))
-            foreach (var t in await _db.Tenders.AsNoTracking().Include(x => x.AwardedVendor).Where(x => x.Status == TenderStatus.PendingPlanApproval || x.Status == TenderStatus.PendingResultApproval).OrderBy(x => x.CreatedAt).Take(Cap).ToListAsync())
+            foreach (var t in await _db.Tenders.AsNoTracking().Include(x => x.AwardedVendor).Where(x => x.Status == TenderStatus.PendingPlanApproval || x.Status == TenderStatus.PendingResultApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
             {
                 var plan = t.Status == TenderStatus.PendingPlanApproval;
                 Add(plan ? "tender-plan" : "tender-result", t.Id, t.Number, t.Title, plan ? "Kế hoạch & hồ sơ mời thầu" : $"Kết quả đấu thầu · {t.AwardedVendor?.Name}", plan ? t.PackageBudget : t.AwardPrice, t.CreatedAt);
             }
         if (await MayDecideOtherAsync("selection-plan"))
-            foreach (var p in await _db.SelectionPlans.AsNoTracking().Include(x => x.Packages).Where(x => x.Status == SelectionPlanStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(Cap).ToListAsync())
+            foreach (var p in await _db.SelectionPlans.AsNoTracking().Include(x => x.Packages).Where(x => x.Status == SelectionPlanStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("selection-plan", p.Id, p.Number, p.Title, $"Kế hoạch lựa chọn nhà thầu · {p.Packages.Count} gói", p.Packages.Sum(x => x.Budget), p.SubmittedAt);
         if (await MayDecideOtherAsync("prequalification"))
-            foreach (var p in await _db.Prequalifications.AsNoTracking().Include(x => x.Category).Include(x => x.Applications).Where(x => x.Status == PrequalificationStatus.PendingApproval).Take(Cap).ToListAsync())
+            foreach (var p in await _db.Prequalifications.AsNoTracking().Include(x => x.Category).Include(x => x.Applications).Where(x => x.Status == PrequalificationStatus.PendingApproval).OrderBy(x => x.Id).Take(PageSize).ToListAsync())
                 Add("prequalification", p.Id, p.Number, p.Category?.Name, $"Danh sách ngắn · {p.Applications.Count} hồ sơ", null, null);
         if (await MayDecideOtherAsync("price-list"))
-            foreach (var l in await _db.StandardPriceLists.AsNoTracking().Include(x => x.Lines).Where(x => x.Status == StandardPriceStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(Cap).ToListAsync())
+            foreach (var l in await _db.StandardPriceLists.AsNoTracking().Include(x => x.Lines).Where(x => x.Status == StandardPriceStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("price-list", l.Id, l.Number, "Bảng giá tiêu chuẩn", $"{l.Lines.Count} mặt hàng · hiệu lực từ {l.EffectiveFrom:dd/MM/yyyy}", null, l.SubmittedAt);
     }
 
-    private static object Line(string? description, string detail, decimal? amount) => new { description, detail, amount };
+    private static object Line(string? description, string detail, decimal? amount) => new { description = description == null ? null : I18n.T(description), detail = I18n.T(detail), amount };
 
     private async Task<IActionResult> Summary(string type, DocType docType, int id, string number, string? title, string status, decimal? amount,
-        IEnumerable<object> fields, IEnumerable<object> lines, bool canDecide, string? warning = null, bool warningBlocks = false) =>
-        Ok(new { type, id, number, title, status, amount, fields, lines, history = await HistoryAsync(docType, id), canDecide, warning, warningBlocks, note = SummaryNote });
+        IEnumerable<object> fields, IEnumerable<object> lines, bool canDecide, string? warning = null, bool warningBlocks = false, int? historyDocId = null) =>
+        Ok(new
+        {
+            type, id, number, title, status, amount, fields, lines, history = await HistoryAsync(docType, historyDocId ?? id), canDecide, warning, warningBlocks, note = I18n.T(SummaryNote),
+            needsSignature = _settings.RequireSignature && docType != DocType.BudgetTransfer
+        });
 
     [HttpGet("documents/{kind}/{id:int}")]
     public async Task<IActionResult> Document(string kind, int id)
     {
+        if (MoreKinds.ContainsKey(kind)) return await MayDecideMoreAsync(kind) ? await MoreDocument(kind, id) : Forbid(MobileAuthHandler.SchemeName);
         if (!await MayDecideOtherAsync(kind)) return Forbid(MobileAuthHandler.SchemeName);
-        var missing = NotFound(new { error = "Không tìm thấy hồ sơ." });
+        var missing = NotFound(new { error = I18n.T("Không tìm thấy hồ sơ.") });
         switch (kind)
         {
             case "rfq":
@@ -146,6 +151,7 @@ public partial class MobileApiController
     [HttpPost("documents/{kind}/{id:int}/decision")]
     public async Task<IActionResult> DecideDocument(string kind, int id, MobileDecision m)
     {
+        if (MoreKinds.ContainsKey(kind)) return await MayDecideMoreAsync(kind) ? await DecideMore(kind, id, m) : Forbid(MobileAuthHandler.SchemeName);
         if (!await MayDecideOtherAsync(kind)) return Forbid(MobileAuthHandler.SchemeName);
         return kind switch
         {

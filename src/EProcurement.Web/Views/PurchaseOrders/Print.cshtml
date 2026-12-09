@@ -3,6 +3,7 @@
 @{ ViewData["Title"] = $"Đơn đặt hàng {Model.Number}"; }
 <div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In / Lưu PDF"]</button></div>
 <div class="card paper"><div class="card-body p-4">@{ var printCfg = await SettingsDb.GetAsync(SettingsStore.Print, () => new PrintSettings()); }<partial name="_PrintHeader" model="printCfg" />
+    <div class="float-end text-center small" style="width:96px"><style>.po-qr svg{width:100%!important;height:100%!important}</style><div class="po-qr" style="width:96px;height:96px">@Html.Raw(ReceivingCodes.QrSvg(ReceivingCodes.ForOrder(Model.Number)))</div>@L["Quét khi nhận hàng"]</div>
     <div class="text-center mb-3"><h4 class="mb-0">@L["ĐƠN ĐẶT HÀNG"]</h4><div>Số: @Model.Number · Ngày: @Model.OrderDate.ToDate()@(string.IsNullOrEmpty(Model.OrderType) ? "" : " · " + Model.OrderType)</div></div>
     <div class="row small mb-3">
         <div class="col-6"><div class="text-muted">@L["Bên bán (Nhà cung cấp)"]</div><b>@Model.Vendor?.Name</b><br />MST: @Model.Vendor?.TaxCode<br />@Model.Vendor?.Address<br />@L["Người liên hệ:"] @Model.Vendor?.ContactPerson – @Model.Vendor?.ContactPhone</div>

@@ -146,6 +146,9 @@ public class Item : IVersioned
     [StringLength(100)][Display(Name = "Xuất xứ")] public string? Origin { get; set; }
     [StringLength(100)][Display(Name = "Thương hiệu")] public string? Brand { get; set; }
 
+    /// <summary>Mã vạch trên bao bì (EAN / UPC / QR…): quét bằng ứng dụng điện thoại khi nhận hàng. Mỗi mã chỉ thuộc một mặt hàng.</summary>
+    [StringLength(50)][Display(Name = "Mã vạch")] public string? Barcode { get; set; }
+
     [Display(Name = "Bắt buộc kiểm tra chất lượng khi nhận hàng")]
     public bool InspectOnReceipt { get; set; }
 

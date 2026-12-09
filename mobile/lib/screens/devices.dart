@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Text;
+
+import '../ui_text.dart';
 
 import '../api.dart';
 import '../format.dart';
@@ -71,7 +73,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
           if (snapshot.hasError) return ErrorState(message: '${snapshot.error}', retry: _reload);
           final devices = snapshot.data!;
           return ListView(padding: const EdgeInsets.all(16), children: [
-            const Text('Thiết bị mất hoặc không còn dùng nên được thu hồi ngay để không ai vào được tài khoản của bạn.',
+            Text('Thiết bị mất hoặc không còn dùng nên được thu hồi ngay để không ai vào được tài khoản của bạn.',
                 style: TextStyle(color: AppColors.muted, fontSize: 13)),
             const SizedBox(height: 12),
             for (final d in devices)
@@ -88,9 +90,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           if (d['current'] == true) const Pill('Thiết bị này', color: AppColors.success),
                         ]),
                         Text('Dùng lần cuối ${dayTime(d['lastUsed'] as String?)}',
-                            style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                            style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
                         Text('Đăng nhập ${dayTime(d['created'] as String?)}',
-                            style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                            style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
                       ]),
                     ),
                     TextButton(

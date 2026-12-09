@@ -47,6 +47,9 @@ public class ItemsController : ProcControllerBase
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(Item model)
     {
+        model.Barcode = string.IsNullOrWhiteSpace(model.Barcode) ? null : model.Barcode.Trim();
+        if (model.Barcode != null && await Db.Items.AnyAsync(i => i.Barcode == model.Barcode && i.Id != model.Id))
+            ModelState.AddModelError(nameof(model.Barcode), I18n.T("Mã vạch đã gán cho mặt hàng khác"));
         if (await Db.Items.AnyAsync(i => i.Code == model.Code && i.Id != model.Id))
             ModelState.AddModelError(nameof(model.Code), I18n.T("Mã hàng đã tồn tại"));
         var oldUnit = model.Id == 0 ? null : await Db.Items.Where(i => i.Id == model.Id).Select(i => i.Unit).FirstOrDefaultAsync();
@@ -64,6 +67,7 @@ public class ItemsController : ProcControllerBase
             if (i == null) return NotFound();
             i.Code = model.Code; i.Name = model.Name; i.CategoryId = model.CategoryId; i.Unit = model.Unit;
             i.ReferencePrice = model.ReferencePrice; i.Specification = model.Specification; i.IsActive = model.IsActive; i.InspectOnReceipt = model.InspectOnReceipt;
+            i.Barcode = model.Barcode;
             i.Origin = string.IsNullOrWhiteSpace(model.Origin) ? null : model.Origin.Trim(); i.Brand = string.IsNullOrWhiteSpace(model.Brand) ? null : model.Brand.Trim();
         }
         await Db.SaveChangesAsync();
