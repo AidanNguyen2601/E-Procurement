@@ -357,3 +357,25 @@ body.grid-resizing { cursor: col-resize; user-select: none; }
 /* kéo bằng ngón tay trên tiêu đề widget thì không cuộn trang (trang tự cuộn khi tới mép) */
 .dash-editing .dash-handle { touch-action: none; user-select: none; }
 body.dash-dragging { cursor: move; user-select: none; }
+
+/* ===== Hộp xác nhận, thông báo nổi và nhắc nhập liệu của hệ thống (js/dialogs.js) ===== */
+.eproc-dialog { width: min(440px, calc(100vw - 32px)); padding: 20px 22px 16px; border: 0; border-radius: 16px; background: #fff; color: #14152b; box-shadow: 0 24px 64px rgba(15,23,42,.35); }
+.eproc-dialog::backdrop { background: rgba(15,23,42,.5); }
+.eproc-dialog[open] { animation: eproc-pop .14s ease-out; }
+.eproc-dialog-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.eproc-dialog-head h2 { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.eproc-dialog-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--accent-soft, #eef0ff); color: var(--accent, #4f46e5); font-weight: 800; font-size: 1.05rem; }
+.eproc-dialog.danger .eproc-dialog-icon { background: #fdecec; color: #c0262d; }
+.eproc-dialog p { margin: 0 0 18px; white-space: pre-line; color: #475069; }
+.eproc-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.eproc-dialog-foot .btn { min-width: 96px; }
+@keyframes eproc-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.eproc-toasts { position: fixed; top: 16px; right: 16px; z-index: 1090; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.eproc-toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff; color: #14152b; border-left: 4px solid var(--accent, #4f46e5); box-shadow: 0 10px 30px rgba(15,23,42,.2); animation: eproc-pop .14s ease-out; }
+.eproc-toast span { flex: 1; }
+.eproc-toast .btn-close { font-size: .7rem; flex: none; margin-top: 3px; }
+.eproc-toast.success { border-left-color: #0f8a5f; }
+.eproc-toast.warning { border-left-color: #d97706; }
+.eproc-toast.danger { border-left-color: #c0262d; }
+.eproc-invalid { width: 100%; flex-basis: 100%; margin-top: 3px; font-size: .8rem; color: #c0262d; }
+@media (prefers-reduced-motion: reduce) { .eproc-dialog[open], .eproc-toast { animation: none; } }

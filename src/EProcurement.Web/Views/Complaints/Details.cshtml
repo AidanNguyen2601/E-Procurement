@@ -40,7 +40,7 @@
     }
     @if (canAct && c.Status is ComplaintStatus.Open or ComplaintStatus.Sent or ComplaintStatus.Responded)
     {
-        <form asp-action="Cancel" asp-route-id="@c.Id" method="post" class="mt-2" onsubmit="return confirm('@L["Hủy khiếu nại này?"]')"><button class="btn btn-link btn-sm text-danger p-0">@L["Hủy khiếu nại"]</button></form>
+        <form asp-action="Cancel" asp-route-id="@c.Id" method="post" class="mt-2" data-confirm="@L["Hủy khiếu nại này?"]"><button class="btn btn-link btn-sm text-danger p-0">@L["Hủy khiếu nại"]</button></form>
     }
 </div></div></div>
 <div class="col-lg-4"><div class="card"><div class="card-header">@L["Lịch sử"]</div><ul class="list-group list-group-flush small">

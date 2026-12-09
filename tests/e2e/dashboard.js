@@ -1,12 +1,13 @@
 // Kiểm thử trình duyệt cho Dashboard dạng widget: tùy chỉnh (thêm / xóa / đổi cỡ / đổi chỗ / tham số), lưu theo người dùng,
 // mặc định theo vai trò do quản trị đặt, widget báo cáo đã lưu, phân quyền. Dữ liệu thử: bố cục và báo cáo "E2E ..." (dọn bằng cleanup.sql).
+const autoConfirm = require('./auto-confirm');
 const { chromium } = require('playwright'); const B = process.env.EPROC_URL || 'http://host.docker.internal:8110';
 const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK    ' : '  FAIL  ') + n + (c ? '' : '  → ' + d)); };
 (async () => {
   const br = await chromium.launch();
   async function login(u) { const ctx = await br.newContext({ viewport: { width: 1366, height: 900 } }); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e)));
     await p.goto(B + '/Account/Login'); await p.fill('[name=Username]', u); await p.fill('[name=Password]', 'Abc@123');
-    await Promise.all([p.waitForURL(x => !x.pathname.includes('Login')), p.press('[name=Password]', 'Enter')]); p.on('dialog', d => d.accept()); return p; }
+    await Promise.all([p.waitForURL(x => !x.pathname.includes('Login')), p.press('[name=Password]', 'Enter')]); await autoConfirm(p); return p; }
   const types = p => p.locator('#dashGrid > .dash-item').evaluateAll(els => els.map(e => e.dataset.type));
   const save = async p => Promise.all([p.waitForNavigation(), p.click('button:has-text("Lưu bố cục")')]);
   const add = async (p, key) => { await p.click('button:has-text("+ Thêm widget")'); await p.click(`[data-add="${key}"]`); };

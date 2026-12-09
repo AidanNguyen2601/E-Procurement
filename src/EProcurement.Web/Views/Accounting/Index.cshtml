@@ -26,8 +26,8 @@
     <form asp-action="Export" method="post" class="ms-auto d-flex gap-2 align-items-center">
         <input type="hidden" name="from" value="@fromS" /><input type="hidden" name="to" value="@toS" />
         <input name="note" class="form-control form-control-sm" style="width:200px" placeholder="@L["Ghi chú đợt (tùy chọn)"]" maxlength="500" />
-        <button name="format" value="xlsx" class="btn btn-primary btn-sm" @(p.Documents == 0 ? "disabled" : "") onclick="return confirm('@L["Chốt đợt xuất? Chứng từ sẽ được đánh dấu đã xuất."]')">@L["Chốt & tải Excel"]</button>
-        <button name="format" value="csv" class="btn btn-outline-primary btn-sm" @(p.Documents == 0 ? "disabled" : "") onclick="return confirm('@L["Chốt đợt xuất? Chứng từ sẽ được đánh dấu đã xuất."]')">@L["Chốt & tải CSV"]</button>
+        <button name="format" value="xlsx" class="btn btn-primary btn-sm" @(p.Documents == 0 ? "disabled" : "") data-confirm="@L["Chốt đợt xuất? Chứng từ sẽ được đánh dấu đã xuất."]">@L["Chốt & tải Excel"]</button>
+        <button name="format" value="csv" class="btn btn-outline-primary btn-sm" @(p.Documents == 0 ? "disabled" : "") data-confirm="@L["Chốt đợt xuất? Chứng từ sẽ được đánh dấu đã xuất."]">@L["Chốt & tải CSV"]</button>
     </form></div>
 <div class="table-responsive"><table class="table table-sm mb-0" data-grid="off">
     <thead><tr><th>@L["Ngày"]</th><th>@L["Chứng từ"]</th><th>@L["Diễn giải"]</th><th>@L["TK Nợ"]</th><th>@L["TK Có"]</th><th class="money">@L["Số tiền"]</th></tr></thead>

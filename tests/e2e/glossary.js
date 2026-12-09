@@ -1,4 +1,5 @@
 // Kiểm thử trình duyệt cho màn hình thiết lập «Từ viết tắt & quy trình» (thêm / sửa / ẩn / khôi phục). Khôi phục toàn bộ ở cuối nên chỉ chạy trên môi trường thử.
+const autoConfirm = require('./auto-confirm');
 const { chromium } = require('playwright'); const B = process.env.EPROC_URL || 'http://host.docker.internal:8110';
 const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK    ' : '  FAIL  ') + n + (c ? '' : '  → ' + d)); };
 (async () => {
@@ -24,7 +25,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   ok('mã thuật ngữ có sẵn không sửa được', await adm.locator('[name="Edit.Abbr"]').getAttribute('readonly') !== null);
   await adm.fill('[name="Edit.Meaning"]', 'PO đã được công ty chỉnh nghĩa E2E');
   await Promise.all([adm.waitForNavigation(), adm.click('button:has-text("Lưu")')]);
-  adm.on('dialog', d => d.accept());
+  await autoConfirm(adm);
   await Promise.all([adm.waitForNavigation(), adm.locator('tr:has(b:text-is("PR")) button:has-text("Ẩn")').click()]);
   // người dùng thường thấy thay đổi
   await usr.goto(B + '/Glossary');
@@ -42,7 +43,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   const detail = await adm.locator('tr:has-text("PO") details table').first().innerText();
   ok('chi tiết có bảng Trước – Sau', detail.includes('Ý nghĩa') && detail.includes('chỉnh nghĩa E2E'), detail);
   await adm.goto(B + '/Glossary/History?kind=Term&key=PR'); const prRows = await adm.locator('tr.gl-hist-row').allInnerTexts(); ok('lọc theo mã chỉ còn dòng của PR', prRows.length >= 1 && prRows.every(t => t.includes('PR')) && prRows[0].includes('Ẩn'), prRows.length);
-  adm.removeAllListeners('dialog'); adm.on('dialog', d => d.accept());
+  await autoConfirm(adm);
   await Promise.all([adm.waitForNavigation(), adm.locator('tr.gl-hist-row').first().locator('button:has-text("Khôi phục về trước")').click()]);
   await usr.goto(B + '/Glossary'); ok('khôi phục từ lịch sử: PR hiện lại', (await usr.locator('#pr').count()) === 1);
   await adm.goto(B + '/Glossary/History?kind=Term&key=PR'); const after = await adm.locator('tr.gl-hist-row').allInnerTexts(); ok('khôi phục cũng được ghi vào lịch sử', after.length === prRows.length + 1 && after[0].includes('Khôi phục'), after.length + ' vs ' + prRows.length);
@@ -58,7 +59,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   await usr.goto(B + '/Glossary'); await usr.click('[data-gl-tab=procs]');
   ok('quy trình mới hiện, có mã bấm được', (await usr.locator('#proc-quy-trình-e2e .gl-chip').count()) === 2, await usr.locator('.card-header').allInnerTexts());
   // khôi phục toàn bộ
-  adm.removeAllListeners('dialog'); adm.on('dialog', d => d.accept());
+  await autoConfirm(adm);
   await adm.goto(B + '/Glossary/Manage'); await Promise.all([adm.waitForNavigation(), adm.click('button:has-text("Khôi phục toàn bộ")')]);
   await usr.goto(B + '/Glossary');
   ok('khôi phục toàn bộ: về 58 thuật ngữ gốc', (await usr.locator('.gl-item').count()) === 58 && (await usr.locator('#pr').count()) === 1 && (await usr.locator('#e2eqt').count()) === 0);

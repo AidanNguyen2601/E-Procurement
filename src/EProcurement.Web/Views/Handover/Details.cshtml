@@ -27,7 +27,7 @@
                         <option value="">@L["-- Chọn người nhận --"]</option>
                         @foreach (var t in Model.Targets) { <option value="@t.Id">@t.FullName (@AppRoles.DisplayName(t.Role) · @t.Department)</option> }
                     </select>
-                    <button class="btn btn-primary" onclick="return confirm('@L["Chuyển người phụ trách các chứng từ đã chọn?"]')">@L["Bàn giao"]</button>
+                    <button class="btn btn-primary" data-confirm="@L["Chuyển người phụ trách các chứng từ đã chọn?"]">@L["Bàn giao"]</button>
                 </div>
             }
         </form>
