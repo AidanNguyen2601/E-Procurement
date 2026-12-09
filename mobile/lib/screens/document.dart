@@ -4,6 +4,7 @@ import '../api.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../attachments.dart';
 import 'request_form.dart';
 
 /// Chi tiết một hồ sơ, kèm nút duyệt khi đến lượt người dùng.
@@ -81,7 +82,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
           ? (_error == null
               ? const Center(child: CircularProgressIndicator())
               : ErrorState(message: _error!, retry: _load))
-          : _body(doc),
+          : Column(children: [StaleBanner(api: widget.api), Expanded(child: _body(doc))]),
       bottomNavigationBar: !canDecide
           ? null
           : Container(
@@ -214,6 +215,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
             ]),
           ),
         ),
+      AttachmentsSection(api: widget.api, type: widget.type, id: widget.id),
       if (history.isNotEmpty) const SectionTitle('Lịch sử xử lý'),
       for (final (n, h) in history.indexed)
         Padding(

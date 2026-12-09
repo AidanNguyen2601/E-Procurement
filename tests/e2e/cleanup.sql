@@ -49,7 +49,7 @@ DELETE FROM DashboardLayouts WHERE UserId IN (SELECT Id FROM Users WHERE Usernam
 DELETE FROM ReportDefinitions WHERE Name LIKE N'E2E %';
 PRINT 'đã dọn Dashboard E2E';
 -- Phiên điện thoại và tài khoản tạm của kiểm thử
-DELETE FROM MobileSessions WHERE Device = 'e2e' OR UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.mob');
-DELETE FROM UserEntities WHERE UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.mob');
-DELETE FROM Notifications WHERE UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.mob');
-DELETE FROM Users WHERE Username = 'e2e.mob';
+DELETE FROM MobileSessions WHERE Device = 'e2e' OR UserId IN (SELECT Id FROM Users WHERE Username LIKE 'e2e.mob%');
+DELETE FROM UserEntities WHERE UserId IN (SELECT Id FROM Users WHERE Username LIKE 'e2e.mob%');
+DELETE FROM Notifications WHERE UserId IN (SELECT Id FROM Users WHERE Username LIKE 'e2e.mob%');
+DELETE FROM Users WHERE Username LIKE 'e2e.mob%';

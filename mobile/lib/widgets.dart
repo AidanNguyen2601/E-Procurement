@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api.dart';
+import 'format.dart';
 import 'theme.dart';
 
 /// Tải dữ liệu, hiện vòng xoay / lỗi kèm nút thử lại, kéo xuống để tải lại.
@@ -163,4 +165,34 @@ Color statusColor(String? status) {
     return AppColors.success;
   }
   return AppColors.info;
+}
+
+/// Dải báo khi đang xem dữ liệu đã lưu vì mất mạng.
+class StaleBanner extends StatelessWidget {
+  const StaleBanner({super.key, required this.api, this.onRetry});
+  final Api api;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<DateTime?>(
+        valueListenable: api.staleSince,
+        builder: (context, at, _) => at == null
+            ? const SizedBox.shrink()
+            : Material(
+                color: AppColors.warning.withValues(alpha: 0.14),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(children: [
+                    const Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.warning),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('Đang ngoại tuyến – dữ liệu lúc ${dayTime(at.toIso8601String())}',
+                          style:
+                              const TextStyle(fontSize: 12.5, color: AppColors.warning, fontWeight: FontWeight.w600)),
+                    ),
+                    if (onRetry != null) TextButton(style: TextButton.styleFrom(foregroundColor: AppColors.warning), onPressed: onRetry, child: const Text('Thử lại')),
+                  ]),
+                ),
+              ),
+      );
 }

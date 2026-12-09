@@ -59,7 +59,7 @@
                 <div class="dropdown">
                     <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown">
                         <span class="avatar">@(User.GetFullName().Length > 0 ? char.ToUpper(User.GetFullName().Split(' ').Last()[0]) : '?')</span>
-                        @User.GetFullName() <small class="text-muted">(@AppRoles.DisplayName(role) · @User.GetDepartment())</small>
+                        <span class="user-name">@User.GetFullName()</span> <small class="text-muted">(@AppRoles.DisplayName(role) · @User.GetDepartment())</small>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
                         @foreach (var from in User.DelegatedFrom()) { <li><span class="dropdown-item-text small text-success">@L["Đang được ủy quyền duyệt thay: {0}", from]</span></li> }
@@ -89,6 +89,7 @@
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/dialogs.js" asp-append-version="true"></script>
+<script src="~/js/password-meter.js" asp-append-version="true"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
 <script src="~/js/grid.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)

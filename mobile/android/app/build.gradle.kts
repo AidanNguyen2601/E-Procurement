@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Khóa ký bản phát hành nằm ở android/key.properties (KHÔNG đưa vào git, xem mobile/README.md):
+//   storeFile=C:/duong-dan/eproc-release.jks   storePassword=...   keyAlias=eproc   keyPassword=...
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
+// Đặt EPROC_REQUIRE_RELEASE_KEY=1 ở máy build bản chính thức: thiếu khóa thì dừng, không âm thầm ký bằng khóa debug
+val requireReleaseKey = System.getenv("EPROC_REQUIRE_RELEASE_KEY") == "1"
 
 android {
     namespace = "vn.eprocurement.eprocurement_mobile"
@@ -17,25 +29,36 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "vn.eprocurement.eprocurement_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKey) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                if (requireReleaseKey) {
+                    throw GradleException("Thiếu android/key.properties – không build bản phát hành bằng khóa debug (EPROC_REQUIRE_RELEASE_KEY=1).")
+                }
+                // Chỉ để chạy thử / kiểm tra trên CI. Bản ký bằng khóa debug KHÔNG đưa lên cửa hàng ứng dụng được.
+                logger.warn("Chưa có android/key.properties: bản release ký bằng khóa debug.")
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -17,10 +18,13 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Nơi giữ mã đăng nhập giữa các lần mở ứng dụng.
+/// Nơi giữ mã đăng nhập và dữ liệu đã tải gần nhất giữa các lần mở ứng dụng.
 abstract class SessionStore {
   Future<String?> read(String key);
   Future<void> write(String key, String? value);
+
+  /// Xóa mọi khóa bắt đầu bằng [prefix].
+  Future<void> removeWithPrefix(String prefix);
 }
 
 class SecureSessionStore implements SessionStore {
@@ -31,6 +35,12 @@ class SecureSessionStore implements SessionStore {
   @override
   Future<void> write(String key, String? value) =>
       value == null ? _storage.delete(key: key) : _storage.write(key: key, value: value);
+  @override
+  Future<void> removeWithPrefix(String prefix) async {
+    for (final key in (await _storage.readAll()).keys.where((k) => k.startsWith(prefix))) {
+      await _storage.delete(key: key);
+    }
+  }
 }
 
 class MemorySessionStore implements SessionStore {
@@ -45,6 +55,9 @@ class MemorySessionStore implements SessionStore {
       _values[key] = value;
     }
   }
+
+  @override
+  Future<void> removeWithPrefix(String prefix) async => _values.removeWhere((k, _) => k.startsWith(prefix));
 }
 
 class Api {
@@ -88,18 +101,76 @@ class Api {
     await forget();
   }
 
+  /// Có giá trị khi đang hiển thị dữ liệu đã lưu (mất mạng): thời điểm dữ liệu đó được tải.
+  final staleSince = ValueNotifier<DateTime?>(null);
+
+  static const _cachePrefix = 'cache:';
+  static const _cacheLimit = 200 * 1024;
+
   /// Xóa phiên trên máy.
   Future<void> forget() async {
     _token = null;
     entity = null;
+    staleSince.value = null;
     await store.write('token', null);
     await store.write('lastNotification', null);
+    await store.removeWithPrefix(_cachePrefix); // dữ liệu nghiệp vụ không ở lại máy sau khi đăng xuất
   }
 
-  Future<Map<String, dynamic>> object(String path) async => await _send('GET', path) as Map<String, dynamic>;
+  /// GET có bộ nhớ đệm: thành công thì lưu lại; mất mạng thì trả bản đã lưu gần nhất (nếu có) và bật [staleSince].
+  Future<dynamic> get(String path, {bool cache = true}) async {
+    final key = '$_cachePrefix${entity ?? ''}|$path';
+    try {
+      final data = await _send('GET', path);
+      staleSince.value = null;
+      if (cache) {
+        final text = jsonEncode({'at': DateTime.now().toIso8601String(), 'data': data});
+        if (text.length <= _cacheLimit) unawaited(store.write(key, text));
+      }
+      return data;
+    } on ApiException catch (e) {
+      if (e.status != 0 || !cache) rethrow;
+      final saved = await store.read(key);
+      if (saved == null) rethrow;
+      final entry = jsonDecode(saved) as Map<String, dynamic>;
+      staleSince.value = DateTime.tryParse(entry['at'] as String? ?? '');
+      return entry['data'];
+    }
+  }
 
-  Future<List<Map<String, dynamic>>> list(String path) async =>
-      (await _send('GET', path) as List).cast<Map<String, dynamic>>();
+  Future<Map<String, dynamic>> object(String path, {bool cache = true}) async =>
+      await get(path, cache: cache) as Map<String, dynamic>;
+
+  Future<List<Map<String, dynamic>>> list(String path, {bool cache = true}) async =>
+      (await get(path, cache: cache) as List).cast<Map<String, dynamic>>();
+
+  // ---- thiết bị đăng nhập, xác thực hai lớp, tệp đính kèm
+  Future<List<Map<String, dynamic>>> sessions() => list('sessions', cache: false);
+  Future<void> revokeSession(int id) => _send('POST', 'sessions/$id/revoke');
+  Future<Map<String, dynamic>> twoFactorStatus() => object('auth/2fa', cache: false);
+  Future<Map<String, dynamic>> startTwoFactor() async => await _send('POST', 'auth/2fa/start') as Map<String, dynamic>;
+  Future<List<String>> confirmTwoFactor(String code) async =>
+      ((await _send('POST', 'auth/2fa/confirm', body: {'code': code}))['recoveryCodes'] as List).cast<String>();
+  Future<void> disableTwoFactor(String password, String code) =>
+      _send('POST', 'auth/2fa/disable', body: {'password': password, 'code': code});
+  Future<List<Map<String, dynamic>>> attachments(String type, int id) => list('attachments?type=$type&id=$id');
+
+  /// Tải nội dung một tệp đính kèm.
+  Future<Uint8List> download(int attachmentId) async {
+    final http.Response response;
+    try {
+      final request = http.Request('GET', Uri.parse('$server/api/mobile/attachments/$attachmentId/download'));
+      request.headers['Authorization'] = 'Bearer $_token';
+      if (entity != null) request.headers['X-Entity'] = entity!;
+      response = await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 60)));
+    } catch (_) {
+      throw ApiException(0, 'Không tải được tệp – kiểm tra kết nối.');
+    }
+    if (response.statusCode != 200) {
+      throw ApiException(response.statusCode, 'Không tải được tệp (${response.statusCode}).');
+    }
+    return response.bodyBytes;
+  }
 
   /// Đường dẫn của một chứng từ theo loại.
   static String documentPath(String type, int id) => switch (type) {

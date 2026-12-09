@@ -43,12 +43,24 @@ public class UsersController : Controller
         LoadRoles();
         await LoadEntitiesAsync();
         ViewBag.TwoFactor = u.TwoFactorEnabled;
+        ViewBag.MobileSessions = await _db.MobileSessions.AsNoTracking().Where(s => s.UserId == u.Id && s.RevokedAt == null && s.ExpiresAt > DateTime.Now).OrderByDescending(s => s.LastUsedAt).ToListAsync();
         var mem = await _db.UserEntities.Where(x => x.UserId == u.Id).ToListAsync();
         return View("Form", new UserFormViewModel
         {
             Id = u.Id, MustChangePassword = u.MustChangePassword, Username = u.Username, FullName = u.FullName, Email = u.Email, Department = u.Department, Role = u.Role, IsActive = u.IsActive,
             IsGroupLevel = u.IsGroupLevel, EntityIds = mem.Select(x => x.CompanyId).ToList(), DefaultEntityId = mem.FirstOrDefault(x => x.IsDefault)?.CompanyId ?? mem.FirstOrDefault()?.CompanyId ?? 0
         });
+    }
+
+    /// <summary>Thu hồi thiết bị điện thoại của một người dùng (mất máy): một thiết bị, hoặc tất cả khi không chỉ định</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokeMobileSessions(int id, int? sessionId)
+    {
+        var list = await _db.MobileSessions.Where(s => s.UserId == id && s.RevokedAt == null && (sessionId == null || s.Id == sessionId)).ToListAsync();
+        foreach (var s in list) s.RevokedAt = DateTime.Now;
+        await _db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã thu hồi {0} thiết bị điện thoại.", list.Count);
+        return RedirectToAction(nameof(Edit), new { id });
     }
 
     /// <summary>Đặt lại xác thực hai lớp khi người dùng mất điện thoại và mã khôi phục (người đó phải bật lại)</summary>

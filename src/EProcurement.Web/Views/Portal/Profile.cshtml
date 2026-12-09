@@ -41,7 +41,7 @@
             <table class="table table-sm small">@foreach (var u in users) { <tr><td>@u.FullName</td><td>@u.Email</td><td>@(u.IsApproved ? L["đã xác nhận"] : L["chờ xác nhận"])</td></tr> }</table>
             <form asp-action="ChangePassword" method="post" class="row g-2">
                 <div class="col-md-4"><input name="currentPassword" type="password" placeholder="@L["Mật khẩu hiện tại"]" class="form-control form-control-sm" required /></div>
-                <div class="col-md-4"><input name="newPassword" type="password" placeholder="@L["Mật khẩu mới (≥ 10 ký tự, chữ hoa/thường, số, ký hiệu)"]" class="form-control form-control-sm" required minlength="8" /></div>
+                <div class="col-md-4"><input name="newPassword" data-password-meter data-min="@PasswordPolicy.MinLength" type="password" placeholder="@L["Mật khẩu mới (≥ 10 ký tự, chữ hoa/thường, số, ký hiệu)"]" class="form-control form-control-sm" required minlength="8" /></div>
                 <div class="col-md-4"><input name="confirmPassword" type="password" placeholder="@L["Nhập lại"]" class="form-control form-control-sm" required /></div>
                 <div class="col-12"><button class="btn btn-sm btn-outline-primary">@L["Đổi mật khẩu"]</button></div>
             </form>

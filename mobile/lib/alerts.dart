@@ -12,7 +12,15 @@ import 'api.dart';
 abstract class Alerts {
   Future<void> start();
   Future<void> stop();
-  Future<void> show(int id, String title, String? body);
+
+  /// [payload] dạng "pr:7" / "po:3" (mở hồ sơ) hoặc "notifications" (mở danh sách thông báo).
+  Future<void> show(int id, String title, String? body, {String? payload});
+
+  /// Người dùng bấm vào một thông báo khi ứng dụng đang chạy (kể cả nền).
+  Stream<String> get taps;
+
+  /// Payload của thông báo đã mở ứng dụng từ trạng thái đóng hẳn (chỉ trả một lần).
+  Future<String?> launchPayload();
 }
 
 /// Không làm gì (kiểm thử, nền tảng khác Android).
@@ -23,22 +31,41 @@ class NoAlerts implements Alerts {
   @override
   Future<void> stop() async {}
   @override
-  Future<void> show(int id, String title, String? body) async {}
+  Future<void> show(int id, String title, String? body, {String? payload}) async {}
+  @override
+  Stream<String> get taps => const Stream.empty();
+  @override
+  Future<String?> launchPayload() async => null;
 }
 
 const _task = 'eproc.notifications';
 
 class DeviceAlerts implements Alerts {
   final _plugin = FlutterLocalNotificationsPlugin();
+  final _taps = StreamController<String>.broadcast();
   bool _ready = false;
 
   bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
+  @override
+  Stream<String> get taps => _taps.stream;
+
   Future<void> _init() async {
     if (_ready || !_android) return;
     await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        onDidReceiveNotificationResponse: (r) {
+          if (r.payload != null) _taps.add(r.payload!);
+        });
     _ready = true;
+  }
+
+  @override
+  Future<String?> launchPayload() async {
+    if (!_android) return null;
+    await _init();
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    return details?.didNotificationLaunchApp == true ? details!.notificationResponse?.payload : null;
   }
 
   @override
@@ -63,13 +90,14 @@ class DeviceAlerts implements Alerts {
   }
 
   @override
-  Future<void> show(int id, String title, String? body) async {
+  Future<void> show(int id, String title, String? body, {String? payload}) async {
     if (!_android) return;
     await _init();
     await _plugin.show(
         id: id,
         title: title,
         body: body,
+        payload: payload,
         notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails('eproc', 'Thông báo mua sắm',
                 importance: Importance.high, priority: Priority.high)));
@@ -103,7 +131,7 @@ class NotificationPoller {
 
   /// Trả về số thông báo mới.
   Future<int> poll() async {
-    final all = await api.list('notifications');
+    final all = await api.list('notifications', cache: false); // phải lấy mới, không dùng bản đã lưu
     final newest = all.fold<int>(0, (m, n) => max(m, n['id'] as int));
     final last = int.tryParse(await api.store.read(lastKey) ?? '');
     // lần đầu sau khi đăng nhập: chỉ ghi mốc, không dội lại thông báo cũ
@@ -115,10 +143,11 @@ class NotificationPoller {
       ..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));
     if (newest > last) await api.store.write(lastKey, '$newest');
     if (fresh.length > maxAtOnce) {
-      await alerts.show(0, 'eProcurement', 'Bạn có ${fresh.length} thông báo mới.');
+      await alerts.show(0, 'eProcurement', 'Bạn có ${fresh.length} thông báo mới.', payload: 'notifications');
     } else {
       for (final n in fresh) {
-        await alerts.show(n['id'] as int, n['title'] as String, n['message'] as String?);
+        final doc = n['type'] != null && n['documentId'] != null ? '${n['type']}:${n['documentId']}' : 'notifications';
+        await alerts.show(n['id'] as int, n['title'] as String, n['message'] as String?, payload: doc);
       }
     }
     return fresh.length;
