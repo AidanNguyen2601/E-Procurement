@@ -202,7 +202,7 @@
                 const pick = r => { const byCi = {}; for (const c of r.cells) byCi[c._ci] = txt(c); return [...head.cells].filter(h => cols.includes(h._ci)).map(h => byCi[h._ci] ?? ''); };
                 const body = dataRows.map(pick);
                 if (table.tFoot) for (const r of table.tFoot.rows) if (r.cells.length === n) { for (const c of r.cells) c._ci = c._ci ?? [...r.cells].indexOf(c); body.push(pick(r)); }
-                if (!hdr.length || !body.length) { alert(L('Không có dữ liệu để xuất')); return; }
+                if (!hdr.length || !body.length) { eproc.notify(L('Không có dữ liệu để xuất'), 'warning'); return; }
                 const card = table.closest('.card'); const ch = card && card.querySelector('.card-header');
                 const title = (ch && txt(ch)) || (document.title || '').split(' - ')[0] || 'Dữ liệu';
                 const f = document.createElement('form'); f.method = 'post'; f.action = '/Export/Table'; f.style.display = 'none';
@@ -234,7 +234,7 @@
                 const lab = document.createElement('label'); lab.className = 'grid-panel-item';
                 const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !hidden.has(ci);
                 cb.addEventListener('change', () => {
-                    if (!cb.checked) { if (n - hidden.size <= 1) { cb.checked = true; alert(L('Luôn giữ lại ít nhất một cột')); return; } hidden.add(ci); } else hidden.delete(ci);
+                    if (!cb.checked) { if (n - hidden.size <= 1) { cb.checked = true; eproc.notify(L('Luôn giữ lại ít nhất một cột'), 'warning'); return; } hidden.add(ci); } else hidden.delete(ci);
                     apply(); persist(); refreshBtn();
                 });
                 const sp = document.createElement('span'); sp.textContent = label(ci);

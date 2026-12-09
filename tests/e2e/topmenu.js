@@ -33,6 +33,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
     }
     return bad;
   };
+  await p.goto(B + '/Appearance'); const original = await p.locator('input[name=Nav]:checked').getAttribute('value');   // trả lại đúng lựa chọn đang có
   for (const pos of ['top', 'bottom']) {
     await place(pos);
     for (const w of [1920, 1600, 1366, 1180, 992]) {
@@ -61,7 +62,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
     await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1100, height: 700 }); await p.goto(B + '/'); await p.waitForTimeout(250);
     if (await p.locator('.hnav-more:not(.d-none) > button').count()) { await p.locator('.hnav-more > button').click(); await p.screenshot({ path: `${process.env.SHOTS}/menu-more.png` }); }
   }
-  await place('left');
+  await place(original);
   ok('không có lỗi JavaScript', errs.length === 0, errs.join('|'));
   await br.close(); process.exit(res.every(x => x) ? 0 : 1);
 })();

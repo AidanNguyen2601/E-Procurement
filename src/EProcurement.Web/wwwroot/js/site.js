@@ -9,12 +9,6 @@ window.eprocT = (function () {
     return s => isEn && en[s] ? en[s] : s;
 })();
 
-// Xác nhận trước thao tác quan trọng: <form data-confirm="..."> hoặc <button data-confirm="..."> (ưu tiên nút được bấm)
-document.addEventListener('submit', function (e) {
-    const msg = (e.submitter && e.submitter.getAttribute('data-confirm')) || e.target.getAttribute('data-confirm');
-    if (msg && !confirm(msg)) e.preventDefault();
-});
-
 // ===== Bộ soạn dòng chứng từ (PR / RFQ / PO) =====
 (function () {
     const table = document.querySelector('table.line-editor');

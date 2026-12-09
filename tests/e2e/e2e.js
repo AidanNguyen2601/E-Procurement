@@ -1,6 +1,7 @@
 // Kiểm thử trình duyệt tự động: chạy trên bản đang chạy (mặc định http://host.docker.internal:8110) bằng dữ liệu mẫu (tài khoản Abc@123).
 // Các luồng: đăng nhập từng vai trò, phân quyền, tạo PR → gửi duyệt → duyệt, nhập Excel (kiểm tra / nhập / trùng), khóa tài khoản ngắt phiên,
 // cổng NCC, và quét các trang chính tìm lỗi 5xx / lỗi JavaScript. Dữ liệu tạo ra mang tiền tố "E2E" và được dọn cuối lượt chạy.
+const autoConfirm = require('./auto-confirm');
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const B = process.env.EPROC_URL || 'http://host.docker.internal:8110';
@@ -102,7 +103,7 @@ async function suitePr(pages) {
   ok('người duyệt mở được PR', r.code === 200, r.code + ' ' + r.url);
   const approve = mgr.locator('button:has-text("Duyệt"), button:has-text("Phê duyệt")').first();
   if (await approve.count()) {
-    mgr.on('dialog', dlg => dlg.accept());
+    await autoConfirm(mgr);
     await Promise.all([mgr.waitForNavigation({ timeout: 20000 }).catch(() => {}), approve.click()]);
     const stAfter = (await status(mgr, '/PurchaseRequests/Details/' + id), await mgr.locator('.badge').first().textContent());
     ok('trạng thái PR đổi sau khi duyệt', (stAfter || '').trim() !== (stBefore || '').trim(), stBefore + ' → ' + stAfter);
@@ -120,7 +121,7 @@ async function suiteImport(pages) {
     await p.goto(B + '/DataImport');
     await itemsForm.locator('input[type=file]').setInputFiles(file);
     if (skip) await itemsForm.locator('input[name=skipErrors]').check();
-    p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
+    await autoConfirm(p);
     await Promise.all([p.waitForNavigation({ timeout: 30000 }), itemsForm.locator(`button[name=commit][value=${commit}]`).click()]);
     return (await p.locator('.badge.fs-6').allTextContents()).join('|');
   }

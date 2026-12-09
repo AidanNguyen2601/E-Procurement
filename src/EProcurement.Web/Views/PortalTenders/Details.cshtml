@@ -312,7 +312,7 @@
     }
     form.addEventListener('input', recalc);
     form.querySelector('[name=otherFiles]').addEventListener('change', e => {
-        if (e.target.files.length > 5) { alert(eprocT('Tối đa 5 file tài liệu khác.')); e.target.value = ''; }
+        if (e.target.files.length > 5) { eproc.notify(eprocT('Tối đa 5 file tài liệu khác.'), 'warning'); e.target.value = ''; }
     });
     recalc();
 })();

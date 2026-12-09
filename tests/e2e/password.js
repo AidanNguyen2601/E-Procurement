@@ -1,4 +1,5 @@
 // Kiểm thử trình duyệt: vòng đời mật khẩu (buộc đổi khi quản trị đặt, hết hạn theo chính sách, bắt mọi người đổi). Tạo người dùng e2e.pwd và dọn bằng cleanup.sql.
+const autoConfirm = require('./auto-confirm');
 const { chromium } = require('playwright'); const B = process.env.EPROC_URL || 'http://host.docker.internal:8110';
 const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK    ' : '  FAIL  ') + n + (c ? '' : '  → ' + d)); };
 const STRONG = 'Kd9#mPq2vLx!', STRONG2 = 'Zt7$wRn5bYh@';
@@ -31,7 +32,7 @@ const STRONG = 'Kd9#mPq2vLx!', STRONG2 = 'Zt7$wRn5bYh@';
   await adm.goto(B + '/Settings/Security'); const age = adm.locator('[name=passwordMaxAgeDays]');
   ok('trang bảo mật có ô hết hạn mật khẩu', (await age.count()) === 1);
   await age.fill('0'); await Promise.all([adm.waitForNavigation(), adm.locator('button.btn-primary').first().click()]);
-  adm.removeAllListeners('dialog'); adm.on('dialog', d => d.accept());
+  await autoConfirm(adm);
   await adm.goto(B + '/Settings/Security');
   await Promise.all([adm.waitForNavigation(), adm.locator('button[name=forceAllNow]').click()]);
   ok('bắt mọi người dùng khác đổi mật khẩu', (await adm.content()).includes('Đã bắt'));

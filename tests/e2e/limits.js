@@ -1,4 +1,5 @@
 // Kiểm thử trình duyệt: xuất Excel toàn bộ kết quả lọc khi đã phân trang; đặt lại mật khẩu cổng NCC (buộc đổi ở lần đăng nhập tới). Dữ liệu thử: NCC e2e.ncc@example.vn (dọn bằng cleanup.sql).
+const autoConfirm = require('./auto-confirm');
 const { chromium } = require('playwright'); const B = process.env.EPROC_URL || 'http://host.docker.internal:8110';
 const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK    ' : '  FAIL  ') + n + (c ? '' : '  → ' + d)); };
 const STRONG = 'Kd9#mPq2vLx!', STRONG2 = 'Zt7$wRn5bYh@';
@@ -34,7 +35,7 @@ const STRONG = 'Kd9#mPq2vLx!', STRONG2 = 'Zt7$wRn5bYh@';
   ok('NCC đăng ký được trên cổng', registered, v.url());
   const buyer = await login('buyer');
   await buyer.goto(B + '/Vendors?keyword=E2E NCC'); await buyer.locator('tbody a', { hasText: 'E2E NCC' }).first().click(); await buyer.waitForLoadState();
-  buyer.on('dialog', d => d.accept());
+  await autoConfirm(buyer);
   await Promise.all([buyer.waitForNavigation(), buyer.locator('tr:has-text("e2e.ncc@example.vn") button[value=resetpw]').click()]);
   const temp = (await buyer.locator('code.user-select-all').first().innerText().catch(() => '')).trim();
   ok('hiện mật khẩu tạm một lần, đạt chính sách', temp.length === 12 && /[a-z]/.test(temp) && /[A-Z]/.test(temp) && /\d/.test(temp) && /[^A-Za-z0-9]/.test(temp), temp.length + '');

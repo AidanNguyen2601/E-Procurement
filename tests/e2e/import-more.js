@@ -1,4 +1,5 @@
 // Kiểm thử trình duyệt: nhập Excel cho hợp đồng, đơn hàng đang mở và tồn kho đầu kỳ (dữ liệu tiền tố E2E, dọn bằng cleanup.sql).
+const autoConfirm = require('./auto-confirm');
 const { chromium } = require('playwright'); const fs = require('fs'), zlib = require('zlib');
 function crc32(buf) { let c, crc = 0xFFFFFFFF; for (let n = 0; n < buf.length; n++) { c = (crc ^ buf[n]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xFFFFFFFF) >>> 0; }
 function zip(files) {
@@ -42,7 +43,7 @@ const TAX = process.env.E2E_TAX || '0312345671', ITEM = process.env.E2E_ITEM || 
     const file = '/tmp/e2e-' + kind + '.xlsx'; fs.writeFileSync(file, xlsx(rows));
     await p.goto(B + '/DataImport'); const f = p.locator(`form:has(input[name=kind][value="${kind}"])`);
     await f.locator('input[type=file]').setInputFiles(file); if (skip) await f.locator('input[name=skipErrors]').check();
-    p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
+    await autoConfirm(p);
     await Promise.all([p.waitForNavigation({ timeout: 30000 }), f.locator(`button[name=commit][value=${commit}]`).click()]);
     return { badges: (await p.locator('.badge.fs-6').allInnerTexts()).map(t => parseInt(t.split(':')[1])), text: await p.locator('tbody').first().innerText().catch(() => '') };
   }

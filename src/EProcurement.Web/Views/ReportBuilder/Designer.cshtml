@@ -183,8 +183,8 @@
     }
     function renderAll() { renderDataset(); renderCols(); renderFilters(); renderSortsAndChart(); }
 
-    $('dataset').addEventListener('change', e => {
-        if (d.columns.length && !confirm('Đổi nguồn dữ liệu sẽ xóa cột và điều kiện lọc hiện tại?')) { e.target.value = d.dataset; return; }
+    $('dataset').addEventListener('change', async e => {
+        if (d.columns.length && !await eproc.confirm(@Json.Serialize(L["Đổi nguồn dữ liệu sẽ xóa cột và điều kiện lọc hiện tại?"]))) { e.target.value = d.dataset; return; }
         d = { version: 1, dataset: e.target.value, columns: [{ field: catalog.find(x => x.key === e.target.value).fields[0].key, agg: 'none' }], filters: [], sorts: [], top: 500, chart: 'none', chartLabel: 0, chartValue: 0 };
         renderAll();
     });
