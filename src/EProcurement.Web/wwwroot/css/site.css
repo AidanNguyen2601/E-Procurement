@@ -379,3 +379,35 @@ body.dash-dragging { cursor: move; user-select: none; }
 .eproc-toast.danger { border-left-color: #c0262d; }
 .eproc-invalid { width: 100%; flex-basis: 100%; margin-top: 3px; font-size: .8rem; color: #c0262d; }
 @media (prefers-reduced-motion: reduce) { .eproc-dialog[open], .eproc-toast { animation: none; } }
+
+/* ===== Chỉ báo độ mạnh mật khẩu (js/password-meter.js) ===== */
+.pw-field { position: relative; }
+.pw-field input { padding-right: 38px; }
+.pw-eye { cursor: pointer; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: none; color: #64748b; }
+.pw-eye:hover, .pw-eye.on { color: var(--accent, #4f46e5); background: var(--accent-soft, #eef0ff); }
+.pw-meter { margin: 8px 0 4px; font-size: .8rem; }
+.pw-bars { display: flex; gap: 4px; }
+.pw-bars i { flex: 1; height: 5px; border-radius: 3px; background: #e5e7eb; transition: background-color .15s; }
+.pw-head { margin: 4px 0 2px; font-weight: 600; }
+.pw-rules { list-style: none; margin: 0; padding: 0; color: #64748b; }
+.pw-rules li.ok { color: #0f8a5f; }
+.pw-rules li span { display: inline-block; width: 1.1em; }
+.pw-note { margin-top: 2px; color: #94a3b8; }
+
+/* ===== Màn hình hẹp: thanh đầu trang co lại, bảng rộng cuộn ngang trong thẻ ===== */
+.topbar > .page-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar > .d-flex { flex: none; }
+.card-body.p-0:has(> table), .card-body.p-0:has(> form > table) { overflow-x: auto; }
+@media (max-width: 991.98px) {
+  .topbar .user-name { display: none; }
+  .topbar .avatar { margin-right: 2px; }
+}
+@media (max-width: 575.98px) {
+  .topbar { padding: 8px 10px; flex-wrap: wrap; row-gap: 6px; }
+  .topbar > .d-flex { gap: 4px !important; flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .topbar .btn { padding-left: 8px; padding-right: 8px; }
+  .nav-toggle { padding-left: 10px; padding-right: 10px; margin-right: 4px; }
+}
+/* biểu đồ cột nhiều tháng: cuộn ngang trong thẻ thay vì làm tràn trang */
+.cols { overflow-x: auto; }
+.cols .col-item { min-width: 34px; }

@@ -10,7 +10,7 @@
         <div class="col-md-6"><label asp-for="Department" class="form-label"></label><select asp-for="Department" class="form-select" asp-items="@(await Catalog.SelectAsync(CatalogType.Department, Model.Department))"><option value="">@L["-- Chọn phòng ban --"]</option></select><span asp-validation-for="Department" class="text-danger small"></span></div>
         <div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /></div>
         <div class="col-md-6"><label asp-for="Role" class="form-label"></label><select asp-for="Role" class="form-select" asp-items="ViewBag.Roles"></select></div>
-        <div class="col-md-6"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" placeholder="@(Model.Id == 0 ? "" : L["Để trống nếu không đổi"])" /><span asp-validation-for="Password" class="text-danger small"></span><div class="form-text">@L["Tối thiểu 10 ký tự, 3/4 nhóm ký tự, không chứa tên đăng nhập."]</div></div>
+        <div class="col-md-6"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" data-password-meter data-min="@PasswordPolicy.MinLength" data-user-field="Username,Email" placeholder="@(Model.Id == 0 ? "" : L["Để trống nếu không đổi"])" /><span asp-validation-for="Password" class="text-danger small"></span><div class="form-text">@L["Tối thiểu 10 ký tự, 3/4 nhóm ký tự, không chứa tên đăng nhập."]</div></div>
         <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input type="checkbox" asp-for="MustChangePassword" class="form-check-input" /><label asp-for="MustChangePassword" class="form-check-label">@L["Bắt đổi mật khẩu ở lần đăng nhập tới"]</label><div class="form-text">@L["Tự bật khi quản trị đặt hoặc đặt lại mật khẩu (theo chính sách bảo mật)."]</div></div></div>
         <div class="col-12"><label class="form-label">@L["Pháp nhân được làm việc"]</label>
             <div class="d-flex flex-wrap gap-3">@foreach (var e in (List<LegalEntity>)ViewBag.Entities) { <label class="form-check"><input type="checkbox" class="form-check-input" name="EntityIds" value="@e.Id" checked="@Model.EntityIds.Contains(e.Id)" /> <span class="form-check-label">@e.Code – @e.Name</span></label> }</div>
@@ -25,6 +25,20 @@
 {
     <form asp-action="ResetTwoFactor" asp-route-id="@Model.Id" method="post" class="mt-3 border-top pt-3 small" data-confirm="@L["Đặt lại xác thực hai lớp của người dùng này?"]">
         <span class="me-2">@L["Người dùng đang bật xác thực hai lớp."]</span><button class="btn btn-sm btn-outline-danger">@L["Đặt lại 2FA (mất điện thoại)"]</button></form>
+}
+@if (Model.Id > 0 && ViewBag.MobileSessions is List<MobileSession> mobile && mobile.Count > 0)
+{
+    <div class="mt-3 border-top pt-3 small">
+        <div class="d-flex align-items-center mb-2"><b>@L["Thiết bị điện thoại đang đăng nhập"]</b>
+            <form asp-action="RevokeMobileSessions" asp-route-id="@Model.Id" method="post" class="ms-auto" data-confirm="@L["Thu hồi mọi thiết bị điện thoại của người dùng này? Họ phải đăng nhập lại."]"><button class="btn btn-sm btn-outline-danger">@L["Thu hồi tất cả"]</button></form></div>
+        <table class="table table-sm mb-0" data-grid="off"><tbody>
+            @foreach (var s in mobile)
+            {
+                <tr><td>@(s.Device ?? L["Thiết bị không tên"].ToString())</td><td class="text-muted">@L["Dùng lần cuối"] @s.LastUsedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-end"><form asp-action="RevokeMobileSessions" asp-route-id="@Model.Id" asp-route-sessionId="@s.Id" method="post" data-confirm="@L["Thu hồi thiết bị này?"]"><button class="btn btn-sm btn-link text-danger p-0">@L["Thu hồi"]</button></form></td></tr>
+            }
+        </tbody></table>
+    </div>
 }
 </div></div>
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

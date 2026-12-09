@@ -7,6 +7,13 @@ public static partial class I18n
     {
         ["+ Thêm widget"] = "+ Add widget",
         ["Mục khác"] = "More",
+        ["Thiết bị điện thoại đang đăng nhập"] = "Signed-in mobile devices",
+        ["Thu hồi mọi thiết bị điện thoại của người dùng này? Họ phải đăng nhập lại."] = "Revoke all mobile devices of this user? They will have to sign in again.",
+        ["Thu hồi thiết bị này?"] = "Revoke this device?",
+        ["Thu hồi tất cả"] = "Revoke all",
+        ["Thiết bị không tên"] = "Unnamed device",
+        ["Dùng lần cuối"] = "Last used",
+        ["Đã thu hồi {0} thiết bị điện thoại."] = "Revoked {0} mobile device(s).",
         ["Đổi nguồn dữ liệu sẽ xóa cột và điều kiện lọc hiện tại?"] = "Changing the data source removes the current columns and filters. Continue?",
         ["Chứng từ tôi theo dõi"] = "Documents I follow",
         ["Kéo tiêu đề để đổi chỗ (bằng chuột hoặc ngón tay; kéo tới mép màn hình thì trang tự cuộn) hoặc dùng nút mũi tên, chọn độ rộng và tham số, thêm hoặc xóa widget. Số liệu hiện ngay; bấm «Lưu bố cục» để giữ lại."] = "Drag a title to move it (mouse or finger; the page scrolls when you reach an edge) or use the arrow buttons, pick width and options, add or remove widgets. Data appears right away; click «Save layout» to keep it.",

@@ -44,5 +44,37 @@ Kiểm thử API trên hệ thống thật: `tests/e2e/mobile-api.js` (chạy c�
 - Khóa tài khoản, đổi mật khẩu, bật 2FA làm phiên cũ mất hiệu lực ngay.
 - Duyệt / từ chối vẫn ký bằng mật khẩu như trên web.
 - Dùng thật phải chạy máy chủ qua **HTTPS**: qua `http://` mật khẩu đi không mã hóa. Ứng dụng không tự chặn `http://`, nên đây là việc phải làm ở máy chủ.
-- Chưa hỗ trợ đăng nhập SSO, bật 2FA, đính kèm tệp trong ứng dụng.
+- Chưa hỗ trợ đăng nhập SSO và tải tệp lên từ điện thoại.
 - Thông báo: ứng dụng tự hỏi máy chủ (mỗi phút khi mở, từ 15 phút khi đã đóng), không dùng dịch vụ đẩy; Android có thể hoãn để tiết kiệm pin.
+
+## Bản phát hành (cửa hàng ứng dụng / phát nội bộ)
+
+1. Tạo khóa ký **một lần** và cất ở nơi an toàn (mất khóa là không cập nhật được ứng dụng đã phát hành):
+   ```bash
+   keytool -genkey -v -keystore eproc-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias eproc
+   ```
+2. Tạo `mobile/android/key.properties` (đã được `.gitignore`, **không đưa vào git**):
+   ```properties
+   storeFile=C:/khoa/eproc-release.jks
+   storePassword=...
+   keyAlias=eproc
+   keyPassword=...
+   ```
+3. Tăng `version:` trong `pubspec.yaml` (phần sau dấu `+` là số bản dựng, phải tăng mỗi lần phát hành), rồi build:
+   ```bash
+   flutter build appbundle --release   # gói .aab đưa lên Google Play
+   flutter build apk --release         # tệp .apk cài trực tiếp / phát nội bộ
+   ```
+4. Ở máy build chính thức đặt `EPROC_REQUIRE_RELEASE_KEY=1`: thiếu `key.properties` thì build **dừng** thay vì âm thầm ký bằng khóa debug.
+
+Không có `key.properties`, bản release vẫn build được nhưng ký bằng khóa debug – chỉ để chạy thử. CI của dự án đính kèm đúng loại APK này (xem tên tệp `eprocurement-apk-ky-bang-khoa-debug`), **không** đưa lên cửa hàng được.
+
+Máy chủ phải dùng **HTTPS** khi phát hành; nhập địa chỉ máy chủ ở màn hình đăng nhập (Cài đặt máy chủ).
+
+## Khi mất mạng, thiết bị, hai lớp
+
+- **Ngoại tuyến:** ứng dụng giữ bản tải gần nhất của các màn hình đã xem (mã hóa trong kho bảo mật của máy, xóa khi đăng xuất) và hiện dải cam kèm giờ của dữ liệu. Chỉ **xem** được; duyệt, lập đề nghị và đổi mật khẩu luôn cần mạng.
+- **Thiết bị đăng nhập:** menu tài khoản → *Thiết bị đăng nhập* để thu hồi máy cũ hoặc bị mất. Quản trị làm thay ở web: Thiết lập → Người dùng → sửa người dùng.
+- **Xác thực hai lớp:** menu tài khoản → *Xác thực hai lớp* (nhập khóa vào ứng dụng xác thực rồi xác nhận mã 6 số; lưu mã khôi phục).
+- **Tệp đính kèm:** xem và tải ở màn hình chi tiết hồ sơ, đúng quyền như web (Giám đốc, Mua hàng, Quản trị). Chưa tải tệp lên từ điện thoại vì web cũng chỉ cho đính kèm khi hồ sơ còn đang soạn.
+- **Bấm thông báo:** mở thẳng hồ sơ liên quan.

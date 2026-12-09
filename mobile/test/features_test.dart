@@ -20,7 +20,11 @@ class RecordedAlerts implements Alerts {
   @override
   Future<void> stop() async => stopped++;
   @override
-  Future<void> show(int id, String title, String? body) async => shown.add(title);
+  Future<void> show(int id, String title, String? body, {String? payload}) async => shown.add(title);
+  @override
+  Stream<String> get taps => const Stream.empty();
+  @override
+  Future<String?> launchPayload() async => null;
 }
 
 Map<String, dynamic> note(int id, {bool read = false}) =>

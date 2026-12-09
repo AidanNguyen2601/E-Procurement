@@ -7,10 +7,12 @@ import '../alerts.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'devices.dart';
 import 'password.dart';
+import 'security.dart';
 import 'tabs.dart';
 
-/// Khung chính sau khi đăng nhập: thanh dưới và chọn pháp nhân.
+/// Khung chính sau khi đăng nhập: thanh dưới, chọn pháp nhân, tài khoản.
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.api, required this.onLogout, this.alerts = const NoAlerts()});
   final Alerts alerts;
@@ -22,11 +24,14 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  static const _lastTab = 99; // "thẻ cuối" = Thông báo
   Map<String, dynamic>? _me;
   String? _error;
   int _tab = 0;
   int _version = 0; // đổi số này để các thẻ tải lại
   Timer? _timer;
+  StreamSubscription<String>? _taps;
+  String? _pendingPayload;
 
   /// Khi ứng dụng đang mở: hỏi thông báo mới mỗi phút.
   static const pollEvery = Duration(seconds: 60);
@@ -34,14 +39,30 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
-    _loadProfile();
+    widget.api.staleSince.addListener(_onStaleChanged);
+    _taps = widget.alerts.taps.listen(_openPayload);
+    _loadProfile().then((_) async {
+      final launched = await widget.alerts.launchPayload();
+      if (launched != null) _openPayload(launched);
+    });
     _startAlerts();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _taps?.cancel();
+    widget.api.staleSince.removeListener(_onStaleChanged);
     super.dispose();
+  }
+
+  DateTime? _wasStale;
+
+  /// Có lại mạng (không còn dữ liệu cũ): tải lại thẻ đang xem để khỏi hiểu nhầm là dữ liệu mới.
+  void _onStaleChanged() {
+    final now = widget.api.staleSince.value;
+    if (_wasStale != null && now == null && mounted) setState(() => _version++);
+    _wasStale = now;
   }
 
   Future<void> _startAlerts() async {
@@ -62,17 +83,36 @@ class _ShellState extends State<Shell> {
     }
   }
 
-  Future<void> _changePassword(String username) async {
-    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => PasswordScreen(api: widget.api, server: widget.api.server, username: username)));
-    if (changed == true) widget.onLogout();
+  /// Bấm thông báo: "pr:7" mở hồ sơ, "notifications" mở thẻ Thông báo.
+  Future<void> _openPayload(String payload) async {
+    if (_me == null) {
+      _pendingPayload = payload; // hồ sơ người dùng chưa tải xong
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    final parts = payload.split(':');
+    if (parts.length != 2 || int.tryParse(parts[1]) == null) {
+      setState(() => _tab = _lastTab);
+      return;
+    }
+    final changed =
+        await openDocument(context, widget.api, parts[0], int.parse(parts[1]), _me?['requireSignature'] == true);
+    if (changed && mounted) setState(() => _version++);
   }
+
+  Future<void> _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _loadProfile() async {
     setState(() => _error = null);
     try {
       final me = await widget.api.object('me');
       if (mounted) setState(() => _me = me);
+      final pending = _pendingPayload;
+      if (pending != null && mounted) {
+        _pendingPayload = null;
+        unawaited(_openPayload(pending));
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
@@ -91,20 +131,42 @@ class _ShellState extends State<Shell> {
     _loadProfile();
   }
 
+  void _onAccount(String value, String username) {
+    switch (value) {
+      case 'password':
+        _push(PasswordScreen(api: widget.api, server: widget.api.server, username: username)).then((_) {
+          // đổi mật khẩu thành công thì máy chủ đã thu hồi phiên: PasswordScreen đã xóa phiên trên máy
+          if (!widget.api.signedIn) widget.onLogout();
+        });
+      case 'security':
+        _push(SecurityScreen(api: widget.api));
+      case 'devices':
+        _push(DevicesScreen(
+            api: widget.api,
+            onSignedOutHere: () {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              widget.onLogout();
+            }));
+      default:
+        _logout();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = _me;
     if (me == null) {
       return Scaffold(
-        body: Center(
-          child: _error == null
-              ? const CircularProgressIndicator()
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)),
-                  FilledButton(onPressed: _loadProfile, child: const Text('Thử lại')),
-                  TextButton(onPressed: _logout, child: const Text('Đăng xuất')),
-                ]),
-        ),
+        body: Column(children: [
+          SafeArea(bottom: false, child: StaleBanner(api: widget.api)),
+          Expanded(
+            child: _error == null
+                ? const Center(child: CircularProgressIndicator())
+                : ErrorState(message: _error!, retry: _loadProfile),
+          ),
+        ]),
+        bottomNavigationBar:
+            _error == null ? null : SafeArea(child: TextButton(onPressed: _logout, child: const Text('Đăng xuất'))),
       );
     }
 
@@ -122,7 +184,7 @@ class _ShellState extends State<Shell> {
         NotificationsTab(api: widget.api, requireSignature: requireSignature, onRead: _loadProfile)
       ),
     ];
-    final index = _tab < tabs.length ? _tab : 0;
+    final index = _tab == _lastTab ? tabs.length - 1 : (_tab < tabs.length ? _tab : 0);
 
     return Scaffold(
       appBar: AppBar(
@@ -176,9 +238,11 @@ class _ShellState extends State<Shell> {
             key: const Key('account'),
             tooltip: 'Tài khoản',
             icon: const Icon(Icons.more_vert),
-            onSelected: (v) => v == 'password' ? _changePassword(me['username'] as String? ?? '') : _logout(),
+            onSelected: (v) => _onAccount(v, me['username'] as String? ?? ''),
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'password', child: Text('Đổi mật khẩu')),
+              PopupMenuItem(value: 'security', child: Text('Xác thực hai lớp')),
+              PopupMenuItem(value: 'devices', child: Text('Thiết bị đăng nhập')),
               PopupMenuItem(value: 'logout', child: Text('Đăng xuất')),
             ],
           ),
@@ -186,7 +250,10 @@ class _ShellState extends State<Shell> {
       ),
       body: entities.isEmpty
           ? const Empty('Tài khoản chưa được gán pháp nhân.')
-          : KeyedSubtree(key: ValueKey('${tabs[index].$1}-$_version'), child: tabs[index].$3),
+          : Column(children: [
+              StaleBanner(api: widget.api, onRetry: () => setState(() => _version++)),
+              Expanded(child: KeyedSubtree(key: ValueKey('${tabs[index].$1}-$_version'), child: tabs[index].$3)),
+            ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
         onDestinationSelected: (i) => setState(() => _tab = i),

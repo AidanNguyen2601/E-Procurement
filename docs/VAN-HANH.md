@@ -252,5 +252,16 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - Duyệt đề nghị / đơn hàng dùng chung `ApprovalRules`, `ApprovalDecisions` với web. Bảy loại hồ sơ còn lại và việc lập đề nghị **gọi thẳng action của web** (`MobileApiController.Web.cs`): bộ lọc MVC không chạy nên API tự kiểm vai trò, phân quyền chức năng và chữ ký – thêm loại mới phải giữ đủ ba bước này.
 - Đổi mật khẩu (`auth/password`) gọi được khi chưa đăng nhập để xử lý tài khoản bị buộc đổi: cần mật khẩu hiện tại (và mã 2FA), cùng khóa tài khoản và giới hạn tần suất như đăng nhập.
 - Thông báo trên máy do ứng dụng tự hỏi máy chủ (mỗi phút khi đang mở, 15 phút khi đã đóng); không gửi dữ liệu qua dịch vụ đẩy bên ngoài.
-- CI có job `mobile` (phân tích, kiểm thử, build APK debug).
+- CI có job `mobile` (phân tích, kiểm thử, build APK debug + release, đính kèm APK ký bằng khóa debug để thử).
+- Thiết bị đăng nhập: `GET /api/mobile/sessions`, `POST sessions/{id}/revoke`; quản trị thu hồi thay người dùng ở Thiết lập → Người dùng → sửa. Xác thực hai lớp: `auth/2fa`, `/start`, `/confirm`, `/disable` (dùng chung `TwoFactorService` với web; bật xong phiên đang dùng được coi là đã qua bước hai, các phiên khác phải đăng nhập lại kèm mã).
+- Tệp đính kèm: `GET attachments?type=&id=`, `attachments/{id}/download`, đúng quyền như web (Mua hàng, Giám đốc, Quản trị).
+- Ứng dụng giữ bản tải gần nhất (kho bảo mật của máy, xóa khi đăng xuất) để xem khi mất mạng.
+- Phát hành: ký bằng `android/key.properties` (không đưa vào git), đặt `EPROC_REQUIRE_RELEASE_KEY=1` ở máy build chính thức. Xem `mobile/README.md`.
 - Bắt buộc **HTTPS** ở môi trường thật.
+
+## 28. Giao diện: thông báo của hệ thống, menu ngang, màn hình hẹp
+
+- Hộp xác nhận, thông báo nổi và nhắc nhập liệu do `wwwroot/js/dialogs.js` (không dùng `alert` / `confirm` / bong bóng của trình duyệt). Dùng `data-confirm="…"` trên form hoặc nút; test `NoBrowserDialogTests` chặn việc dùng lại hộp thoại trình duyệt.
+- Menu ngang (trên / dưới) luôn một hàng, thiếu chỗ thì thu dần rồi dồn vào "Mục khác" (`fitHorizontalNav` trong `site.js`).
+- Chỉ báo độ mạnh mật khẩu (`password-meter.js`): thêm thuộc tính `data-password-meter` vào ô mật khẩu mới; số ký tự tối thiểu lấy từ `PasswordPolicy.MinLength`.
+- Kiểm thử `narrow.js` mở mọi trang trong menu ở 390px và 768px và báo trang nào tràn ngang – thêm trang mới thì chạy lại.

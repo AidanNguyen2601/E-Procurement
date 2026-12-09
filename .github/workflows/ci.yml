@@ -81,8 +81,11 @@ jobs:
           node limits.js
           node dashboard.js
           node mobile-api.js
+          node mobile-account.js
           node topmenu.js
           node dialogs.js
+          node password-meter.js
+          node narrow.js
           node password.js    # chạy cuối: bước «bắt mọi người đổi mật khẩu» làm các tài khoản khác bị buộc đổi
       - name: Nhật ký web khi lỗi
         if: failure()
@@ -110,3 +113,9 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
+      - run: flutter build apk --release   # kiểm tra thu gọn mã (R8) không làm hỏng ứng dụng
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eprocurement-apk-ky-bang-khoa-debug
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
