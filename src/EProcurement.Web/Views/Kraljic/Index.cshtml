@@ -21,7 +21,7 @@
     }
 </div>
 <div class="small text-muted mb-1">@L["Hàng trên: rủi ro cao · hàng dưới: rủi ro thấp · cột trái: tác động thấp · cột phải: tác động cao"]</div>
-<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+<div class="card"><div class="table-responsive"><table data-grid="on" class="table table-sm mb-0 small align-middle">
     <thead><tr><th>@L["Nhóm hàng"]</th><th class="text-end">@L["Chi tiêu"]</th><th class="text-end">@L["Tỷ trọng"]</th><th>ABC</th><th class="text-end">@L["Số NCC"]</th><th class="text-end">@L["NCC lớn nhất"]</th><th class="text-end">@L["Điểm rủi ro"]</th><th>@L["Tự tính"]</th><th>@L["Phân loại"]</th>@if (canEdit) { <th></th> }</tr></thead><tbody>
     @foreach (var r in Model)
     {

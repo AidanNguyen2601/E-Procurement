@@ -7,7 +7,7 @@
     <form method="get" class="d-flex gap-1 ms-auto"><select name="days" class="form-select form-select-sm" onchange="this.form.submit()">@foreach (var d in new[] { 60, 90, 180, 365 }) { <option value="@d" selected="@(days == d)">@L["Hết hạn trong {0} ngày"] @d</option> }</select></form>
 </div>
 <div class="small text-muted mb-3">@L["Hợp đồng đang thực hiện sắp hết hạn. Đến ngày báo trước (đặt cho từng hợp đồng), hệ thống nhắc người phụ trách và Giám đốc quyết định gia hạn, mời thầu lại hay kết thúc – căn cứ kết quả thực hiện (KPI, nghĩa vụ trễ)."]</div>
-<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+<div class="card"><div class="table-responsive"><table data-grid="on" class="table table-sm mb-0 small align-middle">
     <thead><tr><th>@L["Hợp đồng"]</th><th>@L["Nhà cung cấp"]</th><th class="money">@L["Giá trị"]</th><th>@L["Hết hạn"]</th><th>@L["Phải quyết định từ"]</th><th>@L["Thực hiện"]</th><th>@L["Tình trạng"]</th><th>@L["Quyết định"]</th></tr></thead><tbody>
     @foreach (var r in rows)
     {

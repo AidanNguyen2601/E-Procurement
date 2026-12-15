@@ -10,7 +10,7 @@
             <span><b>@c.Title</b> <span class="small text-muted">· @c.Number · @c.Vendor?.Name</span></span>
             <span class="small @(c.EndDate < DateTime.Today.AddDays(30) ? "text-danger" : "text-muted")">@L["Hiệu lực đến"] @c.EndDate.ToDate()</span>
         </div>
-        <div class="card-body p-0"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+        <div class="card-body p-0"><div class="table-responsive"><table data-grid="on" class="table table-sm mb-0 align-middle">
             <thead><tr><th>@L["Hàng hóa"]</th><th>@L["ĐVT"]</th><th class="money">@L["Đơn giá HĐ (chưa VAT)"]</th><th class="money">@L["Còn đặt được"]</th><th style="width:130px">@L["Số lượng đặt"]</th></tr></thead><tbody>
             @foreach (var l in c.Lines.OrderBy(x => x.SortOrder))
             {

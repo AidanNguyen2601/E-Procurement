@@ -99,7 +99,7 @@ public partial class MobileApiController : ControllerBase
         user.FailedLogins = 0; user.LockoutEnd = null;
         await _db.SaveChangesAsync();
         UserLifecycle.InvalidateSession(Service<Microsoft.Extensions.Caching.Memory.IMemoryCache>(), user.Id);
-        return Ok(new { message = "Đổi mật khẩu thành công – đăng nhập bằng mật khẩu mới." });
+        return Ok(new { message = I18n.T("Đổi mật khẩu thành công – đăng nhập bằng mật khẩu mới.") });
     }
 
     /// <summary>Kiểm tên đăng nhập, mật khẩu, mã 2FA; sai thì đếm và khóa như trên web. Người gọi lưu thay đổi.</summary>
@@ -212,7 +212,7 @@ public partial class MobileApiController : ControllerBase
                     .Select(p => new { p.Id, p.Number, vendor = p.Vendor!.Name, buyer = p.Buyer!.FullName, p.Total, p.CreatedAt }).ToListAsync();
                 items.AddRange(pos.Select(p => (object)new
                 {
-                    type = "po", p.Id, p.Number, title = p.vendor, subtitle = $"Người lập: {p.buyer}", amount = p.Total, date = (DateTime?)p.CreatedAt, urgent = false
+                    type = "po", p.Id, p.Number, title = p.vendor, subtitle = I18n.T("Người lập: {0}", p.buyer), amount = p.Total, date = (DateTime?)p.CreatedAt, urgent = false
                 }));
             }
             await AddOtherApprovalsAsync(items);
@@ -290,7 +290,7 @@ public partial class MobileApiController : ControllerBase
             lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new { l.Description, l.Unit, l.Quantity, price = l.UnitPrice, l.Amount }),
             history = await HistoryAsync(DocType.PO, id),
             canDecide = po.Status == PoStatus.PendingApproval && ApprovalRules.CanDecideOrders(User),
-            warning = reasons.Length == 0 ? null : "Lý do vượt giá: " + reasons, warningBlocks = false
+            warning = reasons.Length == 0 ? null : I18n.T("Lý do vượt giá: {0}", reasons), warningBlocks = false
         });
     }
 

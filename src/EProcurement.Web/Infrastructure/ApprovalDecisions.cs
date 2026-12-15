@@ -64,11 +64,11 @@ public class ApprovalDecisions
     public bool BudgetBlocks => string.Equals(_settings.BudgetControl, "Block", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Kiểm tra ngân sách theo chế độ cấu hình: trả về thông điệp vượt / thiếu ngân sách (null = ổn hoặc đã tắt kiểm soát)</summary>
-    public async Task<string?> BudgetProblemAsync(PurchaseRequest pr)
+    public async Task<string?> BudgetProblemAsync(PurchaseRequest pr, bool localize = true)
     {
         if (string.Equals(_settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase)) return null;
         if (!_db.Entry(pr).Collection(p => p.Lines).IsLoaded) await _db.Entry(pr).Collection(p => p.Lines).LoadAsync();
-        return BudgetService.Problem(await _budgets.CheckAsync(pr));
+        return BudgetService.Problem(await _budgets.CheckAsync(pr), localize);
     }
 
     public async Task<Decision> RequestAsync(PurchaseRequest pr, bool approve, string? comment)
@@ -79,7 +79,7 @@ public class ApprovalDecisions
         {
             if (BudgetBlocks) return new(I18n.T("Không duyệt được – vượt / chưa có ngân sách: ") + budget);
             if (string.IsNullOrWhiteSpace(comment)) return new(I18n.T("Đề nghị vượt / chưa có ngân sách – nhập ý kiến (lý do chấp thuận) khi duyệt. ") + budget);
-            comment = $"{comment.Trim()} [Duyệt vượt ngân sách: {budget}]";
+            comment = $"{comment.Trim()} [Duyệt vượt ngân sách: {await BudgetProblemAsync(pr, localize: false)}]";
         }
         if (!approve)
         {

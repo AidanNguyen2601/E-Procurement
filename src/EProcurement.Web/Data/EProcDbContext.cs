@@ -76,6 +76,7 @@ public class EProcDbContext : DbContext
     public DbSet<AccountingBatch> AccountingBatches => Set<AccountingBatch>();
     public DbSet<GlossaryChange> GlossaryChanges => Set<GlossaryChange>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
+    public DbSet<UserGridPref> UserGridPrefs => Set<UserGridPref>();
     public DbSet<MobileSession> MobileSessions => Set<MobileSession>();
     public DbSet<MobileErrorReport> MobileErrorReports => Set<MobileErrorReport>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -301,6 +302,7 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<GlossaryChange>().HasIndex(x => x.At);
         modelBuilder.Entity<DashboardLayout>().HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique().HasFilter("[UserId] IS NOT NULL");
         modelBuilder.Entity<DashboardLayout>().HasIndex(x => new { x.Role, x.CompanyId }).IsUnique().HasFilter("[Role] IS NOT NULL");
+        modelBuilder.Entity<UserGridPref>().HasIndex(x => new { x.UserId, x.Key }).IsUnique();
         modelBuilder.Entity<Invoice>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);

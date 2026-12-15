@@ -39,6 +39,6 @@ public partial class MobileApiController
         if (_settings.RequireSignature)
             await Service<SignatureService>().SignAsync(type, id, Me, SignaturePassword.Label(m.Approve, type), HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString());
         await web.PublishEventsAsync();
-        return Ok(new { message = web.TempData["Success"] as string ?? "Đã ghi nhận." });
+        return Ok(new { message = web.TempData["Success"] as string ?? I18n.T("Đã ghi nhận.") });
     }
 }

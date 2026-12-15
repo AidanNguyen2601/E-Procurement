@@ -3,7 +3,9 @@
 //  - Bảng có dòng gộp ô (dòng tổng, dòng nhóm…) vẫn ẩn / hiện và đổi độ rộng được; đổi vị trí cột chỉ khi mọi dòng đều đủ ô.
 //  - Phân trang phía trình duyệt khi bảng có nhiều dòng (mặc định 25 dòng / trang, chọn 10 / 25 / 50 / 100 / Tất cả).
 // Loại trừ một bảng bằng data-grid="off" (cả phân trang), chỉ tắt phân trang bằng data-paging="off".
-// Tùy chọn của từng bảng (cột, độ rộng, số dòng / trang) được nhớ theo trình duyệt (localStorage).
+// Bảng danh sách có ô nhập / ô tích trong dòng: khai báo data-grid="on"; cột chứa ô nhập không ẩn được (tránh gửi thiếu dữ liệu mà không thấy).
+// Tùy chọn (cột, độ rộng, số dòng / trang) nhớ theo tài khoản khi trang có #grid-prefs (người dùng nội bộ), nếu không thì theo trình duyệt.
+// Khóa nhớ = đường dẫn (mã hồ sơ thay bằng #) + tiêu đề cột, nên mọi trang chi tiết cùng loại dùng chung một thiết lập.
 (function () {
     const tr = {
         'Cột': 'Columns', 'Hiện / ẩn cột': 'Show / hide columns', 'Đặt lại': 'Reset',
@@ -12,14 +14,60 @@
         '(cột thao tác)': '(actions column)', 'Luôn giữ lại ít nhất một cột': 'Keep at least one column visible',
         'Xuất Excel': 'Export Excel', 'Xuất bảng này ra Excel (các cột đang hiện, mọi dòng)': 'Export this table to Excel (visible columns, all rows)', 'Không có dữ liệu để xuất': 'Nothing to export', 'Xuất Excel thất bại': 'Excel export failed',
         'dòng / trang': 'rows / page', 'Tất cả': 'All', 'Trang trước': 'Previous page', 'Trang sau': 'Next page',
-        'Kéo thả tiêu đề để đổi vị trí cột': 'Drag headers to reorder columns', 'Nhấp đúp mép cột để trả về độ rộng gốc': 'Double-click a column edge to restore its width'
+        'Kéo thả tiêu đề để đổi vị trí cột': 'Drag headers to reorder columns', 'Nhấp đúp mép cột để trả về độ rộng gốc': 'Double-click a column edge to restore its width',
+        'Chuyển lên trước': 'Move left', 'Chuyển ra sau': 'Move right', 'Cột có ô nhập liệu – không ẩn được': 'This column has input fields – it cannot be hidden'
     };
     const isEn = (document.documentElement.lang || 'vi') === 'en';
     const L = s => isEn && tr[s] ? tr[s] : s;
     const nf = new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN');
 
-    const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-    const save = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) { } };
+    const local = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    const keepLocal = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) { } };
+
+    // --- nơi lưu: theo tài khoản (máy chủ nhúng sẵn #grid-prefs) hoặc theo trình duyệt (cổng NCC, trang công khai) ---
+    let server = null;
+    try { const el = document.getElementById('grid-prefs'); if (el) server = JSON.parse(el.textContent || '{}'); } catch (e) { }
+    const csrf = () => document.querySelector('meta[name=csrf]')?.content;
+
+    function save(k, v) {
+        if (!server) { keepLocal(k, v); return; }
+        if (v) server[k] = v; else delete server[k];
+        const body = new URLSearchParams({ key: k, json: v ? JSON.stringify(v) : '', __RequestVerificationToken: csrf() || '' });
+        // gửi lỗi (mất mạng, hết phiên) thì giữ tạm trên trình duyệt
+        fetch('/GridPrefs/Save', { method: 'POST', body, keepalive: true, credentials: 'same-origin' })
+            .then(r => keepLocal(k, r.ok ? null : v)).catch(() => keepLocal(k, v));
+    }
+
+    function load(k, legacy) {
+        if (!server) return local(k) || (legacy ? local(legacy) : null);
+        if (server[k]) return server[k];
+        // thiết lập cũ còn trên trình duyệt: chuyển một lần lên tài khoản rồi xóa để người khác dùng chung máy không nhận theo
+        const old = local(k) || (legacy ? local(legacy) : null);
+        if (old) { keepLocal(k, null); if (legacy) keepLocal(legacy, null); save(k, old); }
+        return old;
+    }
+
+    const controls = 'input:not([type=hidden]), select, textarea';
+
+    /** Vị trí cột (tính cả gộp dòng / gộp cột) của từng ô: ghi vào _ci, _span0. Trả về false nếu có dòng không khớp số cột n */
+    function mapCells(rows, n) {
+        const busy = [];                                        // busy[c] = số dòng tiếp theo còn bị ô gộp dòng phía trên chiếm
+        for (const r of rows) {
+            if (isSpanRow(r, n)) { busy.length = 0; continue; }
+            let ci = 0;
+            const taken = busy.map(x => x > 0);
+            for (let i = 0; i < busy.length; i++) if (busy[i] > 0) busy[i]--;
+            for (const c of r.cells) {
+                while (taken[ci]) ci++;
+                c._ci = ci; c._span0 = c._span0 || c.colSpan;
+                if (c.rowSpan > 1) for (let k = ci; k < ci + c._span0; k++) busy[k] = c.rowSpan - 1;
+                ci += c._span0;
+            }
+            while (taken[ci]) ci++;
+            if (ci !== n) return false;
+        }
+        return true;
+    }
 
     const bodyRows = table => [...table.tBodies].flatMap(b => [...b.rows]);
     const isSpanRow = (r, n) => r.cells.length === 1 && r.cells[0].colSpan >= n;
@@ -33,18 +81,20 @@
         for (const c of head.cells) if (c.colSpan > 1 || c.rowSpan > 1) return null;
         const rows = bodyRows(table).concat(table.tFoot ? [...table.tFoot.rows] : []);
         if (rows.length === 0) return null;
+        if (!mapCells(rows, n)) return null;
         let regular = true;
+        const locked = new Set();                                   // cột có ô nhập liệu
         for (const r of rows) {
-            if (isSpanRow(r, n)) continue;                         // dòng "chưa có dữ liệu" / tiêu đề nhóm gộp cả dòng
-            let span = 0;
+            if (isSpanRow(r, n)) continue;                          // dòng "chưa có dữ liệu" / tiêu đề nhóm gộp cả dòng
             for (const c of r.cells) {
-                if (c.rowSpan > 1 || c.querySelector('input:not([type=hidden]), select, textarea')) return null;
-                span += c.colSpan;
-                if (c.colSpan > 1) regular = false;
+                if (c.querySelector(controls)) {
+                    if (table.dataset.grid !== 'on') return null;   // bảng biểu mẫu: không đụng tới
+                    for (let k = c._ci; k < c._ci + c._span0; k++) locked.add(k);
+                }
+                if (c.colSpan > 1 || c.rowSpan > 1) regular = false;
             }
-            if (span !== n) return null;
         }
-        return { head, rows, n, regular };
+        return { head, rows, n, regular, locked };
     }
 
     function svgCols() {
@@ -70,24 +120,22 @@
     }
 
     // ------------------------------------------------------------------ cột: ẩn / hiện, thứ tự, độ rộng
-    function initColumns(table, key) {
+    function initColumns(table, key, legacy) {
         const info = eligible(table);
         if (!info) return;
-        const { head, rows, n, regular } = info;
+        const { head, rows, n, regular, locked } = info;
         const spanRows = rows.filter(r => isSpanRow(r, n));
         const dataRows = rows.filter(r => !spanRows.includes(r));
-        // vị trí cột gốc của từng ô (tính theo gộp ô) + số cột gộp ban đầu
-        for (const r of [head, ...dataRows]) {
-            let ci = 0;
-            for (const c of r.cells) { c._ci = ci; c._span0 = c.colSpan; ci += c.colSpan; }
-        }
+        mapCells([head], n);
         const headers = [...head.cells];
         const label = i => (headers[i].textContent || '').replace(/\s+/g, ' ').trim() || L('(cột thao tác)');
+        let resizing = false;
 
-        let st = load(key) || {};
+        let st = load(key, legacy) || {};
         let order = regular && Array.isArray(st.order) && st.order.length === n && st.order.every(x => Number.isInteger(x) && x >= 0 && x < n) && new Set(st.order).size === n ? st.order : [...Array(n).keys()];
         let hidden = new Set(Array.isArray(st.hidden) ? st.hidden.filter(x => x >= 0 && x < n) : []);
         let widths = st.widths && typeof st.widths === 'object' ? st.widths : {};
+        locked.forEach(x => hidden.delete(x));
         if (hidden.size >= n) hidden = new Set();
 
         const { bar } = frame(table);
@@ -97,7 +145,7 @@
         const persist = () => {
             const def = order.every((x, i) => x === i) && hidden.size === 0 && Object.keys(widths).length === 0;
             const prev = load(key) || {};
-            const v = def ? {} : { order, hidden: [...hidden], widths };
+            const v = def ? {} : { order: [...order], hidden: [...hidden], widths: { ...widths } };
             if (prev.pageSize) v.pageSize = prev.pageSize;
             save(key, Object.keys(v).length ? v : null);
         };
@@ -106,7 +154,8 @@
             for (const r of [head, ...dataRows]) {
                 if (regular) {
                     const byCi = [...r.cells].sort((a, b) => a._ci - b._ci);
-                    for (const ci of order) r.appendChild(byCi[ci]);
+                    // chỉ dời ô khi thứ tự thực sự khác (không xáo DOM của bảng có biểu mẫu khi chưa cần)
+                    if (order.some((ci, i) => r.cells[i] !== byCi[ci])) for (const ci of order) r.appendChild(byCi[ci]);
                     for (const c of r.cells) c.classList.toggle('grid-hide', hidden.has(c._ci));
                 } else {
                     // dòng có gộp ô: giảm số cột gộp theo các cột bị ẩn nằm trong ô; ẩn ô khi mọi cột của nó đều ẩn
@@ -146,17 +195,20 @@
             const h = document.createElement('span');
             h.className = 'grid-rs';
             th.appendChild(h);
-            h.addEventListener('mousedown', e => {
+            h.addEventListener('mousedown', e => e.preventDefault());
+            h.addEventListener('pointerdown', e => {
                 e.preventDefault(); e.stopPropagation();
+                resizing = true;
                 if (!Object.keys(widths).length) [...head.cells].forEach(c => { if (!hidden.has(c._ci)) widths[c._ci] = Math.round(c.getBoundingClientRect().width); });
                 const startX = e.clientX, startW = widths[th._ci] || th.offsetWidth;
                 document.body.classList.add('grid-resizing');
                 const move = ev => { widths[th._ci] = Math.max(40, Math.round(startW + ev.clientX - startX)); apply(); };
                 const up = () => {
-                    document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+                    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+                    resizing = false;
                     document.body.classList.remove('grid-resizing'); persist();
                 };
-                document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+                document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
             });
             h.addEventListener('click', e => e.stopPropagation());
             h.addEventListener('dblclick', e => { e.stopPropagation(); delete widths[th._ci]; apply(); persist(); });
@@ -167,6 +219,7 @@
             let dragCi = null;
             const clearOver = () => headers.forEach(t => t.classList.remove('grid-over-l', 'grid-over-r'));
             head.addEventListener('dragstart', e => {
+                if (resizing) { e.preventDefault(); return; }
                 const th = e.target.closest && e.target.closest('th'); if (!th || !headers.includes(th)) return;
                 dragCi = th._ci; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(dragCi)); } catch (x) { }
                 th.classList.add('grid-dragging');
@@ -196,7 +249,19 @@
             xb.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8.5 1.5v7.8l2.4-2.4.7.7L8 11 4.4 7.6l.7-.7 2.4 2.4V1.5h1zM2 12.5h12v1H2z"/></svg> <span>' + L('Xuất Excel') + '</span>';
             xb.addEventListener('click', e => {
                 e.stopPropagation();
-                const txt = c => (c.textContent || '').replace(/\s+/g, ' ').trim();
+                const txt = c => {
+                    let el = c;
+                    if (c.querySelector('select, input, textarea, button')) {
+                        el = c.cloneNode(true);
+                        const now = [...c.querySelectorAll(controls)];
+                        el.querySelectorAll(controls).forEach((x, i) => {
+                            const o = now[i];
+                            x.replaceWith(o.type === 'checkbox' || o.type === 'radio' ? (o.checked ? '✓' : '') : o.tagName === 'SELECT' ? (o.selectedOptions[0]?.text || '') : o.value);
+                        });
+                        el.querySelectorAll('button').forEach(b => b.remove());
+                    }
+                    return (el.textContent || '').replace(/\s+/g, ' ').trim();
+                };
                 const cols = [...head.cells].filter(c => !c.classList.contains('grid-hide') && txt(c) !== '').map(c => c._ci);
                 const hdr = [...head.cells].filter(c => cols.includes(c._ci)).map(txt);
                 const pick = r => { const byCi = {}; for (const c of r.cells) byCi[c._ci] = txt(c); return [...head.cells].filter(h => cols.includes(h._ci)).map(h => byCi[h._ci] ?? ''); };
@@ -233,12 +298,24 @@
             for (const ci of order) {
                 const lab = document.createElement('label'); lab.className = 'grid-panel-item';
                 const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !hidden.has(ci);
+                if (locked.has(ci)) { cb.disabled = true; lab.title = L('Cột có ô nhập liệu – không ẩn được'); }
                 cb.addEventListener('change', () => {
                     if (!cb.checked) { if (n - hidden.size <= 1) { cb.checked = true; eproc.notify(L('Luôn giữ lại ít nhất một cột'), 'warning'); return; } hidden.add(ci); } else hidden.delete(ci);
                     apply(); persist(); refreshBtn();
                 });
                 const sp = document.createElement('span'); sp.textContent = label(ci);
-                lab.appendChild(cb); lab.appendChild(sp); panel.appendChild(lab);
+                lab.appendChild(cb); lab.appendChild(sp);
+                const row = document.createElement('div'); row.className = 'grid-panel-row'; row.appendChild(lab);
+                // nút đổi thứ tự: dùng được trên màn cảm ứng và bằng bàn phím (kéo thả tiêu đề chỉ tiện với chuột)
+                if (regular) for (const [step, sign, title] of [[-1, '▲', 'Chuyển lên trước'], [1, '▼', 'Chuyển ra sau']]) {
+                    const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'grid-move'; mv.textContent = sign;
+                    mv.title = L(title); mv.setAttribute('aria-label', L(title) + ': ' + label(ci));
+                    const at = order.indexOf(ci);
+                    mv.disabled = at + step < 0 || at + step >= n;
+                    mv.addEventListener('click', () => { order.splice(at, 1); order.splice(at + step, 0, ci); apply(); persist(); renderPanel(); });
+                    row.appendChild(mv);
+                }
+                panel.appendChild(row);
             }
             const tip = document.createElement('div'); tip.className = 'grid-panel-tip';
             tip.textContent = (regular ? L('Kéo thả tiêu đề để đổi vị trí cột') + '. ' : '') + L('Kéo mép phải để đổi độ rộng') + '. ' + L('Nhấp đúp mép cột để trả về độ rộng gốc') + '.';
@@ -249,7 +326,7 @@
         }
         btn.addEventListener('click', e => {
             e.stopPropagation();
-            if (panel.hidden) { renderPanel(); panel.hidden = false; const r = btn.getBoundingClientRect(); panel.style.top = (r.bottom + 4) + 'px'; panel.style.right = Math.max(8, window.innerWidth - r.right) + 'px'; }
+            if (panel.hidden) { renderPanel(); panel.hidden = false; const r = btn.getBoundingClientRect(); panel.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - panel.offsetHeight - 8)) + 'px'; panel.style.right = Math.max(8, window.innerWidth - r.right) + 'px'; }  // nút ở cuối màn hình thì đẩy bảng chọn lên cho vừa
             else panel.hidden = true;
         });
         panel.addEventListener('click', e => e.stopPropagation());
@@ -261,13 +338,14 @@
 
     // ------------------------------------------------------------------ phân trang
     const SIZES = [10, 25, 50, 100, 0];   // 0 = tất cả
-    function initPaging(table, key) {
+    function initPaging(table, key, legacy) {
         if (table.dataset.grid === 'off' || table.dataset.paging === 'off' || table.classList.contains('line-editor')) return;
         const n = table.tHead && table.tHead.rows[0] ? [...table.tHead.rows[0].cells].reduce((s, c) => s + c.colSpan, 0) : 0;
         const all = bodyRows(table);
         if (all.some(r => r.classList.contains('collapse'))) return;          // bảng có dòng mở rộng chi tiết
+        if (all.some(r => [...r.cells].some(c => c.rowSpan > 1))) return;      // ô gộp nhiều dòng: cắt trang sẽ lệch cột
         const rows = all.filter(r => !isSpanRow(r, n || 999));
-        const st = load(key) || {};
+        const st = load(key, legacy) || {};
         let size = SIZES.includes(st.pageSize) ? st.pageSize : 25;
         if (rows.length <= 10) return;                                         // ít dòng: không cần phân trang
         let page = 1;
@@ -313,12 +391,20 @@
         render();
     }
 
+    const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+
     document.addEventListener('DOMContentLoaded', () => {
+        const path = location.pathname.replace(/\/\d+(?=\/|$)/g, '/#').toLowerCase();
+        const seen = {};
         document.querySelectorAll('table.table').forEach((t, i) => {
-            const n = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0].cells.length : 0;
-            const key = 'eproc.grid:' + location.pathname + ':' + i + ':' + n;
-            try { initColumns(t, key); } catch (e) { /* không để lỗi lưới ảnh hưởng trang */ }
-            try { initPaging(t, key); } catch (e) { }
+            const cells = t.tHead && t.tHead.rows[0] ? [...t.tHead.rows[0].cells] : [];
+            const n = cells.length;
+            const sig = n + '.' + hash(cells.map(c => (c.textContent || '').replace(/\s+/g, ' ').trim()).join('|'));
+            seen[sig] = (seen[sig] || 0) + 1;                       // hai bảng cùng tiêu đề trên một trang
+            const key = ('eproc.grid:' + path + ':' + sig + (seen[sig] > 1 ? '.' + seen[sig] : '')).slice(0, 200);
+            const legacy = 'eproc.grid:' + location.pathname + ':' + i + ':' + n;
+            try { initColumns(t, key, legacy); } catch (e) { /* không để lỗi lưới ảnh hưởng trang */ }
+            try { initPaging(t, key, legacy); } catch (e) { }
         });
     });
 })();

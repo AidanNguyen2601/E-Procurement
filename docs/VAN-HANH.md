@@ -282,9 +282,17 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 
 ## 30. Ứng dụng điện thoại: quét mã vạch / QR nhận hàng
 
-- **Mã vạch mặt hàng:** trường `Item.Barcode` (Danh mục → Mặt hàng, nhập tay hoặc dán từ máy quét). Duy nhất trong danh mục (chỉ mục lọc `Barcode IS NOT NULL`); trùng thì báo "Mã vạch đã gán cho mặt hàng khác". Nhập Excel chưa có cột Mã vạch.
+- **Mã vạch mặt hàng:** trường `Item.Barcode` (Danh mục → Mặt hàng, nhập tay hoặc dán từ máy quét). Duy nhất trong danh mục (chỉ mục lọc `Barcode IS NOT NULL`); trùng thì báo "Mã vạch đã gán cho mặt hàng khác". Nhập Excel hàng hóa có cột Mã vạch (tùy chọn, định dạng ô là Văn bản) – chỉ áp dụng cho mặt hàng mới, mã hàng đã có thì bỏ qua cả dòng.
 - **QR đơn hàng:** trang in PO có mã QR chứa `EPROC:PO:<Số PO>` (QRCoder, tạo trên máy chủ, không gọi dịch vụ ngoài). Quét ở ứng dụng để mở thẳng đơn cần nhận.
 - **API** (`MobileApiController.Receiving.cs`): `receiving/orders?q=` (PO đã phát hành / nhận một phần), `receiving/orders/{id}`, `receiving/lookup?code=&orderId=` (nhận ra PO hoặc mặt hàng; 404 nếu lạ, 409 nếu PO không còn nhận được), `POST receiving/orders/{id}` tạo phiếu nhập kho bằng chính action của web nên giữ kiểm tra tách nhiệm, kiểm định chất lượng và số lượng còn lại. Quyền: Quản trị / Nhân viên mua hàng và chức năng Phiếu nhập kho chưa bị tắt; `/me` trả `canReceive`.
 - **Ứng dụng:** Trang chủ → "Nhận hàng" hoặc menu. Quét mã mặt hàng cộng 1 vào dòng tương ứng (không vượt số còn lại), quét QR PO để mở đơn; có đèn pin và nhập mã tay. Cần quyền Camera; từ chối quyền vẫn dùng được nhập tay.
 - Kiểm thử: `ReceivingScanTests`, `tests/e2e/mobile-receiving.js` (+ `seed-receiving.sql`, `run.sh` tự nạp và dọn), `mobile/test/receiving_test.dart`.
 - **Giới hạn:** đã kiểm tra thật việc mở camera ảo và nhập mã tay trên emulator; giải mã mã vạch thật bằng camera cần thử trên điện thoại thật.
+
+## 31. Bảng danh sách: ẩn / đổi thứ tự / đổi độ rộng cột
+
+- `wwwroot/js/grid.js` tự áp dụng cho mọi `<table class="table">` có một dòng tiêu đề. Bảng có ô nhập / ô tích trong dòng phải khai báo `data-grid="on"` (cột chứa ô nhập không ẩn được); `data-grid="off"` để loại trừ. Bảng gộp ô chỉ ẩn và đổi độ rộng, không đổi thứ tự; bảng gộp nhiều dòng không phân trang.
+- **Lưu theo tài khoản** (người dùng nội bộ): bảng `UserGridPrefs` (migration `UserGridPrefs`), ghi qua `POST /GridPrefs/Save`, tối đa 500 thiết lập / người, mỗi thiết lập 4.000 ký tự. Thiết lập cũ trên trình duyệt được chuyển lên tài khoản ở lần mở đầu tiên. Cổng nhà cung cấp và trang công khai vẫn nhớ theo trình duyệt.
+- Khóa nhớ = đường dẫn (mã hồ sơ thay bằng `#`) + tiêu đề cột: các trang chi tiết cùng loại dùng chung; đổi ngôn ngữ (tiêu đề khác) thì là thiết lập riêng.
+- Cảm ứng: đổi độ rộng bằng cách kéo mép tiêu đề; đổi thứ tự bằng nút ▲ ▼ trong bảng **Cột**.
+- Kiểm thử: `GridPrefsTests`, `tests/e2e/grid.js`.

@@ -334,6 +334,13 @@ body.grid-resizing { cursor: col-resize; user-select: none; }
 .grid-panel-tip { margin-top: 6px; color: #64748b; font-size: .75rem; white-space: normal; }
 .grid-panel { position: fixed; z-index: 20; min-width: 190px; max-width: 280px; max-height: 340px; overflow: auto; padding: 8px 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .15); font-size: .85rem; }
 .grid-panel[hidden] { display: none; }
+.grid-panel-row { display: flex; align-items: center; gap: 2px; }
+.grid-panel-row .grid-panel-item { flex: 1; min-width: 0; margin: 0; }
+.grid-move { border: 0; background: none; color: #64748b; font-size: .65rem; line-height: 1; padding: 4px 5px; border-radius: 4px; cursor: pointer; }
+.grid-move:hover:not(:disabled) { background: #eef2ff; color: #4338ca; }
+.grid-move:disabled { opacity: .25; cursor: default; }
+.grid-rs { touch-action: none; }
+@media (pointer: coarse) { .grid-rs { width: 18px; } .grid-rs::after { background: #94a3b8; } .grid-move { padding: 8px 10px; font-size: .8rem; } }
 .grid-panel-title { font-weight: 600; color: #475569; margin-bottom: 4px; }
 .grid-panel-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
 @media print { .grid-bar, .grid-foot, .grid-panel, .grid-rs { display: none !important; } .grid-page-hide { display: table-row !important; } }

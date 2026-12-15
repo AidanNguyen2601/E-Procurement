@@ -44,7 +44,7 @@
         <a asp-action="Index" asp-route-year="@year" class="btn btn-sm @(st == null ? "btn-secondary" : "btn-light border")">@L["Tất cả"]</a>
         @foreach (var s in Enum.GetValues<SavingsStatus>()) { <a asp-action="Index" asp-route-year="@year" asp-route-status="@s" class="btn btn-sm @(st == s ? "btn-secondary" : "btn-light border")">@s.GetDisplayName()</a> }
     </div></div>
-<div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+<div class="table-responsive"><table data-grid="on" class="table table-sm mb-0 small align-middle">
     <thead><tr><th>@L["Ngày"]</th><th>@L["Nội dung"]</th><th>@L["Loại"]</th><th class="money">@L["Cơ sở"]</th><th class="money">@L["Giá mới"]</th><th class="money">@L["Tiết kiệm"]</th><th>@L["Trạng thái"]</th><th class="money">@L["Thực hiện"]</th><th></th></tr></thead><tbody>
     @foreach (var e in Model)
     {

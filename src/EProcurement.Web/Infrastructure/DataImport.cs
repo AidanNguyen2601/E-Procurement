@@ -55,6 +55,7 @@ public static class ImportRules
             new("origin", "Xuất xứ", false, "", "Thái Lan", "xuat xu"),
             new("brand", "Thương hiệu", false, "", "Double A", "thuong hieu"),
             new("inspect", "Kiểm tra chất lượng khi nhận", false, "Có / Không", "Không", "kiem tra chat luong", "kiem tra"),
+            new("barcode", "Mã vạch", false, "Tối đa 50 ký tự, không trùng; định dạng ô là Văn bản để giữ số 0 đầu", "8934567890123", "ma vach", "barcode"),
         },
         ImportKind.Budgets => new ImportColumn[]
         {
@@ -324,7 +325,9 @@ public static class ImportRules
                 if (r.Get("email").Length > 0 && !LooksLikeEmail(r.Get("email"))) r.Errors.Add("Email không hợp lệ");
                 break;
             case ImportKind.Items:
-                Len(r, "code", "Mã hàng", 30); Len(r, "name", "Tên hàng", 200); Len(r, "unit", "Đơn vị tính", 30); Len(r, "spec", "Quy cách", 1000); Len(r, "origin", "Xuất xứ", 100); Len(r, "brand", "Thương hiệu", 100);
+                Len(r, "code", "Mã hàng", 30); Len(r, "name", "Tên hàng", 200); Len(r, "unit", "Đơn vị tính", 30); Len(r, "spec", "Quy cách", 1000); Len(r, "origin", "Xuất xứ", 100); Len(r, "brand", "Thương hiệu", 100); Len(r, "barcode", "Mã vạch", 50);
+                // Excel tự đổi mã dài thành dạng 8.93E+12 và mất chữ số – không nhận
+                if (System.Text.RegularExpressions.Regex.IsMatch(r.Get("barcode"), @"^\d+([.,]\d+)?[Ee]\+\d+$")) r.Errors.Add("Mã vạch bị Excel đổi sang dạng số mũ – định dạng ô là Văn bản rồi nhập lại");
                 if (r.Get("price").Length > 0) { var p = ParseNumber(r.Get("price")); if (p == null || p < 0 || p > 100_000_000_000m) r.Errors.Add("Giá tham khảo phải là số từ 0 đến 100 tỷ"); }
                 if (r.Get("inspect").Length > 0 && ParseYesNo(r.Get("inspect")) == null) r.Errors.Add("«Kiểm tra chất lượng» chỉ nhận Có / Không");
                 break;
@@ -524,6 +527,13 @@ public static class ImportRules
             if (k == null) continue;
             if (seen.TryGetValue(k, out var first)) r.Errors.Add($"Trùng với dòng {first} trong cùng file");
             else seen[k] = r.Line;
+        }
+        if (kind == ImportKind.Items)
+        {
+            var barcodes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in rows.Where(x => x.Get("barcode").Length > 0))
+                if (barcodes.TryGetValue(r.Get("barcode"), out var first)) r.Errors.Add($"Mã vạch trùng với dòng {first} trong cùng file");
+                else barcodes[r.Get("barcode")] = r.Line;
         }
         if (kind != ImportKind.Vendors) return;
         var codes = new Dictionary<string, int>();

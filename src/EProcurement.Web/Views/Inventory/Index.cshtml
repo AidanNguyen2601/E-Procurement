@@ -16,7 +16,7 @@
 </div>
 <div class="small text-muted mb-2">@L["Tồn = tồn đầu kỳ + nhập kho (số lượng đạt trên phiếu nhận hàng từ ngày bắt đầu theo dõi) − xuất kho ± điều chỉnh kiểm kê. Cần đặt khi (tồn + đang về) ≤ điểm đặt hàng lại; dưới tồn an toàn là nghiêm trọng. Một kho chung cho toàn công ty."]</div>
 <form asp-action="CreateRequest" method="post">
-<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 small align-middle">
+<div class="card"><div class="table-responsive"><table data-grid="on" class="table table-sm table-hover mb-0 small align-middle">
     <thead><tr>@if (buyer) { <th style="width:28px"></th> }<th>@L["Hàng hóa"]</th><th class="money">@L["Tồn"]</th><th class="money">@L["Đang về"]</th><th class="money">@L["Điểm đặt lại"]</th><th class="money">@L["Tồn an toàn"]</th><th class="money">@L["Đủ dùng (ngày)"]</th><th>@L["Trạng thái"]</th><th class="money">@L["Đề xuất đặt"]</th></tr></thead><tbody>
     @foreach (var r in Model)
     {

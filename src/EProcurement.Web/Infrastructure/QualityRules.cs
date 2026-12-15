@@ -49,8 +49,8 @@ public static class QualityRules
         var list = ParseSerials(serials);
         if (list.Count == 0) return null;
         var dup = list.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
-        if (dup != null) return $"Số serial \"{dup.Key}\" bị trùng.";
-        if (list.Count > accepted) return $"Có {list.Count} số serial nhưng chỉ nhận đạt {accepted:0.##}.";
+        if (dup != null) return I18n.T("Số serial \"{0}\" bị trùng.", dup.Key);
+        if (list.Count > accepted) return I18n.T("Có {0} số serial nhưng chỉ nhận đạt {1:0.##}.", list.Count, accepted);
         return null;
     }
 

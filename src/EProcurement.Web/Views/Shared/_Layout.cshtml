@@ -2,6 +2,7 @@
 @inject UiThemeService Themes
 @inject SettingsStore SettingsDb
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@inject EProcurement.Web.Data.EProcDbContext GridDb
 @{
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
     var role = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
@@ -91,6 +92,10 @@
 <script src="~/js/dialogs.js" asp-append-version="true"></script>
 <script src="~/js/password-meter.js" asp-append-version="true"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <script type="application/json" id="grid-prefs">@Html.Raw(await EProcurement.Web.Infrastructure.GridPrefs.PageJsonAsync(GridDb, User.GetUserId()))</script>
+}
 <script src="~/js/grid.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
