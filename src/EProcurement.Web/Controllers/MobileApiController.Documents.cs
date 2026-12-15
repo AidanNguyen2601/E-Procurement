@@ -28,25 +28,25 @@ public partial class MobileApiController
 
         if (await MayDecideOtherAsync("rfq"))
             foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.ProposedVendor).Include(x => x.Vendors).Where(x => x.Status == RfqStatus.PendingApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("rfq", r.Id, r.Number, r.Title, $"Kết quả chào hàng · đề xuất {r.ProposedVendor?.Name}", r.Vendors.FirstOrDefault(v => v.VendorId == r.ProposedVendorId)?.TotalAmount, r.CreatedAt);
+                Add("rfq", r.Id, r.Number, r.Title, I18n.T("Kết quả chào hàng · đề xuất {0}", r.ProposedVendor?.Name), r.Vendors.FirstOrDefault(v => v.VendorId == r.ProposedVendorId)?.TotalAmount, r.CreatedAt);
         if (await MayDecideOtherAsync("da"))
             foreach (var d in await _db.DirectAwards.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == DirectAwardStatus.PendingApproval).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
-                Add("da", d.Id, d.Number, d.Title, $"Chỉ định thầu · {d.Vendor?.Name}", d.NegotiatedTotal, d.SubmittedAt);
+                Add("da", d.Id, d.Number, d.Title, I18n.T("Chỉ định thầu · {0}", d.Vendor?.Name), d.NegotiatedTotal, d.SubmittedAt);
         if (await MayDecideOtherAsync("tender-plan"))
             foreach (var t in await _db.Tenders.AsNoTracking().Include(x => x.AwardedVendor).Where(x => x.Status == TenderStatus.PendingPlanApproval || x.Status == TenderStatus.PendingResultApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
             {
                 var plan = t.Status == TenderStatus.PendingPlanApproval;
-                Add(plan ? "tender-plan" : "tender-result", t.Id, t.Number, t.Title, plan ? "Kế hoạch & hồ sơ mời thầu" : $"Kết quả đấu thầu · {t.AwardedVendor?.Name}", plan ? t.PackageBudget : t.AwardPrice, t.CreatedAt);
+                Add(plan ? "tender-plan" : "tender-result", t.Id, t.Number, t.Title, plan ? I18n.T("Kế hoạch & hồ sơ mời thầu") : I18n.T("Kết quả đấu thầu · {0}", t.AwardedVendor?.Name), plan ? t.PackageBudget : t.AwardPrice, t.CreatedAt);
             }
         if (await MayDecideOtherAsync("selection-plan"))
             foreach (var p in await _db.SelectionPlans.AsNoTracking().Include(x => x.Packages).Where(x => x.Status == SelectionPlanStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
-                Add("selection-plan", p.Id, p.Number, p.Title, $"Kế hoạch lựa chọn nhà thầu · {p.Packages.Count} gói", p.Packages.Sum(x => x.Budget), p.SubmittedAt);
+                Add("selection-plan", p.Id, p.Number, p.Title, I18n.T("Kế hoạch lựa chọn nhà thầu · {0} gói", p.Packages.Count), p.Packages.Sum(x => x.Budget), p.SubmittedAt);
         if (await MayDecideOtherAsync("prequalification"))
             foreach (var p in await _db.Prequalifications.AsNoTracking().Include(x => x.Category).Include(x => x.Applications).Where(x => x.Status == PrequalificationStatus.PendingApproval).OrderBy(x => x.Id).Take(PageSize).ToListAsync())
-                Add("prequalification", p.Id, p.Number, p.Category?.Name, $"Danh sách ngắn · {p.Applications.Count} hồ sơ", null, null);
+                Add("prequalification", p.Id, p.Number, p.Category?.Name, I18n.T("Danh sách ngắn · {0} hồ sơ", p.Applications.Count), null, null);
         if (await MayDecideOtherAsync("price-list"))
             foreach (var l in await _db.StandardPriceLists.AsNoTracking().Include(x => x.Lines).Where(x => x.Status == StandardPriceStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
-                Add("price-list", l.Id, l.Number, "Bảng giá tiêu chuẩn", $"{l.Lines.Count} mặt hàng · hiệu lực từ {l.EffectiveFrom:dd/MM/yyyy}", null, l.SubmittedAt);
+                Add("price-list", l.Id, l.Number, I18n.T("Bảng giá tiêu chuẩn"), I18n.T("{0} mặt hàng · hiệu lực từ {1:dd/MM/yyyy}", l.Lines.Count, l.EffectiveFrom), null, l.SubmittedAt);
     }
 
     private static object Line(string? description, string detail, decimal? amount) => new { description = description == null ? null : I18n.T(description), detail = I18n.T(detail), amount };
@@ -55,7 +55,7 @@ public partial class MobileApiController
         IEnumerable<object> fields, IEnumerable<object> lines, bool canDecide, string? warning = null, bool warningBlocks = false, int? historyDocId = null) =>
         Ok(new
         {
-            type, id, number, title, status, amount, fields, lines, history = await HistoryAsync(docType, historyDocId ?? id), canDecide, warning, warningBlocks, note = I18n.T(SummaryNote),
+            type, id, number, title, status, amount, fields, lines, history = await HistoryAsync(docType, historyDocId ?? id), canDecide, warning = warning == null ? null : I18n.T(warning), warningBlocks, note = I18n.T(SummaryNote),
             needsSignature = _settings.RequireSignature && docType != DocType.BudgetTransfer
         });
 
@@ -96,7 +96,7 @@ public partial class MobileApiController
                 if (t == null) return missing;
                 return await Summary(kind, DocType.Tender, id, t.Number, t.Title, t.Status.GetDisplayName(), t.PackageBudget,
                     Fields(("Phương thức", t.EnvelopeMethod.GetDisplayName()), ("Đánh giá", t.EvaluationMethod.GetDisplayName()), ("Đóng thầu", t.ClosingAt.ToString("dd/MM/yyyy HH:mm")),
-                        ("Tổ chuyên gia", $"{t.Committee.Count} thành viên"), ("Bên mời thầu", t.Buyer?.FullName)),
+                        ("Tổ chuyên gia", I18n.T("{0} thành viên", t.Committee.Count)), ("Bên mời thầu", t.Buyer?.FullName)),
                     t.Lines.OrderBy(l => l.SortOrder).Select(l => Line(l.Description, $"{l.Quantity:0.###} {l.Unit} × {l.EstimatedPrice.ToMoney()} đ", l.Quantity * l.EstimatedPrice)),
                     t.Status == TenderStatus.PendingPlanApproval);
             }
@@ -112,10 +112,10 @@ public partial class MobileApiController
                 var blocker = pending ? TenderEvaluation.ApprovalBlocker(t, _settings.TenderAppraisalRequired) : null;
                 return await Summary(kind, DocType.Tender, id, t.Number, t.Title, t.Status.GetDisplayName(), visible ? t.AwardPrice : null,
                     Fields(("Nhà thầu đề xuất", visible ? t.AwardedVendor?.Name : null), ("Lý do đề xuất", visible ? t.AwardReason : null), ("Giá gói thầu", t.PackageBudget.ToMoney() + " đ"),
-                        ("Thẩm định", appraisal?.CompletedAt == null ? null : (appraisal.Agree == true ? "Thống nhất" : "Không thống nhất") + " – " + appraisal.Appraiser?.FullName),
+                        ("Thẩm định", appraisal?.CompletedAt == null ? null : I18n.T(appraisal.Agree == true ? "Thống nhất" : "Không thống nhất") + " – " + appraisal.Appraiser?.FullName),
                         ("Nội dung thẩm định", appraisal?.CompletedAt == null ? null : appraisal.Content), ("Kiến nghị", appraisal?.CompletedAt == null ? null : appraisal.Recommendation)),
                     t.Negotiations.Where(n => !n.IsVoid).OrderBy(n => n.Rank).Select(n => Line(bidders.FirstOrDefault(b => b.Id == n.TenderBidderId)?.Vendor?.Name,
-                        $"Đàm phán hạng {n.Rank}: {(n.Success ? "thành công" : "không thành công")}", visible ? n.NegotiatedPrice : null)),
+                        I18n.T(n.Success ? "Đàm phán hạng {0}: thành công" : "Đàm phán hạng {0}: không thành công", n.Rank), visible ? n.NegotiatedPrice : null)),
                     pending, blocker, blocker != null);
             }
             case "selection-plan":
@@ -132,17 +132,17 @@ public partial class MobileApiController
                 var p = await _db.Prequalifications.AsNoTracking().Include(x => x.Category).Include(x => x.Applications).ThenInclude(a => a.Vendor).FirstOrDefaultAsync(x => x.Id == id);
                 if (p == null) return missing;
                 return await Summary(kind, DocType.Prequalification, id, p.Number, p.Category?.Name, p.Status.GetDisplayName(), null,
-                    Fields(("Nhóm hàng", p.Category?.Name), ("Điểm đạt tối thiểu", p.MinScore.ToString("0.##")), ("Hiệu lực", $"{p.ValidityMonths} tháng")),
-                    p.Applications.OrderByDescending(a => a.TotalScore).Select(a => Line(a.Vendor?.Name, $"{a.Status.GetDisplayName()} · {a.TotalScore:0.##} điểm", null)),
+                    Fields(("Nhóm hàng", p.Category?.Name), ("Điểm đạt tối thiểu", p.MinScore.ToString("0.##")), ("Hiệu lực", I18n.T("{0} tháng", p.ValidityMonths))),
+                    p.Applications.OrderByDescending(a => a.TotalScore).Select(a => Line(a.Vendor?.Name, I18n.T("{0} · {1:0.##} điểm", a.Status.GetDisplayName(), a.TotalScore), null)),
                     p.Status == PrequalificationStatus.PendingApproval);
             }
             default:
             {
                 var l = await _db.StandardPriceLists.AsNoTracking().Include(x => x.CreatedBy).Include(x => x.Lines).ThenInclude(x => x.Item).FirstOrDefaultAsync(x => x.Id == id);
                 if (l == null) return missing;
-                return await Summary("price-list", DocType.StandardPriceList, id, l.Number, "Bảng giá tiêu chuẩn", l.Status.GetDisplayName(), null,
+                return await Summary("price-list", DocType.StandardPriceList, id, l.Number, I18n.T("Bảng giá tiêu chuẩn"), l.Status.GetDisplayName(), null,
                     Fields(("Người lập", l.CreatedBy?.FullName), ("Hiệu lực từ", l.EffectiveFrom.ToString("dd/MM/yyyy")), ("Đến", l.EffectiveTo?.ToString("dd/MM/yyyy"))),
-                    l.Lines.OrderBy(x => x.Item?.Code).Select(x => Line(x.Item?.Name, $"{x.Item?.Code} · giá trần {x.CeilingPrice.ToMoney()} đ", x.StandardPrice)),
+                    l.Lines.OrderBy(x => x.Item?.Code).Select(x => Line(x.Item?.Name, I18n.T("{0} · giá trần {1} đ", x.Item?.Code, x.CeilingPrice.ToMoney()), x.StandardPrice)),
                     l.Status == StandardPriceStatus.Submitted);
             }
         }

@@ -135,14 +135,16 @@ public class BudgetService
     }
 
     /// <summary>Thông điệp chặn / cảnh báo (null = trong ngân sách)</summary>
-    public static string? Problem(BudgetCheck c)
+    public static string? Problem(BudgetCheck c, bool localize = true)
     {
         if (!c.Active) return null;
         var parts = new List<string>();
+        // localize = false: chuỗi được lưu vào nhật ký nên giữ tiếng Việt, không theo ngôn ngữ người duyệt
+        string Say(string vi, params object?[] args) => localize ? I18n.T(vi, args) : string.Format(vi, args);
         foreach (var l in c.Lines.Where(l => l.Over))
-            parts.Add($"{l.Pool}: cần {l.Request.ToMoney()} đ, còn {l.AvailableBefore!.Value.ToMoney()} đ");
+            parts.Add(Say("{0}: cần {1} đ, còn {2} đ", l.Pool, l.Request.ToMoney(), l.AvailableBefore!.Value.ToMoney()));
         foreach (var l in c.Lines.Where(l => l.NoBudget))
-            parts.Add($"{l.Pool}: chưa có ngân sách năm {c.Year}");
+            parts.Add(Say("{0}: chưa có ngân sách năm {1}", l.Pool, c.Year));
         return parts.Count == 0 ? null : string.Join("; ", parts);
     }
 }

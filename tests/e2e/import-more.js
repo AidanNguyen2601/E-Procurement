@@ -129,5 +129,11 @@ const TAX = process.env.E2E_TAX || '0312345671', ITEM = process.env.E2E_ITEM || 
   ok('tồn kho: nhập 1, lỗi 1 (mặt hàng chưa có)', r.badges[0] === 1 && r.badges[2] === 1, r.badges);
   await buyer.goto(B + '/Inventory'); ok('mặt hàng hiện trong màn Tồn kho', (await buyer.content()).includes(ITEM));
   r = await run(buyer, 'Stock', [sh, [ITEM, '999', '', '']], 'true', true); ok('nhập lại tồn kho: bỏ qua, không ghi đè', r.badges[0] === 0 && r.badges[1] === 1, r.badges);
+  // hàng hóa kèm mã vạch (cleanup.sql xóa mặt hàng E2E-*)
+  const ih = ['Mã hàng', 'Tên hàng', 'Nhóm', 'ĐVT', 'Mã vạch'], bc = '0' + stamp + '123';
+  const irows = [ih, ['E2E-IB-' + stamp, 'Hàng nhập mã vạch E2E', 'VPP', 'Cái', bc], ['E2E-IB2-' + stamp, 'Hàng trùng mã vạch E2E', 'VPP', 'Cái', bc]];
+  let ir = await run(adm, 'Items', irows, 'true', true); ok('hàng hóa – nhập 1, mã vạch trùng trong file bị lỗi', ir.badges[0] === 1 && ir.badges[2] === 1, ir.badges + ' ' + ir.text);
+  await adm.goto(B + '/Items?keyword=E2E-IB-' + stamp); ok('mã vạch lưu đúng, giữ số 0 đầu', (await adm.content()).includes(bc), bc);
+  ir = await run(adm, 'Items', [ih, ['E2E-IB3-' + stamp, 'Hàng mã vạch đã gán E2E', 'VPP', 'Cái', bc]], 'false', false); ok('mã vạch đã gán cho mặt hàng khác bị lỗi', ir.badges[0] === 0 && ir.badges[2] === 1, ir.badges + ' ' + ir.text);
   await br.close(); process.exit(res.every(x => x) ? 0 : 1);
 })();

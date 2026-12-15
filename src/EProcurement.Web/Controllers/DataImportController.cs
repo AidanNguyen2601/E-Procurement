@@ -148,6 +148,7 @@ public class DataImportController : Controller
     {
         var cats = await CategoryLookupAsync();
         var codes = (await _db.Items.AsNoTracking().Select(i => i.Code).ToListAsync()).Select(c => c.ToUpperInvariant()).ToHashSet();
+        var barcodes = (await _db.Items.AsNoTracking().Where(i => i.Barcode != null).Select(i => i.Barcode!).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var lines = new List<Line>(); var apply = new Dictionary<int, Action>();
         foreach (var r in rows)
         {
@@ -156,12 +157,13 @@ public class DataImportController : Controller
             if (r.Get("cat").Length > 0 && !cats.TryGetValue(ImportRules.Norm(r.Get("cat")), out catId)) r.Errors.Add($"Không có nhóm hàng «{r.Get("cat")}»");
             if (!r.Ok) { lines.Add(Err(r, label)); continue; }
             if (!codes.Add(r.Get("code").ToUpperInvariant())) { lines.Add(new Line(r, Outcome.Exists, label, I18n.T("Mã hàng đã có – bỏ qua"))); continue; }
+            if (r.Get("barcode").Length > 0 && barcodes.Contains(r.Get("barcode"))) { r.Errors.Add(I18n.T("Mã vạch đã gán cho mặt hàng khác")); lines.Add(Err(r, label)); continue; }
             string? N(string k) => r.Get(k).Length == 0 ? null : r.Get(k);
             var cid = catId;
             apply[r.Line] = () => _db.Items.Add(new Item
             {
                 Code = r.Get("code"), Name = r.Get("name"), CategoryId = cid, Unit = r.Get("unit"), ReferencePrice = Math.Round(ImportRules.ParseNumber(r.Get("price")) ?? 0),
-                Specification = N("spec"), Origin = N("origin"), Brand = N("brand"), InspectOnReceipt = ImportRules.ParseYesNo(r.Get("inspect")) == true, IsActive = true
+                Specification = N("spec"), Origin = N("origin"), Brand = N("brand"), InspectOnReceipt = ImportRules.ParseYesNo(r.Get("inspect")) == true, IsActive = true, Barcode = N("barcode")
             });
             lines.Add(new Line(r, Outcome.New, label, null));
         }

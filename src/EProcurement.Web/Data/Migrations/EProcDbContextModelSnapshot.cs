@@ -6850,6 +6850,38 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("UserEntities");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.UserGridPref", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("UserGridPrefs");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Vendor", b =>
                 {
                     b.Property<int>("Id")

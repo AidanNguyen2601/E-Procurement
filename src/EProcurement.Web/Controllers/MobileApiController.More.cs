@@ -40,25 +40,25 @@ public partial class MobileApiController
                 Add("payment", p.Id, p.Number, p.Vendor?.Name, p.Type.GetDisplayName(), p.NetAmount, p.RequestedAt);
         if (await MayDecideMoreAsync("invoice"))
             foreach (var i in await _db.Invoices.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == InvoiceStatus.Exception).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("invoice", i.Id, i.Number, i.Vendor?.Name, $"Hóa đơn lệch · {i.Series} {i.InvoiceNo}", i.Total, i.CreatedAt);
+                Add("invoice", i.Id, i.Number, i.Vendor?.Name, I18n.T("Hóa đơn lệch · {0} {1}", i.Series, i.InvoiceNo), i.Total, i.CreatedAt);
         if (await MayDecideMoreAsync("bank-change"))
             foreach (var c in await _db.VendorBankChanges.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == BankChangeStatus.Verified && x.RequestedById != Me && x.VerifiedById != Me).OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
-                Add("bank-change", c.Id, $"NCC-{c.Id}", c.Vendor?.Name, $"Đổi tài khoản → {c.NewBankName}", null, c.RequestedAt);
+                Add("bank-change", c.Id, $"NCC-{c.Id}", c.Vendor?.Name, I18n.T("Đổi tài khoản → {0}", c.NewBankName), null, c.RequestedAt);
         if (await MayDecideMoreAsync("plan"))
             foreach (var p in await _db.ProcurementPlans.AsNoTracking().Include(x => x.Lines).Where(x => x.Status == PlanStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
-                Add("plan", p.Id, $"KH-{p.Year}-{p.Id}", $"Kế hoạch mua sắm {p.Year} – {p.Department}", $"{p.Lines.Count} dòng", p.Total, p.SubmittedAt);
+                Add("plan", p.Id, $"KH-{p.Year}-{p.Id}", I18n.T("Kế hoạch mua sắm {0} – {1}", p.Year, p.Department), I18n.T("{0} dòng", p.Lines.Count), p.Total, p.SubmittedAt);
         if (await MayDecideMoreAsync("budget-transfer"))
             foreach (var t in await _db.BudgetTransfers.AsNoTracking().Include(x => x.FromBudget).Include(x => x.ToBudget).Where(x => x.Status == BudgetTransferStatus.Requested && (x.RequestedById != Me || User.IsAdmin())).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("budget-transfer", t.Id, t.Number, $"{t.FromBudget?.Department} → {t.ToBudget?.Department}", "Chuyển ngân sách", t.Amount, t.CreatedAt);
+                Add("budget-transfer", t.Id, t.Number, $"{t.FromBudget?.Department} → {t.ToBudget?.Department}", I18n.T("Chuyển ngân sách"), t.Amount, t.CreatedAt);
         if (await MayDecideMoreAsync("contract-amendment"))
             foreach (var a in await _db.ContractAmendments.AsNoTracking().Include(x => x.Contract).Where(x => x.Status == AmendmentStatus.Pending).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("contract-amendment", a.Id, a.Number, a.Contract?.Title, $"Phụ lục hợp đồng {a.Contract?.Number}", a.ValueChange, a.CreatedAt);
+                Add("contract-amendment", a.Id, a.Number, a.Contract?.Title, I18n.T("Phụ lục hợp đồng {0}", a.Contract?.Number), a.ValueChange, a.CreatedAt);
         if (await MayDecideMoreAsync("contract-settlement"))
             foreach (var s in await _db.ContractSettlements.AsNoTracking().Include(x => x.Contract).Where(x => x.Status == SettlementStatus.Pending).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("contract-settlement", s.Id, s.Number, s.Contract?.Title, $"Quyết toán hợp đồng {s.Contract?.Number}", s.FinalGross, s.CreatedAt);
+                Add("contract-settlement", s.Id, s.Number, s.Contract?.Title, I18n.T("Quyết toán hợp đồng {0}", s.Contract?.Number), s.FinalGross, s.CreatedAt);
         if (await MayDecideMoreAsync("contract-price"))
             foreach (var a in await _db.ContractPriceAdjustments.AsNoTracking().Include(x => x.Contract).Where(x => x.Status == SettlementStatus.Pending).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("contract-price", a.Id, a.Number, a.Contract?.Title, $"Điều chỉnh giá · {a.Period}", a.Amount, a.CreatedAt);
+                Add("contract-price", a.Id, a.Number, a.Contract?.Title, I18n.T("Điều chỉnh giá · {0}", a.Period), a.Amount, a.CreatedAt);
     }
 
     private async Task<IActionResult> MoreDocument(string kind, int id)
@@ -107,9 +107,9 @@ public partial class MobileApiController
             {
                 var p = await _db.ProcurementPlans.AsNoTracking().Include(x => x.CreatedBy).Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
                 if (p == null) return missing;
-                return await Summary(kind, DocType.Plan, id, $"KH-{p.Year}-{p.Id}", $"Kế hoạch mua sắm {p.Year} – {p.Department}", p.Status.GetDisplayName(), p.Total,
+                return await Summary(kind, DocType.Plan, id, $"KH-{p.Year}-{p.Id}", I18n.T("Kế hoạch mua sắm {0} – {1}", p.Year, p.Department), p.Status.GetDisplayName(), p.Total,
                     Fields(("Phòng ban", p.Department), ("Năm", p.Year.ToString()), ("Người lập", p.CreatedBy?.FullName), ("Ghi chú", p.Note)),
-                    p.Lines.OrderBy(l => l.Quarter).ThenBy(l => l.Id).Select(l => Line(l.Description, $"Quý {l.Quarter} · {l.Quantity:0.##} {l.Unit} × {l.EstimatedPrice.ToMoney()} đ", l.Quantity * l.EstimatedPrice)),
+                    p.Lines.OrderBy(l => l.Quarter).ThenBy(l => l.Id).Select(l => Line(l.Description, I18n.T("Quý {0} · {1:0.##} {2} × {3} đ", l.Quarter, l.Quantity, l.Unit, l.EstimatedPrice.ToMoney()), l.Quantity * l.EstimatedPrice)),
                     p.Status == PlanStatus.Submitted);
             }
             case "budget-transfer":
@@ -118,7 +118,7 @@ public partial class MobileApiController
                 if (t == null) return missing;
                 var self = !BudgetTransferRules.CanDecide(t.RequestedById, Me, User.IsAdmin());
                 return await Summary(kind, DocType.BudgetTransfer, id, t.Number, $"{t.FromBudget?.Department} → {t.ToBudget?.Department}", t.Status.GetDisplayName(), t.Amount,
-                    Fields(("Từ", $"{t.FromBudget?.Department} · {t.FromBudget?.Category?.Name ?? "Chung"} · {t.FromBudget?.Year}"), ("Đến", $"{t.ToBudget?.Department} · {t.ToBudget?.Category?.Name ?? "Chung"} · {t.ToBudget?.Year}"),
+                    Fields(("Từ", $"{t.FromBudget?.Department} · {t.FromBudget?.Category?.Name ?? I18n.T("Chung")} · {t.FromBudget?.Year}"), ("Đến", $"{t.ToBudget?.Department} · {t.ToBudget?.Category?.Name ?? I18n.T("Chung")} · {t.ToBudget?.Year}"),
                         ("Lý do", t.Reason), ("Người đề nghị", t.RequestedBy?.FullName)),
                     Array.Empty<object>(), t.Status == BudgetTransferStatus.Requested && !self, self ? "Người đề nghị không tự duyệt đề nghị của mình." : null, self);
             }
@@ -191,6 +191,6 @@ public partial class MobileApiController
         try { await web.DecideTransfer(id, m.Approve, m.Comment); }
         catch (DbUpdateConcurrencyException) { return Fail(409, "Đề nghị vừa được người khác xử lý – tải lại rồi thử lại."); }
         if (web.TempData["Error"] is string error) return Fail(400, error);
-        return Ok(new { message = web.TempData["Success"] as string ?? "Đã ghi nhận." });
+        return Ok(new { message = web.TempData["Success"] as string ?? I18n.T("Đã ghi nhận.") });
     }
 }

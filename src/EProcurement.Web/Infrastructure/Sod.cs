@@ -101,7 +101,7 @@ public static class Sod
     public static string? Guard(SodSettings s, string rule, int userId, IEnumerable<int?> conflicting, string what)
     {
         if (s.Mode(rule) != SodMode.Block || !conflicting.Contains(userId)) return null;
-        return I18n.T("Phân tách nhiệm vụ: {0}. Quy tắc \"{1}\" đang ở chế độ chặn – chuyển cho người khác xử lý.", what, Def(rule)?.Label ?? rule);
+        return I18n.T("Phân tách nhiệm vụ: {0}. Quy tắc \"{1}\" đang ở chế độ chặn – chuyển cho người khác xử lý.", what, I18n.T(Def(rule)?.Label ?? rule));
     }
 
     // ------------------------------------------------------------------ nạp dữ liệu

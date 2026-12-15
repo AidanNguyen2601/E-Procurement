@@ -3,7 +3,7 @@
 @if (Model.Requests.Count > EProcurement.Web.Controllers.ApprovalsController.BudgetFlagCap) { <div class="alert alert-light border small">@L["Cảnh báo ngân sách chỉ hiển thị cho {0} đề nghị đầu; các đề nghị còn lại vẫn được kiểm tra khi mở chi tiết hoặc duyệt.", EProcurement.Web.Controllers.ApprovalsController.BudgetFlagCap]</div> }
 @if (ViewBag.Capped == true) { <div class="alert alert-warning small">@L["Có nhóm chờ duyệt vượt {0} mục – chỉ hiển thị {0} mục đầu (ưu tiên cao / cũ nhất trước). Xử lý xong sẽ hiện tiếp các mục còn lại.", EProcurement.Web.Controllers.ApprovalsController.Cap]</div> }
 <div class="card mb-4"><div class="card-header">@L["Đề nghị mua hàng ("]@Model.Requests.Count)</div>
-<div class="card-body p-0"><table class="table mb-0">
+<div class="card-body p-0"><table data-grid="on" class="table mb-0">
     <thead><tr><th>@L["Số PR"]</th><th>@L["Nội dung"]</th><th>@L["Người đề nghị"]</th><th>@L["Mức độ"]</th><th>@L["Cần hàng"]</th><th class="money">@L["Dự toán"]</th><th>@L["Cấp duyệt"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
     <tbody>
     @foreach (var p in Model.Requests)
@@ -34,7 +34,7 @@
 @if (Model.SelectionPlans.Any())
 {
     <div class="card mb-4"><div class="card-header">@L["Kế hoạch lựa chọn nhà cung cấp chờ phê duyệt ("]@Model.SelectionPlans.Count)</div>
-    <div class="card-body p-0"><table class="table mb-0">
+    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>KHLCNT</th><th>@L["Người lập"]</th><th class="money">@L["Số gói"]</th><th class="money">@L["Tổng giá gói"]</th><th></th></tr></thead>
         <tbody>
         @foreach (var p in Model.SelectionPlans)
@@ -78,7 +78,7 @@
 @if (User.IsInRole(AppRoles.Director) || User.IsAdmin())
 {
     <div class="card mb-4"><div class="card-header">@L["Đấu thầu – kế hoạch & HSMT / kết quả / kiến nghị ("]@(Model.TenderPlans.Count + Model.TenderResults.Count + Model.Complaints.Count))</div>
-    <div class="card-body p-0"><table class="table mb-0">
+    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>@L["Gói thầu"]</th><th>@L["Nội dung cần quyết định"]</th><th class="money">@L["Giá trị"]</th><th style="min-width:360px">@L["Quyết định"]</th></tr></thead>
         <tbody>
         @foreach (var t in Model.TenderPlans)
@@ -134,7 +134,7 @@
     </table></div></div>
 
     <div class="card mb-4"><div class="card-header">@L["Tờ trình chỉ định thầu ("]@Model.DirectAwards.Count)</div>
-    <div class="card-body p-0"><table class="table mb-0">
+    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>@L["Số"]</th><th>@L["Nội dung"]</th><th>@L["NCC chỉ định"]</th><th>@L["Căn cứ"]</th><th class="money">@L["Giá trị gồm VAT"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
         <tbody>
         @foreach (var d in Model.DirectAwards)
@@ -161,7 +161,7 @@
     </table></div></div>
 
     <div class="card mb-4"><div class="card-header">@L["Kết quả chào hàng cạnh tranh cần duyệt ("]@Model.Rfqs.Count)</div>
-    <div class="card-body p-0"><table class="table mb-0">
+    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>@L["Số RFQ"]</th><th>@L["Nội dung"]</th><th>@L["NCC đề xuất"]</th><th>@L["Lý do chọn"]</th><th>@L["Cần duyệt vì"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
         <tbody>
         @foreach (var r in Model.Rfqs)
@@ -188,7 +188,7 @@
     </table></div></div>
 
     <div class="card"><div class="card-header">@L["Đơn mua hàng vượt ngưỡng ("]@Model.Orders.Count)</div>
-    <div class="card-body p-0"><table class="table mb-0">
+    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>@L["Số PO"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Từ PR"]</th><th>@L["Người lập"]</th><th class="money">@L["Tổng giá trị"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
         <tbody>
         @foreach (var p in Model.Orders)

@@ -7,7 +7,6 @@ DELETE FROM ApprovalHistories WHERE DocumentType = 1 AND DocumentId IN (SELECT I
 DELETE FROM DocumentSignatures WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
 DELETE FROM PurchaseRequestLines WHERE PurchaseRequestId IN (SELECT Id FROM @pr);
 DELETE FROM PurchaseRequests WHERE Id IN (SELECT Id FROM @pr);
-DELETE FROM Items WHERE Code LIKE 'E2E-%';
 PRINT 'đã dọn dữ liệu E2E';
 -- Người dùng và cờ bắt đổi mật khẩu do kiểm thử mật khẩu tạo ra
 DELETE FROM UserEntities WHERE UserId IN (SELECT Id FROM Users WHERE Username = 'e2e.pwd');
@@ -66,6 +65,7 @@ DELETE FROM VendorBankChanges WHERE NewBankAccount = 'E2E-0001';
 DELETE FROM ProcurementPlanLines WHERE PlanId IN (SELECT Id FROM ProcurementPlans WHERE Year = 2099);
 DELETE FROM ProcurementPlans WHERE Year = 2099;
 DELETE FROM BudgetTransfers WHERE Number = 'E2E-CNS-1';
+DELETE FROM Budgets WHERE Year = 2099 AND Department LIKE N'E2E %';
 DELETE FROM ContractAmendments WHERE Number = 'E2E-PL-1';
 DELETE FROM ContractSettlements WHERE Number = 'E2E-QT-1';
 DELETE FROM ContractPriceAdjustments WHERE Number = 'E2E-DG-1';

@@ -53,7 +53,7 @@ Hệ thống mua sắm điện tử cơ bản, số hóa quy trình từ đề n
 | 10. Cộng tác & SLA | **bình luận @nhắc tên**, theo dõi chứng từ, bộ lọc lưu sẵn · **việc cần làm theo vai trò** ở trang chủ và thống kê **SLA** thời gian chờ duyệt (trung vị / P90, chứng từ quá hạn) · **nghiệm thu dịch vụ** theo hợp đồng, có thể bắt buộc trước khi đề nghị thanh toán đợt. |
 | 11. Dữ liệu cá nhân & chữ ký số | **Nghị định 13**: sổ hoạt động xử lý, sự đồng ý, yêu cầu của chủ thể và sự cố (hạn 72 giờ), ẩn danh theo yêu cầu xóa · **chữ ký số CA** (CMS / PKCS#7 tách rời, CA tin cậy cấu hình được, tương thích OpenSSL, không tra cứu CRL / OCSP) · xuất gói dữ liệu gói thầu JSON / XML (định dạng nội bộ, chưa phải đặc tả chính thức). |
 | 12. Dòng tiền, Kraljic & RFx | **dòng tiền chi** theo tuần và **chiết khấu thanh toán sớm** (lợi suất quy năm so với chi phí vốn; trừ vào số thực chi khi lập đề nghị, chặn chi quá hạn hưởng, bỏ chiết khấu khi không kịp) · **ma trận Kraljic** nhóm hàng (tác động chi tiêu × rủi ro nguồn cung, điều chỉnh kèm lý do) · **mẫu RFx** (RFI / RFQ / RFP, câu hỏi theo phần, trọng số, chèn vào RFQ / gói thầu). |
-| 13. Đưa vào vận hành | **nhập Excel hàng loạt** (15 loại: NCC, hàng hóa, tồn kho, ngân sách, hợp đồng kèm phạt / thu hồi tạm ứng / bảo đảm, mốc thanh toán, bảo lãnh, điều khoản phạt, công thức và kỳ điều chỉnh giá, nghĩa vụ, KPI và kết quả đo, nghiệm thu dịch vụ, đơn hàng đang mở; kiểm tra từng dòng trước khi ghi) · **phân trang phía máy chủ** 20 danh sách + xuất toàn bộ kết quả lọc · **bàn giao công việc** khi nhân sự thay đổi, khóa tài khoản ngắt phiên · **mật khẩu**: chính sách, hết hạn, buộc đổi, Mua hàng đặt lại mật khẩu NCC · **xuất bút toán kế toán** theo đợt · **công nợ | 13. Đưa vào vận hành | **nhập Excel hàng loạt** NCC, hàng hóa, ngân sách (kiểm tra từng dòng trước khi ghi) · **bàn giao công việc** khi nhân sự thay đổi, khóa tài khoản ngắt phiên đang mở · **chính sách mật khẩu** · **xuất bút toán kế toán** theo đợt (hóa đơn, chi tiền, ghi có) · **công nợ & thanh toán** trên cổng NCC · **kiểm thử trình duyệt tự động** (`tests/e2e`) và đo hiệu năng (`scripts/perf-seed.sql`) | thanh toán** trên cổng NCC · **Từ viết tắt & quy trình** (58 thuật ngữ, quản trị tự chỉnh, lịch sử thay đổi) · **kiểm thử trình duyệt** (`tests/e2e`, cả trong CI) và đo hiệu năng (`scripts/perf-seed.sql`) |
+| 13. Đưa vào vận hành | **nhập Excel hàng loạt** (15 loại: NCC, hàng hóa, tồn kho, ngân sách, hợp đồng kèm phạt / thu hồi tạm ứng / bảo đảm, mốc thanh toán, bảo lãnh, điều khoản phạt, công thức và kỳ điều chỉnh giá, nghĩa vụ, KPI và kết quả đo, nghiệm thu dịch vụ, đơn hàng đang mở; kiểm tra từng dòng trước khi ghi) · **phân trang phía máy chủ** 20 danh sách + xuất toàn bộ kết quả lọc · **bàn giao công việc** khi nhân sự thay đổi, khóa tài khoản ngắt phiên · **mật khẩu**: chính sách, hết hạn, buộc đổi, Mua hàng đặt lại mật khẩu NCC · **xuất bút toán kế toán** theo đợt · **công nợ & thanh toán** trên cổng NCC · **Từ viết tắt & quy trình** (58 thuật ngữ, quản trị tự chỉnh, lịch sử thay đổi) · **kiểm thử trình duyệt** (`tests/e2e`, cả trong CI) và đo hiệu năng (`scripts/perf-seed.sql`) |
 
 Trang quản trị: Danh mục dùng chung, Hạn mức & ủy quyền, Tích hợp ERP (API key + tài liệu endpoint), Dữ liệu mẫu (nạp / gỡ bộ dữ liệu 15 tháng; "Nạp bổ sung luồng mở rộng" thêm sơ tuyển, ngân hàng giá, bảng giá tiêu chuẩn, kế hoạch năm, đàm phán / thẩm định LCNT, hỏi đáp HSMT, cổng NCC mẫu ncc1–4@ncc-mau.vn, hồ sơ pháp lý NCC, cơ cấu khối, nhóm hàng 2 cấp, quyền theo gói, biểu mẫu Word, **và bộ dữ liệu xây dựng theo BOQ** `MAU-…-XD-`: gói nháp đang lập BOQ 15 dòng có cơ cấu giá / chi phí chung, lợi nhuận, dự phòng và 2 phiên bản để so sánh; gói đấu thầu theo BOQ với 3 nhà thầu chào giá từng dòng – có cảnh báo giá thấp / cao bất thường –, hợp đồng thi công, tạm ứng, phụ lục khối lượng phát sinh PL01, 3 đợt nghiệm thu khối lượng (đã chi / chờ duyệt thanh toán / nháp)). **Kịch bản nghiệp vụ** (menu người dùng): 8 luồng theo bước, mỗi bước có tài khoản nên dùng và link tới chứng từ đang ở đúng bước.
 
@@ -135,7 +135,7 @@ Số chứng từ tự sinh: `PR-2026-0001`, `RFQ-…`, `PO-…`, `GRN-…`. M�
 
 ## 4. Ghi chú kỹ thuật
 
-- `EnsureCreated()` cho chạy thử; môi trường thật nên dùng EF Migrations (`dotnet ef migrations add InitialCreate`, đổi sang `MigrateAsync()`).
+- Lược đồ CSDL quản lý bằng EF Core migration (`src/EProcurement.Web/Data/Migrations`), ứng dụng tự áp migration còn thiếu khi khởi động; xem `docs/VAN-HANH.md` mục 1.
 - Tắt dữ liệu mẫu: `Database__SeedOnStartup=false`.
 - Khóa ngoại `ON DELETE NO ACTION` — chứng từ không xóa, chỉ hủy.
 - Tên trùng với HRM/CRM được tách: project `eproc`, container `eproc-web` / `eproc-sqlserver`, DB `EPROC_DB`, port 8110 / 1436.
@@ -148,9 +148,10 @@ Số chứng từ tự sinh: `PR-2026-0001`, `RFQ-…`, `PO-…`, `GRN-…`. M�
 ```
 dotnet test tests/EProcurement.Tests
 ```
-35 test cho quy tắc nghiệp vụ: gợi ý hình thức, đánh giá báo giá / thầu, đối chiếu 3 bên, phạt & khấu trừ tạm ứng, ngân sách, hạn mức duyệt, khóa tài khoản, mã băm niêm phong.
+Test đơn vị cho quy tắc nghiệp vụ và phân quyền (hơn 700 test; không cài .NET thì chạy `bash scripts/test-docker.sh`). Kiểm thử trình duyệt: `tests/e2e` (`bash tests/e2e/run.sh`). Ứng dụng điện thoại: `flutter test` trong `mobile/`.
 
 ## 6. Việc còn lại
 
-- Chuyển `EnsureCreated` + script nâng cấp (`DbSeeder.UpgradeSchemaAsync`) sang EF Migrations (cần `dotnet tool install --global dotnet-ef`, tạo migration gốc khớp schema hiện tại rồi đánh dấu đã áp dụng trên database đang chạy).
-- Chữ ký số CA (USB token / ký số từ xa) thay cho ký xác nhận bằng mật khẩu; kết nối trực tiếp Hệ thống mạng đấu thầu quốc gia (hiện xuất file dữ liệu đăng tải).
+- Ký số từ xa / USB token ký thẳng trên hệ thống (hiện người dùng ký ngoài rồi tải tệp chữ ký CMS / PKCS#7 lên để xác minh).
+- Kết nối trực tiếp Hệ thống mạng đấu thầu quốc gia (hiện xuất file dữ liệu đăng tải).
+- Ứng dụng điện thoại: bản iPhone, thông báo đẩy Firebase, thử giải mã mã vạch trên điện thoại thật.
