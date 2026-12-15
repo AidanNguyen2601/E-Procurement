@@ -87,10 +87,33 @@ public class RfqCreateViewModel
     [Range(0, 100)][Display(Name = "Trọng số giá (%)")] public int PriceWeight { get; set; } = 70;
     [Range(0, 100)][Display(Name = "Trọng số kỹ thuật (%)")] public int TechnicalWeight { get; set; } = 20;
     [Range(0, 100)][Display(Name = "Trọng số tiến độ (%)")] public int DeliveryWeight { get; set; } = 10;
+    [Display(Name = "Cho phép chia kết quả cho nhiều nhà cung cấp")] public bool AllowSplitAward { get; set; }
     [Display(Name = "Mời nhà cung cấp")] public List<int> VendorIds { get; set; } = new();
     public List<LineInput> Lines { get; set; } = new();
     public List<Vendor> SuggestedVendors { get; set; } = new();
     public List<Vendor> OtherVendors { get; set; } = new();
+}
+
+/// <summary>Chia kết quả RFQ cho nhiều NCC</summary>
+public class SplitAwardViewModel
+{
+    public Rfq Rfq { get; set; } = null!;
+    public List<RfqVendor> Candidates { get; set; } = new();
+    public List<RfqVendor> Excluded { get; set; } = new();
+    public List<EProcurement.Web.Infrastructure.SplitScenario> Scenarios { get; set; } = new();
+    /// <summary>Lý do phải trình Giám đốc của từng phương án tính sẵn</summary>
+    public Dictionary<string, List<string>> NeedsApproval { get; set; } = new();
+    public Dictionary<int, List<EProcurement.Web.Infrastructure.LineOffer>> Offers { get; set; } = new();
+    public string? Selected { get; set; }
+    public List<SplitPartInput> Parts { get; set; } = new();
+    public string? Reason { get; set; }
+}
+
+public class SplitPartInput
+{
+    public int LineId { get; set; }
+    public int VendorId { get; set; }
+    public decimal? Quantity { get; set; }
 }
 
 public class QuoteEntryViewModel
@@ -104,6 +127,7 @@ public class QuoteEntryViewModel
     [StringLength(200)][Display(Name = "Bảo hành")] public string? Warranty { get; set; }
     [Range(0, 100)][Display(Name = "VAT (%)")] public decimal VatPercent { get; set; } = 10;
     [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    [Display(Name = "Chỉ nhận trọn gói (không nhận giao từng phần)")] public bool FullAwardOnly { get; set; }
     public List<QuoteEntryLine> Lines { get; set; } = new();
 }
 
@@ -124,6 +148,7 @@ public class ComparisonViewModel
     /// <summary>Giá thấp nhất của từng dòng RFQ</summary>
     public Dictionary<int, decimal> LowestByLine { get; set; } = new();
     public int? LowestTotalVendorId { get; set; }
+    public bool CanSplit { get; set; }
     public decimal ReferenceTotal { get; set; }
     /// <summary>Kết quả đánh giá, xếp hạng (theo thứ tự hạng)</summary>
     public List<QuoteScore> Scores { get; set; } = new();

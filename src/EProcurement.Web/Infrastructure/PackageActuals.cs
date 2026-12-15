@@ -139,12 +139,11 @@ public class PackageActualsService
             {
                 case ProcurementMethod.CompetitiveQuotation:
                 {
-                    var rfq = await _db.Rfqs.AsNoTracking().Include(r => r.Vendors).ThenInclude(x => x.Vendor).Where(r => r.PackageId == p.Id && r.Status == RfqStatus.Awarded).OrderByDescending(r => r.Id).FirstOrDefaultAsync();
+                    var rfq = await _db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.Awards).ThenInclude(a => a.Vendor).Where(r => r.PackageId == p.Id && r.Status == RfqStatus.Awarded).OrderByDescending(r => r.Id).FirstOrDefaultAsync();
                     v.SelectedLabel = "Giá báo giá được chọn";
                     if (rfq != null)
                     {
-                        var win = rfq.Vendors.FirstOrDefault(x => x.VendorId == rfq.AwardedVendorId);
-                        v.RfqId = rfq.Id; v.HasSelection = true; v.Vendor = win?.Vendor?.Name; v.Result.AwardPrice = win?.TotalAmount ?? 0;
+                        v.RfqId = rfq.Id; v.HasSelection = true; v.Vendor = rfq.PickedNames; v.Result.AwardPrice = rfq.PickedSubTotal ?? 0;
                     }
                     break;
                 }

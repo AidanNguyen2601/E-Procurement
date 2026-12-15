@@ -5543,6 +5543,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AllowSplitAward")
+                        .HasColumnType("bit");
+
                     b.Property<string>("AwardReason")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -5567,6 +5570,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<int>("EvaluationMethod")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsSplitAward")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("IssueDate")
                         .HasColumnType("datetime2");
@@ -5635,6 +5641,41 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("Rfqs");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqAward", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RfqId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RfqLineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RfqLineId");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("RfqId", "RfqLineId", "VendorId")
+                        .IsUnique();
+
+                    b.ToTable("RfqAwards");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqLine", b =>
                 {
                     b.Property<int>("Id")
@@ -5680,6 +5721,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("FullAwardOnly")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("LeadTimeDays")
                         .HasColumnType("int");
@@ -10010,6 +10054,33 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("PurchaseRequest");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqAward", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Rfq", "Rfq")
+                        .WithMany("Awards")
+                        .HasForeignKey("RfqId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.RfqLine", "RfqLine")
+                        .WithMany()
+                        .HasForeignKey("RfqLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Rfq");
+
+                    b.Navigation("RfqLine");
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqLine", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.Item", "Item")
@@ -11147,6 +11218,8 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Rfq", b =>
                 {
+                    b.Navigation("Awards");
+
                     b.Navigation("Lines");
 
                     b.Navigation("Vendors");

@@ -16,6 +16,7 @@
         <div class="col-md-3"><label asp-for="Warranty" class="form-label"></label><input asp-for="Warranty" class="form-control" list="dl-warranty" />@await Catalog.DatalistAsync(CatalogType.Warranty)</div>
         <div class="col-md-3"><label asp-for="VatPercent" class="form-label"></label><select asp-for="VatPercent" class="form-select"><option value="0">0%</option><option value="5">5%</option><option value="8">8%</option><option value="10">10%</option></select></div>
         <div class="col-12"><label asp-for="Note" class="form-label"></label><input asp-for="Note" class="form-control" /></div>
+        @if (Model.RfqVendor?.Rfq?.AllowSplitAward == true) { <div class="col-12"><div class="form-check"><input asp-for="FullAwardOnly" class="form-check-input" /><label asp-for="FullAwardOnly" class="form-check-label"></label></div></div> }
     </div></div>
     <div class="card mb-3"><div class="card-body p-0"><table class="table mb-0">
         <thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th>@L["ĐVT"]</th><th class="money">SL</th><th style="width:180px">@L["Đơn giá (trước VAT)"]</th><th class="money">@L["Thành tiền"]</th><th>@L["Ghi chú"]</th></tr></thead>
@@ -26,7 +27,7 @@
                 <td>@Model.Lines[i].Description<input type="hidden" asp-for="Lines[i].RfqLineId" /><input type="hidden" asp-for="Lines[i].Description" /><input type="hidden" asp-for="Lines[i].Quantity" /></td>
                 <td>@Model.Lines[i].Unit</td>
                 <td class="money qty" data-q="@Model.Lines[i].Quantity.ToString(inv)">@Model.Lines[i].Quantity.ToQty()</td>
-                <td><input name="Lines[@i].UnitPrice" type="number" min="0" step="1000" class="form-control form-control-sm price" value="@Model.Lines[i].UnitPrice.ToString(inv)" /></td>
+                <td><input name="Lines[@i].UnitPrice" type="number" min="0" step="1" class="form-control form-control-sm price" value="@Model.Lines[i].UnitPrice.ToString(inv)" /></td>
                 <td class="money amt">0</td>
                 <td><input asp-for="Lines[i].Note" class="form-control form-control-sm" /></td>
             </tr>

@@ -261,6 +261,9 @@ public partial class PurchaseOrdersController : ProcControllerBase
         // Đơn theo hợp đồng / tờ trình đã được Giám đốc duyệt và không vượt giá trần: không duyệt lại, kể cả khi có luồng cấu hình
         var preApproved = over.Count == 0 && ((contract is { Status: ContractStatus.Active } && contractUsed + po.SubTotal <= contract.Value)
                                               || (award is { Status: DirectAwardStatus.Approved } && po.Total <= award.NegotiatedGrandTotal));
+        // Kết quả RFQ chia cho nhiều NCC: cộng dồn các đơn cùng RFQ khi xét luồng và ngưỡng, để việc chia không làm giảm cấp duyệt
+        var siblings = await SplitSiblingsAsync(po);
+        var amount = po.Total + siblings;
         if (!preApproved)
         {
             var items = await Db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == id).Select(l => l.ItemId).ToListAsync();
@@ -268,7 +271,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
                 : await Db.PurchaseRequests.Where(p => p.Id == po.PurchaseRequestId).Select(p => p.Department).FirstOrDefaultAsync();
             // vượt giá trần hoặc vượt giá tham chiếu: luồng nào cũng phải có Giám đốc
             var directorReason = over.Count > 0 ? "vượt giá trần tiêu chuẩn" : po.PriceDeviationReason != null ? "đơn giá cao hơn PO tham chiếu" : null;
-            if (await Flows.StartAsync(DocType.PO, id, po.CompanyId, po.BuyerId, dept, await Flows.CategoriesAsync(items), po.Total, directorReason) is { } flow)
+            if (await Flows.StartAsync(DocType.PO, id, po.CompanyId, po.BuyerId, dept, await Flows.CategoriesAsync(items), amount, directorReason) is { } flow)
             {
                 po.Status = flow.Completed ? PoStatus.Approved : PoStatus.PendingApproval;
                 Log(DocType.PO, id, $"Trình duyệt theo luồng {flow.FlowName}"[..Math.Min(100, $"Trình duyệt theo luồng {flow.FlowName}".Length)], directorReason == null ? null : $"Cần Giám đốc: {directorReason}. Lý do: {po.StandardPriceReason ?? po.PriceDeviationReason}");
@@ -296,10 +299,12 @@ public partial class PurchaseOrdersController : ProcControllerBase
             po.Status = PoStatus.Approved;
             Log(DocType.PO, id, $"Duyệt theo tờ trình chỉ định {award.Number} đã được Giám đốc phê duyệt");
         }
-        else if (po.Total > poLimit && !User.IsAdmin())
+        else if (amount > poLimit && !User.IsAdmin())
         {
             po.Status = PoStatus.PendingApproval;
-            Log(DocType.PO, id, "Trình Giám đốc duyệt", $"Giá trị {po.Total.ToMoney()} vượt ngưỡng {poLimit.ToMoney()}");
+            Log(DocType.PO, id, "Trình Giám đốc duyệt", siblings > 0
+                ? $"Giá trị {po.Total.ToMoney()}, cộng các đơn cùng RFQ chia kết quả {amount.ToMoney()} vượt ngưỡng {poLimit.ToMoney()}"
+                : $"Giá trị {po.Total.ToMoney()} vượt ngưỡng {poLimit.ToMoney()}");
         }
         else if (po.PriceDeviationReason != null && !User.IsAdmin())
         {

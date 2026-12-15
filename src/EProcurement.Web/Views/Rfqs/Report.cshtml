@@ -28,7 +28,7 @@
         <tbody>
         @foreach (var s in scores)
         {
-            <tr class="@(Model.AwardedVendorId == s.Quote.VendorId ? "table-success" : "")">
+            <tr class="@(Model.WonBy(s.Quote.VendorId) ? "table-success" : "")">
                 <td class="text-center">@(s.Rank?.ToString() ?? L["Loại"])</td>
                 <td>@s.Quote.Vendor?.Name</td>
                 <td>@s.Quote.RespondedAt.ToDate()</td>
@@ -47,17 +47,19 @@
     <p class="mb-1"><b>@L["3. Kết luận"]</b></p>
     @if (Model.Status == RfqStatus.Awarded)
     {
-        <p class="small">@L["Lựa chọn"] <b>@Model.AwardedVendor?.Name</b>@L[". Lý do:"] @Model.AwardReason.
+        <p class="small">@L["Lựa chọn"] <b>@Model.PickedNames</b>@L[". Lý do:"] @Model.AwardReason.
             @if (!string.IsNullOrEmpty(Model.ResultApprovalReason)) { <span>@L["Kết quả được duyệt ngoại lệ vì:"] @Model.ResultApprovalReason.</span> }</p>
     }
     else if (Model.Status == RfqStatus.PendingApproval)
     {
-        <p class="small">@L["Đề xuất"] <b>@Model.ProposedVendor?.Name</b> @L["(lý do:"] @Model.AwardReason@L["). Đang chờ Giám đốc duyệt vì:"] @Model.ResultApprovalReason.</p>
+        <p class="small">@L["Đề xuất"] <b>@Model.PickedNames</b> @L["(lý do:"] @Model.AwardReason@L["). Đang chờ Giám đốc duyệt vì:"] @Model.ResultApprovalReason.</p>
     }
     else
     {
         <p class="small text-muted">@L["Chưa có kết luận."]</p>
     }
+
+    @if (Model.IsSplitAward && Model.Awards.Any()) { <p class="small mb-1">@L["Kết quả chia theo mặt hàng và số lượng:"]</p><partial name="_SplitTable" /> }
 
     <p class="mb-1"><b>@L["4. Diễn biến"]</b></p>
     <ul class="small">

@@ -232,7 +232,7 @@ public partial class PackagesController : ProcControllerBase
     {
         var p = await Packages.LoadAsync(Db, id);
         if (p == null) return NotFound();
-        ViewBag.Rfqs = await Db.Rfqs.AsNoTracking().Include(r => r.AwardedVendor).Where(r => r.PackageId == id).ToListAsync();
+        ViewBag.Rfqs = await Db.Rfqs.AsNoTracking().Include(r => r.Awards).ThenInclude(a => a.Vendor).Include(r => r.AwardedVendor).Where(r => r.PackageId == id).ToListAsync();
         ViewBag.Tenders = await Db.Tenders.AsNoTracking().Include(r => r.AwardedVendor).Where(r => r.PackageId == id).ToListAsync();
         ViewBag.DirectAwards = await Db.DirectAwards.AsNoTracking().Include(r => r.Vendor).Where(r => r.PackageId == id).ToListAsync();
         ViewBag.Orders = await Db.PurchaseOrders.AsNoTracking().Include(r => r.Vendor).Where(r => r.PackageId == id).ToListAsync();

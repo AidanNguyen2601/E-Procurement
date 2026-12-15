@@ -169,6 +169,11 @@ public partial class PurchaseOrdersController
         await Db.SaveChangesAsync();
     }
 
+    /// <summary>Tổng giá trị các đơn khác sinh từ cùng một RFQ đã chia kết quả (0 nếu không chia)</summary>
+    private async Task<decimal> SplitSiblingsAsync(PurchaseOrder po) =>
+        po.RfqId is int rfq && await Db.Rfqs.AnyAsync(r => r.Id == rfq && r.IsSplitAward)
+            ? await Db.PurchaseOrders.Where(p => p.RfqId == rfq && p.Id != po.Id && p.Status != PoStatus.Cancelled).SumAsync(p => (decimal?)p.Total) ?? 0 : 0;
+
     private async Task<HashSet<int>> InvoicedLinesAsync(int poId) =>
         (await Db.InvoiceLines.Where(l => l.PurchaseOrderLine!.PurchaseOrderId == poId && l.Invoice!.Status != InvoiceStatus.Rejected).Select(l => l.PurchaseOrderLineId).Distinct().ToListAsync()).ToHashSet();
 
@@ -215,7 +220,7 @@ public partial class PurchaseOrdersController
         }
         var dept = po.PurchaseRequestId == null ? null : await Db.PurchaseRequests.Where(p => p.Id == po.PurchaseRequestId).Select(p => p.Department).FirstOrDefaultAsync();
         var award = po.DirectAwardId.HasValue ? await Db.DirectAwards.AsNoTracking().FirstOrDefaultAsync(d => d.Id == po.DirectAwardId) : null;
-        var reasons = PoChangeRules.ApprovalReasons(po, ch, await Matrix.PoDirectorAsync(dept), award?.NegotiatedGrandTotal, budget, DateTime.Today, await InvoicedLinesAsync(po.Id));
+        var reasons = PoChangeRules.ApprovalReasons(po, ch, await Matrix.PoDirectorAsync(dept), award?.NegotiatedGrandTotal, budget, DateTime.Today, await InvoicedLinesAsync(po.Id), await SplitSiblingsAsync(po));
         // mặt hàng thêm mới cũng phải đối chiếu bảng giá tiêu chuẩn như khi lập đơn
         if (added.Count > 0)
         {

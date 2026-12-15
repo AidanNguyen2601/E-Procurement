@@ -30,7 +30,7 @@
                 <td class="money @(!sealedStage && v.GrandTotal == minTotal && minTotal > 0 ? "fw-bold text-success" : "")">@(!sealedStage && v.TotalAmount > 0 ? v.GrandTotal.ToMoney() : "")</td>
                 <td class="small">@(sealedStage ? "" : L["{0} {1}", (v.LeadTimeDays.HasValue ? v.LeadTimeDays + L[" ngày"] : ""), v.Warranty])</td>
                 <td class="small">@(v.TechnicalPass == true ? L["Đạt"] + (v.TechnicalScore.HasValue ? $" ({v.TechnicalScore})" : "") : v.TechnicalPass == false ? L["Không đạt"] : "")</td>
-                <td class="small">@if (r.AwardedVendorId == v.VendorId) { <span class="badge bg-success">@L["Được chọn"]</span> } else if (r.ProposedVendorId == v.VendorId) { <span class="badge bg-warning text-dark">@L["Đề xuất"]</span> }</td>
+                <td class="small">@if (r.WonBy(v.VendorId)) { <span class="badge bg-success">@L["Được chọn"]</span> } else if (r.Status == RfqStatus.PendingApproval && r.Picked(v.VendorId)) { <span class="badge bg-warning text-dark">@L["Đề xuất"]</span> }</td>
             </tr>
         }
     }

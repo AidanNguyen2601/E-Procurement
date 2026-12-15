@@ -398,10 +398,48 @@ public class Rfq : IVersioned, IEntityScoped
     /// <summary>Lý do kết quả phải trình duyệt (không chọn hạng 1, thiếu báo giá hợp lệ…)</summary>
     [StringLength(1000)][Display(Name = "Lý do trình duyệt")] public string? ResultApprovalReason { get; set; }
 
+    // ----- Chia kết quả cho nhiều NCC -----
+    /// <summary>Thư mời nêu trước: kết quả có thể chia theo mặt hàng, NCC được chào một phần</summary>
+    [Display(Name = "Cho phép chia kết quả cho nhiều nhà cung cấp")] public bool AllowSplitAward { get; set; }
+    /// <summary>Kết quả (đề xuất hoặc đã duyệt) chia cho nhiều NCC theo <see cref="Awards"/>; ProposedVendorId / AwardedVendorId khi đó là NCC nhận phần lớn nhất</summary>
+    public bool IsSplitAward { get; set; }
+    public ICollection<RfqAward> Awards { get; set; } = new List<RfqAward>();
+
+    /// <summary>NCC này có trúng không (cần nạp Awards)</summary>
+    public bool WonBy(int vendorId) => Status == RfqStatus.Awarded && (AwardedVendorId == vendorId || (IsSplitAward && Awards.Any(a => a.VendorId == vendorId)));
+    /// <summary>NCC này có trong đề xuất hoặc kết quả không (cần nạp Awards)</summary>
+    public bool Picked(int vendorId) => AwardedVendorId == vendorId || ProposedVendorId == vendorId || (IsSplitAward && Awards.Any(a => a.VendorId == vendorId));
+    /// <summary>Tên các NCC trúng / được đề xuất, phần lớn nhất trước (cần nạp Awards.Vendor)</summary>
+    [NotMapped] public string? PickedNames => IsSplitAward && Awards.Count > 0
+        ? string.Join(", ", Awards.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)).Select(g => g.First().Vendor?.Name))
+        : AwardedVendor?.Name ?? ProposedVendor?.Name;
+    /// <summary>Giá trị trúng / đề xuất trước VAT (cần nạp Vendors, Awards)</summary>
+    [NotMapped] public decimal? PickedSubTotal => IsSplitAward && Awards.Count > 0 ? Awards.Sum(a => a.Amount) : PickedQuote?.TotalAmount;
+    /// <summary>Giá trị trúng / đề xuất sau VAT</summary>
+    [NotMapped] public decimal? PickedTotal => IsSplitAward && Awards.Count > 0
+        ? Awards.GroupBy(a => a.VendorId).Sum(g => { var s = g.Sum(a => a.Amount); return s + Math.Round(s * (Vendors.FirstOrDefault(v => v.VendorId == g.Key)?.VatPercent ?? 0) / 100m, 0); })
+        : PickedQuote?.GrandTotal;
+    private RfqVendor? PickedQuote => Vendors.FirstOrDefault(v => v.VendorId == (AwardedVendorId ?? ProposedVendorId));
+
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 
     public ICollection<RfqLine> Lines { get; set; } = new List<RfqLine>();
     public ICollection<RfqVendor> Vendors { get; set; } = new List<RfqVendor>();
+}
+
+/// <summary>Phần của một mặt hàng giao cho một NCC khi kết quả RFQ được chia</summary>
+public class RfqAward
+{
+    public int Id { get; set; }
+    public int RfqId { get; set; }
+    public Rfq? Rfq { get; set; }
+    public int RfqLineId { get; set; }
+    public RfqLine? RfqLine { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
+    [NotMapped] public decimal Amount => Math.Round(Quantity * UnitPrice, 0);
 }
 
 public class RfqLine
@@ -440,6 +478,9 @@ public class RfqVendor
     [Display(Name = "Đạt kỹ thuật")] public bool? TechnicalPass { get; set; }
     [Range(0, 100)][Display(Name = "Điểm kỹ thuật")] public int? TechnicalScore { get; set; }
     [StringLength(500)][Display(Name = "Nhận xét kỹ thuật")] public string? TechnicalNote { get; set; }
+
+    /// <summary>NCC chỉ nhận khi được giao trọn gói: không xét khi chia kết quả</summary>
+    [Display(Name = "Chỉ nhận trọn gói (không nhận giao từng phần)")] public bool FullAwardOnly { get; set; }
 
     [NotMapped] public decimal GrandTotal => Math.Round(TotalAmount * (1 + VatPercent / 100m), 0);
 

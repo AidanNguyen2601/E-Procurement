@@ -5,7 +5,7 @@
     var evals = (List<VendorEvaluation>)ViewBag.Evaluations;
     var rfqs = (List<RfqVendor>)ViewBag.Rfqs;
     var spend = orders.Where(o => o.Status >= PoStatus.Approved && o.Status != PoStatus.Cancelled).Sum(o => o.SubTotal);
-    var winRate = rfqs.Count(r => r.Responded) == 0 ? 0 : rfqs.Count(r => r.Rfq?.AwardedVendorId == Model.Id) * 100 / rfqs.Count(r => r.Responded);
+    var winRate = rfqs.Count(r => r.Responded) == 0 ? 0 : rfqs.Count(r => r.Rfq?.WonBy(Model.Id) == true) * 100 / rfqs.Count(r => r.Responded);
 }
 @if (User.IsPurchasing())
 {
@@ -63,7 +63,7 @@
             <thead><tr><th>RFQ</th><th>@L["Đã báo giá"]</th><th class="money">@L["Tổng báo giá"]</th><th>@L["Kết quả"]</th></tr></thead>
             <tbody>
             @foreach (var r in rfqs) { <tr><td><a asp-controller="Rfqs" asp-action="Details" asp-route-id="@r.RfqId">@r.Rfq?.Number</a> – @r.Rfq?.Title</td><td>@(r.Responded ? L["Có"] : L["Chưa"])</td><td class="money">@(r.Responded ? r.TotalAmount.ToMoney() : "")</td>
-                <td>@(r.Rfq?.AwardedVendorId == Model.Id ? Html.Raw("<span class='badge bg-success'>" + L["Trúng"] + "</span>") : r.Rfq?.Status == RfqStatus.Awarded ? Html.Raw("<span class='badge bg-secondary'>" + L["Không trúng"] + "</span>") : Html.Raw(""))</td></tr> }
+                <td>@(r.Rfq?.WonBy(Model.Id) == true ? Html.Raw("<span class='badge bg-success'>" + L["Trúng"] + "</span>") : r.Rfq?.Status == RfqStatus.Awarded ? Html.Raw("<span class='badge bg-secondary'>" + L["Không trúng"] + "</span>") : Html.Raw(""))</td></tr> }
             </tbody>
         </table></div></div>
     </div>

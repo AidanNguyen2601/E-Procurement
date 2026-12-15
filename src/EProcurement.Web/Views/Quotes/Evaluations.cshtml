@@ -19,7 +19,7 @@
             <td class="small">@r.EvaluationMethod.GetDisplayName()</td>
             <td class="money">@responded/@r.Vendors.Count</td>
             <td class="small">@next</td>
-            <td class="small">@(r.AwardedVendor?.Name ?? (r.ProposedVendor != null ? L["Đề xuất: "] + r.ProposedVendor.Name : ""))</td>
+            <td class="small">@(r.AwardedVendor != null ? r.PickedNames : r.ProposedVendor != null ? L["Đề xuất: "] + r.PickedNames : "")</td>
             <td class="text-end"><a asp-controller="Rfqs" asp-action="@action" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary">@L["Mở"]</a>
                 @if (r.OpenedAt.HasValue) { <a asp-controller="Rfqs" asp-action="Report" asp-route-id="@r.Id" class="btn btn-sm btn-outline-secondary" target="_blank">@L["Báo cáo"]</a> }</td></tr>
     }

@@ -25,7 +25,7 @@
         {
             <tr><td><a asp-controller="Rfqs" asp-action="Details" asp-route-id="@r.Id" class="fw-semibold">@r.Number</a><div class="small">@r.Title</div></td>
                 <td class="small">@r.OpenedAt.ToDateTime()</td><td class="money">@r.Vendors.Count(v => v.Responded)/@r.Vendors.Count</td>
-                <td class="small">@r.AwardedVendor?.Name</td><td><partial name="_Badge" model="r.Status" /></td>
+                <td class="small">@(r.AwardedVendor == null ? "" : r.PickedNames)</td><td><partial name="_Badge" model="r.Status" /></td>
                 <td class="text-end"><a asp-controller="Rfqs" asp-action="Report" asp-route-id="@r.Id" target="_blank" class="btn btn-sm btn-outline-primary">@L["Báo cáo đánh giá"]</a></td></tr>
         }
         </tbody>

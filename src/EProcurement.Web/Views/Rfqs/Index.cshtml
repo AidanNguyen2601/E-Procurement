@@ -25,7 +25,7 @@
             <td>@if (r.PurchaseRequest != null) { <a asp-controller="PurchaseRequests" asp-action="Details" asp-route-id="@r.PurchaseRequestId">@r.PurchaseRequest.Number</a> }</td>
             <td class="@(overdue ? "text-danger" : "")">@r.Deadline.ToDate() @if (overdue) { <small>@L["(đã hết hạn)"]</small> }</td>
             <td class="text-center">@r.Vendors.Count(v => v.Responded)/@r.Vendors.Count</td>
-            <td>@r.AwardedVendor?.Name</td>
+            <td>@(r.AwardedVendor == null ? "" : r.PickedNames)</td>
             <td>@r.Buyer?.FullName</td>
             <td><partial name="_Badge" model="r.Status" /></td>
         </tr>

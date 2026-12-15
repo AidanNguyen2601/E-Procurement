@@ -85,7 +85,7 @@ public static class PoChangeRules
     /// <summary>Các lý do buộc Giám đốc duyệt; rỗng = áp dụng ngay</summary>
     /// <param name="awardTotal">Giá trị (gồm VAT) trên tờ trình chỉ định đã duyệt, nếu đơn lập theo chỉ định</param>
     /// <param name="invoicedLines">Các dòng đã có hóa đơn</param>
-    public static List<string> ApprovalReasons(PurchaseOrder po, PurchaseOrderChange ch, decimal directorLimit, decimal? awardTotal, string? budgetProblem, DateTime today, IReadOnlySet<int>? invoicedLines = null)
+    public static List<string> ApprovalReasons(PurchaseOrder po, PurchaseOrderChange ch, decimal directorLimit, decimal? awardTotal, string? budgetProblem, DateTime today, IReadOnlySet<int>? invoicedLines = null, decimal siblings = 0)
     {
         var r = new List<string>();
         foreach (var l in ch.Lines.Where(l => l.IsNew)) r.Add($"Thêm mặt hàng ngoài đơn đã duyệt: {l.Description}, {l.NewQuantity.ToQty()} × {l.NewPrice.ToMoney()}");
@@ -95,7 +95,9 @@ public static class PoChangeRules
             if (settled) r.Add($"Đổi đơn giá hàng đã nhận / đã có hóa đơn {l.Description}: {l.OldPrice.ToMoney()} → {l.NewPrice.ToMoney()}");
             else if (l.NewPrice > l.OldPrice) r.Add($"Tăng đơn giá {l.Description}: {l.OldPrice.ToMoney()} → {l.NewPrice.ToMoney()}");
         }
-        if (ch.NewTotal > ch.OldTotal && ch.NewTotal > directorLimit && !po.ContractId.HasValue) r.Add($"Giá trị tăng lên {ch.NewTotal.ToMoney()}, vượt ngưỡng {directorLimit.ToMoney()}");
+        // siblings: các đơn khác của cùng một RFQ chia kết quả, cộng dồn để không lách ngưỡng
+        if (ch.NewTotal > ch.OldTotal && ch.NewTotal + siblings > directorLimit && !po.ContractId.HasValue)
+            r.Add($"Giá trị tăng lên {ch.NewTotal.ToMoney()}" + (siblings > 0 ? $" (cộng các đơn cùng RFQ: {(ch.NewTotal + siblings).ToMoney()})" : "") + $", vượt ngưỡng {directorLimit.ToMoney()}");
         if (ch.NewTotal > ch.OldTotal && awardTotal is decimal a && ch.NewTotal > a) r.Add($"Vượt giá trị tờ trình chỉ định {a.ToMoney()}");
         if (budgetProblem != null) r.Add("Ngân sách: " + budgetProblem);
         // lùi ngày giao của đơn đã trễ là xóa căn cứ phạt chậm giao → không để người mua tự quyết

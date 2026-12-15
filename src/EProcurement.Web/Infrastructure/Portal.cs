@@ -39,7 +39,7 @@ public class InternalAuthConvention : IControllerModelConvention
 
 // ---------------------------------------------------------------- nội dung niêm phong
 public record QuotePayload(int RfqVendorId, int? LeadTimeDays, string? PaymentTerms, string? Warranty, decimal VatPercent, string? Note,
-    List<QuoteLinePayload> Lines, string? FileName, string? ContentType, string? FileBase64);
+    List<QuoteLinePayload> Lines, string? FileName, string? ContentType, string? FileBase64, bool FullAwardOnly = false);
 public record QuoteLinePayload(int RfqLineId, decimal UnitPrice, string? Note);
 
 /// <summary>Báo giá của NCC được chỉ định (dòng theo thứ tự dòng của hồ sơ chào giá chỉ định)</summary>
@@ -108,7 +108,7 @@ public class SealingService
                 rv.QuoteLines.Add(new VendorQuoteLine { RfqLineId = l.RfqLineId, UnitPrice = l.UnitPrice, Amount = Math.Round(l.UnitPrice * line.Quantity, 0), Note = l.Note });
             }
             rv.TotalAmount = rv.QuoteLines.Sum(q => q.Amount);
-            rv.LeadTimeDays = p.LeadTimeDays; rv.PaymentTerms = p.PaymentTerms; rv.Warranty = p.Warranty; rv.VatPercent = p.VatPercent; rv.Note = p.Note;
+            rv.LeadTimeDays = p.LeadTimeDays; rv.PaymentTerms = p.PaymentTerms; rv.Warranty = p.Warranty; rv.VatPercent = p.VatPercent; rv.Note = p.Note; rv.FullAwardOnly = p.FullAwardOnly;
             rv.Responded = true; rv.RespondedAt = s.SubmittedAt;
             s.UnsealedAt = DateTime.Now;
             if (p.FileBase64 != null) AddFile(DocType.RFQ, r.Id, p.FileName, p.ContentType, p.FileBase64, actorId, $"Báo giá online của {rv.Vendor?.Name}");
