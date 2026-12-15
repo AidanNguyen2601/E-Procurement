@@ -95,6 +95,7 @@ jobs:
           node dialogs.js
           node grid.js
           node daily.js
+          node approval-flow.js
           node password-meter.js
           node narrow.js
           node password.js    # chạy cuối: bước «bắt mọi người đổi mật khẩu» làm các tài khoản khác bị buộc đổi

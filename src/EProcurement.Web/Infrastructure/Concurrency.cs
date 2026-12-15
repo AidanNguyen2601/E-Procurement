@@ -43,9 +43,12 @@ public class ConcurrencyInterceptor : SaveChangesInterceptor
         if (db == null || req == null || !HttpMethods.IsPost(req.Method) || !req.HasFormContentType) return;
         var token = Concurrency.Parse(req.Form["RowVersion"].ToString());
         if (token == null || !int.TryParse(req.Form["Id"].ToString(), out var id) || id <= 0) return;
+        // Mỗi yêu cầu chỉ áp một lần: thao tác lưu hai lần ("Lưu & gửi duyệt") thì lần sau phải dùng phiên bản vừa lưu, không phải bản cũ trên form
+        if (_http.HttpContext!.Items.ContainsKey(AppliedKey)) return;
         foreach (var entry in db.ChangeTracker.Entries().Where(x => x.State == EntityState.Modified && x.Entity is IVersioned))
-            if (entry.Property("Id").CurrentValue is int cur && cur == id) { entry.Property(nameof(IVersioned.RowVersion)).OriginalValue = token; break; }
+            if (entry.Property("Id").CurrentValue is int cur && cur == id) { entry.Property(nameof(IVersioned.RowVersion)).OriginalValue = token; _http.HttpContext.Items[AppliedKey] = true; break; }
     }
+    private const string AppliedKey = "eproc.rowversion-applied";
 }
 
 /// <summary>Xung đột ghi đồng thời → thông báo dễ hiểu và quay lại trang trước (API: 409)</summary>

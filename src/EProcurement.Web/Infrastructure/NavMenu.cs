@@ -57,7 +57,8 @@ public static class NavMenu
         };
     }
 
-    public static List<NavItem> Build(IUrlHelper url, ClaimsPrincipal user, string currentKey, PermissionSettings? perms = null)
+    /// <param name="flowApprover">Vai trò khác nhưng được giao duyệt trong luồng cấu hình</param>
+    public static List<NavItem> Build(IUrlHelper url, ClaimsPrincipal user, string currentKey, PermissionSettings? perms = null, bool flowApprover = false)
     {
         var purchasing = user.IsPurchasing();
         var director = user.IsInRole(AppRoles.Director);
@@ -81,7 +82,7 @@ public static class NavMenu
         var menu = new List<NavItem?>
         {
             L("Home", "Dashboard", "dashboard", "Home"),
-            approver ? L("Approvals", "Chờ tôi duyệt", "inbox", "Approvals") : null,
+            approver || flowApprover ? L("Approvals", "Chờ tôi duyệt", "inbox", "Approvals") : null,
             L("Watching", "Chứng từ tôi theo dõi", "bell", "Collab", "Watching"),
 
             G("plan", "Kế hoạch & yêu cầu", "clipboard",
@@ -181,6 +182,7 @@ public static class NavMenu
                 admin ? L("LegalEntities", "Pháp nhân của tập đoàn", "building", "LegalEntities") : null,
                 admin ? L("set-Permissions", "Thiết lập phân quyền", "shield-check", "Settings", "Permissions") : null,
                 admin ? L("ApprovalSettings", "Ma trận phê duyệt", "scale", "ApprovalSettings") : null,
+                admin ? L("ApprovalFlows", "Luồng duyệt", "shield-check", "ApprovalFlows") : null,
                 L("set-PackageAccess", "Quyền theo gói thầu", "package", "Settings", "PackageAccess"),
                 admin ? L("set-PackageTiers", "Hạn mức & thời gian gói", "clock", "Settings", "PackageTiers") : null,
                 L("CriteriaSets", "Bộ tiêu chí đánh giá", "clipboard", "CriteriaSets"),

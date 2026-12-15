@@ -40,7 +40,7 @@ public static class AttachmentRules
     {
         if (type != DocType.PR) return user.IsPurchasing() || user.IsInRole(AppRoles.Director);
         var pr = await db.PurchaseRequests.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
-        return pr != null && ApprovalRules.CanView(pr, user);
+        return pr != null && (ApprovalRules.CanView(pr, user) || await ApprovalFlowService.IsApproverOfAsync(db, user, DocType.PR, id));
     }
 
     public static bool CanEditPr(PurchaseRequest pr, int userId) => pr.RequesterId == userId && pr.Status is (PrStatus.Draft or PrStatus.Rejected);

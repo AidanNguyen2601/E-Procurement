@@ -25,7 +25,7 @@ public record HandoverRow(HandoverKind Kind, int InScope, int OtherEntities);
 public static class UserLifecycle
 {
     // Trạng thái "còn mở" = chưa hoàn tất / hủy / từ chối
-    private static readonly PrStatus[] OpenPr = { PrStatus.Draft, PrStatus.Submitted, PrStatus.PendingDirector, PrStatus.Approved, PrStatus.Processing };
+    private static readonly PrStatus[] OpenPr = { PrStatus.Draft, PrStatus.Submitted, PrStatus.PendingDirector, PrStatus.InApproval, PrStatus.Approved, PrStatus.Processing };
     private static readonly PackageStatus[] OpenPkg = { PackageStatus.Draft, PackageStatus.InPlan, PackageStatus.Approved, PackageStatus.Executing };
     private static readonly TenderStatus[] OpenTender = { TenderStatus.Draft, TenderStatus.PendingPlanApproval, TenderStatus.Published, TenderStatus.Opened, TenderStatus.PendingResultApproval, TenderStatus.Awarded };
     private static readonly RfqStatus[] OpenRfq = { RfqStatus.Draft, RfqStatus.Open, RfqStatus.Opened, RfqStatus.PendingApproval };
@@ -64,6 +64,17 @@ public static class UserLifecycle
         K<Auction>("auction", "Phiên đấu giá chưa kết thúc", "Auctions", d => d.Auctions, u => x => x.BuyerId == u && OpenAuction.Contains(x.Status), (x, t) => x.BuyerId = t, x => x.Id, x => x.CompanyId),
         K<SourcingEvent>("sourcing", "Đợt RFI / RFP đang mở", "Sourcing", d => d.SourcingEvents, u => x => x.BuyerId == u && OpenSourcing.Contains(x.Status), (x, t) => x.BuyerId = t, x => x.Id, x => x.CompanyId),
         K<ContractObligation>("obl", "Nghĩa vụ hợp đồng chưa hoàn thành", "Contracts", d => d.ContractObligations, u => x => x.OwnerUserId == u && x.Status == ObligationStatus.Open, (x, t) => x.OwnerUserId = t, null, null),
+        // việc duyệt và bước trong luồng gán đích danh người này (người duyệt hoặc người nhận khi quá hạn)
+        K<ApprovalTask>("task", "Việc duyệt theo luồng đang giao đích danh", "Approvals", d => d.ApprovalTasks,
+            u => { var c = ApprovalFlowRules.User(u); return x => x.Approver == c && (x.Status == ApprovalTaskStatus.Pending || x.Status == ApprovalTaskStatus.Waiting); },
+            (x, t) => x.Approver = ApprovalFlowRules.User(t), x => x.Id, x => x.CompanyId),
+        K<ApprovalTask>("task-esc", "Việc duyệt nhận chuyển cấp khi quá hạn", "Approvals", d => d.ApprovalTasks,
+            u => { var c = ApprovalFlowRules.User(u); return x => x.EscalateTo == c && (x.Status == ApprovalTaskStatus.Pending || x.Status == ApprovalTaskStatus.Waiting); },
+            (x, t) => x.EscalateTo = ApprovalFlowRules.User(t), x => x.Id, x => x.CompanyId),
+        K<ApprovalFlowStep>("flow", "Bước trong luồng duyệt gán đích danh", "ApprovalFlows", d => d.ApprovalFlowSteps,
+            u => { var c = ApprovalFlowRules.User(u); return x => x.Approver == c; }, (x, t) => x.Approver = ApprovalFlowRules.User(t), x => x.Id, null),
+        K<ApprovalFlowStep>("flow-esc", "Bước trong luồng duyệt nhận chuyển cấp", "ApprovalFlows", d => d.ApprovalFlowSteps,
+            u => { var c = ApprovalFlowRules.User(u); return x => x.EscalateTo == c; }, (x, t) => x.EscalateTo = ApprovalFlowRules.User(t), x => x.Id, null),
         K<OrgUnit>("org", "Đơn vị đang làm trưởng đơn vị", "OrgUnits", d => d.OrgUnits, u => x => x.ManagerId == u && x.IsActive, (x, t) => x.ManagerId = t, x => x.Id, x => x.CompanyId),
     };
 

@@ -1,0 +1,60 @@
+@using EProcurement.Web.Controllers
+@model ApprovalFlowsController.Page
+@{
+    var cats = (List<KeyValuePair<int, string>>)ViewBag.Categories; DocType simType = ViewBag.SimType; string? simDept = ViewBag.SimDepartment; int? simCat = ViewBag.SimCategory; decimal? simAmount = ViewBag.SimAmount;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="alert alert-info small">@L["Chứng từ khớp một luồng đang bật thì duyệt theo các bước của luồng đó. Không khớp luồng nào thì theo quy tắc mặc định: Trưởng bộ phận rồi Giám đốc theo hạn mức ở Ma trận phê duyệt."]
+    @L["Nhiều luồng cùng khớp thì ưu tiên luồng theo nhóm hàng, rồi phòng ban, rồi pháp nhân, rồi mức giá trị cao hơn."]</div>
+<div class="toolbar">
+    <a class="btn btn-primary" asp-action="Edit" asp-route-type="PR">@L["+ Luồng đề nghị mua"]</a>
+    <a class="btn btn-primary" asp-action="Edit" asp-route-type="PO">@L["+ Luồng đơn hàng"]</a>
+    <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-type="PR" asp-route-template="default">@L["Mẫu đề nghị hai cấp"]</a>
+    <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-type="PO" asp-route-template="default">@L["Mẫu đơn hàng vượt ngưỡng"]</a>
+</div>
+<div class="card mb-3"><div class="table-responsive"><table class="table mb-0 align-middle">
+    <thead><tr><th>@L["Luồng"]</th><th>@L["Áp dụng cho"]</th><th>@L["Các bước"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var f in Model.Flows)
+    {
+        <tr>
+            <td><a asp-action="Edit" asp-route-id="@f.Id" class="fw-semibold">@f.Name</a><div class="small text-muted">@f.DocumentType.GetDisplayName()</div></td>
+            <td class="small">
+                @(f.CompanyId == 0 ? L["Mọi pháp nhân"] : Model.Companies.GetValueOrDefault(f.CompanyId, "?")) · @(f.Department ?? L["mọi phòng ban"]) · @(f.Category?.Name ?? L["mọi nhóm hàng"])
+                <div>@(f.MaxAmount != null ? L["từ {0} đến dưới {1} đ", f.MinAmount.ToMoney(), f.MaxAmount.Value.ToMoney()] : f.MinAmount > 0 ? L["từ {0} đ", f.MinAmount.ToMoney()] : L["mọi giá trị"])</div></td>
+            <td class="small">@foreach (var g in f.Steps.GroupBy(s => s.Order).OrderBy(g => g.Key))
+                {
+                    <div><b>@g.Key.</b> @string.Join(g.First().RequireAll ? " + " : " / ", g.Select(s => $"{s.Name} ({ApprovalActors.Text(s.Approver, Model.Names)}{(s.MinAmount > 0 ? ", > " + s.MinAmount.ToMoney() : "")})"))
+                        @foreach (var s in g.Where(s => s.EscalateTo != null)) { <span class="text-muted">· @L["sau {0} giờ chuyển {1}", s.SlaHours, ApprovalActors.Text(s.EscalateTo, Model.Names)]</span> }</div>
+                }</td>
+            <td><span class="badge @(f.IsActive ? "bg-success" : "bg-secondary")">@(f.IsActive ? L["Đang bật"] : L["Đang tắt"])</span></td>
+            <td class="text-end"><div class="d-inline-flex gap-1">
+                <form asp-action="Toggle" asp-route-id="@f.Id" method="post"><button class="btn btn-sm btn-outline-secondary">@(f.IsActive ? L["Tắt"] : L["Bật"])</button></form>
+                <form asp-action="Delete" asp-route-id="@f.Id" method="post" data-confirm="@L["Xóa luồng duyệt này?"]"><button class="btn btn-sm btn-outline-danger">@L["Xóa"]</button></form></div></td>
+        </tr>
+    }
+    @if (!Model.Flows.Any()) { <tr><td colspan="5" class="text-muted p-3">@L["Chưa có luồng nào: mọi chứng từ đang duyệt theo quy tắc mặc định."]</td></tr> }
+    </tbody>
+</table></div></div>
+
+<div class="card"><div class="card-header">@L["Thử luồng"]</div><div class="card-body">
+    <form method="get" class="row g-2 align-items-end mb-3" id="simForm">
+        <div class="col-md-2"><label class="form-label small mb-0">@L["Loại chứng từ"]</label><select name="simType" class="form-select form-select-sm"><option value="PR" selected="@(simType == DocType.PR)">@DocType.PR.GetDisplayName()</option><option value="PO" selected="@(simType == DocType.PO)">@DocType.PO.GetDisplayName()</option></select></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Phòng ban"]</label><select name="simDepartment" class="form-select form-select-sm">@foreach (var d in ((IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Departments).Select(d => d.Text)) { <option value="@d" selected="@(d == simDept)">@d</option> }</select></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Nhóm hàng"]</label><select name="simCategory" class="form-select form-select-sm"><option value="">@L["-- Không có --"]</option>@foreach (var c in cats) { <option value="@c.Key" selected="@(c.Key == simCat)">@c.Value</option> }</select></div>
+        <div class="col-md-2"><label class="form-label small mb-0">@L["Giá trị (đ)"]</label><input name="simAmount" type="number" min="0" step="1" required value="@simAmount?.ToString("0", inv)" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">@L["Xem ai duyệt"]</button></div>
+    </form>
+    @if (Model.Simulated && Model.SimFlow == null) { <div class="text-muted" id="simResult">@L["Không khớp luồng nào – duyệt theo quy tắc mặc định."]</div> }
+    else if (Model.SimFlow != null)
+    {
+        <div class="mb-2" id="simResult">@L["Đi theo luồng"] <b>@Model.SimFlow.Name</b></div>
+        <table class="table table-sm mb-0" data-grid="off"><thead><tr><th>@L["Bước"]</th><th>@L["Nội dung"]</th><th>@L["Người duyệt"]</th><th>@L["Hạn"]</th><th>@L["Quá hạn chuyển cho"]</th></tr></thead><tbody>
+        @foreach (var s in Model.SimSteps)
+        {
+            <tr><td>@s.Order</td><td>@s.Name</td><td>@s.Approver @if (s.People.Count > 0) { <div class="small text-muted">@string.Join(", ", s.People)</div> }
+                else if (s.Approver != L["Trưởng đơn vị cấp trên"]) { <div class="small text-danger">@L["Hiện không có ai giữ vai trò này"]</div> }</td><td>@s.Due</td><td>@s.EscalateTo</td></tr>
+        }
+        </tbody></table>
+    }
+</div></div>

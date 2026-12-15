@@ -224,7 +224,7 @@ public partial class StandardReports
         var ids = prs.Select(p => p.Id).ToList();
         var approvals = await _db.ApprovalHistories.AsNoTracking()
             .Where(h => h.DocumentType == DocType.PR && ids.Contains(h.DocumentId)
-                        && (h.Action == "Trưởng bộ phận duyệt" || h.Action == "Giám đốc duyệt" || h.Action.StartsWith("Tự động duyệt")))
+                        && (h.Action == "Trưởng bộ phận duyệt" || h.Action == "Giám đốc duyệt" || h.Action.StartsWith("Tự động duyệt") || h.Action.StartsWith("Duyệt bước")))
             .GroupBy(h => h.DocumentId).Select(g => new { Id = g.Key, At = g.Max(h => h.CreatedAt) }).ToDictionaryAsync(x => x.Id, x => x.At);
         var firstPo = await _db.PurchaseOrders.AsNoTracking().Where(p => p.PurchaseRequestId != null && ids.Contains(p.PurchaseRequestId.Value) && p.Status != PoStatus.Cancelled)
             .GroupBy(p => p.PurchaseRequestId!.Value).Select(g => new { Id = g.Key, At = g.Min(p => p.CreatedAt) }).ToDictionaryAsync(x => x.Id, x => x.At);
@@ -239,7 +239,7 @@ public partial class StandardReports
         decimal? Avg(IEnumerable<decimal?> v) { var l = v.Where(x => x.HasValue).Select(x => x!.Value).ToList(); return l.Count == 0 ? null : Math.Round(l.Average(), 1); }
 
         r.Kpis.Add(new("Số đề nghị", prs.Count.ToString(), prs.Sum(p => p.EstimatedTotal).ToShortMoney() + " đ dự toán"));
-        r.Kpis.Add(new("Đang chờ duyệt", prs.Count(p => p.Status is PrStatus.Submitted or PrStatus.PendingDirector).ToString()));
+        r.Kpis.Add(new("Đang chờ duyệt", prs.Count(p => p.Status is PrStatus.Submitted or PrStatus.PendingDirector or PrStatus.InApproval).ToString()));
         r.Kpis.Add(new("TB thời gian duyệt", (Avg(rows.Select(x => x.Approve))?.ToString("0.#", ViCulture) ?? "—") + " ngày", "gửi duyệt → duyệt cuối"));
         r.Kpis.Add(new("TB duyệt → đặt hàng", (Avg(rows.Select(x => x.ToPo))?.ToString("0.#", ViCulture) ?? "—") + " ngày", "duyệt → lập PO đầu tiên"));
         r.Tables.Add(new ReportTable

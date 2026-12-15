@@ -19,7 +19,9 @@ public enum PrStatus
     [Display(Name = "Đang mua hàng")] Processing = 5,
     [Display(Name = "Hoàn tất")] Completed = 6,
     [Display(Name = "Từ chối")] Rejected = 7,
-    [Display(Name = "Đã hủy")] Cancelled = 8
+    [Display(Name = "Đã hủy")] Cancelled = 8,
+    /// <summary>Đang chạy luồng duyệt do Quản trị cấu hình (bước hiện tại xem ở ApprovalTask)</summary>
+    [Display(Name = "Đang duyệt theo luồng")] InApproval = 9
 }
 
 public enum PrPriority
@@ -42,7 +44,7 @@ public enum RfqStatus
 public enum PoStatus
 {
     [Display(Name = "Nháp")] Draft = 1,
-    [Display(Name = "Chờ Giám đốc duyệt")] PendingApproval = 2,
+    [Display(Name = "Chờ duyệt")] PendingApproval = 2,
     [Display(Name = "Đã duyệt")] Approved = 3,
     [Display(Name = "Đã gửi NCC")] Issued = 4,
     [Display(Name = "Nhận một phần")] PartiallyReceived = 5,

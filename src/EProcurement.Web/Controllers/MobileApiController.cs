@@ -157,7 +157,7 @@ public partial class MobileApiController : ControllerBase
             fullName = User.FindFirst(ClaimsExtensions.FullNameClaim)?.Value,
             department = User.GetDepartment(),
             role = AppRoles.DisplayName(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? ""),
-            canApprove = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver),
+            canApprove = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver) || await Service<ApprovalFlowService>().IsFlowApproverAsync(User),
             canReceive = await MayReceiveAsync(),
             requireSignature = _settings.RequireSignature,
             unread = await _db.Notifications.CountAsync(n => n.UserId == Me && n.ReadAt == null),
@@ -190,29 +190,33 @@ public partial class MobileApiController : ControllerBase
     {
         var items = new List<object>();
         var others = new List<object>();
-        var approver = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver);
-        if (!approver || await DeniedAsync("Approvals")) return Ok(new { items, others });
+        if (await DeniedAsync("Approvals")) return Ok(new { items, others });
+        // theo luồng cấu hình, người duyệt có thể thuộc bất kỳ vai trò nào
+        var flows = Service<ApprovalFlowService>();
+        var prFlow = await flows.PendingIdsAsync(User, DocType.PR); var poFlow = await flows.PendingIdsAsync(User, DocType.PO);
+        var prSteps = await flows.StepTextAsync(DocType.PR, prFlow); var poSteps = await flows.StepTextAsync(DocType.PO, poFlow);
+        static string Step(Dictionary<int, string> steps, int id) => steps.TryGetValue(id, out var s) ? " · " + I18n.T("Bước {0}", s) : "";
 
         if (!await DeniedAsync("PurchaseRequests"))
         {
-            var prs = await ApprovalRules.PendingRequests(_db.PurchaseRequests.AsNoTracking(), User)
+            var prs = await ApprovalRules.PendingRequests(_db.PurchaseRequests.AsNoTracking(), User, prFlow)
                 .OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(PageSize)
                 .Select(p => new { p.Id, p.Number, p.Title, who = p.Requester!.FullName, p.Department, p.EstimatedTotal, p.SubmittedAt, p.Priority }).ToListAsync();
             items.AddRange(prs.Select(p => (object)new
             {
-                type = "pr", p.Id, p.Number, p.Title, subtitle = $"{p.who} · {p.Department}", amount = p.EstimatedTotal,
+                type = "pr", p.Id, p.Number, p.Title, subtitle = $"{p.who} · {p.Department}" + Step(prSteps, p.Id), amount = p.EstimatedTotal,
                 date = p.SubmittedAt, urgent = p.Priority >= PrPriority.Urgent
             }));
         }
-        if (ApprovalRules.CanDecideOrders(User))
+        if (ApprovalRules.CanDecideOrders(User) || poFlow.Count > 0)
         {
             if (!await DeniedAsync("PurchaseOrders"))
             {
-                var pos = await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval).OrderBy(p => p.CreatedAt).Take(PageSize)
+                var pos = await ApprovalRules.PendingOrders(_db.PurchaseOrders.AsNoTracking(), _db, User, poFlow).OrderBy(p => p.CreatedAt).Take(PageSize)
                     .Select(p => new { p.Id, p.Number, vendor = p.Vendor!.Name, buyer = p.Buyer!.FullName, p.Total, p.CreatedAt }).ToListAsync();
                 items.AddRange(pos.Select(p => (object)new
                 {
-                    type = "po", p.Id, p.Number, title = p.vendor, subtitle = I18n.T("Người lập: {0}", p.buyer), amount = p.Total, date = (DateTime?)p.CreatedAt, urgent = false
+                    type = "po", p.Id, p.Number, title = p.vendor, subtitle = I18n.T("Người lập: {0}", p.buyer) + Step(poSteps, p.Id), amount = p.Total, date = (DateTime?)p.CreatedAt, urgent = false
                 }));
             }
             await AddOtherApprovalsAsync(items);
@@ -242,15 +246,16 @@ public partial class MobileApiController : ControllerBase
         if (await DeniedAsync("PurchaseRequests")) return Forbid(MobileAuthHandler.SchemeName);
         var pr = await _db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == id);
         if (pr == null) return NotFound(new { error = I18n.T("Không tìm thấy đề nghị.") });
-        if (!ApprovalRules.CanView(pr, User)) return Forbid(MobileAuthHandler.SchemeName);
-        var canDecide = ApprovalRules.CanDecide(pr, User);
+        if (!ApprovalRules.CanView(pr, User) && !await ApprovalFlowService.IsApproverOfAsync(_db, User, DocType.PR, id)) return Forbid(MobileAuthHandler.SchemeName);
+        var canDecide = await Service<ApprovalFlowService>().CanDecideRequestAsync(pr, User);
+        var step = (await Service<ApprovalFlowService>().StepTextAsync(DocType.PR, new[] { id })).GetValueOrDefault(id);
         var decisions = Service<ApprovalDecisions>();
         var budget = canDecide ? await decisions.BudgetProblemAsync(pr) : null;
         return Ok(new
         {
             type = "pr", pr.Id, pr.Number, title = pr.Title, status = pr.Status.GetDisplayName(), amount = pr.EstimatedTotal,
             fields = Fields(("Người đề nghị", pr.Requester?.FullName), ("Phòng ban", pr.Department), ("Ngày đề nghị", pr.RequestDate.ToString("dd/MM/yyyy")),
-                ("Ngày cần hàng", pr.NeededDate.ToString("dd/MM/yyyy")), ("Mức độ", pr.Priority.GetDisplayName()), ("Mục đích", pr.Purpose)),
+                ("Ngày cần hàng", pr.NeededDate.ToString("dd/MM/yyyy")), ("Mức độ", pr.Priority.GetDisplayName()), ("Mục đích", pr.Purpose), ("Bước duyệt", step)),
             lines = pr.Lines.OrderBy(l => l.SortOrder).Select(l => new { l.Description, l.Unit, l.Quantity, price = l.EstimatedPrice, l.Amount }),
             history = await HistoryAsync(DocType.PR, id),
             canDecide, warning = budget, warningBlocks = budget != null && decisions.BudgetBlocks,
@@ -269,27 +274,28 @@ public partial class MobileApiController : ControllerBase
         if (await DeniedAsync("PurchaseRequests")) return Forbid(MobileAuthHandler.SchemeName);
         var pr = await _db.PurchaseRequests.FirstOrDefaultAsync(p => p.Id == id);
         if (pr == null) return NotFound(new { error = I18n.T("Không tìm thấy đề nghị.") });
-        if (!ApprovalRules.CanDecide(pr, User)) return Fail(409, "Đề nghị này không còn chờ bạn duyệt.");
-        return await DecideAsync(DocType.PR, id, m, () => Service<ApprovalDecisions>().RequestAsync(pr, m.Approve, m.Comment), () => $"{pr.Number}: {pr.Status.GetDisplayName()}.");
+        if (!await Service<ApprovalFlowService>().CanDecideRequestAsync(pr, User)) return Fail(409, "Đề nghị này không còn chờ bạn duyệt.");
+        return await DecideAsync(DocType.PR, id, m, () => Service<ApprovalDecisions>().RequestAsync(pr, User, m.Approve, m.Comment), () => $"{pr.Number}: {pr.Status.GetDisplayName()}.");
     }
 
     // ------------------------------------------------------------------ đơn mua hàng
     [HttpGet("purchase-orders/{id:int}")]
     public async Task<IActionResult> Order(int id)
     {
-        if (!ApprovalRules.CanViewOrders(User) || await DeniedAsync("PurchaseOrders")) return Forbid(MobileAuthHandler.SchemeName);
+        if ((!ApprovalRules.CanViewOrders(User) && !await ApprovalFlowService.IsApproverOfAsync(_db, User, DocType.PO, id)) || await DeniedAsync("PurchaseOrders")) return Forbid(MobileAuthHandler.SchemeName);
         var po = await _db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest).Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == id);
         if (po == null) return NotFound(new { error = I18n.T("Không tìm thấy đơn hàng.") });
+        var step = (await Service<ApprovalFlowService>().StepTextAsync(DocType.PO, new[] { id })).GetValueOrDefault(id);
         var reasons = string.Join("; ", new[] { po.PriceDeviationReason, po.StandardPriceReason }.Where(x => !string.IsNullOrWhiteSpace(x)));
         return Ok(new
         {
             type = "po", po.Id, po.Number, title = po.Vendor?.Name, status = po.Status.GetDisplayName(), amount = po.Total,
             fields = Fields(("Nhà cung cấp", po.Vendor?.Name), ("Người lập", po.Buyer?.FullName), ("Từ đề nghị", po.PurchaseRequest?.Number),
                 ("Ngày đặt hàng", po.OrderDate.ToString("dd/MM/yyyy")), ("Ngày giao hàng", po.DeliveryDate.ToString("dd/MM/yyyy")),
-                ("Địa điểm giao", po.DeliveryAddress), ("Thanh toán", po.PaymentTerms), ("Thuế GTGT", $"{po.VatPercent:0.##}%")),
+                ("Địa điểm giao", po.DeliveryAddress), ("Thanh toán", po.PaymentTerms), ("Thuế GTGT", $"{po.VatPercent:0.##}%"), ("Bước duyệt", step)),
             lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new { l.Description, l.Unit, l.Quantity, price = l.UnitPrice, l.Amount }),
             history = await HistoryAsync(DocType.PO, id),
-            canDecide = po.Status == PoStatus.PendingApproval && ApprovalRules.CanDecideOrders(User),
+            canDecide = await Service<ApprovalFlowService>().CanDecideOrderAsync(po, User),
             warning = reasons.Length == 0 ? null : I18n.T("Lý do vượt giá: {0}", reasons), warningBlocks = false
         });
     }
@@ -297,10 +303,10 @@ public partial class MobileApiController : ControllerBase
     [HttpPost("purchase-orders/{id:int}/decision")]
     public async Task<IActionResult> DecideOrder(int id, MobileDecision m)
     {
-        if (!ApprovalRules.CanDecideOrders(User) || await DeniedAsync("PurchaseOrders")) return Forbid(MobileAuthHandler.SchemeName);
+        if ((!ApprovalRules.CanDecideOrders(User) && !await ApprovalFlowService.IsApproverOfAsync(_db, User, DocType.PO, id)) || await DeniedAsync("PurchaseOrders")) return Forbid(MobileAuthHandler.SchemeName);
         var po = await _db.PurchaseOrders.FirstOrDefaultAsync(p => p.Id == id);
         if (po == null) return NotFound(new { error = I18n.T("Không tìm thấy đơn hàng.") });
-        if (po.Status != PoStatus.PendingApproval) return Fail(409, "Đơn hàng này không còn chờ duyệt.");
+        if (!await Service<ApprovalFlowService>().CanDecideOrderAsync(po, User)) return Fail(409, "Đơn hàng này không còn chờ duyệt.");
         return await DecideAsync(DocType.PO, id, m, () => Service<ApprovalDecisions>().OrderAsync(po, User, m.Approve, m.Comment), () => $"{po.Number}: {po.Status.GetDisplayName()}.");
     }
 

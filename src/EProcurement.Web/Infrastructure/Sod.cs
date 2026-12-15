@@ -122,7 +122,7 @@ public static class Sod
         data.Pos = pos.Select(p =>
         {
             var hs = hist.Where(h => h.DocumentId == p.Id).OrderBy(h => h.Id).ToList();
-            return new SodData.Po(p.Id, p.Number, hs.FirstOrDefault()?.UserId, hs.LastOrDefault(h => h.Action == "Giám đốc duyệt")?.UserId, p.CreatedAt);
+            return new SodData.Po(p.Id, p.Number, hs.FirstOrDefault()?.UserId, hs.LastOrDefault(h => h.Action == "Giám đốc duyệt" || h.Action.StartsWith("Duyệt bước", StringComparison.Ordinal))?.UserId, p.CreatedAt);
         }).ToList();
         data.Receipts = await db.GoodsReceipts.AsNoTracking().Where(g => ids.Contains(g.PurchaseOrderId)).Select(g => new SodData.Grn(g.Id, g.Number, g.PurchaseOrderId, g.ReceivedById, g.CreatedAt)).ToListAsync();
         data.Invoices = await db.Invoices.AsNoTracking().Where(i => ids.Contains(i.PurchaseOrderId)).Select(i => new SodData.Inv(i.Id, i.Number, i.PurchaseOrderId, i.CreatedById, i.CreatedAt)).ToListAsync();

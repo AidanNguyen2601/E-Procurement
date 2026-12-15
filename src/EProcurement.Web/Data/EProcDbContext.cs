@@ -80,6 +80,9 @@ public class EProcDbContext : DbContext
     public DbSet<PurchaseOrderChange> PurchaseOrderChanges => Set<PurchaseOrderChange>();
     public DbSet<PurchaseOrderChangeLine> PurchaseOrderChangeLines => Set<PurchaseOrderChangeLine>();
     public DbSet<PrSchedule> PrSchedules => Set<PrSchedule>();
+    public DbSet<ApprovalFlow> ApprovalFlows => Set<ApprovalFlow>();
+    public DbSet<ApprovalFlowStep> ApprovalFlowSteps => Set<ApprovalFlowStep>();
+    public DbSet<ApprovalTask> ApprovalTasks => Set<ApprovalTask>();
     public DbSet<MobileSession> MobileSessions => Set<MobileSession>();
     public DbSet<MobileErrorReport> MobileErrorReports => Set<MobileErrorReport>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -310,6 +313,10 @@ public class EProcDbContext : DbContext
         // mỗi đơn chỉ một điều chỉnh chờ duyệt, kể cả khi hai người bấm cùng lúc
         modelBuilder.Entity<PurchaseOrderChange>().HasIndex(x => x.PurchaseOrderId).IsUnique().HasFilter("[Status] = 1").HasDatabaseName("IX_PurchaseOrderChanges_OnePending");
         modelBuilder.Entity<PrSchedule>().HasIndex(x => new { x.IsActive, x.NextRunDate });
+        modelBuilder.Entity<ApprovalFlow>().HasIndex(x => new { x.DocumentType, x.IsActive });
+        modelBuilder.Entity<ApprovalTask>().HasIndex(x => new { x.DocumentType, x.DocumentId, x.Round });
+        modelBuilder.Entity<ApprovalTask>().HasIndex(x => new { x.Status, x.DocumentType, x.Approver });
+        modelBuilder.Entity<ApprovalTask>().HasIndex(x => new { x.Status, x.DueAt });
         modelBuilder.Entity<Invoice>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);

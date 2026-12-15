@@ -14,10 +14,28 @@ namespace EProcurement.Web.Controllers;
 /// Đơn mua hàng (PO). Nháp → (vượt ngưỡng: chờ Giám đốc duyệt) → Đã duyệt → Gửi NCC
 /// → Nhận một phần / Nhận đủ (qua phiếu nhận hàng) → Đánh giá NCC.
 /// </summary>
-[Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director + "," + AppRoles.Accountant)]
+/// <remarks>
+/// Xem đơn hàng: Mua hàng, Giám đốc, Kế toán. Người duyệt theo luồng cấu hình mà không thuộc các vai trò này chỉ mở được
+/// trang chi tiết và ra quyết định của đúng đơn được giao (<see cref="OnActionExecutionAsync"/>).
+/// </remarks>
+[Authorize]
 public partial class PurchaseOrdersController : ProcControllerBase
 {
     public PurchaseOrdersController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
+
+    private ApprovalFlowService Flows => HttpContext.RequestServices.GetRequiredService<ApprovalFlowService>();
+
+    public override async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
+    {
+        if (!ApprovalRules.CanViewOrders(User))
+        {
+            var action = context.ActionDescriptor.RouteValues.TryGetValue("action", out var a) ? a : null;
+            var assigned = action is nameof(Details) or nameof(Decide) && context.ActionArguments.TryGetValue("id", out var v) && v is int id
+                           && await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.PO, id);
+            if (!assigned) { context.Result = Forbid(); return; }
+        }
+        await base.OnActionExecutionAsync(context, next);
+    }
 
     public async Task<IActionResult> Index(PoStatus? status, string? keyword, bool late = false, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, ProcurementMethod? method = null)
     {
@@ -44,6 +62,8 @@ public partial class PurchaseOrdersController : ProcControllerBase
         ViewBag.Shipments = await Db.PoShipments.Include(s => s.VendorUser).Where(s => s.PurchaseOrderId == id).OrderBy(s => s.CreatedAt).ToListAsync();
         ViewBag.Threshold = await Matrix.PoDirectorAsync(po.PurchaseRequest?.Department);
         ViewBag.OverCeiling = await OverCeilingAsync(po);
+        ViewBag.CanDecide = await Flows.CanDecideOrderAsync(po, User);
+        ViewBag.HasFlow = await Db.ApprovalTasks.AnyAsync(t => t.DocumentType == DocType.PO && t.DocumentId == id);
         ViewBag.PriceGap = await PriceSettlement.LoadAsync(Db, id);
         ViewBag.Changes = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.Lines).Include(c => c.RequestedBy).Include(c => c.DecidedBy)
             .Where(c => c.PurchaseOrderId == id).OrderByDescending(c => c.Revision).ToListAsync();
@@ -238,6 +258,26 @@ public partial class PurchaseOrdersController : ProcControllerBase
             }
             po.StandardPriceReason = $"Đơn giá theo kết quả lựa chọn NCC ({source})";
         }
+        // Đơn theo hợp đồng / tờ trình đã được Giám đốc duyệt và không vượt giá trần: không duyệt lại, kể cả khi có luồng cấu hình
+        var preApproved = over.Count == 0 && ((contract is { Status: ContractStatus.Active } && contractUsed + po.SubTotal <= contract.Value)
+                                              || (award is { Status: DirectAwardStatus.Approved } && po.Total <= award.NegotiatedGrandTotal));
+        if (!preApproved)
+        {
+            var items = await Db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == id).Select(l => l.ItemId).ToListAsync();
+            var dept = po.PurchaseRequestId == null ? await Db.Users.Where(u => u.Id == po.BuyerId).Select(u => u.Department).FirstOrDefaultAsync()
+                : await Db.PurchaseRequests.Where(p => p.Id == po.PurchaseRequestId).Select(p => p.Department).FirstOrDefaultAsync();
+            // vượt giá trần hoặc vượt giá tham chiếu: luồng nào cũng phải có Giám đốc
+            var directorReason = over.Count > 0 ? "vượt giá trần tiêu chuẩn" : po.PriceDeviationReason != null ? "đơn giá cao hơn PO tham chiếu" : null;
+            if (await Flows.StartAsync(DocType.PO, id, po.CompanyId, po.BuyerId, dept, await Flows.CategoriesAsync(items), po.Total, directorReason) is { } flow)
+            {
+                po.Status = flow.Completed ? PoStatus.Approved : PoStatus.PendingApproval;
+                Log(DocType.PO, id, $"Trình duyệt theo luồng {flow.FlowName}"[..Math.Min(100, $"Trình duyệt theo luồng {flow.FlowName}".Length)], directorReason == null ? null : $"Cần Giám đốc: {directorReason}. Lý do: {po.StandardPriceReason ?? po.PriceDeviationReason}");
+                foreach (var (action, note) in flow.Logs) Log(DocType.PO, id, action, note);
+                await Db.SaveChangesAsync();
+                TempData["Success"] = I18n.T("Đã gửi {0} theo luồng \"{1}\" – {2}.", po.Number, flow.FlowName, po.Status.GetDisplayName());
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
         if (over.Count > 0 && !User.IsAdmin())
         {
             po.Status = PoStatus.PendingApproval;
@@ -276,7 +316,6 @@ public partial class PurchaseOrdersController : ProcControllerBase
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     [HttpPost, ValidateAntiForgeryToken]
     [RequireSignature(DocType.PO)]
     public async Task<IActionResult> Decide(int id, bool approve, string? comment, string? returnUrl)
@@ -284,11 +323,12 @@ public partial class PurchaseOrdersController : ProcControllerBase
         var po = await Db.PurchaseOrders.FindAsync(id);
         if (po == null) return NotFound();
         if (po.Status != PoStatus.PendingApproval) return BadRequest();
+        if (!await Flows.CanDecideOrderAsync(po, User)) return Forbid();
         var decision = await HttpContext.RequestServices.GetRequiredService<ApprovalDecisions>().OrderAsync(po, User, approve, comment);
         if (!decision.Ok) { TempData["Error"] = decision.Error; return RedirectToAction(nameof(Details), new { id }); }
         Log(DocType.PO, id, decision.Action, decision.Comment);
         await Db.SaveChangesAsync();
-        TempData["Success"] = approve ? I18n.T("Đã duyệt {0}.", po.Number) : I18n.T("Đã trả lại {0} để chỉnh sửa.", po.Number);
+        TempData["Success"] = approve ? (po.Status == PoStatus.PendingApproval ? I18n.T("Đã ghi nhận. {0} chuyển bước duyệt kế tiếp.", po.Number) : I18n.T("Đã duyệt {0}.", po.Number)) : I18n.T("Đã trả lại {0} để chỉnh sửa.", po.Number);
         return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
     }
 
@@ -325,6 +365,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
             return RedirectToAction(nameof(Details), new { id });
         }
         po.Status = PoStatus.Cancelled;
+        await Flows.CancelAsync(DocType.PO, id);
         foreach (var ch in await Db.PurchaseOrderChanges.Where(c => c.PurchaseOrderId == id && c.Status == PoChangeStatus.Pending).ToListAsync())
         { ch.Status = PoChangeStatus.Withdrawn; ch.DecidedById = Me; ch.DecidedAt = DateTime.Now; ch.DecisionNote = "Đơn hàng bị hủy"; }
         Log(DocType.PO, id, "Hủy đơn mua hàng", reason);

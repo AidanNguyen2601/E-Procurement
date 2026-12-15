@@ -311,3 +311,17 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
   - Mỗi đơn chỉ một phiếu chờ duyệt. Sau khi áp dụng, NCC phải xác nhận lại trên cổng; NCC không thấy lý do nội bộ và phiếu chưa duyệt. Chữ ký phê duyệt trước đó sẽ báo nội dung đã thay đổi: đúng như thiết kế, vì đơn đã khác bản được ký.
 - **Đóng đơn giao thiếu:** chỉ cho đơn Nhận một phần. Số đặt hạ về số đã nhận (số cũ còn trong Lịch sử điều chỉnh), đơn thành Đã nhận đủ, ngân sách và hợp đồng khung được trả lại phần chưa giao, gói / đề nghị hoàn tất nếu không còn đơn nào dở. Trả hàng sau khi đóng thì đơn mở lại để giao bù.
 - Kiểm thử: `OrderChangeTests`, `PriceSettlementTests`, `SignatureFormTests`, `tests/e2e/daily.js` (+ `seed-daily.sql`).
+
+## 33. Luồng duyệt cấu hình được và tự chuyển cấp
+
+- **Phạm vi:** đề nghị mua hàng và đơn mua hàng. Chứng từ khác (chỉ định thầu, đấu thầu, thanh toán, hợp đồng, điều chỉnh đơn hàng…) vẫn do Giám đốc duyệt như cũ.
+- **Cấu hình:** Thiết lập → Luồng duyệt (Quản trị, `ApprovalFlowsController`). Chưa có luồng, hoặc chứng từ không khớp luồng nào đang bật, thì theo quy tắc mặc định (Trưởng bộ phận → Giám đốc theo Ma trận phê duyệt). Nút **Thử luồng** cho biết chứng từ sẽ đi luồng nào và ai duyệt.
+- **Chọn luồng** (`ApprovalFlowRules.Pick`): khớp loại chứng từ, pháp nhân, phòng ban, nhóm hàng (có ít nhất một dòng thuộc nhóm hoặc nhóm con), khoảng giá trị. Nhiều luồng khớp thì ưu tiên nhóm hàng → phòng ban → pháp nhân → mức giá trị cao hơn. Phòng ban của đơn hàng lấy theo đề nghị, không có thì theo người lập đơn. Giá trị đơn hàng tính cả VAT.
+- **Bước duyệt:** người duyệt là Trưởng bộ phận của phòng đề nghị, Trưởng đơn vị cấp trên (Cơ cấu tổ chức → Trưởng đơn vị), một vai trò, hoặc một người cụ thể. Các bước cùng thứ tự chạy song song, chọn tất cả phải duyệt hoặc chỉ cần một. Một người từ chối là cả chứng từ bị từ chối; gửi lại thì chạy lại từ đầu.
+- **Chụp khi gửi duyệt** (bảng `ApprovalTasks`): sửa, tắt hay xóa luồng không ảnh hưởng chứng từ đang chờ.
+- **Quy tắc giữ nguyên:** người lập không tự duyệt; Quản trị duyệt thay được (nhật ký ghi rõ); ủy quyền duyệt áp dụng cho cả bước giao đích danh; quyết định phải ký; phân tách nhiệm vụ và xung đột lợi ích của đơn hàng vẫn kiểm. Đề nghị do chính Trưởng bộ phận / Giám đốc lập thì bỏ qua cấp của họ. Đơn vượt giá trần hoặc vượt giá tham chiếu luôn có thêm bước Giám đốc. Đơn trong phạm vi hợp đồng / tờ trình đã duyệt không duyệt lại.
+- **Tự chuyển cấp:** bước có hạn (giờ, có thể không tính thứ Bảy, Chủ nhật) và người nhận khi quá hạn. Quá hạn thì giao **thêm** cho người nhận, người duyệt ban đầu vẫn duyệt được; hệ thống không tự duyệt thay. Mỗi bước chuyển một lần. Bước không có ai duyệt được thì chuyển ngay; không có người nhận thì báo Quản trị. Quét cùng tiến trình nhắc hạn nên độ trễ tối đa bằng `Notifications:IntervalMinutes` (mặc định 30 phút); tắt `Notifications:BackgroundEnabled` thì không chuyển cấp.
+- **Quyền xem:** người được giao duyệt mở được đúng chứng từ đó (kể cả vai trò vốn không xem được đơn hàng) và tệp đính kèm của đề nghị; không mở được danh sách đơn hàng.
+- **Nhân sự nghỉ:** Bàn giao công việc chuyển được việc duyệt và bước luồng đang gán đích danh.
+- **Hai người duyệt cùng lúc:** một người được ghi nhận, người kia nhận báo tải lại rồi duyệt tiếp.
+- Kiểm thử: `ApprovalFlowTests`, `tests/e2e/approval-flow.js` (luồng thử chỉ khớp khoảng giá trị hẹp).

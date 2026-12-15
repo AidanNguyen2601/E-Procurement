@@ -67,10 +67,10 @@ public partial class PurchaseRequestsController : ProcControllerBase
     {
         var pr = await Db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
         if (pr == null) return NotFound();
-        if (!CanViewPr(pr)) return Forbid();
+        if (!CanViewPr(pr) && !await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.PR, id)) return Forbid();
         pr.Lines = pr.Lines.OrderBy(l => l.SortOrder).ToList();
         ViewBag.History = await HistoryAsync(DocType.PR, id);
-        if (!string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase) && pr.Status is PrStatus.Draft or PrStatus.Submitted or PrStatus.PendingDirector or PrStatus.Approved)
+        if (!string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase) && pr.Status is PrStatus.Draft or PrStatus.Submitted or PrStatus.PendingDirector or PrStatus.InApproval or PrStatus.Approved)
         {
             ViewBag.Budget = await HttpContext.RequestServices.GetRequiredService<BudgetService>().CheckAsync(pr);
             ViewBag.BudgetMode = Settings.BudgetControl;
@@ -88,7 +88,8 @@ public partial class PurchaseRequestsController : ProcControllerBase
         ViewBag.DirectAwards = await Db.DirectAwards.Include(d => d.Vendor).Where(d => d.PurchaseRequestId == id || (pkgId != null && d.PackageId == pkgId)).ToListAsync();
         ViewBag.Tenders = await Db.Tenders.Include(t => t.AwardedVendor).Where(t => t.PurchaseRequestId == id || (pkgId != null && t.PackageId == pkgId)).ToListAsync();
         ViewBag.Package = pkgId == null ? null : await Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.PurchaseRequests).FirstOrDefaultAsync(p => p.Id == pkgId);
-        ViewBag.CanApprove = CanApprove(pr);
+        ViewBag.CanApprove = await Flows.CanDecideRequestAsync(pr, User);
+        ViewBag.HasFlow = await Db.ApprovalTasks.AnyAsync(t => t.DocumentType == DocType.PR && t.DocumentId == id);
         ViewBag.Threshold = await Matrix.PrDirectorAsync(pr.Department);
         ViewBag.Attachments = await AttachmentPanelAsync(DocType.PR, id, AttachmentRules.CanEditPr(pr, Me));
         return View(pr);
@@ -207,6 +208,16 @@ public partial class PurchaseRequestsController : ProcControllerBase
         }
         pr.SubmittedAt = DateTime.Now;
         Log(DocType.PR, pr.Id, "Gửi duyệt", budget == null ? null : "Cảnh báo ngân sách: " + budget);
+        // Luồng duyệt do Quản trị cấu hình; không có luồng khớp thì theo quy tắc mặc định bên dưới
+        if (!Db.Entry(pr).Collection(p => p.Lines).IsLoaded) await Db.Entry(pr).Collection(p => p.Lines).LoadAsync();
+        if (await Flows.StartAsync(DocType.PR, pr.Id, pr.CompanyId, pr.RequesterId, pr.Department, await Flows.CategoriesAsync(pr.Lines.Select(l => l.ItemId)), pr.EstimatedTotal) is { } flow)
+        {
+            pr.Status = flow.Completed ? PrStatus.Approved : PrStatus.InApproval;
+            foreach (var (action, note) in flow.Logs) Log(DocType.PR, pr.Id, action, note);
+            await Db.SaveChangesAsync();
+            TempData["Success"] = I18n.T("Đã gửi {0} theo luồng \"{1}\" – {2}.", pr.Number, flow.FlowName, pr.Status.GetDisplayName());
+            return RedirectToAction(nameof(Details), new { id = pr.Id });
+        }
         // Người đề nghị là Trưởng bộ phận → bỏ qua cấp 1; là Giám đốc / Quản trị → duyệt luôn
         if (User.IsInRole(AppRoles.Director) || User.IsAdmin())
         {
@@ -231,8 +242,8 @@ public partial class PurchaseRequestsController : ProcControllerBase
     {
         var pr = await Db.PurchaseRequests.FindAsync(id);
         if (pr == null) return NotFound();
-        if (!CanApprove(pr)) return Forbid();
-        var decision = await Decisions.RequestAsync(pr, approve, comment);
+        if (!await Flows.CanDecideRequestAsync(pr, User)) return Forbid();
+        var decision = await Decisions.RequestAsync(pr, User, approve, comment);
         if (!decision.Ok)
         {
             TempData["Error"] = decision.Error;
@@ -249,7 +260,7 @@ public partial class PurchaseRequestsController : ProcControllerBase
     {
         var pr = await Db.PurchaseRequests.FindAsync(id);
         if (pr == null) return NotFound();
-        var allowed = (pr.RequesterId == Me && pr.Status is PrStatus.Draft or PrStatus.Submitted or PrStatus.Rejected)
+        var allowed = (pr.RequesterId == Me && pr.Status is PrStatus.Draft or PrStatus.Submitted or PrStatus.InApproval or PrStatus.Rejected)
                       || (User.IsPurchasing() && pr.Status is PrStatus.Approved);
         if (!allowed) return Forbid();
         if (pr.PackageId.HasValue)
@@ -261,11 +272,12 @@ public partial class PurchaseRequestsController : ProcControllerBase
             pr.PackageId = null; pr.Method = null; pr.MethodReason = null;
         }
         pr.Status = PrStatus.Cancelled;
+        await Flows.CancelAsync(DocType.PR, id);
         Log(DocType.PR, id, "Hủy đề nghị", comment);
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã hủy {0}.", pr.Number);
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private bool CanApprove(PurchaseRequest pr) => ApprovalRules.CanDecide(pr, User);
+    private ApprovalFlowService Flows => HttpContext.RequestServices.GetRequiredService<ApprovalFlowService>();
 }

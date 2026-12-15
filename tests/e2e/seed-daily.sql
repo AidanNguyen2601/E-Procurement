@@ -32,4 +32,9 @@ BEGIN
   INSERT InvoiceLines (InvoiceId, PurchaseOrderLineId, Quantity, UnitPrice, Amount) VALUES (@i, @l, 10, 100000, 1000000);
   SET @n += 1;
 END
+-- DL5: đơn nháp của người mua, dùng cho approval-flow.js
+DECLARE @buyer INT = (SELECT Id FROM Users WHERE Username = 'buyer');
+INSERT PurchaseOrders (CompanyId, Number, VendorId, BuyerId, OrderDate, DeliveryDate, DeliveryAddress, VatPercent, SubTotal, VatAmount, Total, Status, CreatedAt, Revision)
+VALUES (1, 'E2E-PO-DL5', @vendor, @buyer, GETDATE(), DATEADD(day, 10, CAST(GETDATE() AS date)), N'Kho E2E', 10, 7000000, 700000, 7700000, 1, GETDATE(), 0);
+INSERT PurchaseOrderLines (PurchaseOrderId, ItemId, Description, Unit, Quantity, UnitPrice, Amount, ReceivedQuantity, SortOrder) VALUES (SCOPE_IDENTITY(), NULL, N'E2E Máy chiếu', N'Cái', 1, 7000000, 7000000, 0, 1);
 PRINT 'đã tạo dữ liệu thử luồng hằng ngày';
