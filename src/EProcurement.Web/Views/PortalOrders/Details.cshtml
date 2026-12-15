@@ -72,6 +72,22 @@
             @if (pay != null) { <span> · @pay.Status.GetDisplayName()@(pay.PaidAt != null ? L[" ngày {0}, thực nhận {1} đ", pay.PaidAt?.ToString("dd/MM/yyyy"), pay.NetAmount.ToMoney()] : "")@(pay.PenaltyAmount > 0 ? L[" (phạt chậm giao {0} đ)", pay.PenaltyAmount.ToMoney()] : "")</span> }
             @if (i.Status is InvoiceStatus.Exception or InvoiceStatus.Rejected) { <div class="text-danger">@i.MatchNote @i.DecisionNote</div> }</div>
     }
+    @if (ViewBag.PriceGap is PriceGap { Net: not 0 } gap)
+    {
+        <div class="alert alert-warning small">@(gap.Net > 0 ? L["Đơn hàng tăng giá sau khi quý công ty đã xuất hóa đơn. Vui lòng xuất hóa đơn điều chỉnh tăng {0} đ (chưa VAT) và gửi tại đây.", gap.Net.ToMoney()] : L["Đơn hàng giảm giá sau khi quý công ty đã xuất hóa đơn. Vui lòng xuất hóa đơn điều chỉnh giảm {0} đ (chưa VAT) và gửi cho kế toán bên mua.", (-gap.Net).ToMoney()])
+            @if (gap.Net > 0)
+            {
+                <form asp-action="SubmitInvoice" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="row g-2 mt-1" id="adjInvoice">
+                    <input type="hidden" name="PriceAdjustment" value="true" />
+                    <div class="col-md-2"><input name="Series" maxlength="20" placeholder="@L["Ký hiệu"]" class="form-control form-control-sm" /></div>
+                    <div class="col-md-2"><input name="InvoiceNo" maxlength="30" placeholder="@L["Số hóa đơn"]" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-2"><input name="InvoiceDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-2"><input name="AdjustAmount" type="number" min="1" step="1" value="@gap.Net.ToString("0")" title="@L["Tiền hàng điều chỉnh tăng"]" class="form-control form-control-sm text-end" required /></div>
+                    <div class="col-md-2"><input name="file" type="file" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">@L["Gửi hóa đơn"]</button></div>
+                </form>
+            }</div>
+    }
     @if (canInvoice)
     {
         <form asp-action="SubmitInvoice" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">

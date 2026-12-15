@@ -47,6 +47,8 @@ public class PurchaseOrderChange : IVersioned, IEntityScoped
     public int? DecidedById { get; set; }
     public AppUser? DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
+    /// <summary>Lúc điều chỉnh có hiệu lực với đơn hàng</summary>
+    public DateTime? AppliedAt { get; set; }
     [StringLength(1000)] public string? DecisionNote { get; set; }
     public ICollection<PurchaseOrderChangeLine> Lines { get; set; } = new List<PurchaseOrderChangeLine>();
 
@@ -58,8 +60,12 @@ public class PurchaseOrderChangeLine
     public int Id { get; set; }
     public int PurchaseOrderChangeId { get; set; }
     public PurchaseOrderChange? PurchaseOrderChange { get; set; }
-    public int PurchaseOrderLineId { get; set; }
+    /// <summary>Dòng của đơn hàng; null = mặt hàng thêm mới chưa được áp dụng</summary>
+    public int? PurchaseOrderLineId { get; set; }
     public PurchaseOrderLine? PurchaseOrderLine { get; set; }
+    /// <summary>Mặt hàng thêm mới bởi phiếu này (số lượng và giá cũ = 0)</summary>
+    public bool IsNew { get; set; }
+    public int? ItemId { get; set; }
     [Required, StringLength(300)] public string Description { get; set; } = "";
     [StringLength(30)] public string? Unit { get; set; }
     [Column(TypeName = "decimal(18,3)")] public decimal OldQuantity { get; set; }

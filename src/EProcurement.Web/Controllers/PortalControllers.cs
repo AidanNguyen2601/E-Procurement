@@ -759,6 +759,7 @@ public class PortalOrdersController : PortalControllerBase
         ViewBag.Payments = await Db.Payments.AsNoTracking().Where(p => p.Invoice!.PurchaseOrderId == id).ToListAsync();
         // chỉ các điều chỉnh đã có hiệu lực; lý do và phiếu chờ duyệt là nội bộ bên mua
         ViewBag.Changes = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.Lines).Where(c => c.PurchaseOrderId == id && c.Status == PoChangeStatus.Applied).OrderByDescending(c => c.Revision).ToListAsync();
+        ViewBag.PriceGap = await PriceSettlement.LoadAsync(Db, id);
         ViewData["Title"] = po.Number;
         return View(po);
     }

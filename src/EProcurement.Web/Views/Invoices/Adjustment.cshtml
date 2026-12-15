@@ -1,0 +1,29 @@
+@model EProcurement.Web.Controllers.InvoiceForm
+@{
+    var po = (PurchaseOrder)ViewBag.Po; var gap = (PriceGap)ViewBag.Gap;
+    var vat = Math.Round(gap.Net * po.VatPercent / 100m, 0);
+}
+<form asp-action="Create" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="PurchaseOrderId" value="@po.Id" /><input type="hidden" name="PriceAdjustment" value="true" />
+    <div class="card mb-3"><div class="card-body">
+        <div class="small mb-2"><b>@po.Vendor?.Name</b> · PO <a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@po.Id">@po.Number</a></div>
+        <table class="table table-sm small mb-3" data-grid="off">
+            <thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th class="money">@L["Giá PO"]</th><th class="money">@L["Chênh lệch"]</th></tr></thead>
+            <tbody>
+            @foreach (var l in po.Lines.Where(l => gap.ByLine.ContainsKey(l.Id)).OrderBy(l => l.SortOrder)) { <tr><td>@l.Description</td><td class="money">@l.UnitPrice.ToMoney()</td><td class="money">@gap.ByLine[l.Id].ToMoney()</td></tr> }
+            @if (gap.Credited != 0) { <tr><td colspan="2">@L["Đã ghi có trước đó"]</td><td class="money">@gap.Credited.ToMoney()</td></tr> }
+            @if (gap.Supplemented != 0) { <tr><td colspan="2">@L["Đã có hóa đơn điều chỉnh"]</td><td class="money">−@gap.Supplemented.ToMoney()</td></tr> }
+            <tr class="fw-bold"><td colspan="2">@L["Còn phải trả thêm (chưa VAT)"]</td><td class="money">@gap.Net.ToMoney()</td></tr>
+            </tbody>
+        </table>
+        <div class="row g-2">
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Ký hiệu"]</label><input name="Series" maxlength="20" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Số hóa đơn"]</label><input name="InvoiceNo" maxlength="30" class="form-control form-control-sm" required /></div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Ngày hóa đơn"]</label><input name="InvoiceDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+            <div class="col-md-4"><label class="form-label small mb-0">@L["File hóa đơn điện tử (pdf / xml)"]</label><input name="file" type="file" class="form-control form-control-sm" /></div>
+            <div class="col-md-4"><label class="form-label small mb-0">@L["Tiền hàng điều chỉnh tăng"]</label><input name="AdjustAmount" type="number" min="1" step="1" value="@gap.Net.ToString("0")" class="form-control form-control-sm text-end" required /></div>
+            <div class="col-md-4"><label class="form-label small mb-0">@L["Thuế GTGT"]</label><input name="VatAmount" type="number" min="0" step="1" value="@vat.ToString("0")" class="form-control form-control-sm text-end" /></div>
+        </div>
+    </div></div>
+    <button class="btn btn-primary">@L["Ghi nhận & đối chiếu"]</button> <a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@po.Id" class="btn btn-light">@L["Hủy"]</a>
+</form>

@@ -27,7 +27,7 @@
                         @if (!showPrice) { <input data-f="Price" type="hidden" value="@l.Price.ToString(inv)" /> }</td>
                     @if (showPrice)
                     {
-                        <td><input data-f="Price" type="number" step="1000" min="0" class="form-control form-control-sm calc" value="@l.Price.ToString(inv)" /></td>
+                        <td><input data-f="Price" type="number" step="1" min="0" class="form-control form-control-sm calc" value="@l.Price.ToString(inv)" /></td>
                         <td class="money total">0</td>
                     }
                     @if (showQuarter)

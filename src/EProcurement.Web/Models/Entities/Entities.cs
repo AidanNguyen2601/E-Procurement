@@ -967,6 +967,8 @@ public class Invoice : IVersioned, IEntityScoped
     [StringLength(2000)][Display(Name = "Kết quả đối chiếu")] public string? MatchNote { get; set; }
     [StringLength(1000)][Display(Name = "Lý do chấp nhận / từ chối")] public string? DecisionNote { get; set; }
     [Display(Name = "NCC gửi qua cổng")] public bool FromPortal { get; set; }
+    /// <summary>Hóa đơn điều chỉnh tăng do đổi giá sau khi đã có hóa đơn: các dòng có số lượng 0, chỉ mang số tiền chênh lệch</summary>
+    [Display(Name = "Hóa đơn điều chỉnh tăng")] public bool IsPriceAdjustment { get; set; }
     [StringLength(260)] public string? FileName { get; set; }
     [StringLength(100)] public string? ContentType { get; set; }
     /// <summary>File hóa đơn đính kèm: nằm cùng bảng Invoices nhưng chỉ nạp khi Include(Attachment) – danh sách hóa đơn không kéo theo file</summary>

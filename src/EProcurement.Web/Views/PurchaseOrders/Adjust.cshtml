@@ -1,14 +1,17 @@
 @model PurchaseOrder
 @{
     ViewData["Title"] = $"{L["Điều chỉnh đơn"]} {Model.Number}";
-    var invoiced = (HashSet<int>)ViewBag.Invoiced;
+    var invoiced = (HashSet<int>)ViewBag.Invoiced; var priceOnly = PoChangeRules.PriceOnly(Model);
+    ViewData["PriceLabel"] = L["Đơn giá"]; ViewData["ItemsJson"] = ViewBag.AddItems;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">← @Model.Number</a>
     <h5 class="mb-0">@Model.Vendor?.Name</h5>
 </div>
-<div class="alert alert-info small">@L["Giảm số lượng, đổi địa điểm hoặc dời ngày giao khi đơn chưa trễ được áp dụng ngay. Tăng đơn giá, vượt ngưỡng duyệt, vượt ngân sách hoặc lùi ngày của đơn đã trễ phải trình Giám đốc. Sau khi áp dụng, nhà cung cấp phải xác nhận lại."]</div>
+<div class="alert alert-info small">@(priceOnly
+    ? L["Đơn đã nhận đủ: chỉ điều chỉnh được đơn giá và phải trình Giám đốc. Hàng đã có hóa đơn thì nhà cung cấp xuất hóa đơn điều chỉnh tăng hoặc ghi có cho phần chênh lệch."]
+    : L["Giảm số lượng, đổi địa điểm hoặc dời ngày giao khi đơn chưa trễ được áp dụng ngay. Thêm mặt hàng, tăng đơn giá, đổi giá hàng đã nhận, vượt ngưỡng duyệt, vượt ngân sách hoặc lùi ngày của đơn đã trễ phải trình Giám đốc. Sau khi áp dụng, nhà cung cấp phải xác nhận lại."])</div>
 <form asp-action="Adjust" asp-route-id="@Model.Id" method="post" id="poAdjust" data-vat="@Model.VatPercent.ToString("0.##", inv)">
     <input type="hidden" name="Id" value="@Model.Id" /><input type="hidden" name="RowVersion" value="@Concurrency.Token(Model)" />
     <div class="card mb-3"><div class="table-responsive"><table class="table mb-0 align-middle" data-grid="off">
@@ -16,22 +19,28 @@
         <tbody>
         @foreach (var l in Model.Lines)
         {
-            var lockPrice = Model.ContractId.HasValue || l.ReceivedQuantity > 0 || invoiced.Contains(l.Id);
-            var why = !lockPrice ? null : Model.ContractId.HasValue ? L["Giá theo hợp đồng"] : L["Đã nhận hàng hoặc đã có hóa đơn"];
+            var lockPrice = Model.ContractId.HasValue;
+            var why = lockPrice ? L["Giá theo hợp đồng"] : invoiced.Contains(l.Id) ? L["Đã có hóa đơn: phần chênh lệch xử lý bằng hóa đơn điều chỉnh"] : l.ReceivedQuantity > 0 ? L["Đã nhận hàng: đổi giá phải trình Giám đốc"] : null;
             <tr class="adj-line">
                 <td>@l.Description<input type="hidden" name="lineIds" value="@l.Id" /></td><td>@l.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@l.ReceivedQuantity.ToQty()</td>
-                <td><input type="number" name="quantities" step="0.001" min="@l.ReceivedQuantity.ToString("0.###", inv)" value="@l.Quantity.ToString("0.###", inv)" required class="form-control form-control-sm text-end adj-q" /></td>
+                <td><input type="number" name="quantities" step="0.001" min="@l.ReceivedQuantity.ToString("0.###", inv)" value="@l.Quantity.ToString("0.###", inv)" required readonly="@priceOnly" class="form-control form-control-sm text-end adj-q" /></td>
                 <td class="money">@l.UnitPrice.ToMoney()</td>
-                <td><input type="number" name="prices" step="1" min="0" value="@l.UnitPrice.ToString("0", inv)" required class="form-control form-control-sm text-end adj-p" readonly="@lockPrice" title="@why" /></td>
+                <td><input type="number" name="prices" step="1" min="0" value="@l.UnitPrice.ToString("0", inv)" required class="form-control form-control-sm text-end adj-p" readonly="@lockPrice" title="@why" />@if (invoiced.Contains(l.Id)) { <div class="small text-muted">@L["đã có hóa đơn"]</div> }</td>
                 <td class="money adj-a">@l.Amount.ToMoney()</td>
             </tr>
         }
         </tbody>
         <tfoot><tr class="fw-bold"><td colspan="7" class="text-end">@L["Tổng giá trị (gồm VAT)"]: @Model.Total.ToMoney() →</td><td class="money" id="adjTotal">@Model.Total.ToMoney()</td></tr></tfoot>
     </table></div></div>
+    @if (!priceOnly)
+    {
+        <details class="mb-3" id="adjAdd"><summary class="fw-semibold mb-2">@L["Thêm mặt hàng mới (phải trình Giám đốc)"]</summary>
+            <div class="small text-muted mb-2">@(Model.ContractId.HasValue ? L["Chỉ thêm được hạng mục có trong hợp đồng, theo đúng giá hợp đồng."] : Model.Method == ProcurementMethod.DirectPurchase && Model.ReferencePoId.HasValue ? L["Mua trực tiếp: chỉ thêm được hàng có trong PO tham chiếu."] : L["Nhu cầu lớn hoặc khác hẳn đơn này nên lập đề nghị mới để được chào giá."])</div>
+            <partial name="_LineEditor" model="new List<LineInput> { new() }" /></details>
+    }
     <div class="card mb-3"><div class="card-body row g-3">
-        <div class="col-md-3"><label class="form-label">@L["Ngày giao hàng"]</label><input type="date" name="deliveryDate" required value="@Model.DeliveryDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
-        <div class="col-md-9"><label class="form-label">@L["Địa điểm giao hàng"]</label><input name="deliveryAddress" maxlength="300" value="@Model.DeliveryAddress" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Ngày giao hàng"]</label><input type="date" name="deliveryDate" required readonly="@priceOnly" value="@Model.DeliveryDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-md-9"><label class="form-label">@L["Địa điểm giao hàng"]</label><input name="deliveryAddress" maxlength="300" readonly="@priceOnly" value="@Model.DeliveryAddress" class="form-control" /></div>
         <div class="col-12"><label class="form-label">@L["Lý do điều chỉnh"]</label><textarea name="reason" required maxlength="1000" rows="2" class="form-control"></textarea></div>
     </div></div>
     <button class="btn btn-primary">@L["Lưu điều chỉnh"]</button>
@@ -41,14 +50,24 @@
 <script>
     (function () {
         var f = document.getElementById('poAdjust'), vat = parseFloat(f.dataset.vat) || 0, nf = new Intl.NumberFormat('vi-VN');
-        f.addEventListener('input', function () {
+        // dòng thêm mới để trống thì không gửi; đặt lại tên cho các dòng còn lại do site.js làm ngay sau đó
+        document.addEventListener('submit', function (e) {
+            if (e.target !== f) return;
+            f.querySelectorAll('tr.line').forEach(function (r) { if (!r.querySelector('[data-f=ItemId]').value && !r.querySelector('[data-f=Description]').value.trim()) r.remove(); });
+        }, true);
+        document.addEventListener('lines-changed', calc);
+        f.addEventListener('input', calc);
+        function calc() {
             var sub = 0;
+            f.querySelectorAll('tr.line').forEach(function (r) {
+                if (r.querySelector('[data-f=ItemId]').value || r.querySelector('[data-f=Description]').value.trim()) sub += Math.round((parseFloat(r.querySelector('[data-f=Quantity]').value) || 0) * (parseFloat(r.querySelector('[data-f=Price]').value) || 0));
+            });
             f.querySelectorAll('.adj-line').forEach(function (r) {
                 var a = Math.round((parseFloat(r.querySelector('.adj-q').value) || 0) * (parseFloat(r.querySelector('.adj-p').value) || 0));
                 r.querySelector('.adj-a').textContent = nf.format(a); sub += a;
             });
             document.getElementById('adjTotal').textContent = nf.format(sub + Math.round(sub * vat / 100));
-        });
+        }
     })();
 </script>
 }

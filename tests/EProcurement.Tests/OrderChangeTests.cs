@@ -10,7 +10,6 @@ namespace EProcurement.Tests;
 public class OrderChangeTests
 {
     private static readonly DateTime Today = new(2026, 12, 15);
-    private static readonly HashSet<int> NoInvoice = new();
 
     private static PurchaseOrder Po(decimal received = 0)
     {
@@ -31,24 +30,25 @@ public class OrderChangeTests
         PoChangeRules.ApprovalReasons(po, ch, limit, award, budget, Today);
 
     [Fact]
-    public void Nothing_changed_is_rejected() => Assert.Single(PoChangeRules.Validate(Po(), Change(Po()), NoInvoice));
+    public void Nothing_changed_is_rejected() => Assert.Single(PoChangeRules.Validate(Po(), Change(Po())));
 
     [Fact]
-    public void Quantity_cannot_go_below_received_and_price_is_locked_after_receipt_or_invoice()
+    public void Quantity_cannot_go_below_received_and_repricing_settled_goods_needs_the_director()
     {
         var po = Po(received: 4);
-        Assert.NotEmpty(PoChangeRules.Validate(po, Change(po, q1: 3), NoInvoice));
-        Assert.Empty(PoChangeRules.Validate(po, Change(po, q1: 4), NoInvoice));
-        Assert.NotEmpty(PoChangeRules.Validate(po, Change(po, p1: 90_000), NoInvoice));
+        Assert.NotEmpty(PoChangeRules.Validate(po, Change(po, q1: 3)));
+        Assert.Empty(PoChangeRules.Validate(po, Change(po, q1: 4)));
+        Assert.Empty(PoChangeRules.Validate(po, Change(po, p1: 90_000)));
+        Assert.Single(Reasons(po, Change(po, p1: 90_000)));
         var fresh = Po();
-        Assert.Empty(PoChangeRules.Validate(fresh, Change(fresh, p1: 90_000), NoInvoice));
-        Assert.NotEmpty(PoChangeRules.Validate(fresh, Change(fresh, p1: 90_000), new HashSet<int> { 1 }));
+        Assert.Empty(Reasons(fresh, Change(fresh, p1: 90_000)));
+        Assert.Single(PoChangeRules.ApprovalReasons(fresh, Change(fresh, p1: 90_000), 100_000_000, null, null, Today, new HashSet<int> { 1 }));
         fresh.ContractId = 5;
-        Assert.NotEmpty(PoChangeRules.Validate(fresh, Change(fresh, p1: 90_000), NoInvoice));
+        Assert.NotEmpty(PoChangeRules.Validate(fresh, Change(fresh, p1: 90_000)));
     }
 
     [Fact]
-    public void Order_cannot_be_emptied() { var po = Po(); Assert.NotEmpty(PoChangeRules.Validate(po, Change(po, q1: 0, q2: 0), NoInvoice)); }
+    public void Order_cannot_be_emptied() { var po = Po(); Assert.NotEmpty(PoChangeRules.Validate(po, Change(po, q1: 0, q2: 0))); }
 
     [Fact]
     public void Only_changes_that_raise_the_obligation_need_the_director()

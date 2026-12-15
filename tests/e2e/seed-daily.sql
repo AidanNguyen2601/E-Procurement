@@ -17,4 +17,19 @@ INSERT PurchaseOrders (CompanyId, Number, VendorId, BuyerId, OrderDate, Delivery
 VALUES (1, 'E2E-PO-DL2', @vendor, @approver, DATEADD(day, -30, GETDATE()), DATEADD(day, -10, CAST(GETDATE() AS date)), N'Kho E2E', 10, 1000000, 100000, 1100000, 5, GETDATE(), GETDATE(), 0);
 DECLARE @p2 INT = SCOPE_IDENTITY();
 INSERT PurchaseOrderLines (PurchaseOrderId, ItemId, Description, Unit, Quantity, UnitPrice, Amount, ReceivedQuantity, SortOrder) VALUES (@p2, NULL, N'E2E Đèn bàn', N'Cái', 10, 100000, 1000000, 4, 1);
+-- DL3: đã nhận đủ, có hóa đơn đã khớp (thử giảm giá → ghi có); DL4: đã nhận đủ, hóa đơn đã thanh toán (thử tăng giá → hóa đơn điều chỉnh)
+DECLARE @n INT = 3, @p INT, @l INT, @i INT;
+WHILE @n <= 4
+BEGIN
+  INSERT PurchaseOrders (CompanyId, Number, VendorId, BuyerId, OrderDate, DeliveryDate, DeliveryAddress, VatPercent, SubTotal, VatAmount, Total, Status, CreatedAt, IssuedAt, Revision)
+  VALUES (1, CONCAT('E2E-PO-DL', @n), @vendor, @approver, DATEADD(day, -30, GETDATE()), DATEADD(day, -10, CAST(GETDATE() AS date)), N'Kho E2E', 10, 1000000, 100000, 1100000, 6, GETDATE(), GETDATE(), 0);
+  SET @p = SCOPE_IDENTITY();
+  INSERT PurchaseOrderLines (PurchaseOrderId, ItemId, Description, Unit, Quantity, UnitPrice, Amount, ReceivedQuantity, SortOrder) VALUES (@p, NULL, N'E2E Tủ hồ sơ', N'Cái', 10, 100000, 1000000, 10, 1);
+  SET @l = SCOPE_IDENTITY();
+  INSERT Invoices (CompanyId, Number, VendorId, PurchaseOrderId, InvoiceNo, InvoiceDate, DueDate, SubTotal, VatAmount, Total, Status, FromPortal, IsPriceAdjustment, CreatedAt)
+  VALUES (1, CONCAT('E2E-HD-DL', @n), @vendor, @p, CONCAT('E2E-DL', @n), CAST(GETDATE() AS date), GETDATE(), 1000000, 100000, 1100000, CASE @n WHEN 3 THEN 2 ELSE 5 END, 0, 0, DATEADD(hour, -1, GETDATE()));
+  SET @i = SCOPE_IDENTITY();
+  INSERT InvoiceLines (InvoiceId, PurchaseOrderLineId, Quantity, UnitPrice, Amount) VALUES (@i, @l, 10, 100000, 1000000);
+  SET @n += 1;
+END
 PRINT 'đã tạo dữ liệu thử luồng hằng ngày';

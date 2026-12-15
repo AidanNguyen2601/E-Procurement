@@ -19,6 +19,9 @@ public class InvoiceForm
     /// <summary>Thuế GTGT ghi trên hóa đơn (để trống = tính theo % VAT của PO)</summary>
     public decimal? VatAmount { get; set; }
     public List<InvoiceLineInput> Lines { get; set; } = new();
+    /// <summary>Hóa đơn điều chỉnh tăng sau khi đơn đổi giá: chỉ có số tiền, không có số lượng</summary>
+    public bool PriceAdjustment { get; set; }
+    public decimal? AdjustAmount { get; set; }
 }
 
 /// <summary>Tạo hóa đơn + đối chiếu 3 bên – dùng chung cho kế toán nhập và NCC gửi qua cổng</summary>
@@ -32,8 +35,17 @@ public static class InvoiceFactory
         if (f.InvoiceDate.Date > DateTime.Today) return (null, null, "Ngày hóa đơn không được ở tương lai.");
         if (await db.Invoices.AnyAsync(i => i.VendorId == po.VendorId && i.InvoiceNo == f.InvoiceNo && i.Series == f.Series && i.Status != InvoiceStatus.Rejected))
             return (null, null, $"Hóa đơn {f.Series} {f.InvoiceNo} của NCC đã được ghi nhận – không nhận trùng.");
-        var lines = f.Lines.Where(l => l.Quantity > 0).ToList();
-        if (lines.Count == 0) return (null, null, "Nhập số lượng cho ít nhất một dòng.");
+        var lines = f.PriceAdjustment ? new List<InvoiceLineInput>() : f.Lines.Where(l => l.Quantity > 0).ToList();
+        var adjust = new List<(int LineId, decimal Amount)>();
+        if (f.PriceAdjustment)
+        {
+            var gap = await PriceSettlement.LoadAsync(db, po.Id);
+            if (gap.Net <= 0) return (null, null, "Đơn hàng không có chênh lệch tăng giá cần xuất hóa đơn điều chỉnh.");
+            if (f.AdjustAmount is not > 0) return (null, null, "Nhập tiền hàng điều chỉnh tăng lớn hơn 0.");
+            adjust = PriceSettlement.Allocate(gap, Math.Round(f.AdjustAmount.Value, 0));
+            if (adjust.Count == 0) adjust.Add((po.Lines.OrderBy(l => l.SortOrder).First().Id, Math.Round(f.AdjustAmount.Value, 0))); // giá đã về như cũ sau khi từng ghi có
+        }
+        else if (lines.Count == 0) return (null, null, "Nhập số lượng cho ít nhất một dòng.");
         if (lines.Any(l => l.UnitPrice < 0 || po.Lines.All(p => p.Id != l.PurchaseOrderLineId))) return (null, null, "Dòng hóa đơn không hợp lệ.");
         if (file != null && file.Length > 0)
         {
@@ -45,10 +57,11 @@ public static class InvoiceFactory
         {
             Number = await DocNumbers.NextAsync(db.Invoices.Select(i => i.Number), "HDV"), VendorId = po.VendorId!.Value, PurchaseOrderId = po.Id,
             InvoiceNo = f.InvoiceNo, Series = f.Series, InvoiceDate = f.InvoiceDate.Date, DueDate = FinanceService.DueDate(f.InvoiceDate, po.PaymentTerms),
-            FromPortal = vendorUserId.HasValue, CreatedById = userId, VendorUserId = vendorUserId, CreatedAt = DateTime.Now
+            FromPortal = vendorUserId.HasValue, IsPriceAdjustment = f.PriceAdjustment, CreatedById = userId, VendorUserId = vendorUserId, CreatedAt = DateTime.Now
         };
         foreach (var l in lines)
             inv.Lines.Add(new InvoiceLine { PurchaseOrderLineId = l.PurchaseOrderLineId, Quantity = l.Quantity, UnitPrice = Math.Round(l.UnitPrice, 0), Amount = Math.Round(l.Quantity * l.UnitPrice, 0) });
+        foreach (var (line, amount) in adjust) inv.Lines.Add(new InvoiceLine { PurchaseOrderLineId = line, Quantity = 0, UnitPrice = 0, Amount = amount });
         inv.SubTotal = inv.Lines.Sum(l => l.Amount);
         inv.VatAmount = f.VatAmount.HasValue ? Math.Round(f.VatAmount.Value, 0) : Math.Round(inv.SubTotal * po.VatPercent / 100m, 0);
         inv.Total = inv.SubTotal + inv.VatAmount;
@@ -88,7 +101,7 @@ public partial class InvoicesController : ProcControllerBase
         var receivedRows = await Db.PurchaseOrderLines.Where(l => l.PurchaseOrder!.Status == PoStatus.Received || l.PurchaseOrder.Status == PoStatus.PartiallyReceived)
             .GroupBy(l => l.PurchaseOrderId).Select(g => new { PoId = g.Key, Received = g.Sum(l => l.ReceivedQuantity * l.UnitPrice), OrderDate = g.Max(l => l.PurchaseOrder!.OrderDate) }).ToListAsync();
         var invoicedMap = await Db.InvoiceLines.Where(x => x.Invoice!.Status != InvoiceStatus.Rejected)
-            .GroupBy(x => x.Invoice!.PurchaseOrderId).Select(g => new { PoId = g.Key, Invoiced = g.Sum(x => x.Quantity * x.UnitPrice) }).ToDictionaryAsync(x => x.PoId, x => x.Invoiced);
+            .GroupBy(x => x.Invoice!.PurchaseOrderId).Select(g => new { PoId = g.Key, Invoiced = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.PoId, x => x.Invoiced);
         var remainingRows = receivedRows.Select(r => new { Id = r.PoId, r.OrderDate, Remaining = r.Received - invoicedMap.GetValueOrDefault(r.PoId) })
             .Where(x => x.Remaining > 1000).OrderBy(x => x.OrderDate).Take(200).ToList();
         var remainingIds = remainingRows.Select(x => x.Id).ToList();
@@ -118,6 +131,19 @@ public partial class InvoicesController : ProcControllerBase
         });
     }
 
+    /// <summary>Ghi nhận hóa đơn điều chỉnh tăng sau khi đơn đổi giá</summary>
+    [Authorize(Roles = AppRoles.Finance)]
+    public async Task<IActionResult> Adjustment(int poId)
+    {
+        var po = await LoadPoAsync(poId);
+        if (po == null) return NotFound();
+        var gap = await PriceSettlement.LoadAsync(Db, poId);
+        if (gap.Net <= 0) { TempData["Error"] = I18n.T("Đơn hàng không có chênh lệch tăng giá cần xuất hóa đơn điều chỉnh."); return RedirectToAction("Details", "PurchaseOrders", new { id = poId }); }
+        ViewBag.Po = po; ViewBag.Gap = gap;
+        ViewData["Title"] = "Hóa đơn điều chỉnh tăng – " + po.Number;
+        return View(new InvoiceForm { PurchaseOrderId = poId, PriceAdjustment = true, AdjustAmount = gap.Net });
+    }
+
     [Authorize(Roles = AppRoles.Finance)]
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(30 * 1024 * 1024)]
     public async Task<IActionResult> Create(InvoiceForm f, IFormFile? file)
@@ -125,7 +151,7 @@ public partial class InvoicesController : ProcControllerBase
         var po = await LoadPoAsync(f.PurchaseOrderId);
         if (po == null) return NotFound();
         var (inv, match, err) = await InvoiceFactory.CreateAsync(Db, _fin, po, f, file, Settings.MaxAttachmentMb * 1024 * 1024, Me, null);
-        if (err != null) { TempData["Error"] = err; return RedirectToAction(nameof(Create), new { poId = po.Id }); }
+        if (err != null) { TempData["Error"] = I18n.T(err); return RedirectToAction(f.PriceAdjustment ? nameof(Adjustment) : nameof(Create), new { poId = po.Id }); }
         await Db.SaveChangesAsync();
         Log(DocType.Invoice, inv!.Id, $"Nhận hóa đơn {inv.Series} {inv.InvoiceNo} – {inv.Total.ToMoney()} đ");
         Log(DocType.Invoice, inv.Id, match!.Ok ? "Đối chiếu 3 bên: khớp" : "Đối chiếu 3 bên: lệch", inv.MatchNote);
