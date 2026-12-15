@@ -156,9 +156,13 @@ public class NotificationService
                 if (po == null) return;
                 if (po.Status == PoStatus.PendingApproval)
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Đơn mua hàng chờ duyệt: {po.Number}", $"{po.Vendor?.Name} · {po.Total.ToMoney()} đ", e, $"act:PO:{po.Id}:{po.Status}");
+                var ch = await _db.PurchaseOrderChanges.AsNoTracking().FirstOrDefaultAsync(c => c.PurchaseOrderId == po.Id && c.Status == PoChangeStatus.Pending);
+                if (ch != null)
+                    Add(await DirectorsAsync(), NotificationKind.Action, $"Điều chỉnh đơn hàng chờ duyệt: {po.Number} ({ch.Code})", $"{po.Vendor?.Name} · {ch.OldTotal.ToMoney()} → {ch.NewTotal.ToMoney()} đ", e, $"act:PO:{po.Id}:change:{ch.Id}");
                 Owner(po.BuyerId, e, $"{po.Number}: {e.Action}");
                 if (po.Status == PoStatus.Received && po.PurchaseRequest != null)
-                    Add(new[] { po.PurchaseRequest.RequesterId }, NotificationKind.Info, $"Hàng đã về đủ: {po.Number}",
+                    Add(new[] { po.PurchaseRequest.RequesterId }, po.ClosedShortAt != null ? NotificationKind.Warning : NotificationKind.Info,
+                        (po.ClosedShortAt != null ? "Đơn hàng đóng khi giao thiếu: " : "Hàng đã về đủ: ") + po.Number,
                         $"Theo đề nghị {po.PurchaseRequest.Number} – {po.PurchaseRequest.Title}", e, $"info:PO:{po.Id}:received", UrlOf(DocType.PR, po.PurchaseRequest.Id));
                 break;
             }
@@ -485,6 +489,8 @@ public class NotificationService
             }
             foreach (var po in await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval && p.CreatedAt < stale).ToListAsync())
                 R(directors, NotificationKind.Reminder, $"Nhắc: {po.Number} chờ duyệt", null, DocType.PO, po.Id, $"rem:PO:{po.Id}:stale:{week}");
+            foreach (var c in await _db.PurchaseOrderChanges.AsNoTracking().Include(c => c.PurchaseOrder).Where(c => c.Status == PoChangeStatus.Pending && c.RequestedAt < stale).ToListAsync())
+                R(directors, NotificationKind.Reminder, $"Nhắc: điều chỉnh {c.Code} của {c.PurchaseOrder!.Number} chờ duyệt", null, DocType.PO, c.PurchaseOrderId, $"rem:PO:{c.PurchaseOrderId}:change:{c.Id}:stale:{week}");
         }
 
         await _db.SaveChangesAsync();
@@ -585,6 +591,12 @@ public class NotificationWorker : BackgroundService
             try
             {
                 using var scope = _sp.CreateScope();
+                try
+                {
+                    var made = await scope.ServiceProvider.GetRequiredService<PrScheduleService>().RunDueAsync(DateTime.Today);
+                    if (made > 0) _log.LogInformation("Đề nghị định kỳ: đã tạo {Count} đề nghị nháp", made);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Quét đề nghị định kỳ lỗi"); } // không để lỗi ở đây chặn nhắc hạn và email
                 var svc = scope.ServiceProvider.GetRequiredService<NotificationService>();
                 var n = await svc.RunRemindersAsync();
                 var m = await svc.SendEmailsAsync(stop);

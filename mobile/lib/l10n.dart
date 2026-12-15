@@ -90,7 +90,7 @@ const _en = <String, String>{
   'Đề nghị mua': 'Purchase request', 'Đơn hàng': 'Purchase order', 'Chào giá': 'RFQ', 'Chỉ định thầu': 'Direct award',
   'Kế hoạch thầu': 'Tender plan', 'Kết quả thầu': 'Tender result', 'KHLCNT': 'Selection plan', 'Sơ tuyển': 'Prequalification',
   'Bảng giá': 'Price list', 'Thanh toán': 'Payment', 'Hóa đơn lệch': 'Invoice mismatch', 'Đổi tài khoản NCC': 'Vendor bank change',
-  'Kế hoạch năm': 'Annual plan', 'Chuyển ngân sách': 'Budget transfer', 'Phụ lục HĐ': 'Contract amendment',
+  'Điều chỉnh đơn': 'Order amendment', 'Kế hoạch năm': 'Annual plan', 'Chuyển ngân sách': 'Budget transfer', 'Phụ lục HĐ': 'Contract amendment',
   'Quyết toán HĐ': 'Contract settlement', 'Điều chỉnh giá': 'Price adjustment', 'Hồ sơ': 'Document',
   'Tài chính': 'Finance', 'Hợp đồng': 'Contracts', 'Lựa chọn NCC': 'Vendor selection', 'Kế hoạch': 'Plans',
   // chứng từ

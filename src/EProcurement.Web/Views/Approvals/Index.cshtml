@@ -187,6 +187,22 @@
         </tbody>
     </table></div></div>
 
+    @if (Model.PoChanges.Any())
+    {
+        <div class="card mb-4"><div class="card-header">@L["Điều chỉnh đơn hàng chờ phê duyệt ("]@Model.PoChanges.Count)</div>
+        <div class="card-body p-0"><table class="table mb-0">
+            <thead><tr><th>@L["Số PO"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Cần duyệt vì"]</th><th>@L["Người lập"]</th><th class="money">@L["Giá trị hiện tại"]</th><th class="money">@L["Giá trị mới"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.PoChanges)
+            {
+                <tr><td><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@c.PurchaseOrderId" class="fw-semibold">@c.PurchaseOrder?.Number</a> <span class="small text-muted">@c.Code</span></td><td>@c.PurchaseOrder?.Vendor?.Name</td>
+                    <td class="small">@c.ApprovalReason</td><td class="small">@c.RequestedBy?.FullName · @c.RequestedAt.ToDateTime()</td><td class="money">@c.OldTotal.ToMoney()</td><td class="money fw-bold">@c.NewTotal.ToMoney()</td>
+                    <td class="text-end"><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@c.PurchaseOrderId" class="btn btn-sm btn-primary">@L["Xem & phê duyệt"]</a></td></tr>
+            }
+            </tbody>
+        </table></div></div>
+    }
+
     <div class="card"><div class="card-header">@L["Đơn mua hàng vượt ngưỡng ("]@Model.Orders.Count)</div>
     <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>@L["Số PO"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Từ PR"]</th><th>@L["Người lập"]</th><th class="money">@L["Tổng giá trị"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>

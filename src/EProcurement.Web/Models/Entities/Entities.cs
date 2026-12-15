@@ -519,6 +519,14 @@ public class PurchaseOrder : IVersioned, IEntityScoped
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? IssuedAt { get; set; }
 
+    /// <summary>Lần điều chỉnh gần nhất đã áp dụng sau khi gửi NCC (0 = chưa điều chỉnh)</summary>
+    [Display(Name = "Lần điều chỉnh")] public int Revision { get; set; }
+    public DateTime? RevisedAt { get; set; }
+    /// <summary>Đóng đơn khi NCC giao thiếu (số đặt đã hạ về số đã nhận)</summary>
+    public DateTime? ClosedShortAt { get; set; }
+    /// <summary>Đơn vừa điều chỉnh, NCC chưa xác nhận lại</summary>
+    [NotMapped] public bool NeedsReconfirm => Revision > 0 && ClosedShortAt == null && Status is (PoStatus.Issued or PoStatus.PartiallyReceived) && VendorConfirmedAt == null && VendorRejectedAt == null;
+
     // ----- Phản hồi của NCC trên cổng -----
     [Display(Name = "NCC xác nhận lúc")] public DateTime? VendorConfirmedAt { get; set; }
     [DataType(DataType.Date)][Display(Name = "NCC cam kết giao")] public DateTime? VendorPromisedDate { get; set; }

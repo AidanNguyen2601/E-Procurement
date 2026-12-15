@@ -1,0 +1,54 @@
+@model PurchaseOrder
+@{
+    ViewData["Title"] = $"{L["Điều chỉnh đơn"]} {Model.Number}";
+    var invoiced = (HashSet<int>)ViewBag.Invoiced;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">← @Model.Number</a>
+    <h5 class="mb-0">@Model.Vendor?.Name</h5>
+</div>
+<div class="alert alert-info small">@L["Giảm số lượng, đổi địa điểm hoặc dời ngày giao khi đơn chưa trễ được áp dụng ngay. Tăng đơn giá, vượt ngưỡng duyệt, vượt ngân sách hoặc lùi ngày của đơn đã trễ phải trình Giám đốc. Sau khi áp dụng, nhà cung cấp phải xác nhận lại."]</div>
+<form asp-action="Adjust" asp-route-id="@Model.Id" method="post" id="poAdjust" data-vat="@Model.VatPercent.ToString("0.##", inv)">
+    <input type="hidden" name="Id" value="@Model.Id" /><input type="hidden" name="RowVersion" value="@Concurrency.Token(Model)" />
+    <div class="card mb-3"><div class="table-responsive"><table class="table mb-0 align-middle" data-grid="off">
+        <thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL hiện tại"]</th><th class="money">@L["Đã nhận"]</th><th style="width:140px">@L["SL mới"]</th><th class="money">@L["Đơn giá hiện tại"]</th><th style="width:170px">@L["Đơn giá mới"]</th><th class="money">@L["Thành tiền"]</th></tr></thead>
+        <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            var lockPrice = Model.ContractId.HasValue || l.ReceivedQuantity > 0 || invoiced.Contains(l.Id);
+            var why = !lockPrice ? null : Model.ContractId.HasValue ? L["Giá theo hợp đồng"] : L["Đã nhận hàng hoặc đã có hóa đơn"];
+            <tr class="adj-line">
+                <td>@l.Description<input type="hidden" name="lineIds" value="@l.Id" /></td><td>@l.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@l.ReceivedQuantity.ToQty()</td>
+                <td><input type="number" name="quantities" step="0.001" min="@l.ReceivedQuantity.ToString("0.###", inv)" value="@l.Quantity.ToString("0.###", inv)" required class="form-control form-control-sm text-end adj-q" /></td>
+                <td class="money">@l.UnitPrice.ToMoney()</td>
+                <td><input type="number" name="prices" step="1" min="0" value="@l.UnitPrice.ToString("0", inv)" required class="form-control form-control-sm text-end adj-p" readonly="@lockPrice" title="@why" /></td>
+                <td class="money adj-a">@l.Amount.ToMoney()</td>
+            </tr>
+        }
+        </tbody>
+        <tfoot><tr class="fw-bold"><td colspan="7" class="text-end">@L["Tổng giá trị (gồm VAT)"]: @Model.Total.ToMoney() →</td><td class="money" id="adjTotal">@Model.Total.ToMoney()</td></tr></tfoot>
+    </table></div></div>
+    <div class="card mb-3"><div class="card-body row g-3">
+        <div class="col-md-3"><label class="form-label">@L["Ngày giao hàng"]</label><input type="date" name="deliveryDate" required value="@Model.DeliveryDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-md-9"><label class="form-label">@L["Địa điểm giao hàng"]</label><input name="deliveryAddress" maxlength="300" value="@Model.DeliveryAddress" class="form-control" /></div>
+        <div class="col-12"><label class="form-label">@L["Lý do điều chỉnh"]</label><textarea name="reason" required maxlength="1000" rows="2" class="form-control"></textarea></div>
+    </div></div>
+    <button class="btn btn-primary">@L["Lưu điều chỉnh"]</button>
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-light">@L["Hủy"]</a>
+</form>
+@section Scripts {
+<script>
+    (function () {
+        var f = document.getElementById('poAdjust'), vat = parseFloat(f.dataset.vat) || 0, nf = new Intl.NumberFormat('vi-VN');
+        f.addEventListener('input', function () {
+            var sub = 0;
+            f.querySelectorAll('.adj-line').forEach(function (r) {
+                var a = Math.round((parseFloat(r.querySelector('.adj-q').value) || 0) * (parseFloat(r.querySelector('.adj-p').value) || 0));
+                r.querySelector('.adj-a').textContent = nf.format(a); sub += a;
+            });
+            document.getElementById('adjTotal').textContent = nf.format(sub + Math.round(sub * vat / 100));
+        });
+    })();
+</script>
+}

@@ -13,6 +13,14 @@
     </div>
     @if (!string.IsNullOrEmpty(Model.Notes)) { <div class="mt-2 pre">@Model.Notes</div> }
 </div></div>
+@{ var changes = (List<PurchaseOrderChange>)ViewBag.Changes; }
+@if (changes.Count > 0)
+{
+    <div class="card mb-3 border-warning"><div class="card-header">@L["Đơn hàng đã được bên mua điều chỉnh"]</div><div class="card-body small">
+        @if (Model.NeedsReconfirm) { <div class="fw-semibold mb-2">@L["Kiểm tra nội dung mới rồi xác nhận lại đơn hàng bên dưới."]</div> }
+        @foreach (var c in changes) { <div class="mb-1"><b>@c.Code</b> · @((c.DecidedAt ?? c.RequestedAt).ToDateTime()) · @c.Kind.GetDisplayName(): @PoChangeRules.Summary(c, true)</div> }
+    </div></div>
+}
 <div class="card mb-3"><div class="card-body p-0"><table class="table table-sm mb-0">
     <thead><tr><th>#</th><th>@L["Hàng hóa / dịch vụ"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL đặt"]</th><th class="money">@L["Đã nhận"]</th><th class="money">@L["Đơn giá"]</th><th class="money">@L["Thành tiền"]</th></tr></thead><tbody>
     @{ var n = 1; }
@@ -27,7 +35,7 @@
         <div class="card"><div class="card-header">@L["Xác nhận đơn hàng"]</div><div class="card-body small">
             @if (Model.VendorConfirmedAt != null) { <div class="text-success">@L["Đã xác nhận lúc {0}, cam kết giao {1}.", Model.VendorConfirmedAt.ToDateTime(), Model.VendorPromisedDate.ToDate()] @Model.VendorResponse</div> }
             else if (Model.VendorRejectedAt != null) { <div class="text-danger">@L["Đã từ chối lúc {0}:", Model.VendorRejectedAt.ToDateTime()] @Model.VendorResponse</div> }
-            else if (Model.Status == PoStatus.Issued)
+            else if (Model.Status == PoStatus.Issued || Model.NeedsReconfirm)
             {
                 <form asp-action="Respond" asp-route-id="@Model.Id" method="post" class="row g-2">
                     <div class="col-md-5"><label class="form-label small mb-0">@L["Cam kết giao ngày"]</label><input name="promisedDate" type="date" value="@Model.DeliveryDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>

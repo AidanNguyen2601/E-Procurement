@@ -68,6 +68,8 @@ public class SlaService
         items.AddRange(pr.Select(p => (DocType.PR, p.Id, p.Number, p.Status == PrStatus.Submitted ? "Chờ trưởng bộ phận duyệt" : "Chờ Giám đốc duyệt", p.At)));
         var po = await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval).Select(p => new { p.Id, p.Number, At = p.CreatedAt }).ToListAsync();
         items.AddRange(po.Select(p => (DocType.PO, p.Id, p.Number, "Chờ Giám đốc duyệt PO", p.At)));
+        var pc = await _db.PurchaseOrderChanges.AsNoTracking().Where(c => c.Status == PoChangeStatus.Pending).Select(c => new { Id = c.PurchaseOrderId, c.PurchaseOrder!.Number, At = c.RequestedAt }).ToListAsync();
+        items.AddRange(pc.Select(p => (DocType.PO, p.Id, p.Number, "Chờ Giám đốc duyệt điều chỉnh PO", p.At)));
         var pay = await _db.Payments.AsNoTracking().Where(p => p.Status == PaymentStatus.Requested).Select(p => new { p.Id, p.Number, At = p.RequestedAt }).ToListAsync();
         items.AddRange(pay.Select(p => (DocType.Payment, p.Id, p.Number, "Chờ duyệt thanh toán", p.At)));
         var pa = await _db.Payments.AsNoTracking().Where(p => p.Status == PaymentStatus.Approved).Select(p => new { p.Id, p.Number, At = p.ApprovedAt ?? p.RequestedAt }).ToListAsync();

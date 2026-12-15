@@ -67,6 +67,8 @@ jobs:
         run: |
           docker cp tests/e2e/seed-mobile-more.sql eproc-sqlserver:/tmp/seed.sql
           docker cp tests/e2e/seed-receiving.sql eproc-sqlserver:/tmp/seed-rc.sql
+          docker cp tests/e2e/seed-daily.sql eproc-sqlserver:/tmp/seed-dl.sql
+          docker exec eproc-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d EPROC_DB -i /tmp/seed-dl.sql -W'
           docker exec eproc-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d EPROC_DB -i /tmp/seed-rc.sql -W'
           docker exec eproc-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d EPROC_DB -i /tmp/seed.sql -W'
       - uses: actions/setup-node@v4
@@ -92,6 +94,7 @@ jobs:
           node topmenu.js
           node dialogs.js
           node grid.js
+          node daily.js
           node password-meter.js
           node narrow.js
           node password.js    # chạy cuối: bước «bắt mọi người đổi mật khẩu» làm các tài khoản khác bị buộc đổi

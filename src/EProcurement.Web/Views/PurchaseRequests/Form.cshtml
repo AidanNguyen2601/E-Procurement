@@ -4,7 +4,12 @@
     ViewData["PriceLabel"] = L["Đơn giá dự toán"];
     ViewData["ItemsJson"] = ViewBag.ItemsJson;
 }
-<form asp-action="Save" method="post">
+@if (ViewBag.CopiedFrom is string from)
+{
+    <div class="alert alert-info small">@L["Sao chép từ {0}. Kiểm tra ngày cần hàng, số lượng và giá rồi lưu; tệp đính kèm không được chép theo.", from]
+        @if (ViewBag.CopyNotes is List<string> notes && notes.Count > 0) { <ul class="mb-0 mt-1">@foreach (var n in notes) { <li>@n</li> }</ul> }</div>
+}
+<form asp-action="Save" method="post" enctype="multipart/form-data">
 <partial name="_RowVersion" />
     <input type="hidden" asp-for="Id" />
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -17,6 +22,11 @@
         <div class="col-12 small text-muted">@L["Người đề nghị:"] <b>@User.GetFullName()</b> @L["· Phòng ban:"] <b>@User.GetDepartment()</b>@L[". Chọn hàng trong danh mục để tự điền đơn vị và giá tham khảo."]</div>
     </div></div>
     <partial name="_LineEditor" model="Model.Lines" />
+    <div class="card mb-3"><div class="card-body">
+        <label class="form-label" for="prFiles">@L["Tài liệu đính kèm (báo giá tham khảo, ảnh, bản vẽ…)"]</label>
+        <input type="file" id="prFiles" name="files" multiple class="form-control" accept="@AttachmentRules.Accept" />
+        <div class="small text-muted mt-1">@L["Tối đa {0} tệp mỗi lần. Người duyệt và bộ phận mua hàng xem được. Tệp đã tải lên xem ở trang chi tiết đề nghị.", AttachmentRules.MaxFilesPerRequest]</div>
+    </div></div>
     <button class="btn btn-outline-primary" name="submit" value="false">@L["Lưu nháp"]</button>
     <button class="btn btn-primary" name="submit" value="true">@L["Lưu & gửi duyệt"]</button>
     <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a>

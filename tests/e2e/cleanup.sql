@@ -2,6 +2,13 @@
 SET NOCOUNT ON;
 DECLARE @pr TABLE (Id INT);
 INSERT @pr SELECT Id FROM PurchaseRequests WHERE Title LIKE N'E2E %';
+DELETE FROM PrSchedules WHERE SourceRequestId IN (SELECT Id FROM @pr);
+DELETE FROM Attachments WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
+DELETE FROM PurchaseOrderChangeLines WHERE PurchaseOrderChangeId IN (SELECT c.Id FROM PurchaseOrderChanges c JOIN PurchaseOrders p ON p.Id = c.PurchaseOrderId WHERE p.Number LIKE 'E2E-PO-%');
+DELETE FROM PurchaseOrderChanges WHERE PurchaseOrderId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-%');
+DELETE FROM Notifications WHERE DocumentType = 2 AND DocumentId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-DL%');
+DELETE FROM ApprovalHistories WHERE DocumentType = 2 AND DocumentId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-DL%');
+DELETE FROM DocumentSignatures WHERE DocumentType = 2 AND DocumentId IN (SELECT Id FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-DL%');
 DELETE FROM Notifications WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
 DELETE FROM ApprovalHistories WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);
 DELETE FROM DocumentSignatures WHERE DocumentType = 1 AND DocumentId IN (SELECT Id FROM @pr);

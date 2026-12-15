@@ -1,0 +1,26 @@
+@model List<PrSchedule>
+@{ ViewData["Title"] = "Đề nghị định kỳ"; var admin = User.IsAdmin(); }
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Đề nghị mua hàng"]</a>
+    <span class="small text-muted">@L["Đặt lịch mới từ trang chi tiết của một đề nghị: bấm Lặp định kỳ."]</span>
+</div>
+<div class="card"><div class="table-responsive"><table class="table mb-0 align-middle">
+    <thead><tr><th>@L["Đề nghị mẫu"]</th>@if (admin) { <th>@L["Người phụ trách"]</th> }<th>@L["Chu kỳ"]</th><th>@L["Kỳ tới"]</th><th>@L["Kết thúc"]</th><th>@L["Lần gần nhất"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@s.SourceRequestId" class="fw-semibold">@s.SourceRequest?.Number</a><div class="small">@s.SourceRequest?.Title</div></td>
+            @if (admin) { <td class="small">@s.Owner?.FullName</td> }
+            <td>@s.Frequency.GetDisplayName()</td><td>@(s.IsActive ? s.NextRunDate.ToDate() : "")</td><td>@s.EndDate.ToDate()</td>
+            <td class="small">@if (s.LastRequest != null) { <a asp-action="Details" asp-route-id="@s.LastRequestId">@s.LastRequest.Number</a> } @s.LastRunAt.ToDateTime()</td>
+            <td>@if (s.IsActive) { <span class="badge bg-success">@L["Đang chạy"]</span> } else { <span class="badge bg-secondary">@L["Đã dừng"]</span> } @if (s.LastError != null) { <div class="small text-danger">@L[s.LastError]</div> }</td>
+            <td class="text-end"><div class="d-inline-flex gap-1">
+                <form asp-action="RunSchedule" asp-route-id="@s.Id" method="post"><button class="btn btn-sm btn-outline-primary">@L["Tạo ngay"]</button></form>
+                <form asp-action="ToggleSchedule" asp-route-id="@s.Id" method="post"><button class="btn btn-sm btn-outline-secondary">@(s.IsActive ? L["Tạm dừng"] : L["Chạy lại"])</button></form>
+                <form asp-action="DeleteSchedule" asp-route-id="@s.Id" method="post" data-confirm="@L["Xóa lịch định kỳ này?"]"><button class="btn btn-sm btn-outline-danger">@L["Xóa"]</button></form></div></td>
+        </tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="@(admin ? 8 : 7)" class="text-muted p-3">@L["Chưa có lịch định kỳ nào."]</td></tr> }
+    </tbody>
+</table></div></div>

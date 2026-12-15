@@ -296,3 +296,16 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - Khóa nhớ = đường dẫn (mã hồ sơ thay bằng `#`) + tiêu đề cột: các trang chi tiết cùng loại dùng chung; đổi ngôn ngữ (tiêu đề khác) thì là thiết lập riêng.
 - Cảm ứng: đổi độ rộng bằng cách kéo mép tiêu đề; đổi thứ tự bằng nút ▲ ▼ trong bảng **Cột**.
 - Kiểm thử: `GridPrefsTests`, `tests/e2e/grid.js`.
+
+## 32. Luồng hằng ngày: tệp của đề nghị, sao chép, định kỳ, điều chỉnh và đóng đơn hàng
+
+- **Tệp đính kèm của đề nghị mua:** người đề nghị thêm / xóa khi đề nghị còn Nháp hoặc Bị từ chối (ở form tạo, tối đa 10 tệp mỗi lần, hoặc ở trang chi tiết). Ai xem được đề nghị thì tải được tệp, trên web và điện thoại. Quy tắc nằm ở `AttachmentRules`; loại chứng từ khác giữ quyền cũ (Mua hàng, Giám đốc).
+- **Sao chép đề nghị** (`PurchaseRequests/Create?copyFrom=`): lấy giá tham khảo hiện tại, mặt hàng ngừng dùng thành dòng tự nhập, không chép tệp. Không áp dụng cho đề nghị theo hợp đồng khung.
+- **Đề nghị định kỳ** (bảng `PrSchedules`, `PrScheduleService`): chạy cùng tiến trình nhắc hạn (chu kỳ `Notifications:IntervalMinutes`), nên `Notifications:BackgroundEnabled=false` thì lịch không chạy. Chỉ tạo **nháp** đứng tên người phụ trách và gửi thông báo. Máy chủ tắt qua nhiều kỳ thì chỉ tạo một đề nghị. Người phụ trách bị khóa tài khoản thì lịch tự dừng và ghi lý do.
+- **Điều chỉnh đơn đã gửi NCC** (bảng `PurchaseOrderChanges`, `PoChangeRules`): đổi số lượng, đơn giá, ngày giao, địa điểm. Không thêm được mặt hàng mới (phải qua lựa chọn NCC).
+  - Áp dụng ngay: giảm số lượng / giá, đổi địa điểm, dời ngày của đơn chưa trễ, tăng số lượng còn dưới ngưỡng duyệt.
+  - Trình Giám đốc (ký mật khẩu): tăng đơn giá, giá trị tăng vượt ngưỡng duyệt hoặc tờ trình chỉ định, vượt ngân sách (chế độ Cảnh báo), lùi ngày của đơn đã trễ (ảnh hưởng phạt chậm giao). Quản trị lập thì áp dụng ngay.
+  - Chặn: thấp hơn số đã nhận; đổi giá dòng đã nhận hoặc đã có hóa đơn; đổi giá đơn theo hợp đồng; vượt hợp đồng, vượt khối lượng mua trực tiếp, vượt ngân sách (chế độ Chặn).
+  - Mỗi đơn chỉ một phiếu chờ duyệt. Sau khi áp dụng, NCC phải xác nhận lại trên cổng; NCC không thấy lý do nội bộ và phiếu chưa duyệt. Chữ ký phê duyệt trước đó sẽ báo nội dung đã thay đổi: đúng như thiết kế, vì đơn đã khác bản được ký.
+- **Đóng đơn giao thiếu:** chỉ cho đơn Nhận một phần. Số đặt hạ về số đã nhận (số cũ còn trong Lịch sử điều chỉnh), đơn thành Đã nhận đủ, ngân sách và hợp đồng khung được trả lại phần chưa giao, gói / đề nghị hoàn tất nếu không còn đơn nào dở. Trả hàng sau khi đóng thì đơn mở lại để giao bù.
+- Kiểm thử: `OrderChangeTests`, `SignatureFormTests`, `tests/e2e/daily.js` (+ `seed-daily.sql`).

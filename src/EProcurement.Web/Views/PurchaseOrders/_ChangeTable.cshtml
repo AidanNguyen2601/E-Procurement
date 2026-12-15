@@ -1,0 +1,14 @@
+@model PurchaseOrderChange
+<table class="table table-sm mb-2" data-grid="off">
+    <thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th class="money">@L["SL hiện tại"]</th><th class="money">@L["SL mới"]</th><th class="money">@L["Đơn giá hiện tại"]</th><th class="money">@L["Đơn giá mới"]</th><th class="money">@L["Chênh lệch"]</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines.Where(l => l.Changed))
+    {
+        <tr><td>@l.Description</td><td class="money">@l.OldQuantity.ToQty()</td><td class="money @(l.OldQuantity != l.NewQuantity ? "fw-bold" : "")">@l.NewQuantity.ToQty()</td>
+            <td class="money">@l.OldPrice.ToMoney()</td><td class="money @(l.OldPrice != l.NewPrice ? "fw-bold" : "")">@l.NewPrice.ToMoney()</td><td class="money">@l.Delta.ToMoney()</td></tr>
+    }
+    @if (Model.OldDeliveryDate != Model.NewDeliveryDate) { <tr><td>@L["Ngày giao hàng"]</td><td colspan="5">@Model.OldDeliveryDate.ToDate() → <b>@Model.NewDeliveryDate.ToDate()</b></td></tr> }
+    @if (Model.OldDeliveryAddress != Model.NewDeliveryAddress) { <tr><td>@L["Địa điểm giao hàng"]</td><td colspan="5">@Model.OldDeliveryAddress → <b>@Model.NewDeliveryAddress</b></td></tr> }
+    <tr class="fw-bold"><td>@L["Tổng giá trị đơn hàng"]</td><td colspan="5" class="money">@Model.OldTotal.ToMoney() → @Model.NewTotal.ToMoney() đ</td></tr>
+    </tbody>
+</table>

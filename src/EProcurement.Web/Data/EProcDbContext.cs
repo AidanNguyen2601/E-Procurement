@@ -77,6 +77,9 @@ public class EProcDbContext : DbContext
     public DbSet<GlossaryChange> GlossaryChanges => Set<GlossaryChange>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserGridPref> UserGridPrefs => Set<UserGridPref>();
+    public DbSet<PurchaseOrderChange> PurchaseOrderChanges => Set<PurchaseOrderChange>();
+    public DbSet<PurchaseOrderChangeLine> PurchaseOrderChangeLines => Set<PurchaseOrderChangeLine>();
+    public DbSet<PrSchedule> PrSchedules => Set<PrSchedule>();
     public DbSet<MobileSession> MobileSessions => Set<MobileSession>();
     public DbSet<MobileErrorReport> MobileErrorReports => Set<MobileErrorReport>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -303,6 +306,10 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<DashboardLayout>().HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique().HasFilter("[UserId] IS NOT NULL");
         modelBuilder.Entity<DashboardLayout>().HasIndex(x => new { x.Role, x.CompanyId }).IsUnique().HasFilter("[Role] IS NOT NULL");
         modelBuilder.Entity<UserGridPref>().HasIndex(x => new { x.UserId, x.Key }).IsUnique();
+        modelBuilder.Entity<PurchaseOrderChange>().HasIndex(x => new { x.PurchaseOrderId, x.Revision }).IsUnique();
+        // mỗi đơn chỉ một điều chỉnh chờ duyệt, kể cả khi hai người bấm cùng lúc
+        modelBuilder.Entity<PurchaseOrderChange>().HasIndex(x => x.PurchaseOrderId).IsUnique().HasFilter("[Status] = 1").HasDatabaseName("IX_PurchaseOrderChanges_OnePending");
+        modelBuilder.Entity<PrSchedule>().HasIndex(x => new { x.IsActive, x.NextRunDate });
         modelBuilder.Entity<Invoice>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<Payment>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);
         modelBuilder.Entity<VendorCreditNote>().HasOne<AccountingBatch>().WithMany().HasForeignKey(x => x.AccountingBatchId);

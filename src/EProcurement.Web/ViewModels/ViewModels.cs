@@ -177,6 +177,7 @@ public class ApprovalInboxViewModel
 {
     public List<PurchaseRequest> Requests { get; set; } = new();
     public List<PurchaseOrder> Orders { get; set; } = new();
+    public List<PurchaseOrderChange> PoChanges { get; set; } = new();
     public List<Rfq> Rfqs { get; set; } = new();
     public List<DirectAward> DirectAwards { get; set; } = new();
     public List<Tender> TenderPlans { get; set; } = new();

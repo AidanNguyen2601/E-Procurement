@@ -47,6 +47,11 @@
     {
         <form asp-action="Submit" asp-route-id="@Model.Id" method="post"><button class="btn btn-primary">@L["Gửi duyệt"]</button></form>
     }
+    @if (PrTemplates.CanReuse(Model))
+    {
+        <a class="btn btn-outline-secondary" asp-action="Create" asp-route-copyFrom="@Model.Id">@L["Sao chép"]</a>
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#prSchedule">@L["Lặp định kỳ"]</button>
+    }
     @if (User.IsPurchasing() && Model.ContractId == null && Model.Status is PrStatus.Approved or PrStatus.Processing)
     {
         @if (pkg == null && Model.Status == PrStatus.Approved && !rfqs.Any() && !orders.Any() && !awards.Any() && !tenders.Any())
@@ -67,6 +72,21 @@
     }
 </div>
 
+@if (PrTemplates.CanReuse(Model))
+{
+    <div class="collapse" id="prSchedule"><div class="card mb-3"><div class="card-body">
+        <div class="fw-semibold mb-1">@L["Lặp đề nghị này theo định kỳ"]</div>
+        <div class="small text-muted mb-2">@L["Đến ngày, hệ thống tạo một đề nghị nháp đứng tên bạn với giá tham khảo hiện tại và gửi thông báo. Bạn kiểm tra rồi tự gửi duyệt."] <a asp-action="Schedules">@L["Xem các lịch định kỳ"]</a></div>
+        <form asp-action="CreateSchedule" method="post" class="row g-2 align-items-end">
+            <input type="hidden" name="prId" value="@Model.Id" />
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Chu kỳ"]</label><select name="frequency" class="form-select form-select-sm">@foreach (var f in Enum.GetValues<PrFrequency>()) { <option value="@((int)f)" selected="@(f == PrFrequency.Monthly)">@f.GetDisplayName()</option> }</select></div>
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Bắt đầu từ"]</label><input type="date" name="startDate" required class="form-control form-control-sm" min="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" value="@DateTime.Today.AddMonths(1).ToString("yyyy-MM-dd")" /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Kết thúc (tùy chọn)"]</label><input type="date" name="endDate" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Cần hàng sau (ngày)"]</label><input type="number" name="leadDays" min="0" max="365" value="14" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">@L["Đặt lịch"]</button></div>
+        </form>
+    </div></div></div>
+}
 @if (ViewBag.Budget is BudgetCheck bc) { <partial name="_BudgetCheck" model="bc" /> }
 @if (Model.ContractId.HasValue)
 {
@@ -138,6 +158,7 @@
             </tbody>
             <tfoot><tr class="fw-bold"><td colspan="5" class="text-end">@L["Tổng dự toán"]</td><td class="money">@Model.EstimatedTotal.ToMoney()</td></tr></tfoot>
         </table></div></div>
+        <partial name="_Attachments" model="(AttachmentPanel)ViewBag.Attachments" />
         @if (rfqs.Any() || orders.Any() || awards.Any() || tenders.Any())
         {
             <div class="card"><div class="card-header">@L["Xử lý mua hàng"]</div><ul class="list-group list-group-flush">

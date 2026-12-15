@@ -15,7 +15,7 @@ public partial class MobileApiController
     /// <summary>Loại chứng từ → chức năng để áp phân quyền (Thiết lập → Phân quyền)</summary>
     private static readonly Dictionary<string, string> MoreKinds = new()
     {
-        ["payment"] = "Payments", ["invoice"] = "Invoices", ["bank-change"] = "VendorBankChanges", ["plan"] = "Plans",
+        ["po-change"] = "PurchaseOrders", ["payment"] = "Payments", ["invoice"] = "Invoices", ["bank-change"] = "VendorBankChanges", ["plan"] = "Plans",
         ["budget-transfer"] = "Budgets", ["contract-amendment"] = "Contracts", ["contract-settlement"] = "Contracts", ["contract-price"] = "Contracts"
     };
 
@@ -35,6 +35,9 @@ public partial class MobileApiController
         void Add(string type, int id, string number, string? title, string subtitle, decimal? amount, DateTime? date) =>
             items.Add(new { type, id, number, title = title ?? number, subtitle, amount, date, urgent = false });
 
+        if (await MayDecideMoreAsync("po-change"))
+            foreach (var c in await _db.PurchaseOrderChanges.AsNoTracking().Include(x => x.PurchaseOrder).ThenInclude(p => p!.Vendor).Where(x => x.Status == PoChangeStatus.Pending).OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
+                Add("po-change", c.Id, $"{c.PurchaseOrder!.Number} · {c.Code}", c.PurchaseOrder.Vendor?.Name, I18n.T("Điều chỉnh đơn hàng"), c.NewTotal, c.RequestedAt);
         if (await MayDecideMoreAsync("payment"))
             foreach (var p in await _db.Payments.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == PaymentStatus.Requested).OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
                 Add("payment", p.Id, p.Number, p.Vendor?.Name, p.Type.GetDisplayName(), p.NetAmount, p.RequestedAt);
@@ -132,6 +135,18 @@ public partial class MobileApiController
                     a.Lines.Select(l => Line(l.Description, $"{l.OldQuantity:0.###} → {l.NewQuantity:0.###} {l.Unit}", l.Delta)),
                     a.Status == AmendmentStatus.Pending, historyDocId: a.ContractId);
             }
+            case "po-change":
+            {
+                var c = await _db.PurchaseOrderChanges.AsNoTracking().Include(x => x.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(x => x.RequestedBy).Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
+                if (c == null) return missing;
+                var self = c.RequestedById == Me && !User.IsAdmin();
+                return await Summary(kind, DocType.PO, id, $"{c.PurchaseOrder!.Number} · {c.Code}", c.PurchaseOrder.Vendor?.Name, c.Status.GetDisplayName(), c.NewTotal,
+                    Fields(("Đơn mua hàng", c.PurchaseOrder.Number), ("Nhà cung cấp", c.PurchaseOrder.Vendor?.Name), ("Giá trị hiện tại", c.OldTotal.ToMoney() + " đ"), ("Giá trị sau điều chỉnh", c.NewTotal.ToMoney() + " đ"),
+                        ("Ngày giao", c.OldDeliveryDate == c.NewDeliveryDate ? null : $"{c.OldDeliveryDate:dd/MM/yyyy} → {c.NewDeliveryDate:dd/MM/yyyy}"),
+                        ("Địa điểm giao", c.OldDeliveryAddress == c.NewDeliveryAddress ? null : c.NewDeliveryAddress), ("Lý do", c.Reason), ("Cần duyệt vì", c.ApprovalReason), ("Người đề nghị", c.RequestedBy?.FullName)),
+                    c.Lines.Where(l => l.Changed).Select(l => Line(l.Description, $"{l.OldQuantity:0.###} × {l.OldPrice.ToMoney()} → {l.NewQuantity:0.###} × {l.NewPrice.ToMoney()} {l.Unit}", l.Delta)),
+                    c.Status == PoChangeStatus.Pending && !self, self ? "Người đề nghị không tự duyệt đề nghị của mình." : null, self, historyDocId: c.PurchaseOrderId);
+            }
             case "contract-settlement":
             {
                 var s = await _db.ContractSettlements.AsNoTracking().Include(x => x.Contract).ThenInclude(c => c!.Vendor).FirstOrDefaultAsync(x => x.Id == id);
@@ -166,6 +181,11 @@ public partial class MobileApiController
             case "bank-change": return await DecideOnWebAsync<VendorBankChangesController>(DocType.BankChange, id, m, c => c.Decide(id, m.Approve, m.Comment));
             case "plan": return await DecideOnWebAsync<PlansController>(DocType.Plan, id, m, c => c.Decide(id, m.Approve, m.Comment));
             case "budget-transfer": return await DecideTransferAsync(id, m);
+            case "po-change":
+            {
+                var pid = await _db.PurchaseOrderChanges.Where(x => x.Id == id).Select(x => (int?)x.PurchaseOrderId).FirstOrDefaultAsync();
+                return pid == null ? NotFound(new { error = I18n.T("Không tìm thấy hồ sơ.") }) : await DecideOnWebAsync<PurchaseOrdersController>(DocType.PO, pid.Value, m, c => c.DecideChange(pid.Value, id, m.Approve, m.Comment, null));
+            }
             case "contract-amendment":
             {
                 var cid = await _db.ContractAmendments.Where(x => x.Id == id).Select(x => (int?)x.ContractId).FirstOrDefaultAsync();

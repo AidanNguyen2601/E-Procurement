@@ -4067,6 +4067,72 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("PoShipments");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PrSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Frequency")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("LastRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastRunAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("LeadDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NextRunDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SourceRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastRequestId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("SourceRequestId");
+
+                    b.HasIndex("IsActive", "NextRunDate");
+
+                    b.ToTable("PrSchedules");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Prequalification", b =>
                 {
                     b.Property<int>("Id")
@@ -4629,6 +4695,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("BuyerId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ClosedShortAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -4685,6 +4754,12 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int?>("ReferencePoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevisedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Revision")
                         .HasColumnType("int");
 
                     b.Property<int?>("RfqId")
@@ -4757,6 +4832,140 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("Status", "OrderDate");
 
                     b.ToTable("PurchaseOrders");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ApprovalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DecidedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NewDeliveryAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("NewDeliveryDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("NewTotal")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("OldDeliveryAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("OldDeliveryDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("OldTotal")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PurchaseOrderChanges_OnePending")
+                        .HasFilter("[Status] = 1");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("PurchaseOrderId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("PurchaseOrderChanges");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderChangeLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("NewPrice")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("NewQuantity")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("OldPrice")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("OldQuantity")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<int>("PurchaseOrderChangeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PurchaseOrderLineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderChangeId");
+
+                    b.HasIndex("PurchaseOrderLineId");
+
+                    b.ToTable("PurchaseOrderChangeLines");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderLine", b =>
@@ -9047,6 +9256,32 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("VendorUser");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PrSchedule", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.PurchaseRequest", "LastRequest")
+                        .WithMany()
+                        .HasForeignKey("LastRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.PurchaseRequest", "SourceRequest")
+                        .WithMany()
+                        .HasForeignKey("SourceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LastRequest");
+
+                    b.Navigation("Owner");
+
+                    b.Navigation("SourceRequest");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Prequalification", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.Category", "Category")
@@ -9315,6 +9550,51 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Rfq");
 
                     b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderChange", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("PurchaseOrder");
+
+                    b.Navigation("RequestedBy");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderChangeLine", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.PurchaseOrderChange", "PurchaseOrderChange")
+                        .WithMany("Lines")
+                        .HasForeignKey("PurchaseOrderChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.PurchaseOrderLine", "PurchaseOrderLine")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PurchaseOrderChange");
+
+                    b.Navigation("PurchaseOrderLine");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderLine", b =>
@@ -10601,6 +10881,11 @@ namespace EProcurement.Web.Data.Migrations
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderChange", b =>
                 {
                     b.Navigation("Lines");
                 });
