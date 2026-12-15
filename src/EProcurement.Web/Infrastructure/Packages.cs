@@ -81,6 +81,7 @@ public static class Packages
     {
         var pos = await db.PurchaseOrders.Where(o => o.PackageId == packageId && o.Status != PoStatus.Cancelled).Select(o => o.Status).ToListAsync();
         if (pos.Count == 0 || pos.Any(s => s != PoStatus.Received)) return;
+        if (await RfqRemainders.PackageOpenAsync(db, packageId)) return;   // còn phần chưa có NCC, hoặc RFQ bổ sung chưa xong
         var p = await db.ProcurementPackages.Include(x => x.PurchaseRequests).FirstAsync(x => x.Id == packageId);
         p.Status = PackageStatus.Completed;
         foreach (var pr in p.PurchaseRequests.Where(r => r.Status == PrStatus.Processing)) pr.Status = PrStatus.Completed;

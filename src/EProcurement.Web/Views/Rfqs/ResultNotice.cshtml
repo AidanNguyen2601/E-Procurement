@@ -3,7 +3,7 @@
     var q = (RfqVendor)ViewBag.Quote;
     var score = ViewBag.Score as QuoteScore;
     var won = Model.WonBy(q.VendorId);
-    var mine = Model.Awards.Where(a => a.VendorId == q.VendorId).ToList();
+    var mine = Model.Awards.Where(a => a.VendorId == q.VendorId && a.State == RfqAwardState.Active).ToList();
     ViewData["Title"] = $"Thông báo kết quả {Model.Number} – {q.Vendor?.Name}";
 }
 <div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In / Lưu PDF"]</button></div>
@@ -28,7 +28,7 @@
     {
         <p>@L["Chúng tôi rất tiếc thông báo báo giá của Quý công ty"] <b>@L["chưa được lựa chọn"]</b> @L["lần này."]</p>
         <ul>
-            <li>@L["Nhà cung cấp được lựa chọn:"] <b>@Model.PickedNames</b></li>
+            @if (Model.WonNames != null) { <li>@L["Nhà cung cấp được lựa chọn:"] <b>@Model.WonNames</b></li> }
             @if (score?.Rank != null) { <li>@L["Xếp hạng báo giá của Quý công ty:"] @score.Rank</li> }
             else if (score != null) { <li>@L["Lý do:"] @string.Join("; ", score.Issues)</li> }
         </ul>

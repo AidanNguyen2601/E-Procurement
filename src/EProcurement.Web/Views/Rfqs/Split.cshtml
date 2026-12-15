@@ -1,14 +1,18 @@
 @model SplitAwardViewModel
 @{
     var r = Model.Rfq;
-    ViewData["Title"] = $"Chia kết quả {r.Number}";
+    ViewData["Title"] = Model.IsFirst ? $"Chia kết quả {r.Number}" : $"Chuyển phần còn lại {r.Number}";
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var single = Model.Scenarios.FirstOrDefault(s => s.Key == "single");
     var weighted = r.EvaluationMethod == EvaluationMethod.WeightedScore;
     var i = 0;
 }
 <div class="mb-2"><b>@r.Number</b> – @r.Title</div>
-@if (!r.AllowSplitAward)
+@if (!Model.IsFirst)
+{
+    <div class="alert alert-info py-2">@L["Chỉ phân bổ phần chưa có nhà cung cấp; các đơn hàng khác của RFQ giữ nguyên. Nhà cung cấp đã có đơn bị hủy không được xét lại. Kết quả luôn phải trình Giám đốc."]</div>
+}
+else if (!r.AllowSplitAward)
 {
     <div class="alert alert-warning py-2">@L["Thư mời không nêu trước việc chia kết quả, nên mọi phương án chia phải trình Giám đốc duyệt và chỉ xét báo giá chào đủ các dòng."]</div>
 }
@@ -17,19 +21,19 @@
     <tbody>
     @foreach (var s in Model.Scenarios)
     {
-        var diff = single == null ? (decimal?)null : s.Total - single.Total;
+        var diff = single == null || s.Missing.Count > 0 ? (decimal?)null : s.Total - single.Total;
         <tr class="@(s.Key == Model.Selected ? "table-primary" : "")">
             <td class="fw-semibold">@L[s.Name]</td>
-            <td class="small">@foreach (var x in s.Shares) { <div>@x.Quote.Vendor?.Name: @L["{0} mặt hàng, {1} đ", x.Lines, x.Total.ToMoney()]</div> }</td>
+            <td class="small">@foreach (var x in s.Shares) { <div>@x.Quote.Vendor?.Name: @L["{0} mặt hàng, {1} đ", x.Lines, x.Total.ToMoney()]</div> }@if (s.Missing.Count > 0) { <div class="text-danger">@L["Để lại:"] @string.Join(", ", s.Missing)</div> }</td>
             <td class="money fw-semibold">@s.Total.ToMoney()</td>
             <td class="money @(diff < 0 ? "text-success" : diff > 0 ? "text-danger" : "")">@(diff is null or 0 ? "—" : (diff > 0 ? "+" : "") + diff.Value.ToMoney())</td>
             <td>@(s.LeadTimeDays.HasValue ? L["{0} ngày", s.LeadTimeDays] : "—")</td>
             <td class="small">@if (Model.NeedsApproval.TryGetValue(s.Key, out var why)) { if (why.Count == 0) { <span class="text-success">@L["Duyệt ngay"]</span> } else { <span class="text-warning-emphasis" title="@string.Join("; ", why)">@L["Trình Giám đốc"]</span> } }</td>
-            <td class="text-end text-nowrap">@if (s.Shares.Count > 1) { <a class="btn btn-sm btn-outline-primary" asp-action="Split" asp-route-id="@r.Id" asp-route-scenario="@s.Key">@L["Dùng phương án này"]</a> }
+            <td class="text-end text-nowrap">@if (Model.CanUse(s)) { <a class="btn btn-sm btn-outline-primary" asp-action="Split" asp-route-id="@r.Id" asp-route-scenario="@s.Key">@L["Dùng phương án này"]</a> }
                 else { <a class="btn btn-sm btn-outline-secondary" asp-action="Compare" asp-route-id="@r.Id">@L["Đề xuất ở bảng so sánh"]</a> }</td>
         </tr>
     }
-    @if (!Model.Scenarios.Any(s => s.Shares.Count > 1)) { <tr><td colspan="7" class="text-muted small">@L["Không có phương án chia tính sẵn (có mặt hàng không ai chào, hoặc một NCC đã tốt nhất ở mọi mặt hàng). Có thể tự phân bổ bên dưới."]</td></tr> }
+    @if (!Model.Scenarios.Any(Model.CanUse)) { <tr><td colspan="7" class="text-muted small">@L["Không có phương án tính sẵn nào khác. Có thể tự phân bổ bên dưới."]</td></tr> }
     </tbody>
 </table></div></div></div>
 
@@ -40,22 +44,25 @@
         <thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th class="money">@L["Số lượng"]</th><th class="money">@L["Còn lại"]</th>
             @foreach (var c in Model.Candidates) { <th class="text-center text-wrap" data-vendor="@c.VendorId" data-vat="@c.VatPercent.ToString(inv)">@c.Vendor?.Name<div class="small fw-normal text-muted">VAT @c.VatPercent.ToString("0.##")%@(c.LeadTimeDays.HasValue ? " · " + L["{0} ngày", c.LeadTimeDays] : "")</div></th> }</tr></thead>
         <tbody>
-        @foreach (var l in r.Lines)
+        @foreach (var l in r.Lines.Where(l => Model.Need.ContainsKey(l.Id)))
         {
-            <tr class="split-line" data-q="@l.Quantity.ToString(inv)">
-                <td>@l.Description <span class="text-muted small">(@l.Unit)</span></td><td class="money">@l.Quantity.ToQty()</td><td class="money split-left"></td>
+            var want = Model.Need[l.Id];
+            <tr class="split-line" data-q="@want.ToString(inv)" data-full="@l.Quantity.ToString(inv)">
+                <td>@l.Description <span class="text-muted small">(@l.Unit)</span></td><td class="money">@want.ToQty()</td><td class="money split-left"></td>
                 @foreach (var c in Model.Candidates)
                 {
                     var o = Model.Offers[l.Id].FirstOrDefault(x => x.Quote.VendorId == c.VendorId);
+                    var ql = c.QuoteLines.FirstOrDefault(x => x.RfqLineId == l.Id && x.UnitPrice > 0);
                     <td style="min-width:140px">
-                        @if (o == null) { <span class="text-muted small">@L["không chào"]</span> }
+                        @if (ql == null) { <span class="text-muted small">@L["không chào"]</span> }
                         else
                         {
                             var q = Model.Parts.Where(p => p.LineId == l.Id && p.VendorId == c.VendorId).Sum(p => p.Quantity ?? 0);
                             <input type="hidden" name="parts[@i].LineId" value="@l.Id" /><input type="hidden" name="parts[@i].VendorId" value="@c.VendorId" />
-                            <div class="d-flex gap-1"><input type="number" name="parts[@i].Quantity" min="0" max="@l.Quantity.ToString(inv)" step="0.01" value="@(q == 0 ? "" : q.ToString("0.##", inv))" data-vendor="@c.VendorId" data-price="@o.UnitPrice.ToString(inv)" aria-label="@l.Description – @c.Vendor?.Name" class="form-control form-control-sm text-end split-qty" />
+                            <div class="d-flex gap-1"><input type="number" name="parts[@i].Quantity" min="0" max="@want.ToString(inv)" step="0.01" value="@(q == 0 ? "" : q.ToString("0.##", inv))" data-vendor="@c.VendorId" data-price="@ql.UnitPrice.ToString(inv)" data-tiers="@string.Join(";", ql.Tiers.OrderByDescending(t => t.MinQuantity).Select(t => t.MinQuantity.ToString(inv) + ":" + t.UnitPrice.ToString(inv)))" aria-label="@l.Description – @c.Vendor?.Name" class="form-control form-control-sm text-end split-qty" />
                                 <button type="button" class="btn btn-sm btn-outline-secondary split-all" title="@L["Giao hết mặt hàng này cho NCC"]">@L["Hết"]</button></div>
-                            <div class="small text-muted text-end">@o.UnitPrice.ToMoney() · <span class="@(o.Rank == 1 ? "text-success fw-semibold" : "")">@L["hạng {0}", o.Rank]</span></div>
+                            <div class="small text-muted text-end">@(o == null ? ql.UnitPrice.ToMoney() : o.UnitPrice.ToMoney()) @if (o != null) { <span>· </span><span class="@(o.Rank == 1 ? "text-success fw-semibold" : "")">@L["hạng {0}", o.Rank]</span> }
+                                @foreach (var t in ql.Tiers.OrderBy(t => t.MinQuantity)) { <div>@L["từ {0}: {1}", t.MinQuantity.ToQty(), t.UnitPrice.ToMoney()]</div> }</div>
                             i++;
                         }
                     </td>
@@ -67,33 +74,42 @@
     </table></div></div></div>
     <div class="card mb-3"><div class="card-body">
         <div class="small mb-2" id="splitNote" data-single="@((single?.Total ?? 0).ToString(inv))"></div>
+        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="allowRemainder" name="allowRemainder" value="true" checked="@Model.AllowRemainder" /><label class="form-check-label" for="allowRemainder">@L["Để lại phần chưa phân bổ (phải trình Giám đốc; sau đó chuyển cho NCC khác, mời bổ sung hoặc không mua nữa)"]</label></div>
         <label class="form-label" for="reason">@L["Lý do chọn phương án"]</label>
         <input id="reason" name="reason" maxlength="1000" class="form-control mb-2" value="@Model.Reason" />
         <div class="small text-muted mb-2">@L["Mỗi nhà cung cấp được lập một đơn mua hàng nháp riêng. Khi trình duyệt, giá trị các đơn cùng RFQ được cộng dồn để xét ngưỡng."]</div>
-        <button class="btn btn-success" id="splitSubmit" data-confirm="@L["Đề xuất chia kết quả theo bảng phân bổ này?"]">@L["Đề xuất phương án chia"]</button>
+        <button class="btn btn-success" id="splitSubmit" data-first="@(Model.IsFirst ? "1" : "0")" data-confirm="@(Model.IsFirst ? L["Đề xuất chia kết quả theo bảng phân bổ này?"] : L["Trình Giám đốc chuyển phần còn lại theo bảng phân bổ này?"])">@(Model.IsFirst ? L["Đề xuất phương án chia"] : L["Trình chuyển phần còn lại"])</button>
         <a asp-action="Compare" asp-route-id="@r.Id" class="btn btn-light">@L["← Bảng so sánh"]</a>
     </div></div>
 </form>
 @if (Model.Excluded.Any())
 {
-    <div class="small text-muted">@L["Không xét khi chia:"] @string.Join("; ", Model.Excluded.Select(v => v.Vendor?.Name + " (" + (v.TechnicalPass != true ? L["không đạt kỹ thuật"] : v.FullAwardOnly ? L["chỉ nhận trọn gói"] : L["không chào đủ các dòng"]) + ")"))</div>
+    <div class="small text-muted">@L["Không xét khi chia:"] @string.Join("; ", Model.Excluded.Select(v => v.Vendor?.Name + " (" + (v.TechnicalPass != true ? L["không đạt kỹ thuật"] : SplitAwards.Declined(r, v.VendorId) ? L["đơn đã hủy"] : v.FullAwardOnly ? L["chỉ nhận trọn gói"] : L["không chào đủ các dòng"]) + ")"))</div>
 }
 @section Scripts {
 <script>
     (function () {
         const form = document.getElementById('splitForm'), fmt = n => Math.round(n).toLocaleString('vi-VN'), r2 = n => Math.round(n * 100) / 100;
         const note = document.getElementById('splitNote'), single = parseFloat(note.dataset.single) || 0;
-        const txt = { left: @Json.Serialize(L["Còn mặt hàng chưa phân bổ đủ."]), one: @Json.Serialize(L["Phương án cần ít nhất hai nhà cung cấp."]), less: @Json.Serialize(L["Thấp hơn phương án một nhà cung cấp:"]), more: @Json.Serialize(L["Cao hơn phương án một nhà cung cấp:"]) };
+        const rest = document.getElementById('allowRemainder'), btn = document.getElementById('splitSubmit'), first = btn.dataset.first === '1';
+        // đơn giá theo số lượng giao; 0 = dưới số lượng tối thiểu NCC nhận
+        const priceOf = (i, q, full) => {
+            if (q >= full || !i.dataset.tiers) return parseFloat(i.dataset.price);
+            const t = i.dataset.tiers.split(';').map(x => x.split(':').map(Number)).find(x => x[0] <= q); return t ? t[1] : 0;
+        };
+        const txt = { min: @Json.Serialize(L["Có ô dưới số lượng tối thiểu nhà cung cấp nhận giao."]), over: @Json.Serialize(L["Có mặt hàng phân bổ vượt số lượng cần."]), none: @Json.Serialize(L["Chưa phân bổ mặt hàng nào."]), left: @Json.Serialize(L["Còn mặt hàng chưa phân bổ đủ."]), one: @Json.Serialize(L["Phương án cần ít nhất hai nhà cung cấp."]), less: @Json.Serialize(L["Thấp hơn phương án một nhà cung cấp:"]), more: @Json.Serialize(L["Cao hơn phương án một nhà cung cấp:"]) };
         function calc() {
-            const sub = {}; let ok = true;
+            const sub = {}; let ok = true, low = false, over = false;
             form.querySelectorAll('.split-line').forEach(tr => {
                 let used = 0;
                 tr.querySelectorAll('.split-qty').forEach(i => {
                     const q = parseFloat(i.value) || 0; used += q;
-                    if (q > 0) sub[i.dataset.vendor] = (sub[i.dataset.vendor] || 0) + Math.round(q * parseFloat(i.dataset.price));
+                    const price = q > 0 ? priceOf(i, q, parseFloat(tr.dataset.full)) : 0, bad = q > 0 && !price;
+                    i.classList.toggle('is-invalid', bad); if (bad) low = true;
+                    if (q > 0) sub[i.dataset.vendor] = (sub[i.dataset.vendor] || 0) + Math.round(q * price);
                 });
                 const left = r2(parseFloat(tr.dataset.q) - used), cell = tr.querySelector('.split-left');
-                cell.textContent = left.toLocaleString('vi-VN'); cell.classList.toggle('text-danger', left !== 0); if (left !== 0) ok = false;
+                cell.textContent = left.toLocaleString('vi-VN'); cell.classList.toggle('text-danger', left !== 0); if (left !== 0) ok = false; if (left < 0) over = true;
             });
             let sum = 0;
             form.querySelectorAll('.split-total').forEach(td => {
@@ -101,9 +117,10 @@
                 td.textContent = t ? fmt(t) : ''; sum += t;
             });
             document.getElementById('splitSum').textContent = fmt(sum);
-            const many = Object.keys(sub).length > 1, d = sum - single;
-            note.textContent = !ok ? txt.left : !many ? txt.one : single && d ? (d < 0 ? txt.less : txt.more) + ' ' + fmt(Math.abs(d)) + ' đ' : '';
-            document.getElementById('splitSubmit').disabled = !ok || !many;
+            const n = Object.keys(sub).length, d = sum - single, partial = !ok && rest.checked;
+            const err = n === 0 ? txt.none : over ? txt.over : low ? txt.min : !ok && !partial ? txt.left : first && ok && n < 2 ? txt.one : '';
+            note.textContent = err || (single && d && ok ? (d < 0 ? txt.less : txt.more) + ' ' + fmt(Math.abs(d)) + ' đ' : '');
+            btn.disabled = !!err;
         }
         form.addEventListener('input', calc);
         form.addEventListener('click', e => {

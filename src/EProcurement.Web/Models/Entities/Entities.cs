@@ -404,20 +404,39 @@ public class Rfq : IVersioned, IEntityScoped
     /// <summary>Kết quả (đề xuất hoặc đã duyệt) chia cho nhiều NCC theo <see cref="Awards"/>; ProposedVendorId / AwardedVendorId khi đó là NCC nhận phần lớn nhất</summary>
     public bool IsSplitAward { get; set; }
     public ICollection<RfqAward> Awards { get; set; } = new List<RfqAward>();
+    /// <summary>Lần chuyển phần còn lại sau khi đã có kết quả (0 = kết quả ban đầu)</summary>
+    public int Round { get; set; }
+    /// <summary>Phần không giao qua RFQ này nữa: đã chuyển sang RFQ bổ sung hoặc không mua</summary>
+    public ICollection<RfqRemainder> Remainders { get; set; } = new List<RfqRemainder>();
+    /// <summary>Đổi mỗi khi phần còn lại thay đổi, để các thao tác cùng lúc gặp xung đột phiên bản thay vì xử lý trùng</summary>
+    public DateTime? RemainderChangedAt { get; set; }
+    /// <summary>RFQ gốc, khi RFQ này mời bổ sung phần chưa có NCC</summary>
+    [Display(Name = "Bổ sung cho RFQ")] public int? ParentRfqId { get; set; }
+    public Rfq? ParentRfq { get; set; }
+
+    /// <summary>Đã có kết quả được duyệt (kể cả khi đang chờ duyệt chuyển phần còn lại)</summary>
+    [NotMapped] public bool HasResult => Status == RfqStatus.Awarded || (Status == RfqStatus.PendingApproval && Round > 0);
+    /// <summary>Các phần đang xét: đề xuất khi chờ duyệt, ngược lại là phần đang có hiệu lực</summary>
+    [NotMapped] public IEnumerable<RfqAward> ShownAwards => Awards.Where(a => a.State == (Status == RfqStatus.PendingApproval ? RfqAwardState.Proposed : RfqAwardState.Active));
+    private IEnumerable<RfqAward> WonAwards => Awards.Where(a => a.State == RfqAwardState.Active);
 
     /// <summary>NCC này có trúng không (cần nạp Awards)</summary>
-    public bool WonBy(int vendorId) => Status == RfqStatus.Awarded && (AwardedVendorId == vendorId || (IsSplitAward && Awards.Any(a => a.VendorId == vendorId)));
+    public bool WonBy(int vendorId) => HasResult && (IsSplitAward ? WonAwards.Any(a => a.VendorId == vendorId) : AwardedVendorId == vendorId);
     /// <summary>NCC này có trong đề xuất hoặc kết quả không (cần nạp Awards)</summary>
-    public bool Picked(int vendorId) => AwardedVendorId == vendorId || ProposedVendorId == vendorId || (IsSplitAward && Awards.Any(a => a.VendorId == vendorId));
-    /// <summary>Tên các NCC trúng / được đề xuất, phần lớn nhất trước (cần nạp Awards.Vendor)</summary>
-    [NotMapped] public string? PickedNames => IsSplitAward && Awards.Count > 0
-        ? string.Join(", ", Awards.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)).Select(g => g.First().Vendor?.Name))
-        : AwardedVendor?.Name ?? ProposedVendor?.Name;
+    public bool Picked(int vendorId) => IsSplitAward ? ShownAwards.Any(a => a.VendorId == vendorId) : AwardedVendorId == vendorId || ProposedVendorId == vendorId;
+    private static string? NamesOf(IEnumerable<RfqAward> parts) =>
+        string.Join(", ", parts.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)).Select(g => g.First().Vendor?.Name)) is { Length: > 0 } s ? s : null;
+    /// <summary>Tên các NCC trúng / được đề xuất, phần lớn nhất trước (cần nạp Awards.Vendor). Mọi đơn đã hủy: null</summary>
+    [NotMapped] public string? PickedNames => IsSplitAward ? NamesOf(ShownAwards) : AwardedVendor?.Name ?? ProposedVendor?.Name;
+    /// <summary>Tên các NCC đang giữ phần trúng</summary>
+    [NotMapped] public string? WonNames => IsSplitAward ? NamesOf(WonAwards) : AwardedVendor?.Name;
     /// <summary>Giá trị trúng / đề xuất trước VAT (cần nạp Vendors, Awards)</summary>
-    [NotMapped] public decimal? PickedSubTotal => IsSplitAward && Awards.Count > 0 ? Awards.Sum(a => a.Amount) : PickedQuote?.TotalAmount;
+    [NotMapped] public decimal? PickedSubTotal => IsSplitAward ? ShownAwards.Sum(a => a.Amount) : PickedQuote?.TotalAmount;
+    /// <summary>Giá trị đang trúng trước VAT</summary>
+    [NotMapped] public decimal WonSubTotal => IsSplitAward ? WonAwards.Sum(a => a.Amount) : PickedQuote?.TotalAmount ?? 0;
     /// <summary>Giá trị trúng / đề xuất sau VAT</summary>
-    [NotMapped] public decimal? PickedTotal => IsSplitAward && Awards.Count > 0
-        ? Awards.GroupBy(a => a.VendorId).Sum(g => { var s = g.Sum(a => a.Amount); return s + Math.Round(s * (Vendors.FirstOrDefault(v => v.VendorId == g.Key)?.VatPercent ?? 0) / 100m, 0); })
+    [NotMapped] public decimal? PickedTotal => IsSplitAward
+        ? ShownAwards.GroupBy(a => (a.VendorId, a.Round)).Sum(g => { var s = g.Sum(a => a.Amount); return s + Math.Round(s * (Vendors.FirstOrDefault(v => v.VendorId == g.Key.VendorId)?.VatPercent ?? 0) / 100m, 0); })
         : PickedQuote?.GrandTotal;
     private RfqVendor? PickedQuote => Vendors.FirstOrDefault(v => v.VendorId == (AwardedVendorId ?? ProposedVendorId));
 
@@ -427,9 +446,38 @@ public class Rfq : IVersioned, IEntityScoped
     public ICollection<RfqVendor> Vendors { get; set; } = new List<RfqVendor>();
 }
 
+public enum RfqAwardState
+{
+    [Display(Name = "Đã duyệt")] Active = 1,
+    [Display(Name = "Đề xuất")] Proposed = 2,
+    [Display(Name = "Đơn đã hủy")] Voided = 3
+}
+
+/// <summary>Phần của RFQ không còn chờ NCC: chuyển sang RFQ mời bổ sung, hoặc không mua nữa (FollowUpRfqId null)</summary>
+public class RfqRemainder
+{
+    public int Id { get; set; }
+    public int RfqId { get; set; }
+    public Rfq? Rfq { get; set; }
+    public int RfqLineId { get; set; }
+    public RfqLine? RfqLine { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
+    public int? FollowUpRfqId { get; set; }
+    public Rfq? FollowUpRfq { get; set; }
+    [StringLength(500)] public string? Reason { get; set; }
+    public int CreatedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
 /// <summary>Phần của một mặt hàng giao cho một NCC khi kết quả RFQ được chia</summary>
 public class RfqAward
 {
+    public RfqAwardState State { get; set; } = RfqAwardState.Active;
+    /// <summary>Thuộc lần chọn nào (0 = kết quả ban đầu, 1+ = chuyển phần còn lại)</summary>
+    public int Round { get; set; }
+    /// <summary>Đơn hàng sinh ra từ phần này</summary>
+    public int? PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
     public int Id { get; set; }
     public int RfqId { get; set; }
     public Rfq? Rfq { get; set; }
@@ -497,6 +545,18 @@ public class VendorQuoteLine
     [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
     [Column(TypeName = "decimal(18,0)")] public decimal Amount { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Giá khi giao ít hơn số lượng của RFQ; trống = đơn giá không đổi theo số lượng</summary>
+    public ICollection<VendorQuoteTier> Tiers { get; set; } = new List<VendorQuoteTier>();
+}
+
+/// <summary>Đơn giá áp dụng từ một số lượng. Mức nhỏ nhất là số lượng tối thiểu NCC nhận giao.</summary>
+public class VendorQuoteTier
+{
+    public int Id { get; set; }
+    public int VendorQuoteLineId { get; set; }
+    public VendorQuoteLine? VendorQuoteLine { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal MinQuantity { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
 }
 
 // =====================================================================

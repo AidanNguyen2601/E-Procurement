@@ -26,7 +26,7 @@ public class PortalQuotesController : PortalControllerBase
 
         if (kind != "direct")
         {
-            var rfqs = await Db.RfqVendors.AsNoTracking().Include(x => x.Rfq).ThenInclude(r => r!.Lines).Include(x => x.Rfq).ThenInclude(r => r!.Buyer)
+            var rfqs = await Db.RfqVendors.AsNoTracking().Include(x => x.Rfq).ThenInclude(r => r!.Lines).Include(x => x.Rfq).ThenInclude(r => r!.Buyer).Include(x => x.Rfq).ThenInclude(r => r!.Awards).AsSplitQuery()
                 .Where(x => x.VendorId == v && x.Rfq!.Status != RfqStatus.Draft).OrderByDescending(x => x.Rfq!.IssueDate).Take(300).ToListAsync();
             foreach (var x in rfqs)
             {
@@ -34,7 +34,7 @@ public class PortalQuotesController : PortalControllerBase
                 var (key, text, css) = r.Status switch
                 {
                     RfqStatus.Cancelled => ("cancelled", "Đã hủy", "vstatus-muted"),
-                    RfqStatus.Awarded => r.AwardedVendorId == v ? ("won", "Được chọn", "vstatus-ok") : ("lost", "Không được chọn", "vstatus-muted"),
+                    _ when r.HasResult => r.WonBy(v) ? ("won", "Được chọn", "vstatus-ok") : ("lost", "Không được chọn", "vstatus-muted"),
                     RfqStatus.Opened or RfqStatus.PendingApproval => ("evaluating", "Đang đánh giá", "vstatus-info"),
                     RfqStatus.Open when now < close => x.Responded ? ("submitted", "Đã nộp", "vstatus-info") : ("todo", "Chưa nộp", "vstatus-wait"),
                     _ => x.Responded ? ("evaluating", "Hết hạn – chờ mở báo giá", "vstatus-info") : ("expired", "Hết hạn – không nộp", "vstatus-bad")

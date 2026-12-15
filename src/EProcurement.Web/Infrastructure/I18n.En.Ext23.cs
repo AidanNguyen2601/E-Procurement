@@ -1,0 +1,32 @@
+namespace EProcurement.Web.Infrastructure;
+
+public static partial class I18n
+{
+    /// <summary>Bản dịch: phần chưa có NCC của RFQ, giá theo số lượng, sửa / thu hồi RFQ</summary>
+    private static Dictionary<string, string> Ext23() => new(StringComparer.Ordinal)
+    {
+        ["Giá theo số lượng (tùy chọn)"] = "Quantity price breaks (optional)", ["+ Thêm mức giá"] = "+ Add price break", ["Từ số lượng"] = "From quantity", ["từ {0}: {1}"] = "from {0}: {1}",
+        ["Đơn giá ở bảng hàng áp dụng khi mua đủ số lượng. Nếu giao ít hơn thì giá khác, khai từng mức ở đây; mức nhỏ nhất là số lượng tối thiểu nhận giao. Không khai thì đơn giá giữ nguyên với mọi số lượng."] = "The unit price in the item table applies to the full quantity. If smaller quantities are priced differently, enter each break here; the smallest one is the minimum quantity accepted. Without breaks the unit price applies to any quantity.",
+        ["Giá theo số lượng có mặt hàng không hợp lệ."] = "The price breaks contain an invalid item.", ["\"{0}\": nhập đơn giá khi mua đủ trước khi khai giá theo số lượng."] = "\"{0}\": enter the full-quantity price before adding price breaks.",
+        ["\"{0}\": mức số lượng phải lớn hơn 0, nhỏ hơn {1} và có đơn giá."] = "\"{0}\": break quantities must be above 0, below {1}, and have a price.", ["\"{0}\": mức số lượng bị trùng."] = "\"{0}\": duplicate break quantity.", ["\"{0}\": mua nhiều hơn thì đơn giá không được cao hơn."] = "\"{0}\": larger quantities cannot have a higher unit price.",
+        ["{0} chỉ nhận giao \"{1}\" từ {2}."] = "{0} only accepts \"{1}\" from {2}.", ["{0} chỉ nhận trọn gói, không nhận giao từng phần."] = "{0} accepts a full award only, not a part.",
+        ["Chưa phân bổ mặt hàng nào."] = "Nothing has been allocated.", ["Có mặt hàng phân bổ vượt số lượng cần."] = "Some items are allocated beyond the required quantity.", ["Có ô dưới số lượng tối thiểu nhà cung cấp nhận giao."] = "Some quantities are below the supplier's minimum.",
+        ["Để lại:"] = "Left open:", ["Để lại phần chưa phân bổ (phải trình Giám đốc; sau đó chuyển cho NCC khác, mời bổ sung hoặc không mua nữa)"] = "Leave the rest unallocated (needs Director approval; later reassign it, invite more quotations, or drop it)",
+        ["Không có phương án tính sẵn nào khác. Có thể tự phân bổ bên dưới."] = "No other ready-made scenario. You can allocate manually below.", ["Một nhà cung cấp, giá thấp nhất"] = "One supplier, lowest price",
+        ["Không có nhà cung cấp nào đạt kỹ thuật và nhận giao từng phần để chia kết quả."] = "No technically compliant supplier accepts a partial award.",
+        ["Phần chưa có nhà cung cấp"] = "Quantities without a supplier", ["Chuyển cho nhà cung cấp khác"] = "Reassign to another supplier", ["Mời báo giá bổ sung"] = "Invite more quotations", ["Không mua nữa"] = "Drop it", ["Lý do không mua (bắt buộc)"] = "Reason for dropping (required)",
+        ["Không mua phần này nữa?"] = "Drop this part?", ["Lập RFQ mới mời báo giá cho phần này?"] = "Create a new RFQ for this part?", ["Không còn báo giá nào nhận được phần này."] = "No remaining quotation can take this part.", ["Không còn báo giá nào nhận được phần này. Mời báo giá bổ sung."] = "No remaining quotation can take this part. Invite more quotations.",
+        ["Bổ sung cho RFQ"] = "Follow-up of RFQ", ["Đã mời bổ sung"] = "Follow-up RFQ", ["Đơn đã hủy"] = "Order cancelled", ["đơn đã hủy"] = "order cancelled",
+        ["Chỉ phân bổ phần chưa có nhà cung cấp; các đơn hàng khác của RFQ giữ nguyên. Nhà cung cấp đã có đơn bị hủy không được xét lại. Kết quả luôn phải trình Giám đốc."] = "Only the part without a supplier is allocated here; other orders of this RFQ stay as they are. Suppliers whose order was cancelled are not considered again. Director approval is always required.",
+        ["Trình chuyển phần còn lại"] = "Submit reassignment", ["Trình Giám đốc chuyển phần còn lại theo bảng phân bổ này?"] = "Submit this reassignment to the Director?", ["Đã đề xuất chuyển phần còn lại cho {0} nhà cung cấp, chờ Giám đốc duyệt."] = "Reassignment to {0} suppliers proposed, awaiting Director approval.",
+        ["Đơn hàng của {0} vừa bị hủy nên không giao thêm được. Trả lại để người mua đề xuất lại."] = "The order of {0} has just been cancelled, so no more can be assigned to it. Return this so the buyer can propose again.",
+        ["RFQ không còn phần nào chưa có nhà cung cấp."] = "Every part of this RFQ has a supplier.", ["Nhập lý do không mua phần còn lại."] = "Enter the reason for dropping the rest.", ["Đã đóng phần chưa có nhà cung cấp của {0}."] = "The open part of {0} was dropped.",
+        ["Đã tạo {0} cho phần chưa có nhà cung cấp. Bổ sung nhà cung cấp được mời rồi phát hành."] = "{0} created for the part without a supplier. Add invited suppliers, then publish.",
+        ["Phần hàng của đơn chưa có nhà cung cấp: mở {0} để chuyển cho nhà cung cấp khác."] = "Its goods now have no supplier: open {0} to reassign them.", ["Hủy đơn này rồi mở RFQ để chuyển phần hàng cho nhà cung cấp khác."] = "Cancel this order, then open the RFQ to reassign the goods.",
+        ["Đã có kết quả. Báo giá của quý công ty hiện không có phần được chọn."] = "A result has been issued. No part of your quotation is currently selected.",
+        ["Sửa RFQ"] = "Edit RFQ", ["Thu hồi để sửa"] = "Recall to edit", ["Lý do thu hồi (bắt buộc)"] = "Reason for recall (required)", ["Nhập lý do thu hồi."] = "Enter the reason for recall.", ["Chưa có báo giá nào, cần sửa nội dung?"] = "No quotation yet. Need to change something?",
+        ["Thu hồi RFQ về nháp để sửa? Nhà cung cấp sẽ không thấy RFQ trên cổng cho tới khi phát hành lại."] = "Recall this RFQ to draft? Suppliers will not see it on the portal until it is published again.",
+        ["Đã thu hồi {0}. Sửa xong thì phát hành lại và báo cho các nhà cung cấp được mời."] = "{0} recalled. Publish it again after editing and inform the invited suppliers.", ["Đã có báo giá nên không thu hồi được. Gia hạn hoặc hủy RFQ."] = "Quotations were received, so it cannot be recalled. Extend the deadline or cancel the RFQ.",
+        ["Chỉ sửa được RFQ còn nháp. RFQ đã phát hành mà chưa có báo giá thì thu hồi trước."] = "Only draft RFQs can be edited. Recall a published RFQ first if it has no quotations.", ["Không bỏ được nhà cung cấp đã từng nộp báo giá: {0}."] = "Suppliers that have submitted a quotation cannot be removed: {0}.",
+    };
+}

@@ -94,6 +94,10 @@ public static class SampleDataSeeder
         await db.GoodsReceiptLines.Where(x => poIds.Contains(x.GoodsReceipt!.PurchaseOrderId)).ExecuteDeleteAsync();
         await db.GoodsReceipts.Where(x => poIds.Contains(x.PurchaseOrderId)).ExecuteDeleteAsync();
         await db.PurchaseOrderLines.Where(x => poIds.Contains(x.PurchaseOrderId)).ExecuteDeleteAsync();
+        await db.RfqAwards.Where(x => !rfqIds.Contains(x.RfqId) && x.PurchaseOrderId != null && poIds.Contains(x.PurchaseOrderId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PurchaseOrderId, (int?)null));
+        await db.RfqAwards.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
+        await db.RfqRemainders.Where(x => rfqIds.Contains(x.RfqId) || (x.FollowUpRfqId != null && rfqIds.Contains(x.FollowUpRfqId.Value))).ExecuteDeleteAsync();
+        await db.Rfqs.Where(x => x.ParentRfqId != null && rfqIds.Contains(x.ParentRfqId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ParentRfqId, (int?)null));
         await db.PurchaseOrders.Where(x => poIds.Contains(x.Id)).ExecuteDeleteAsync();
 
         await db.ContractLines.Where(x => contractIds.Contains(x.ContractId)).ExecuteDeleteAsync();
@@ -108,7 +112,7 @@ public static class SampleDataSeeder
         await db.Tenders.Where(x => tenderIds.Contains(x.Id)).ExecuteDeleteAsync();
         await db.DirectAwardLines.Where(x => daIds.Contains(x.DirectAwardId)).ExecuteDeleteAsync();
         await db.DirectAwards.Where(x => daIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.RfqAwards.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
+        await db.VendorQuoteTiers.Where(x => rfqIds.Contains(x.VendorQuoteLine!.RfqVendor!.RfqId)).ExecuteDeleteAsync();
         await db.VendorQuoteLines.Where(x => rfqIds.Contains(x.RfqVendor!.RfqId)).ExecuteDeleteAsync();
         await db.RfqVendors.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
         await db.RfqLines.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();

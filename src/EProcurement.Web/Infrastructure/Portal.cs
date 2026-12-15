@@ -39,7 +39,8 @@ public class InternalAuthConvention : IControllerModelConvention
 
 // ---------------------------------------------------------------- nội dung niêm phong
 public record QuotePayload(int RfqVendorId, int? LeadTimeDays, string? PaymentTerms, string? Warranty, decimal VatPercent, string? Note,
-    List<QuoteLinePayload> Lines, string? FileName, string? ContentType, string? FileBase64, bool FullAwardOnly = false);
+    List<QuoteLinePayload> Lines, string? FileName, string? ContentType, string? FileBase64, bool FullAwardOnly = false, List<QuoteTierPayload>? Tiers = null);
+public record QuoteTierPayload(int RfqLineId, decimal MinQuantity, decimal UnitPrice);
 public record QuoteLinePayload(int RfqLineId, decimal UnitPrice, string? Note);
 
 /// <summary>Báo giá của NCC được chỉ định (dòng theo thứ tự dòng của hồ sơ chào giá chỉ định)</summary>
@@ -105,7 +106,8 @@ public class SealingService
             foreach (var l in p.Lines.Where(l => r.Lines.Any(x => x.Id == l.RfqLineId)))
             {
                 var line = r.Lines.First(x => x.Id == l.RfqLineId);
-                rv.QuoteLines.Add(new VendorQuoteLine { RfqLineId = l.RfqLineId, UnitPrice = l.UnitPrice, Amount = Math.Round(l.UnitPrice * line.Quantity, 0), Note = l.Note });
+                rv.QuoteLines.Add(new VendorQuoteLine { RfqLineId = l.RfqLineId, UnitPrice = l.UnitPrice, Amount = Math.Round(l.UnitPrice * line.Quantity, 0), Note = l.Note,
+                    Tiers = (p.Tiers ?? new()).Where(t => t.RfqLineId == l.RfqLineId).Select(t => new VendorQuoteTier { MinQuantity = t.MinQuantity, UnitPrice = t.UnitPrice }).ToList() });
             }
             rv.TotalAmount = rv.QuoteLines.Sum(q => q.Amount);
             rv.LeadTimeDays = p.LeadTimeDays; rv.PaymentTerms = p.PaymentTerms; rv.Warranty = p.Warranty; rv.VatPercent = p.VatPercent; rv.Note = p.Note; rv.FullAwardOnly = p.FullAwardOnly;

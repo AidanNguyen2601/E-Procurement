@@ -68,13 +68,7 @@ public partial class RfqsController : ProcControllerBase
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(RfqCreateViewModel vm, bool publish = false)
     {
-        vm.Lines = CleanLines(vm.Lines);
-        vm.VendorIds = vm.VendorIds.Distinct().ToList();
-        if (vm.VendorIds.Count < Settings.MinVendorsPerRfq)
-            ModelState.AddModelError(nameof(vm.VendorIds), I18n.T("Cần mời tối thiểu {0} nhà cung cấp để đảm bảo cạnh tranh.", Settings.MinVendorsPerRfq));
-        if (vm.Deadline < DateTime.Today) ModelState.AddModelError(nameof(vm.Deadline), I18n.T("Hạn nộp báo giá không được ở quá khứ"));
-        if (vm.EvaluationMethod == EvaluationMethod.WeightedScore && vm.PriceWeight + vm.TechnicalWeight + vm.DeliveryWeight != 100)
-            ModelState.AddModelError(nameof(vm.PriceWeight), I18n.T("Tổng trọng số giá + kỹ thuật + tiến độ phải bằng 100%."));
+        await ValidateFormAsync(vm);
         // Có đề nghị → bắt buộc theo gói đã duyệt; đề nghị / gói lấy lại từ gói, không tin form
         ProcurementPackage? pkg = null;
         if (vm.PackageId.HasValue || vm.PurchaseRequestId.HasValue)
@@ -83,8 +77,6 @@ public partial class RfqsController : ProcControllerBase
             if (perr != null) ModelState.AddModelError(string.Empty, perr);
             if (pkg != null) { vm.PackageId = pkg.Id; vm.PurchaseRequestId = Packages.Lead(pkg).Id; }
         }
-        var invalid = await Db.Vendors.Where(v => vm.VendorIds.Contains(v.Id) && v.Status != VendorStatus.Approved).Select(v => v.Name).ToListAsync();
-        if (invalid.Count > 0) ModelState.AddModelError(nameof(vm.VendorIds), I18n.T("NCC chưa được phê duyệt: ") + string.Join(", ", invalid));
         if (!ModelState.IsValid)
         {
             if (vm.Lines.Count == 0) vm.Lines.Add(new LineInput());
@@ -131,6 +123,11 @@ public partial class RfqsController : ProcControllerBase
         {
             TempData["Error"] = I18n.T("Hạn nộp báo giá đã qua. Gia hạn trước khi phát hành.");
             return RedirectToAction(nameof(Details), new { id });
+        }
+        if (r.ParentRfqId != null && await Db.RfqVendors.CountAsync(v => v.RfqId == id) < Settings.MinVendorsPerRfq)
+        {
+            TempData["Error"] = I18n.T("Cần mời tối thiểu {0} nhà cung cấp để đảm bảo cạnh tranh.", Settings.MinVendorsPerRfq);
+            return RedirectToAction(nameof(Edit), new { id });
         }
         // Chào hàng cạnh tranh: thời gian chuẩn bị báo giá tối thiểu theo luật (ngày làm việc)
         var method = r.PackageId.HasValue ? await Db.ProcurementPackages.Where(p => p.Id == r.PackageId).Select(p => (ProcurementMethod?)p.Method).FirstOrDefaultAsync() : null;
@@ -268,7 +265,7 @@ public partial class RfqsController : ProcControllerBase
     [Authorize(Roles = AppRoles.Purchasing)]
     public async Task<IActionResult> EnterQuote(int rfqVendorId)
     {
-        var rv = await Db.RfqVendors.Include(x => x.Vendor).Include(x => x.QuoteLines).Include(x => x.Rfq).ThenInclude(r => r!.Lines)
+        var rv = await Db.RfqVendors.Include(x => x.Vendor).Include(x => x.QuoteLines).ThenInclude(q => q.Tiers).Include(x => x.Rfq).ThenInclude(r => r!.Lines)
             .FirstOrDefaultAsync(x => x.Id == rfqVendorId);
         if (rv == null) return NotFound();
         if (rv.Rfq!.Status != RfqStatus.Open)
@@ -286,6 +283,7 @@ public partial class RfqsController : ProcControllerBase
             RfqVendorId = rv.Id, RfqVendor = rv, LeadTimeDays = rv.LeadTimeDays,
             ReceivedDate = rv.RespondedAt?.Date ?? (DateTime.Today > rv.Rfq.Deadline ? rv.Rfq.Deadline : DateTime.Today), PaymentTerms = rv.PaymentTerms ?? rv.Vendor?.PaymentTerms,
             Warranty = rv.Warranty, VatPercent = Math.Round(rv.VatPercent, 0), Note = rv.Note, FullAwardOnly = rv.FullAwardOnly,
+            Tiers = rv.QuoteLines.SelectMany(q => q.Tiers.OrderBy(t => t.MinQuantity).Select(t => new QuoteTierInput { RfqLineId = q.RfqLineId, MinQuantity = t.MinQuantity, UnitPrice = t.UnitPrice })).ToList(),
             Lines = rv.Rfq.Lines.OrderBy(l => l.SortOrder).Select(l => new QuoteEntryLine
             {
                 RfqLineId = l.Id, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity,
@@ -299,7 +297,7 @@ public partial class RfqsController : ProcControllerBase
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> EnterQuote(QuoteEntryViewModel vm)
     {
-        var rv = await Db.RfqVendors.Include(x => x.QuoteLines).Include(x => x.Rfq).ThenInclude(r => r!.Lines)
+        var rv = await Db.RfqVendors.Include(x => x.QuoteLines).ThenInclude(q => q.Tiers).Include(x => x.Rfq).ThenInclude(r => r!.Lines)
             .FirstOrDefaultAsync(x => x.Id == vm.RfqVendorId);
         if (rv == null) return NotFound();
         if (rv.Rfq!.Status != RfqStatus.Open) return BadRequest();
@@ -309,19 +307,23 @@ public partial class RfqsController : ProcControllerBase
             ModelState.AddModelError(nameof(vm.ReceivedDate), I18n.T("Báo giá gửi sau hạn {0} – không được chấp nhận.", rv.Rfq.Deadline.ToDate()));
         if (vm.ReceivedDate.Date > DateTime.Today || vm.ReceivedDate.Date < rv.Rfq.IssueDate)
             ModelState.AddModelError(nameof(vm.ReceivedDate), I18n.T("Ngày gửi báo giá phải từ ngày phát hành RFQ đến hôm nay."));
+        var tiers = rv.Rfq.AllowSplitAward ? QuoteTierInput.Clean(vm.Tiers) : new();
+        if (SplitAwards.TierProblem(rv.Rfq.Lines, lid => vm.Lines.FirstOrDefault(l => l.RfqLineId == lid)?.UnitPrice ?? 0, tiers) is string tp) ModelState.AddModelError(string.Empty, tp);
         if (!ModelState.IsValid)
         {
             vm.RfqVendor = await Db.RfqVendors.Include(x => x.Vendor).Include(x => x.Rfq).FirstOrDefaultAsync(x => x.Id == vm.RfqVendorId);
             return View(vm);
         }
 
+        Db.VendorQuoteTiers.RemoveRange(rv.QuoteLines.SelectMany(q => q.Tiers).ToList());
         Db.VendorQuoteLines.RemoveRange(rv.QuoteLines);
         rv.QuoteLines.Clear();
         foreach (var l in vm.Lines.Where(l => l.UnitPrice > 0))
         {
             var line = rv.Rfq.Lines.FirstOrDefault(x => x.Id == l.RfqLineId);
             if (line == null) continue;
-            rv.QuoteLines.Add(new VendorQuoteLine { RfqLineId = line.Id, UnitPrice = l.UnitPrice, Amount = Math.Round(l.UnitPrice * line.Quantity, 0), Note = l.Note });
+            rv.QuoteLines.Add(new VendorQuoteLine { RfqLineId = line.Id, UnitPrice = l.UnitPrice, Amount = Math.Round(l.UnitPrice * line.Quantity, 0), Note = l.Note,
+                Tiers = tiers.Where(t => t.RfqLineId == line.Id).Select(t => new VendorQuoteTier { MinQuantity = t.MinQuantity, UnitPrice = t.UnitPrice }).ToList() });
         }
         rv.TotalAmount = rv.QuoteLines.Sum(q => q.Amount);
         rv.Responded = true;
@@ -415,7 +417,8 @@ public partial class RfqsController : ProcControllerBase
         var r = await LoadRfqAsync(id, track: true);
         if (r == null) return NotFound();
         if (r.Status != RfqStatus.PendingApproval || r.ProposedVendorId == null) return BadRequest();
-        if (await ConflictBlockAsync(r.Awards.Select(a => (int?)a.VendorId).Append(r.ProposedVendorId).Distinct().ToArray()) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
+        var again = r.Round > 0;   // duyệt chuyển phần còn lại; kết quả trước đó vẫn giữ nguyên
+        if (await ConflictBlockAsync((r.IsSplitAward ? r.ShownAwards.Select(a => (int?)a.VendorId) : new[] { r.ProposedVendorId }).Distinct().ToArray()) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         if (!approve && string.IsNullOrWhiteSpace(comment))
         {
             TempData["Error"] = I18n.T("Nhập lý do trả lại.");
@@ -425,16 +428,20 @@ public partial class RfqsController : ProcControllerBase
         if (!approve)
         {
             Log(DocType.RFQ, id, "Giám đốc trả lại kết quả", comment);
-            r.Status = RfqStatus.Opened;
-            r.ProposedVendorId = null;
+            r.Status = again ? RfqStatus.Awarded : RfqStatus.Opened;
             r.ResultApprovalReason = null;
-            r.IsSplitAward = false;
-            Db.RfqAwards.RemoveRange(r.Awards);
+            if (!again) { r.ProposedVendorId = null; r.IsSplitAward = false; }
+            Db.RfqAwards.RemoveRange(r.Awards.Where(a => a.State == RfqAwardState.Proposed).ToList());
             await Db.SaveChangesAsync();
             TempData["Success"] = I18n.T("Đã trả lại kết quả {0} để đánh giá lại.", r.Number);
             return Back();
         }
-        Log(DocType.RFQ, id, "Giám đốc duyệt kết quả", comment);
+        if (again && r.ShownAwards.FirstOrDefault(a => SplitAwards.Declined(r, a.VendorId)) is { } gone)
+        {
+            TempData["Error"] = I18n.T("Đơn hàng của {0} vừa bị hủy nên không giao thêm được. Trả lại để người mua đề xuất lại.", gone.Vendor?.Name);
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        Log(DocType.RFQ, id, again ? "Giám đốc duyệt kết quả chuyển phần còn lại" : "Giám đốc duyệt kết quả", comment);
         var pos = await FinalizeAwardAsync(r);
         TempData["Success"] = I18n.T("Đã duyệt kết quả {0}, tạo đơn mua hàng nháp {1}.", r.Number, string.Join(", ", pos.Select(p => p.Number)));
         return Back();
@@ -458,7 +465,7 @@ public partial class RfqsController : ProcControllerBase
         var r = await LoadRfqAsync(id);
         if (r == null) return NotFound();
         var rv = r.Vendors.FirstOrDefault(v => v.VendorId == vendorId && v.Responded);
-        if (r.Status != RfqStatus.Awarded || rv == null) return NotFound();
+        if (!r.HasResult || rv == null) return NotFound();
         ViewBag.Quote = rv;
         ViewBag.Score = RfqEvaluation.Evaluate(r).FirstOrDefault(s => s.Quote.VendorId == vendorId);
         return View(r);
@@ -469,15 +476,20 @@ public partial class RfqsController : ProcControllerBase
     {
         // Lưu RFQ trước trong cùng giao dịch: hai người duyệt cùng lúc thì người sau gặp xung đột phiên bản (409), không tranh số đơn hàng
         await using var tx = Db.Database.IsRelational() ? await Db.Database.BeginTransactionAsync() : null;
+        // chia kết quả: chỉ lập đơn cho các phần vừa được duyệt (chuyển phần còn lại thì các đơn trước giữ nguyên)
+        var fresh = r.Awards.Where(a => a.State == RfqAwardState.Proposed).ToList();
+        foreach (var a in fresh) a.State = RfqAwardState.Active;
         r.Status = RfqStatus.Awarded;
+        if (r.IsSplitAward) r.ProposedVendorId = r.ShownAwards.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)).First().Key;
         r.AwardedVendorId = r.ProposedVendorId;
         await Db.SaveChangesAsync();
         var winners = r.IsSplitAward
-            ? r.Awards.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)).Select(g => r.Vendors.First(v => v.VendorId == g.Key)).ToList()
+            ? fresh.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)).Select(g => r.Vendors.First(v => v.VendorId == g.Key)).ToList()
             : r.Vendors.Where(v => v.VendorId == r.ProposedVendorId).ToList();
         var numbers = await DocNumbers.NextManyAsync(Db.PurchaseOrders.Select(p => p.Number), "PO", winners.Count);
-        var pos = winners.Select((rv, i) => BuildPo(r, rv, numbers[i])).ToList();
+        var pos = winners.Select((rv, i) => BuildPo(r, rv, numbers[i], fresh.Where(a => a.VendorId == rv.VendorId).ToList())).ToList();
         Db.PurchaseOrders.AddRange(pos);
+        foreach (var a in fresh) a.PurchaseOrder = pos.First(p => p.VendorId == a.VendorId);
         await Db.SaveChangesAsync();
         foreach (var po in pos) Log(DocType.PO, po.Id, $"Tạo từ {r.Number}", pos.Count > 1 ? $"Kết quả chia cho {pos.Count} NCC, cùng các đơn {string.Join(", ", pos.Where(p => p != po).Select(p => p.Number))}" : null);
         await Db.SaveChangesAsync();
@@ -485,7 +497,7 @@ public partial class RfqsController : ProcControllerBase
         return pos;
     }
 
-    private PurchaseOrder BuildPo(Rfq r, RfqVendor rv, string number)
+    private PurchaseOrder BuildPo(Rfq r, RfqVendor rv, string number, List<RfqAward> parts)
     {
         var po = new PurchaseOrder
         {
@@ -499,9 +511,9 @@ public partial class RfqsController : ProcControllerBase
         foreach (var line in r.Lines.OrderBy(l => l.SortOrder))
         {
             var q = rv.QuoteLines.FirstOrDefault(x => x.RfqLineId == line.Id);
-            var quantity = r.IsSplitAward ? r.Awards.Where(a => a.RfqLineId == line.Id && a.VendorId == rv.VendorId).Sum(a => a.Quantity) : line.Quantity;
-            if (q == null || q.UnitPrice <= 0 || quantity <= 0) continue;
-            po.Lines.Add(new PurchaseOrderLine { ItemId = line.ItemId, Description = line.Description, Unit = line.Unit, Quantity = quantity, UnitPrice = q.UnitPrice, SortOrder = s++ });
+            var part = parts.FirstOrDefault(a => a.RfqLineId == line.Id);
+            if (q == null || q.UnitPrice <= 0 || (r.IsSplitAward && part == null)) continue;
+            po.Lines.Add(new PurchaseOrderLine { ItemId = line.ItemId, Description = line.Description, Unit = line.Unit, Quantity = part?.Quantity ?? line.Quantity, UnitPrice = part?.UnitPrice ?? q.UnitPrice, SortOrder = s++ });
         }
         po.Recalculate();
         return po;
@@ -513,8 +525,16 @@ public partial class RfqsController : ProcControllerBase
     {
         var r = await Db.Rfqs.FindAsync(id);
         if (r == null) return NotFound();
-        if (r.Status is RfqStatus.Awarded or RfqStatus.Cancelled) return BadRequest();
+        if (r.HasResult || r.Status == RfqStatus.Cancelled) return BadRequest();
         r.Status = RfqStatus.Cancelled;
+        if (r.ParentRfqId is int parentId)
+        {
+            // RFQ bổ sung bị hủy: phần hàng trở lại RFQ gốc để xử lý tiếp
+            var parent = await Db.Rfqs.Include(x => x.Remainders).FirstAsync(x => x.Id == parentId);
+            Db.RfqRemainders.RemoveRange(parent.Remainders.Where(x => x.FollowUpRfqId == id).ToList());
+            parent.RemainderChangedAt = DateTime.Now;
+            Log(DocType.RFQ, parentId, $"{r.Number} mời bổ sung bị hủy", "Phần hàng trở lại trạng thái chưa có NCC");
+        }
         Log(DocType.RFQ, id, "Hủy RFQ", reason);
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã hủy {0}.", r.Number);
@@ -526,8 +546,9 @@ public partial class RfqsController : ProcControllerBase
         var q = Db.Rfqs.Include(r => r.Buyer).Include(r => r.PurchaseRequest).Include(r => r.AwardedVendor).Include(r => r.ProposedVendor)
             .Include(r => r.Lines).ThenInclude(l => l.Item)
             .Include(r => r.Vendors).ThenInclude(v => v.Vendor)
-            .Include(r => r.Vendors).ThenInclude(v => v.QuoteLines)
-            .Include(r => r.Awards).ThenInclude(a => a.Vendor).AsSplitQuery();
+            .Include(r => r.Vendors).ThenInclude(v => v.QuoteLines).ThenInclude(q => q.Tiers)
+            .Include(r => r.ParentRfq).Include(r => r.Remainders).ThenInclude(x => x.FollowUpRfq)
+            .Include(r => r.Awards).ThenInclude(a => a.PurchaseOrder).Include(r => r.Awards).ThenInclude(a => a.Vendor).AsSplitQuery();
         var r = track ? await q.FirstOrDefaultAsync(x => x.Id == id) : await q.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (r != null) r.Lines = r.Lines.OrderBy(l => l.SortOrder).ToList();
         return r;

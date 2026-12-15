@@ -34,6 +34,8 @@ public class EProcDbContext : DbContext
     public DbSet<RfqLine> RfqLines => Set<RfqLine>();
     public DbSet<RfqVendor> RfqVendors => Set<RfqVendor>();
     public DbSet<RfqAward> RfqAwards => Set<RfqAward>();
+    public DbSet<RfqRemainder> RfqRemainders => Set<RfqRemainder>();
+    public DbSet<VendorQuoteTier> VendorQuoteTiers => Set<VendorQuoteTier>();
     public DbSet<VendorQuoteLine> VendorQuoteLines => Set<VendorQuoteLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
@@ -192,7 +194,11 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<DirectAward>().HasIndex(x => x.Status);
         modelBuilder.Entity<Rfq>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<RfqVendor>().HasIndex(x => new { x.RfqId, x.VendorId }).IsUnique();
-        modelBuilder.Entity<RfqAward>().HasIndex(x => new { x.RfqId, x.RfqLineId, x.VendorId }).IsUnique();
+        modelBuilder.Entity<RfqAward>().HasIndex(x => new { x.RfqId, x.Round, x.RfqLineId, x.VendorId }).IsUnique();
+        modelBuilder.Entity<RfqRemainder>().HasOne(x => x.Rfq).WithMany(r => r.Remainders).HasForeignKey(x => x.RfqId);
+        modelBuilder.Entity<RfqRemainder>().HasOne(x => x.FollowUpRfq).WithMany().HasForeignKey(x => x.FollowUpRfqId);
+        modelBuilder.Entity<Rfq>().HasOne(x => x.ParentRfq).WithMany().HasForeignKey(x => x.ParentRfqId);
+        modelBuilder.Entity<VendorQuoteTier>().HasIndex(x => new { x.VendorQuoteLineId, x.MinQuantity }).IsUnique();
         modelBuilder.Entity<PurchaseOrder>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<GoodsReceipt>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<ApprovalHistory>().HasIndex(x => new { x.DocumentType, x.DocumentId });

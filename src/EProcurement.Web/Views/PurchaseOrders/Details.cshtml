@@ -186,7 +186,7 @@
         {
             <div class="card mb-3"><div class="card-header">@L["Phản hồi của NCC (cổng NCC)"]</div><div class="card-body small">
                 @if (Model.VendorConfirmedAt != null) { <div class="@(Model.VendorPromisedDate > Model.DeliveryDate ? "text-warning" : "text-success")">@L["Đã xác nhận"] @Model.VendorConfirmedAt.ToDateTime() – @L["cam kết giao"] @Model.VendorPromisedDate.ToDate()@(Model.VendorPromisedDate > Model.DeliveryDate ? " " + L["(trễ hơn yêu cầu)"] : "")</div> }
-                else if (Model.VendorRejectedAt != null) { <div class="text-danger">@L["NCC từ chối"] @Model.VendorRejectedAt.ToDateTime()</div> }
+                else if (Model.VendorRejectedAt != null) { <div class="text-danger">@L["NCC từ chối"] @Model.VendorRejectedAt.ToDateTime()@(Model.RfqId != null && buyer && Model.Status == PoStatus.Issued ? ". " + L["Hủy đơn này rồi mở RFQ để chuyển phần hàng cho nhà cung cấp khác."] : "")</div> }
                 else if (Model.NeedsReconfirm) { <div class="text-warning">@L["Đơn đã điều chỉnh, chờ NCC xác nhận lại."]</div> }
                 else if (Model.Status == PoStatus.Issued) { <div class="text-muted">@L["Chưa phản hồi."]</div> }
                 @if (!string.IsNullOrEmpty(Model.VendorResponse)) { <div class="pre">@Model.VendorResponse</div> }

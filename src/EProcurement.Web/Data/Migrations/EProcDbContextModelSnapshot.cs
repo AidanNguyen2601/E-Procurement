@@ -5588,6 +5588,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int?>("PackageId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ParentRfqId")
+                        .HasColumnType("int");
+
                     b.Property<int>("PriceWeight")
                         .HasColumnType("int");
 
@@ -5597,6 +5600,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int?>("PurchaseRequestId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RemainderChangedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Requirements")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -5604,6 +5610,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("ResultApprovalReason")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -5632,6 +5641,8 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("PackageId");
 
+                    b.HasIndex("ParentRfqId");
+
                     b.HasIndex("ProposedVendorId");
 
                     b.HasIndex("PurchaseRequestId");
@@ -5649,6 +5660,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("PurchaseOrderId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Quantity")
                         .HasColumnType("decimal(18,2)");
 
@@ -5656,6 +5670,12 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("RfqLineId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
+                    b.Property<int>("State")
                         .HasColumnType("int");
 
                     b.Property<decimal>("UnitPrice")
@@ -5666,11 +5686,13 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PurchaseOrderId");
+
                     b.HasIndex("RfqLineId");
 
                     b.HasIndex("VendorId");
 
-                    b.HasIndex("RfqId", "RfqLineId", "VendorId")
+                    b.HasIndex("RfqId", "Round", "RfqLineId", "VendorId")
                         .IsUnique();
 
                     b.ToTable("RfqAwards");
@@ -5712,6 +5734,47 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("RfqId");
 
                     b.ToTable("RfqLines");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqRemainder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FollowUpRfqId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RfqId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RfqLineId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FollowUpRfqId");
+
+                    b.HasIndex("RfqId");
+
+                    b.HasIndex("RfqLineId");
+
+                    b.ToTable("RfqRemainders");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqVendor", b =>
@@ -8027,6 +8090,31 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("VendorQuoteLines");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorQuoteTier", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("MinQuantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("VendorQuoteLineId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorQuoteLineId", "MinQuantity")
+                        .IsUnique();
+
+                    b.ToTable("VendorQuoteTiers");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorReturn", b =>
                 {
                     b.Property<int>("Id")
@@ -10033,6 +10121,11 @@ namespace EProcurement.Web.Data.Migrations
                         .HasForeignKey("PackageId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("EProcurement.Web.Models.Entities.Rfq", "ParentRfq")
+                        .WithMany()
+                        .HasForeignKey("ParentRfqId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.Vendor", "ProposedVendor")
                         .WithMany()
                         .HasForeignKey("ProposedVendorId")
@@ -10049,6 +10142,8 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Navigation("Package");
 
+                    b.Navigation("ParentRfq");
+
                     b.Navigation("ProposedVendor");
 
                     b.Navigation("PurchaseRequest");
@@ -10056,6 +10151,11 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqAward", b =>
                 {
+                    b.HasOne("EProcurement.Web.Models.Entities.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.Rfq", "Rfq")
                         .WithMany("Awards")
                         .HasForeignKey("RfqId")
@@ -10073,6 +10173,8 @@ namespace EProcurement.Web.Data.Migrations
                         .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("PurchaseOrder");
 
                     b.Navigation("Rfq");
 
@@ -10097,6 +10199,32 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Item");
 
                     b.Navigation("Rfq");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqRemainder", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Rfq", "FollowUpRfq")
+                        .WithMany()
+                        .HasForeignKey("FollowUpRfqId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Rfq", "Rfq")
+                        .WithMany("Remainders")
+                        .HasForeignKey("RfqId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.RfqLine", "RfqLine")
+                        .WithMany()
+                        .HasForeignKey("RfqLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FollowUpRfq");
+
+                    b.Navigation("Rfq");
+
+                    b.Navigation("RfqLine");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.RfqVendor", b =>
@@ -10951,6 +11079,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("RfqVendor");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorQuoteTier", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.VendorQuoteLine", "VendorQuoteLine")
+                        .WithMany("Tiers")
+                        .HasForeignKey("VendorQuoteLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("VendorQuoteLine");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorReturn", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "ConfirmedBy")
@@ -11222,6 +11361,8 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Navigation("Lines");
 
+                    b.Navigation("Remainders");
+
                     b.Navigation("Vendors");
                 });
 
@@ -11297,6 +11438,11 @@ namespace EProcurement.Web.Data.Migrations
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Vendor", b =>
                 {
                     b.Navigation("Categories");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorQuoteLine", b =>
+                {
+                    b.Navigation("Tiers");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorReturn", b =>

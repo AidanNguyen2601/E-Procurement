@@ -1,0 +1,32 @@
+@* Giá theo số lượng của báo giá (dùng ở cổng NCC và form nhập báo giá) *@
+@model QuoteTiersViewModel
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var rows = Model.Tiers.Count > 0 ? Model.Tiers : new List<QuoteTierInput>();
+}
+<details class="mt-2 mb-2" id="quoteTiers" @(rows.Count > 0 ? "open" : "")>
+    <summary class="small fw-semibold">@L["Giá theo số lượng (tùy chọn)"]</summary>
+    <div class="small text-muted my-1">@L["Đơn giá ở bảng hàng áp dụng khi mua đủ số lượng. Nếu giao ít hơn thì giá khác, khai từng mức ở đây; mức nhỏ nhất là số lượng tối thiểu nhận giao. Không khai thì đơn giá giữ nguyên với mọi số lượng."]</div>
+    <table class="table table-sm mb-1" data-grid="off"><thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th style="width:140px">@L["Từ số lượng"]</th><th style="width:170px">@L["Đơn giá (chưa VAT)"]</th><th style="width:40px"></th></tr></thead><tbody>
+        @foreach (var t in rows.Append(null))
+        {
+            <tr class="tier-row @(t == null ? "d-none tier-template" : "")">
+                <td><select data-t="RfqLineId" class="form-select form-select-sm" aria-label="@L["Hàng hóa / dịch vụ"]">@foreach (var l in Model.Lines) { <option value="@l.Id" selected="@(t?.RfqLineId == l.Id)">@l.Name (@l.Quantity.ToQty())</option> }</select></td>
+                <td><input data-t="MinQuantity" type="number" min="0.01" step="0.01" class="form-control form-control-sm text-end" value="@t?.MinQuantity?.ToString("0.##", inv)" aria-label="@L["Từ số lượng"]" /></td>
+                <td><input data-t="UnitPrice" type="number" min="1" step="1" class="form-control form-control-sm text-end" value="@t?.UnitPrice?.ToString("0", inv)" aria-label="@L["Đơn giá (chưa VAT)"]" /></td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger tier-del" title="@L["Xóa dòng"]">✕</button></td>
+            </tr>
+        }
+    </tbody></table>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="addTier">@L["+ Thêm mức giá"]</button>
+</details>
+<script>
+    (function () {
+        const box = document.getElementById('quoteTiers'), body = box.querySelector('tbody'), tpl = body.querySelector('.tier-template');
+        // dòng mẫu không có name nên không được gửi đi
+        const index = () => body.querySelectorAll('.tier-row:not(.tier-template)').forEach((tr, i) => tr.querySelectorAll('[data-t]').forEach(e => e.name = 'tiers[' + i + '].' + e.dataset.t));
+        document.getElementById('addTier').addEventListener('click', () => { const tr = tpl.cloneNode(true); tr.classList.remove('d-none', 'tier-template'); body.insertBefore(tr, tpl); index(); });
+        body.addEventListener('click', e => { const b = e.target.closest('.tier-del'); if (b) { b.closest('tr').remove(); index(); } });
+        index();
+    })();
+</script>
