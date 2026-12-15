@@ -50,11 +50,10 @@ jobs:
           fi
 
   # Kiểm thử trình duyệt (Playwright): dựng đúng bản Docker như môi trường thật, nạp dữ liệu mẫu rồi chạy các luồng chính theo vai trò.
-  # Mới thêm, chưa từng chạy trên máy chủ GitHub: để continue-on-error cho tới khi xanh ổn định, rồi bỏ dòng này để thành bắt buộc.
+  # Bắt buộc: bài trình duyệt lỗi thì cả CI lỗi.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
     env:
       EPROC_SA_PASSWORD: "Ci_Passw0rd!x1"
       EPROC_URL: "http://localhost:8110"
