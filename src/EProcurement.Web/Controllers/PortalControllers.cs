@@ -695,6 +695,8 @@ public class PortalOrdersController : PortalControllerBase
     {
         PoStatus.Cancelled => ("cancelled", I18n.T("Đã hủy"), "vstatus-muted"),
         PoStatus.Received => ("done", I18n.T("Hoàn thành giao hàng"), "vstatus-ok"),
+        _ when p.NeedsReconfirm => ("waiting", I18n.T("Đã điều chỉnh – chờ xác nhận lại"), "vstatus-wait"),
+        PoStatus.PartiallyReceived when p.VendorRejectedAt != null => ("rejected", I18n.T("Đã từ chối"), "vstatus-bad"),
         PoStatus.PartiallyReceived => ("partial", I18n.T("Giao một phần"), "vstatus-info"),
         _ when p.VendorRejectedAt != null => ("rejected", I18n.T("Đã từ chối"), "vstatus-bad"),
         _ when p.VendorConfirmedAt != null && shipped => ("shipping", I18n.T("Đang giao hàng"), "vstatus-info"),
@@ -755,6 +757,8 @@ public class PortalOrdersController : PortalControllerBase
         ViewBag.Receipts = await Db.GoodsReceipts.AsNoTracking().Include(g => g.Lines).Where(g => g.PurchaseOrderId == id).OrderBy(g => g.ReceiptDate).ToListAsync();
         ViewBag.Invoices = await Db.Invoices.AsNoTracking().Include(i => i.Lines).Where(i => i.PurchaseOrderId == id).OrderBy(i => i.CreatedAt).ToListAsync();
         ViewBag.Payments = await Db.Payments.AsNoTracking().Where(p => p.Invoice!.PurchaseOrderId == id).ToListAsync();
+        // chỉ các điều chỉnh đã có hiệu lực; lý do và phiếu chờ duyệt là nội bộ bên mua
+        ViewBag.Changes = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.Lines).Where(c => c.PurchaseOrderId == id && c.Status == PoChangeStatus.Applied).OrderByDescending(c => c.Revision).ToListAsync();
         ViewData["Title"] = po.Number;
         return View(po);
     }
@@ -766,7 +770,7 @@ public class PortalOrdersController : PortalControllerBase
         if (po == null) return NotFound();
         IActionResult Back(string? err = null) { if (err != null) TempData["Error"] = err; return RedirectToAction(nameof(Details), new { id }); }
         if (!CanTrade) return Back(I18n.T("Tài khoản chưa được xác nhận thuộc nhà cung cấp."));
-        if (po.Status != PoStatus.Issued || po.VendorConfirmedAt != null || po.VendorRejectedAt != null) return Back(I18n.T("Đơn hàng đã được phản hồi."));
+        if ((po.Status != PoStatus.Issued && !po.NeedsReconfirm) || po.VendorConfirmedAt != null || po.VendorRejectedAt != null) return Back(I18n.T("Đơn hàng đã được phản hồi."));
         if (!accept && string.IsNullOrWhiteSpace(response)) return Back(I18n.T("Nhập lý do từ chối."));
         if (accept && promisedDate.HasValue && promisedDate < DateTime.Today) return Back(I18n.T("Ngày cam kết giao không hợp lệ."));
         var text = response?.Trim();

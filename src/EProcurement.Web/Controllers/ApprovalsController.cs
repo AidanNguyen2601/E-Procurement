@@ -37,6 +37,9 @@ public class ApprovalsController : ProcControllerBase
             vm.Orders = await Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest)
                 .Where(p => p.Status == PoStatus.PendingApproval).OrderBy(p => p.CreatedAt).Take(Cap).ToListAsync();
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
+            vm.PoChanges = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(c => c.RequestedBy)
+                .Where(c => c.Status == PoChangeStatus.Pending).OrderBy(c => c.RequestedAt).Take(Cap).ToListAsync();
+        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
             vm.Rfqs = await Db.Rfqs.Include(r => r.ProposedVendor).Include(r => r.Buyer).Include(r => r.PurchaseRequest).Include(r => r.Vendors)
                 .Where(r => r.Status == RfqStatus.PendingApproval).OrderBy(r => r.CreatedAt).Take(Cap).ToListAsync();
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))

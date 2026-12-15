@@ -144,6 +144,7 @@ class DocumentKind {
   static const _kinds = {
     'pr': DocumentKind('Đề nghị mua', Icons.assignment_outlined, AppColors.brand),
     'po': DocumentKind('Đơn hàng', Icons.local_shipping_outlined, Color(0xFF0E7C86)),
+    'po-change': DocumentKind('Điều chỉnh đơn', Icons.edit_note_outlined, Color(0xFF0E7C86)),
     'rfq': DocumentKind('Chào giá', Icons.request_quote_outlined, Color(0xFFC2620C)),
     'da': DocumentKind('Chỉ định thầu', Icons.how_to_reg_outlined, Color(0xFF8B3FC9)),
     'tender-plan': DocumentKind('Kế hoạch thầu', Icons.gavel_outlined, AppColors.info),
@@ -213,7 +214,7 @@ class StaleBanner extends StatelessWidget {
 /// Nhóm loại hồ sơ: bộ lọc "Chờ duyệt" và tùy chọn thông báo.
 const kindGroups = <String, Set<String>>{
   'Đề nghị': {'pr'},
-  'Đơn hàng': {'po'},
+  'Đơn hàng': {'po', 'po-change'},
   'Tài chính': {'payment', 'invoice', 'bank-change', 'budget-transfer'},
   'Hợp đồng': {'contract-amendment', 'contract-settlement', 'contract-price'},
   'Lựa chọn NCC': {'rfq', 'da', 'tender-plan', 'tender-result', 'selection-plan', 'prequalification', 'price-list'},

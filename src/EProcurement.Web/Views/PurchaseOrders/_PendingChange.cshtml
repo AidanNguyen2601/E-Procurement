@@ -1,0 +1,21 @@
+@model PurchaseOrderChange
+@{ var canDecide = User.IsAdmin() || (User.IsInRole(AppRoles.Director) && Model.RequestedById != User.GetUserId()); }
+<div class="card mb-3 border-warning"><div class="card-header">@L["Điều chỉnh {0} chờ Giám đốc duyệt", Model.Code]</div><div class="card-body">
+    <partial name="_ChangeTable" model="Model" />
+    <div class="small">@L["Lý do"]: @Model.Reason · @Model.RequestedBy?.FullName, @Model.RequestedAt.ToDateTime()</div>
+    <div class="small text-danger mb-2">@L["Cần duyệt vì"]: @Model.ApprovalReason</div>
+    @if (canDecide)
+    {
+        <form asp-action="DecideChange" asp-route-id="@Model.PurchaseOrderId" method="post" class="d-flex gap-2">
+            <input type="hidden" name="changeId" value="@Model.Id" />
+            <input name="comment" maxlength="1000" class="form-control" placeholder="@L["Ý kiến phê duyệt (bắt buộc khi từ chối)"]" />
+            <button name="approve" value="true" class="btn btn-success text-nowrap">@L["Duyệt"]</button>
+            <button name="approve" value="false" class="btn btn-outline-danger text-nowrap">@L["Từ chối"]</button>
+        </form>
+    }
+    @if (User.IsPurchasing())
+    {
+        <form asp-action="WithdrawChange" asp-route-id="@Model.PurchaseOrderId" method="post" class="mt-2" data-confirm="@L["Rút điều chỉnh này?"]">
+            <input type="hidden" name="changeId" value="@Model.Id" /><button class="btn btn-sm btn-outline-secondary">@L["Rút điều chỉnh"]</button></form>
+    }
+</div></div>

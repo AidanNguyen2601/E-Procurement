@@ -104,14 +104,11 @@ public partial class MobileApiController
         ["tender-result"] = DocType.Tender, ["selection-plan"] = DocType.SelectionPlan, ["prequalification"] = DocType.Prequalification, ["price-list"] = DocType.StandardPriceList
     };
 
-    /// <summary>Web chỉ cho mua hàng, Giám đốc và quản trị tải tệp đính kèm</summary>
-    private bool MayOpenAttachments => User.IsPurchasing() || User.IsInRole(AppRoles.Director);
-
     [HttpGet("attachments")]
     public async Task<IActionResult> Attachments(string type, int id)
     {
-        if (!MayOpenAttachments) return Ok(Array.Empty<object>());
         if (!AttachmentTypes.TryGetValue(type, out var docType)) return BadRequest(new { error = I18n.T("Loại hồ sơ không hợp lệ.") });
+        if (!await AttachmentRules.CanReadAsync(_db, User, docType, id)) return Ok(Array.Empty<object>());
         var list = await _db.Attachments.AsNoTracking().Where(a => a.DocumentType == docType && a.DocumentId == id).OrderBy(a => a.UploadedAt)
             .Select(a => new { a.Id, name = a.FileName, a.Size, a.ContentType, a.Note, uploaded = a.UploadedAt }).ToListAsync();
         return Ok(list);
@@ -120,9 +117,10 @@ public partial class MobileApiController
     [HttpGet("attachments/{id:int}/download")]
     public async Task<IActionResult> DownloadAttachment(int id)
     {
-        if (!MayOpenAttachments) return Forbid(MobileAuthHandler.SchemeName);
-        var a = await _db.Attachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        if (a == null) return NotFound(new { error = I18n.T("Không tìm thấy tệp.") });
+        var info = await _db.Attachments.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.DocumentType, x.DocumentId }).FirstOrDefaultAsync();
+        if (info == null) return NotFound(new { error = I18n.T("Không tìm thấy tệp.") });
+        if (!await AttachmentRules.CanReadAsync(_db, User, info.DocumentType, info.DocumentId)) return Forbid(MobileAuthHandler.SchemeName);
+        var a = await _db.Attachments.AsNoTracking().FirstAsync(x => x.Id == id);
         return File(a.Data, a.ContentType, a.FileName);
     }
 }

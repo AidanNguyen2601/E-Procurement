@@ -13,7 +13,7 @@ namespace EProcurement.Web.Controllers;
 /// Đề nghị mua hàng (PR). Luồng: Nháp → Gửi duyệt → Trưởng bộ phận duyệt
 /// → (nếu vượt ngưỡng) Giám đốc duyệt → Đã duyệt → Mua hàng xử lý (RFQ / PO) → Hoàn tất.
 /// </summary>
-public class PurchaseRequestsController : ProcControllerBase
+public partial class PurchaseRequestsController : ProcControllerBase
 {
     public PurchaseRequestsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
@@ -90,12 +90,20 @@ public class PurchaseRequestsController : ProcControllerBase
         ViewBag.Package = pkgId == null ? null : await Db.ProcurementPackages.AsNoTracking().Include(p => p.SelectionPlan).Include(p => p.PurchaseRequests).FirstOrDefaultAsync(p => p.Id == pkgId);
         ViewBag.CanApprove = CanApprove(pr);
         ViewBag.Threshold = await Matrix.PrDirectorAsync(pr.Department);
+        ViewBag.Attachments = await AttachmentPanelAsync(DocType.PR, id, AttachmentRules.CanEditPr(pr, Me));
         return View(pr);
     }
 
-    public async Task<IActionResult> Create()
+    /// <param name="copyFrom">Sao chép nội dung từ đề nghị cũ</param>
+    public async Task<IActionResult> Create(int? copyFrom = null)
     {
         await LoadItemsJsonAsync();
+        if (copyFrom.HasValue)
+        {
+            if (await CopyFormAsync(copyFrom.Value) is { } copy) return View("Form", copy);
+            TempData["Error"] = I18n.T("Không sao chép được đề nghị này.");
+            return RedirectToAction(nameof(Index));
+        }
         var vm = new PrFormViewModel { Number = "(tự sinh khi lưu)" };
         vm.Lines.Add(new LineInput());
         return View("Form", vm);
@@ -121,9 +129,14 @@ public class PurchaseRequestsController : ProcControllerBase
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Save(PrFormViewModel vm, bool submit = false)
+    [RequestSizeLimit(64 * 1024 * 1024)]
+    public async Task<IActionResult> Save(PrFormViewModel vm, bool submit = false, List<IFormFile>? files = null)
     {
         vm.Lines = CleanLines(vm.Lines);
+        files = files?.Where(f => f.Length > 0).ToList() ?? new();
+        if (files.Count > AttachmentRules.MaxFilesPerRequest) ModelState.AddModelError(string.Empty, I18n.T("Mỗi lần đính kèm tối đa {0} tệp.", AttachmentRules.MaxFilesPerRequest));
+        foreach (var f in files)
+            if (AttachmentRules.Problem(f, Settings.MaxAttachmentMb) is string fe) ModelState.AddModelError(string.Empty, $"{f.FileName}: {fe}");
         if (vm.NeededDate < DateTime.Today) ModelState.AddModelError(nameof(vm.NeededDate), I18n.T("Ngày cần hàng không được ở quá khứ"));
         if (!ModelState.IsValid)
         {
@@ -156,6 +169,12 @@ public class PurchaseRequestsController : ProcControllerBase
             pr.Lines.Add(new PurchaseRequestLine { ItemId = l.ItemId, Description = l.Description.Trim(), Unit = l.Unit, Quantity = l.Quantity, EstimatedPrice = l.Price, SortOrder = s++ });
         pr.Recalculate();
         await Db.SaveChangesAsync();
+        if (files.Count > 0)
+        {
+            foreach (var f in files) Db.Attachments.Add(await AttachmentRules.BuildAsync(DocType.PR, pr.Id, f, null, Me));
+            Log(DocType.PR, pr.Id, "Đính kèm file", string.Join(", ", files.Select(f => Path.GetFileName(f.FileName))));
+            await Db.SaveChangesAsync();
+        }
 
         if (submit) return await DoSubmit(pr);
         TempData["Success"] = I18n.T("Đã lưu nháp {0}.", pr.Number);

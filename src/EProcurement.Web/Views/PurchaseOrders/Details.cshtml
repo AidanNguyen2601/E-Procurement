@@ -11,6 +11,8 @@
     var overCeiling = (List<(string Description, decimal Price, StandardPrice Std)>)ViewBag.OverCeiling;
     var needsDirector = overCeiling.Count > 0 || (!byAward && !byContract && (Model.Total > threshold || Model.PriceDeviationReason != null));
     var buyer = User.IsPurchasing();
+    var changes = (List<PurchaseOrderChange>)ViewBag.Changes;
+    var pending = changes.FirstOrDefault(c => c.Status == PoChangeStatus.Pending);
     var canDecide = Model.Status == PoStatus.PendingApproval && (User.IsInRole(AppRoles.Director) || User.IsAdmin());
     var flow = new[] { PoStatus.Draft, PoStatus.PendingApproval, PoStatus.Approved, PoStatus.Issued, PoStatus.PartiallyReceived, PoStatus.Received };
     var received = Model.Lines.Sum(l => l.Quantity) == 0 ? 0 : Model.Lines.Sum(l => Math.Min(l.ReceivedQuantity, l.Quantity)) * 100 / Model.Lines.Sum(l => l.Quantity);
@@ -24,8 +26,11 @@
             @if (s != PoStatus.Received) { <span class="arrow">›</span> }
         }
     </div>
-    <partial name="_Badge" model="Model.Status" />
+    <div><partial name="_Badge" model="Model.Status" />
+        @if (Model.Revision > 0 && Model.ClosedShortAt == null) { <span class="badge bg-info-subtle text-info-emphasis">@L["Đã điều chỉnh"] @Model.RevisedAt.ToDateTime()</span> }
+        @if (Model.ClosedShortAt != null && Model.Status == PoStatus.Received) { <span class="badge bg-warning text-dark">@L["Đóng – giao thiếu"]</span> }</div>
 </div></div>
+@if (pending != null) { <partial name="_PendingChange" model="pending" /> }
 @if (overCeiling.Count > 0 && Model.Status == PoStatus.Draft)
 {
     <div class="alert alert-warning small">@Icon.Svg("alert", 14) <b>@L["Vượt giá trần bảng giá tiêu chuẩn"]</b> – đơn phải trình Giám đốc duyệt:
@@ -45,6 +50,7 @@
     @if (buyer && Model.Status is PoStatus.Issued or PoStatus.PartiallyReceived)
     {
         <a class="btn btn-success" asp-controller="GoodsReceipts" asp-action="Create" asp-route-poId="@Model.Id">@L["Nhận hàng"]</a>
+        @if (pending == null) { <a class="btn btn-outline-primary" asp-action="Adjust" asp-route-id="@Model.Id">@L["Điều chỉnh đơn"]</a> }
     }
     @if (buyer && Model.Status is PoStatus.Issued or PoStatus.PartiallyReceived or PoStatus.Received && Model.Lines.Any(l => l.ReceivedQuantity > 0))
     {
@@ -55,6 +61,12 @@
     {
         <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="ms-auto d-flex gap-1" data-confirm="@L["Hủy đơn mua hàng này?"]">
             <input name="reason" class="form-control form-control-sm" placeholder="@L["Lý do hủy"]" /><button class="btn btn-sm btn-outline-danger text-nowrap">@L["Hủy PO"]</button>
+        </form>
+    }
+    @if (buyer && pending == null && PoChangeRules.CanCloseShort(Model))
+    {
+        <form asp-action="CloseShort" asp-route-id="@Model.Id" method="post" class="ms-auto d-flex gap-1" data-confirm="@L["Đóng đơn theo số đã nhận? Phần chưa giao sẽ bị bỏ và không nhận thêm được nữa."]">
+            <input name="reason" class="form-control form-control-sm" required maxlength="1000" placeholder="@L["Lý do đóng đơn"]" /><button class="btn btn-sm btn-outline-warning text-nowrap">@L["Đóng đơn giao thiếu"]</button>
         </form>
     }
 </div>
@@ -114,6 +126,18 @@
                 <tr class="fw-bold"><td colspan="6" class="text-end">@L["Tổng giá trị đơn hàng"]</td><td class="money">@Model.Total.ToMoney()</td></tr>
             </tfoot>
         </table></div></div>
+        @if (changes.Any(c => c.Status != PoChangeStatus.Pending))
+        {
+            <div class="card mb-3"><div class="card-header">@L["Lịch sử điều chỉnh"]</div><div class="card-body p-0"><table class="table mb-0">
+                <thead><tr><th>@L["Lần"]</th><th>@L["Thay đổi"]</th><th>@L["Lý do"]</th><th>@L["Người lập / duyệt"]</th><th>@L["Trạng thái"]</th></tr></thead>
+                <tbody>@foreach (var c in changes.Where(c => c.Status != PoChangeStatus.Pending))
+                {
+                    <tr><td class="text-nowrap"><b>@c.Code</b><div class="small text-muted">@c.Kind.GetDisplayName()</div></td><td class="small">@PoChangeRules.Summary(c, true)</td>
+                        <td class="small">@c.Reason @if (!string.IsNullOrEmpty(c.DecisionNote)) { <div class="text-muted">@c.DecisionNote</div> }</td>
+                        <td class="small">@c.RequestedBy?.FullName · @c.RequestedAt.ToDateTime() @if (c.DecidedBy != null) { <div>@c.DecidedBy.FullName · @c.DecidedAt.ToDateTime()</div> }</td><td><partial name="_Badge" model="c.Status" /></td></tr>
+                }</tbody>
+            </table></div></div>
+        }
         @if (receipts.Any())
         {
             <div class="card mb-3"><div class="card-header">@L["Phiếu nhận hàng"]</div><div class="card-body p-0"><table class="table mb-0">
@@ -152,6 +176,7 @@
             <div class="card mb-3"><div class="card-header">@L["Phản hồi của NCC (cổng NCC)"]</div><div class="card-body small">
                 @if (Model.VendorConfirmedAt != null) { <div class="@(Model.VendorPromisedDate > Model.DeliveryDate ? "text-warning" : "text-success")">@L["Đã xác nhận"] @Model.VendorConfirmedAt.ToDateTime() – @L["cam kết giao"] @Model.VendorPromisedDate.ToDate()@(Model.VendorPromisedDate > Model.DeliveryDate ? " " + L["(trễ hơn yêu cầu)"] : "")</div> }
                 else if (Model.VendorRejectedAt != null) { <div class="text-danger">@L["NCC từ chối"] @Model.VendorRejectedAt.ToDateTime()</div> }
+                else if (Model.NeedsReconfirm) { <div class="text-warning">@L["Đơn đã điều chỉnh, chờ NCC xác nhận lại."]</div> }
                 else if (Model.Status == PoStatus.Issued) { <div class="text-muted">@L["Chưa phản hồi."]</div> }
                 @if (!string.IsNullOrEmpty(Model.VendorResponse)) { <div class="pre">@Model.VendorResponse</div> }
                 @foreach (var s in ships) { <div class="mt-1">@L["Báo giao"] @s.CreatedAt.ToDateTime()@L[": xuất"] @s.ShipDate.ToDate()@L[", dự kiến"] @s.ExpectedDate.ToDate() @s.Reference <span class="text-muted">@s.Note · @s.VendorUser?.FullName</span></div> }

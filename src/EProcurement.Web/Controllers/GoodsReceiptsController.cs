@@ -115,24 +115,7 @@ public class GoodsReceiptsController : ProcControllerBase
             TempData["Info"] = I18n.T("Lô hàng cần kiểm tra chất lượng đầu vào: {0}.", qi.Number);
         }
 
-        // Gói mua sắm (gồm nhiều PR) hoàn tất khi mọi PO của gói đã nhận đủ
-        if (po.Status == PoStatus.Received && po.PackageId.HasValue)
-        {
-            await Packages.CompleteIfDoneAsync(Db, po.PackageId.Value);
-            Log(DocType.Package, po.PackageId.Value, $"Nhận đủ hàng {po.Number}");
-        }
-        // PR hoàn tất khi mọi PO của PR đã nhận đủ / hủy
-        else if (po.Status == PoStatus.Received && po.PurchaseRequestId.HasValue)
-        {
-            var allDone = await Db.PurchaseOrders.Where(p => p.PurchaseRequestId == po.PurchaseRequestId)
-                .AllAsync(p => p.Status == PoStatus.Received || p.Status == PoStatus.Cancelled);
-            var pr = await Db.PurchaseRequests.FindAsync(po.PurchaseRequestId);
-            if (allDone && pr is { Status: PrStatus.Processing })
-            {
-                pr.Status = PrStatus.Completed;
-                Log(DocType.PR, pr.Id, "Hoàn tất – đã nhận đủ hàng");
-            }
-        }
+        await PoLifecycle.CompleteUpstreamAsync(Db, po, "Nhận đủ hàng", (t, i, a) => Log(t, i, a));
         await Db.SaveChangesAsync();
 
         TempData["Success"] = I18n.T("Đã lập {0}. Đơn hàng: {1}.", g.Number, po.Status.GetDisplayName()) + (po.Status == PoStatus.Received ? I18n.T(" Hãy đánh giá nhà cung cấp.") : "");

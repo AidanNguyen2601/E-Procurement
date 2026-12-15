@@ -172,6 +172,7 @@ public class DashboardService
         {
             n = await _db.PurchaseRequests.CountAsync(p => (u.IsAdmin() && p.Status == PrStatus.Submitted) || p.Status == PrStatus.PendingDirector)
                 + await _db.PurchaseOrders.CountAsync(p => p.Status == PoStatus.PendingApproval)
+                + await _db.PurchaseOrderChanges.CountAsync(c => c.Status == PoChangeStatus.Pending)
                 + await _db.Rfqs.CountAsync(r => r.Status == RfqStatus.PendingApproval)
                 + await _db.DirectAwards.CountAsync(d => d.Status == DirectAwardStatus.PendingApproval)
                 + await _db.Tenders.CountAsync(t => t.Status == TenderStatus.PendingPlanApproval || t.Status == TenderStatus.PendingResultApproval)

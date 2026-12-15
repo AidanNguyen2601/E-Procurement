@@ -13,6 +13,7 @@
         AuctionStatus.Draft or SourcingStatus.Draft => "bg-secondary", AuctionStatus.Open or SourcingStatus.Open => "bg-primary", AuctionStatus.Closed or SourcingStatus.Closed => "bg-info text-dark",
         AuctionStatus.Awarded or SourcingStatus.Completed or SourcingStatus.Converted or RiskLevel.Low or VendorFinancialStatus.Verified => "bg-success", AuctionStatus.Cancelled or SourcingStatus.Cancelled => "bg-dark",
         RiskLevel.Medium or VendorFinancialStatus.Declared => "bg-warning text-dark", RiskLevel.High or RiskLevel.Critical or VendorFinancialStatus.Rejected => "bg-danger",
+        PoChangeStatus.Pending => "bg-warning text-dark", PoChangeStatus.Applied => "bg-success", PoChangeStatus.Rejected => "bg-danger", PoChangeStatus.Withdrawn => "bg-secondary",
         PrPriority.Urgent => "bg-warning text-dark", PrPriority.Critical => "bg-danger",
         _ => "bg-light text-dark border"
     };

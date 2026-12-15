@@ -112,6 +112,38 @@ public class BudgetService
         return result.OrderBy(s => s.Budget.Department).ThenBy(s => s.Budget.CategoryId == null ? 0 : 1).ThenBy(s => s.Budget.Category?.Name).ToList();
     }
 
+    /// <summary>
+    /// Phần TĂNG THÊM của một đơn đã đặt (điều chỉnh đơn hàng) có vượt ngân sách còn lại không. Phần dự toán của đề nghị còn giữ chỗ
+    /// được dùng trước. null = ổn, hoặc năm / phòng ban chưa lập ngân sách.
+    /// </summary>
+    public async Task<string?> IncreaseProblemAsync(int prId, int year, IReadOnlyList<(int? ItemId, decimal Delta)> deltas)
+    {
+        var pr = await _db.PurchaseRequests.AsNoTracking().Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == prId);
+        var status = await StatusAsync(year);
+        if (pr == null || status.Count == 0) return null;
+        var ordered = await _db.PurchaseOrderLines.AsNoTracking()
+            .Where(l => l.PurchaseOrder!.PurchaseRequestId == prId && l.PurchaseOrder.Status != PoStatus.Draft && l.PurchaseOrder.Status != PoStatus.Cancelled)
+            .Select(l => new { l.ItemId, l.Amount }).ToListAsync();
+        var ids = deltas.Select(d => d.ItemId).Concat(pr.Lines.Select(l => l.ItemId)).Concat(ordered.Select(o => o.ItemId)).OfType<int>().Distinct().ToList();
+        var cats = await _db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.CategoryId);
+        int? Cat(int? item) => item is int i ? cats.GetValueOrDefault(i) : null;
+        BudgetStatus? Pool(int? cat) => status.FirstOrDefault(s => s.Budget.Department == pr.Department && cat != null && s.Budget.CategoryId == cat)
+                                        ?? status.FirstOrDefault(s => s.Budget.Department == pr.Department && s.Budget.CategoryId == null);
+        var parts = new List<string>();
+        foreach (var g in deltas.GroupBy(d => Pool(Cat(d.ItemId))).Where(g => g.Key != null))
+        {
+            var add = 0m;
+            foreach (var c in g.GroupBy(d => Cat(d.ItemId)))
+            {
+                var held = Reserving.Contains(pr.Status) ? Math.Max(0, pr.Lines.Where(l => Cat(l.ItemId) == c.Key).Sum(l => l.Amount) - ordered.Where(o => Cat(o.ItemId) == c.Key).Sum(o => o.Amount)) : 0;
+                var d = c.Sum(x => x.Delta);
+                add += d > 0 ? Math.Max(0, d - held) : d;
+            }
+            if (add > 0 && add > g.Key!.Available) parts.Add(I18n.T("{0}: cần {1} đ, còn {2} đ", g.Key.Pool, add.ToMoney(), g.Key.Available.ToMoney()));
+        }
+        return parts.Count == 0 ? null : string.Join("; ", parts);
+    }
+
     /// <summary>Kiểm tra PR (đã nạp Lines) với ngân sách năm của ngày đề nghị; PR không tự giữ chỗ cho chính nó</summary>
     public async Task<BudgetCheck> CheckAsync(PurchaseRequest pr)
     {

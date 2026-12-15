@@ -56,7 +56,7 @@ public class MobileMoreTests
     public void Every_extra_kind_is_a_real_web_feature_with_a_decision_path()
     {
         var kinds = (IDictionary<string, string>)typeof(MobileApiController).GetField("MoreKinds", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        Assert.Equal(8, kinds.Count);
+        Assert.Equal(9, kinds.Count);
         var controllers = typeof(MobileApiController).Assembly.GetTypes().Where(t => typeof(ControllerBase).IsAssignableFrom(t)).Select(t => t.Name.Replace("Controller", "")).ToHashSet();
         foreach (var (kind, feature) in kinds)
             Assert.True(controllers.Contains(feature), $"{kind}: không có chức năng {feature} trên web để áp phân quyền");

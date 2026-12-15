@@ -152,7 +152,8 @@ public class RequireSignatureAttribute : Attribute, IAsyncActionFilter
                     + (ctx.ActionDescriptor.RouteValues["action"] is string a && a.Contains("Plan") ? " (kế hoạch & HSMT)" : "")
                     + (ctx.ActionDescriptor.RouteValues["action"] is string b && b.Contains("Amendment") ? " (phụ lục)" : "")
                     + (ctx.ActionDescriptor.RouteValues["action"] is string c && c == "DecideResult" ? " (kết quả)" : "")
-                    + (ctx.ActionDescriptor.RouteValues["action"] is string e && e == "Appraise" ? " (thẩm định kết quả LCNT)" : "");
+                    + (ctx.ActionDescriptor.RouteValues["action"] is string e && e == "Appraise" ? " (thẩm định kết quả LCNT)" : "")
+                    + (ctx.ActionDescriptor.RouteValues["action"] is string f && f == "DecideChange" ? " (điều chỉnh đơn)" : "");
         await sp.GetRequiredService<SignatureService>().SignAsync(Type, id, me, label, http.Connection.RemoteIpAddress?.ToString(), http.Request.Headers.UserAgent.ToString());
     }
 }

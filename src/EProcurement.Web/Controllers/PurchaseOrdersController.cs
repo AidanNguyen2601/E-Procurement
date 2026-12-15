@@ -15,7 +15,7 @@ namespace EProcurement.Web.Controllers;
 /// → Nhận một phần / Nhận đủ (qua phiếu nhận hàng) → Đánh giá NCC.
 /// </summary>
 [Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director + "," + AppRoles.Accountant)]
-public class PurchaseOrdersController : ProcControllerBase
+public partial class PurchaseOrdersController : ProcControllerBase
 {
     public PurchaseOrdersController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
@@ -44,6 +44,8 @@ public class PurchaseOrdersController : ProcControllerBase
         ViewBag.Shipments = await Db.PoShipments.Include(s => s.VendorUser).Where(s => s.PurchaseOrderId == id).OrderBy(s => s.CreatedAt).ToListAsync();
         ViewBag.Threshold = await Matrix.PoDirectorAsync(po.PurchaseRequest?.Department);
         ViewBag.OverCeiling = await OverCeilingAsync(po);
+        ViewBag.Changes = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.Lines).Include(c => c.RequestedBy).Include(c => c.DecidedBy)
+            .Where(c => c.PurchaseOrderId == id).OrderByDescending(c => c.Revision).ToListAsync();
         return View(po);
     }
 
@@ -322,6 +324,8 @@ public class PurchaseOrdersController : ProcControllerBase
             return RedirectToAction(nameof(Details), new { id });
         }
         po.Status = PoStatus.Cancelled;
+        foreach (var ch in await Db.PurchaseOrderChanges.Where(c => c.PurchaseOrderId == id && c.Status == PoChangeStatus.Pending).ToListAsync())
+        { ch.Status = PoChangeStatus.Withdrawn; ch.DecidedById = Me; ch.DecidedAt = DateTime.Now; ch.DecisionNote = "Đơn hàng bị hủy"; }
         Log(DocType.PO, id, "Hủy đơn mua hàng", reason);
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã hủy {0}.", po.Number);

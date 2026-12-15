@@ -17,6 +17,7 @@
         <li class="nav-item"><a class="nav-link @Tab("approved")" asp-route-scope="approved">@L["Đã duyệt – cần mua"]</a></li>
         <li class="nav-item"><a class="nav-link @Tab("all")" asp-route-scope="all">@L["Tất cả"]</a></li>
     }
+    <li class="nav-item ms-auto"><a class="nav-link" asp-action="Schedules">@L["Đề nghị định kỳ"]</a></li>
 </ul>
 <form method="get" class="toolbar">
     <input type="hidden" name="scope" value="@scope" />
