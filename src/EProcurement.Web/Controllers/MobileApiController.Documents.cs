@@ -27,8 +27,8 @@ public partial class MobileApiController
             items.Add(new { type, id, number, title = title ?? number, subtitle, amount, date, urgent = false });
 
         if (await MayDecideOtherAsync("rfq"))
-            foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.ProposedVendor).Include(x => x.Vendors).Where(x => x.Status == RfqStatus.PendingApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
-                Add("rfq", r.Id, r.Number, r.Title, I18n.T("Kết quả chào hàng · đề xuất {0}", r.ProposedVendor?.Name), r.Vendors.FirstOrDefault(v => v.VendorId == r.ProposedVendorId)?.TotalAmount, r.CreatedAt);
+            foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.Awards).ThenInclude(a => a.Vendor).Include(x => x.ProposedVendor).Include(x => x.Vendors).Where(x => x.Status == RfqStatus.PendingApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
+                Add("rfq", r.Id, r.Number, r.Title, I18n.T("Kết quả chào hàng · đề xuất {0}", r.PickedNames), r.PickedSubTotal, r.CreatedAt);
         if (await MayDecideOtherAsync("da"))
             foreach (var d in await _db.DirectAwards.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == DirectAwardStatus.PendingApproval).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("da", d.Id, d.Number, d.Title, I18n.T("Chỉ định thầu · {0}", d.Vendor?.Name), d.NegotiatedTotal, d.SubmittedAt);
@@ -70,14 +70,18 @@ public partial class MobileApiController
             case "rfq":
             {
                 var r = await _db.Rfqs.AsNoTracking().Include(x => x.Buyer).Include(x => x.ProposedVendor).Include(x => x.PurchaseRequest).Include(x => x.Vendors).ThenInclude(v => v.Vendor)
-                    .FirstOrDefaultAsync(x => x.Id == id);
+                    .Include(x => x.Lines).Include(x => x.Awards).ThenInclude(a => a.Vendor).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
                 if (r == null) return missing;
                 // chỉ công khai giá khi đã mở báo giá (trạng thái chờ duyệt trở đi)
                 var priced = r.Status is RfqStatus.PendingApproval or RfqStatus.Awarded;
-                return await Summary(kind, DocType.RFQ, id, r.Number, r.Title, r.Status.GetDisplayName(), priced ? r.Vendors.FirstOrDefault(v => v.VendorId == r.ProposedVendorId)?.TotalAmount : null,
-                    Fields(("NCC đề xuất", r.ProposedVendor?.Name), ("Phương pháp", r.EvaluationMethod.GetDisplayName()), ("Lý do đề xuất", r.ResultApprovalReason),
+                return await Summary(kind, DocType.RFQ, id, r.Number, r.Title, r.Status.GetDisplayName(), priced ? r.PickedSubTotal : null,
+                    Fields(("NCC đề xuất", r.PickedNames), ("Phương pháp", r.EvaluationMethod.GetDisplayName()), ("Lý do đề xuất", r.ResultApprovalReason),
                         ("Từ đề nghị", r.PurchaseRequest?.Number), ("Người phụ trách", r.Buyer?.FullName)),
-                    r.Vendors.Where(v => v.Responded).OrderBy(v => v.TotalAmount).Select(v => Line(v.Vendor?.Name, v.VendorId == r.ProposedVendorId ? "Được đề xuất" : "Báo giá hợp lệ đã nhận", priced ? v.TotalAmount : null)),
+                    r.IsSplitAward && priced
+                        // chia kết quả: người duyệt phải thấy giao gì, cho ai, giá nào
+                        ? r.Awards.OrderBy(a => r.Lines.FirstOrDefault(l => l.Id == a.RfqLineId)?.SortOrder).ThenByDescending(a => a.Amount)
+                            .Select(a => { var l = r.Lines.First(x => x.Id == a.RfqLineId); return Line(l.Description, $"{a.Vendor?.Name}: {a.Quantity:0.###} {l.Unit} × {a.UnitPrice.ToMoney()} đ", a.Amount); })
+                        : r.Vendors.Where(v => v.Responded).OrderBy(v => v.TotalAmount).Select(v => Line(v.Vendor?.Name, v.VendorId == r.ProposedVendorId ? "Được đề xuất" : "Báo giá hợp lệ đã nhận", priced ? v.TotalAmount : null)),
                     r.Status == RfqStatus.PendingApproval);
             }
             case "da":

@@ -323,7 +323,7 @@ public partial class StandardReports
             .GroupBy(e => e.VendorId).Select(g => new { g.Key, N = g.Count(), Q = g.Average(e => (decimal)e.Quality), D = g.Average(e => (decimal)e.Delivery) })
             .ToDictionaryAsync(x => x.Key);
         var rfq = await _db.RfqVendors.AsNoTracking().Where(x => x.Rfq!.IssueDate >= f.From && x.Rfq.IssueDate < f.ToExclusive && x.Rfq.Status != RfqStatus.Draft)
-            .GroupBy(x => x.VendorId).Select(g => new { g.Key, Invited = g.Count(), Resp = g.Count(x => x.Responded), Won = g.Count(x => x.Rfq!.AwardedVendorId == g.Key) })
+            .GroupBy(x => x.VendorId).Select(g => new { g.Key, Invited = g.Count(), Resp = g.Count(x => x.Responded), Won = g.Count(x => x.Rfq!.AwardedVendorId == g.Key || (x.Rfq.Status == RfqStatus.Awarded && _db.RfqAwards.Any(a => a.RfqId == x.RfqId && a.VendorId == x.VendorId))) })
             .ToDictionaryAsync(x => x.Key);
         var tender = await _db.TenderBidders.AsNoTracking().Where(x => x.Submitted && x.Tender!.PublishedAt >= f.From && x.Tender.PublishedAt < f.ToExclusive)
             .GroupBy(x => x.VendorId).Select(g => new { g.Key, Bids = g.Count(), Won = g.Count(x => x.Tender!.AwardedVendorId == g.Key && x.Tender.Status >= TenderStatus.Awarded && x.Tender.Status != TenderStatus.Cancelled) })
@@ -354,7 +354,7 @@ public partial class StandardReports
     private async Task<ReportResult> CompetitionAsync(ReportFilter f)
     {
         var r = New("competition");
-        var rfqs = await _db.Rfqs.AsNoTracking().Include(x => x.AwardedVendor).Include(x => x.Lines).Include(x => x.Vendors).ThenInclude(v => v.QuoteLines).Include(x => x.Vendors).ThenInclude(v => v.Vendor)
+        var rfqs = await _db.Rfqs.AsNoTracking().Include(x => x.Awards).ThenInclude(a => a.Vendor).Include(x => x.AwardedVendor).Include(x => x.Lines).Include(x => x.Vendors).ThenInclude(v => v.QuoteLines).Include(x => x.Vendors).ThenInclude(v => v.Vendor)
             .Include(x => x.PurchaseRequest)
             .Where(x => x.Status == RfqStatus.Awarded && x.IssueDate >= f.From && x.IssueDate < f.ToExclusive).AsSplitQuery().ToListAsync();
         if (!string.IsNullOrEmpty(f.Department)) rfqs = rfqs.Where(x => f.Depts.Contains(x.PurchaseRequest?.Department ?? "")).ToList();
@@ -363,6 +363,15 @@ public partial class StandardReports
             var scores = RfqEvaluation.Evaluate(x);
             var won = scores.FirstOrDefault(s => s.Quote.VendorId == x.AwardedVendorId);
             var lowest = scores.Where(s => s.Valid).OrderBy(s => s.Quote.GrandTotal).FirstOrDefault();
+            if (x.IsSplitAward)
+            {
+                // chia kết quả: "giá thấp nhất" nghĩa là mọi phần đều giao cho NCC có giá sau VAT thấp nhất của mặt hàng đó
+                var cands = SplitAwards.Candidates(x);
+                decimal Gross(RfqVendor v, int line) => SplitAwards.PriceOf(v, line) * (1 + v.VatPercent / 100m);
+                var allLowest = x.Awards.All(a => cands.FirstOrDefault(v => v.VendorId == a.VendorId) is { } w && cands.Where(v => SplitAwards.PriceOf(v, a.RfqLineId) > 0).All(v => Gross(v, a.RfqLineId) >= Gross(w, a.RfqLineId)));
+                return new object?[] { x.Number, x.Title, x.Vendors.Count, x.Vendors.Count(v => v.Responded), scores.Count(s => s.Valid), x.PickedNames, null, allLowest ? "Có" : "Không",
+                    x.PurchaseRequest?.EstimatedTotal, x.PickedSubTotal, x.PurchaseRequest == null ? null : Pct(x.PurchaseRequest.EstimatedTotal - x.PickedSubTotal!.Value, x.PurchaseRequest.EstimatedTotal) };
+            }
             return new object?[] { x.Number, x.Title, x.Vendors.Count, x.Vendors.Count(v => v.Responded), scores.Count(s => s.Valid),
                 x.AwardedVendor?.Name ?? x.Vendors.FirstOrDefault(v => v.VendorId == x.AwardedVendorId)?.Vendor?.Name, won?.Rank,
                 won != null && lowest != null && won.Quote.Id != lowest.Quote.Id ? "Không" : "Có",

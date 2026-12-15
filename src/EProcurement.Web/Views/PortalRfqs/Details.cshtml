@@ -10,12 +10,17 @@
     <div class="small text-muted mb-2">@L["Phát hành"] @r.IssueDate.ToDate() · <b>@L["Hạn nộp báo giá: hết ngày {0}", r.Deadline.ToDate()]</b> · @r.Status.GetDisplayName()</div>
     @if (!string.IsNullOrEmpty(r.Requirements)) { <div class="small pre">@r.Requirements</div> }
     <div class="small mt-2">@L["Phương pháp đánh giá:"] @r.EvaluationMethod.GetDisplayName()@(r.EvaluationMethod == EvaluationMethod.WeightedScore ? L[" (giá {0}% · kỹ thuật {1}% · tiến độ {2}%)", r.PriceWeight, r.TechnicalWeight, r.DeliveryWeight] : "")</div>
+    @if (r.AllowSplitAward) { <div class="small mt-1 text-primary">@L["Kết quả có thể chia cho nhiều nhà cung cấp theo từng mặt hàng. Quý công ty được chào một phần; để đơn giá 0 ở mặt hàng không chào."]</div> }
 </div></div>
 
 @if (r.Status == RfqStatus.Awarded)
 {
-    <div class="alert @(r.AwardedVendorId == Model.VendorId ? "alert-success" : "alert-secondary")">
-        @(r.AwardedVendorId == Model.VendorId ? L["Chúc mừng! Báo giá của quý công ty được chọn. Bộ phận mua hàng sẽ gửi đơn đặt hàng."] : L["Kết quả: đơn vị được chọn là {0}. Cảm ơn quý công ty đã tham gia.", r.AwardedVendor?.Name])
+    var mine = r.Awards.Where(a => a.VendorId == Model.VendorId).ToList();
+    <div class="alert @(r.WonBy(Model.VendorId) ? "alert-success" : "alert-secondary")">
+        @(mine.Any() ? L["Chúc mừng! Báo giá của quý công ty được chọn cho các mặt hàng dưới đây. Bộ phận mua hàng sẽ gửi đơn đặt hàng."]
+            : r.WonBy(Model.VendorId) ? L["Chúc mừng! Báo giá của quý công ty được chọn. Bộ phận mua hàng sẽ gửi đơn đặt hàng."]
+            : L["Kết quả: đơn vị được chọn là {0}. Cảm ơn quý công ty đã tham gia.", r.PickedNames])
+        @if (mine.Any()) { <ul class="mb-0 mt-1">@foreach (var l in lines) { foreach (var a in mine.Where(a => a.RfqLineId == l.Id)) { <li>@l.Description: @a.Quantity.ToQty() @l.Unit</li> } }</ul> }
     </div>
 }
 else if (r.Status == RfqStatus.Cancelled) { <div class="alert alert-secondary">@L["Yêu cầu báo giá đã bị hủy."]</div> }
@@ -50,6 +55,10 @@ else if (r.Status == RfqStatus.Cancelled) { <div class="alert alert-secondary">@
             <div class="col-md-8"><label class="form-label small mb-0">@L["Ghi chú"]</label><input name="note" maxlength="1000" class="form-control form-control-sm" /></div>
             <div class="col-md-4"><label class="form-label small mb-0">@L["File báo giá / catalogue (tùy chọn)"]</label><input name="file" type="file" class="form-control form-control-sm" /></div>
         </div>
+        @if (r.AllowSplitAward)
+        {
+            <div class="form-check mt-2 small"><input class="form-check-input" type="checkbox" name="fullAwardOnly" value="true" id="fullAwardOnly" /><label class="form-check-label" for="fullAwardOnly">@L["Giá này chỉ áp dụng khi được giao trọn gói (phải chào đủ mọi mặt hàng)"]</label></div>
+        }
         <button class="btn btn-primary mt-3" data-confirm="@L["Nộp báo giá? Nội dung sẽ được niêm phong đến khi mở báo giá."]">@L["Nộp báo giá"]</button>
     </div></form>
 }

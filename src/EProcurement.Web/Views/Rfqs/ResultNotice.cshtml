@@ -2,7 +2,8 @@
 @{
     var q = (RfqVendor)ViewBag.Quote;
     var score = ViewBag.Score as QuoteScore;
-    var won = Model.AwardedVendorId == q.VendorId;
+    var won = Model.WonBy(q.VendorId);
+    var mine = Model.Awards.Where(a => a.VendorId == q.VendorId).ToList();
     ViewData["Title"] = $"Thông báo kết quả {Model.Number} – {q.Vendor?.Name}";
 }
 <div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In / Lưu PDF"]</button></div>
@@ -12,7 +13,14 @@
     <p>@L["Kính gửi:"] <b>@q.Vendor?.Name</b><br />@L["Người nhận:"] @q.Vendor?.ContactPerson – @q.Vendor?.Email</p>
     <p>@L["Cảm ơn Quý công ty đã gửi báo giá ngày"] @q.RespondedAt.ToDate() @L["cho gói mua sắm"] <b>@Model.Title</b>
         @L["(giá chào"] @q.GrandTotal.ToMoney() @L["đ đã gồm VAT)."]</p>
-    @if (won)
+    @if (mine.Any())
+    {
+        <p>@L["Chúng tôi trân trọng thông báo Quý công ty đã được"] <b>@L["lựa chọn"]</b> @L["cung cấp các mặt hàng dưới đây của gói mua sắm này. Đơn đặt hàng chính thức sẽ được gửi tới Quý công ty trong thời gian tới."]</p>
+        <table class="table table-bordered table-sm"><thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th>@L["ĐVT"]</th><th class="money">@L["Số lượng"]</th><th class="money">@L["Đơn giá"]</th><th class="money">@L["Thành tiền"]</th></tr></thead><tbody>
+            @foreach (var l in Model.Lines) { foreach (var a in mine.Where(a => a.RfqLineId == l.Id)) { <tr><td>@l.Description</td><td>@l.Unit</td><td class="money">@a.Quantity.ToQty()</td><td class="money">@a.UnitPrice.ToMoney()</td><td class="money">@a.Amount.ToMoney()</td></tr> } }
+        </tbody></table>
+    }
+    else if (won)
     {
         <p>@L["Chúng tôi trân trọng thông báo Quý công ty đã được"] <b>@L["lựa chọn"]</b> @L["cung cấp hàng hóa / dịch vụ cho gói mua sắm này. Đơn đặt hàng chính thức sẽ được gửi tới Quý công ty trong thời gian tới."]</p>
     }
@@ -20,7 +28,7 @@
     {
         <p>@L["Chúng tôi rất tiếc thông báo báo giá của Quý công ty"] <b>@L["chưa được lựa chọn"]</b> @L["lần này."]</p>
         <ul>
-            <li>@L["Nhà cung cấp được lựa chọn:"] <b>@Model.AwardedVendor?.Name</b></li>
+            <li>@L["Nhà cung cấp được lựa chọn:"] <b>@Model.PickedNames</b></li>
             @if (score?.Rank != null) { <li>@L["Xếp hạng báo giá của Quý công ty:"] @score.Rank</li> }
             else if (score != null) { <li>@L["Lý do:"] @string.Join("; ", score.Issues)</li> }
         </ul>

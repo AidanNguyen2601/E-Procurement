@@ -1,0 +1,20 @@
+@model Rfq
+<table class="table table-sm mb-0" data-grid="off" id="splitResult">
+    <thead><tr><th>@L["Nhà cung cấp"]</th><th>@L["Hàng hóa / dịch vụ"]</th><th class="money">@L["Số lượng"]</th><th class="money">@L["Đơn giá"]</th><th class="money">@L["Thành tiền"]</th></tr></thead>
+    <tbody>
+    @foreach (var g in Model.Awards.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)))
+    {
+        var first = true;
+        foreach (var l in Model.Lines)
+        {
+            foreach (var a in g.Where(a => a.RfqLineId == l.Id))
+            {
+                <tr><td class="fw-semibold">@(first ? a.Vendor?.Name : "")</td><td>@l.Description</td><td class="money">@a.Quantity.ToQty() @l.Unit</td><td class="money">@a.UnitPrice.ToMoney()</td><td class="money">@a.Amount.ToMoney()</td></tr>
+                first = false;
+            }
+        }
+    }
+    </tbody>
+    <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">@L["Tổng trước VAT"]</td><td class="money">@Model.PickedSubTotal.GetValueOrDefault().ToMoney()</td></tr>
+        <tr class="fw-bold"><td colspan="4" class="text-end">@L["Tổng gồm VAT"]</td><td class="money">@Model.PickedTotal.GetValueOrDefault().ToMoney()</td></tr></tfoot>
+</table>

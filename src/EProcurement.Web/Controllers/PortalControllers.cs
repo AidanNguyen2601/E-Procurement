@@ -235,7 +235,7 @@ public class PortalController : PortalControllerBase
         var v = MyVendor.Id; var soon = DateTime.Today.AddDays(30);
         var vm = new Dashboard
         {
-            Invitations = await Db.RfqVendors.Include(x => x.Rfq).Where(x => x.VendorId == v && x.Rfq!.Status != RfqStatus.Draft)
+            Invitations = await Db.RfqVendors.Include(x => x.Rfq).ThenInclude(r => r!.Awards).Where(x => x.VendorId == v && x.Rfq!.Status != RfqStatus.Draft)
                 .OrderByDescending(x => x.Rfq!.IssueDate).Take(20).ToListAsync(),
             DirectQuotes = await Db.DirectAwards.Where(d => d.VendorId == v && d.QuoteRequestedAt != null).OrderByDescending(d => d.QuoteRequestedAt).Take(10).ToListAsync(),
             MyTenders = await Db.TenderBidders.Include(x => x.Tender).Where(x => x.VendorId == v).OrderByDescending(x => x.RegisteredAt).Take(20).ToListAsync(),
@@ -359,7 +359,7 @@ public class PortalRfqsController : PortalControllerBase
     public PortalRfqsController(EProcDbContext db, SealingService seal) : base(db) => _seal = seal;
 
     private Task<RfqVendor?> LoadAsync(int rfqId) => Db.RfqVendors.Include(x => x.Rfq).ThenInclude(r => r!.Lines)
-        .Include(x => x.Rfq).ThenInclude(r => r!.AwardedVendor).Include(x => x.QuoteLines)
+        .Include(x => x.Rfq).ThenInclude(r => r!.AwardedVendor).Include(x => x.Rfq).ThenInclude(r => r!.Awards).ThenInclude(a => a.Vendor).Include(x => x.QuoteLines)
         .FirstOrDefaultAsync(x => x.RfqId == rfqId && x.VendorId == MyVendor.Id && x.Rfq!.Status != RfqStatus.Draft);
 
     /// <summary>Hạn nộp tính hết ngày hạn</summary>
@@ -380,7 +380,7 @@ public class PortalRfqsController : PortalControllerBase
 
     [HttpPost, ValidateAntiForgeryToken]
     [RequestSizeLimit(60 * 1024 * 1024)]
-    public async Task<IActionResult> Submit(int id, List<decimal> prices, List<string?> notes, int? leadTimeDays, string? paymentTerms, string? warranty, decimal vatPercent, string? note, IFormFile? file)
+    public async Task<IActionResult> Submit(int id, List<decimal> prices, List<string?> notes, int? leadTimeDays, string? paymentTerms, string? warranty, decimal vatPercent, string? note, IFormFile? file, bool fullAwardOnly = false)
     {
         var rv = await LoadAsync(id);
         if (rv == null) return NotFound();
@@ -391,13 +391,14 @@ public class PortalRfqsController : PortalControllerBase
         var lines = r.Lines.OrderBy(l => l.SortOrder).ToList();
         if (prices.Count != lines.Count || prices.Any(p => p < 0)) return Back(I18n.T("Đơn giá không hợp lệ."));
         if (prices.All(p => p == 0)) return Back(I18n.T("Nhập đơn giá cho ít nhất một dòng."));
+        if (r.AllowSplitAward && fullAwardOnly && prices.Any(p => p == 0)) return Back(I18n.T("Chỉ nhận trọn gói thì phải chào đủ mọi mặt hàng."));
         if (vatPercent is < 0 or > 20) return Back(I18n.T("VAT không hợp lệ."));
         if (leadTimeDays is < 0 or > 365) return Back(I18n.T("Thời gian giao không hợp lệ."));
         if (CheckFile(file) is string ferr) return Back(ferr);
 
         var payload = new QuotePayload(rv.Id, leadTimeDays, paymentTerms?.Trim(), warranty?.Trim(), vatPercent, note?.Trim(),
             lines.Select((l, i) => new QuoteLinePayload(l.Id, Math.Round(prices[i], 0), i < notes.Count ? notes[i]?.Trim() : null)).ToList(),
-            file == null ? null : Path.GetFileName(file.FileName), file?.ContentType, file == null ? null : Convert.ToBase64String(await ReadAsync(file)));
+            file == null ? null : Path.GetFileName(file.FileName), file?.ContentType, file == null ? null : Convert.ToBase64String(await ReadAsync(file)), r.AllowSplitAward && fullAwardOnly);
         var prev = await Db.VendorSubmissions.Where(s => s.RfqVendorId == rv.Id).ToListAsync();
         foreach (var p in prev) p.IsLatest = false;
         var sub = _seal.Seal(payload, SubmissionKind.Quote, Me.Id, rv.Id, null, prev.Count + 1, payload.FileName, file?.Length ?? 0);

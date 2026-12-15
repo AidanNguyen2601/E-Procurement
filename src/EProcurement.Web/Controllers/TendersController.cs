@@ -124,7 +124,7 @@ public partial class TendersController : ProcControllerBase
     public async Task<IActionResult> EvaluationReports()
     {
         ViewBag.Rfqs = User.IsPurchasing() || IsDirector
-            ? await Db.Rfqs.AsNoTracking().Include(r => r.AwardedVendor).Include(r => r.Vendors).Where(r => r.OpenedAt != null).OrderByDescending(r => r.OpenedAt).Take(100).ToListAsync()
+            ? await Db.Rfqs.AsNoTracking().Include(r => r.Awards).ThenInclude(a => a.Vendor).Include(r => r.AwardedVendor).Include(r => r.Vendors).Where(r => r.OpenedAt != null).OrderByDescending(r => r.OpenedAt).Take(100).ToListAsync()
             : new List<Rfq>();
         return View(await VisibleWithEvaluation().Where(t => t.OpenedAt != null).OrderByDescending(t => t.OpenedAt).Take(100).ToListAsync());
     }

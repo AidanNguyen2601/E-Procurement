@@ -99,3 +99,18 @@ DELETE FROM PurchaseOrderLines WHERE PurchaseOrderId IN (SELECT Id FROM Purchase
 DELETE FROM PurchaseOrders WHERE Number LIKE 'E2E-PO-RC%';
 DELETE FROM Items WHERE Code LIKE 'E2E-RC-%' OR Code LIKE 'E2E-BC-%';
 PRINT 'đã dọn dữ liệu thử nhận hàng';
+-- chia kết quả chào giá (split-award.js): RFQ tự tạo và các đơn sinh ra từ đó
+DECLARE @rfq TABLE (Id INT); INSERT @rfq SELECT Id FROM Rfqs WHERE Title LIKE N'E2E chia %';
+DECLARE @rpo TABLE (Id INT); INSERT @rpo SELECT Id FROM PurchaseOrders WHERE RfqId IN (SELECT Id FROM @rfq);
+DELETE FROM Notifications WHERE (DocumentType = 2 AND DocumentId IN (SELECT Id FROM @rpo)) OR (DocumentType = 3 AND DocumentId IN (SELECT Id FROM @rfq));
+DELETE FROM ApprovalHistories WHERE (DocumentType = 2 AND DocumentId IN (SELECT Id FROM @rpo)) OR (DocumentType = 3 AND DocumentId IN (SELECT Id FROM @rfq));
+DELETE FROM DocumentSignatures WHERE DocumentType = 3 AND DocumentId IN (SELECT Id FROM @rfq);
+DELETE FROM PurchaseOrderLines WHERE PurchaseOrderId IN (SELECT Id FROM @rpo);
+DELETE FROM PurchaseOrders WHERE Id IN (SELECT Id FROM @rpo);
+DELETE FROM RfqAwards WHERE RfqId IN (SELECT Id FROM @rfq);
+DELETE FROM VendorSubmissions WHERE RfqVendorId IN (SELECT Id FROM RfqVendors WHERE RfqId IN (SELECT Id FROM @rfq));
+DELETE FROM VendorQuoteLines WHERE RfqVendorId IN (SELECT Id FROM RfqVendors WHERE RfqId IN (SELECT Id FROM @rfq));
+DELETE FROM RfqVendors WHERE RfqId IN (SELECT Id FROM @rfq);
+DELETE FROM RfqLines WHERE RfqId IN (SELECT Id FROM @rfq);
+DELETE FROM Rfqs WHERE Id IN (SELECT Id FROM @rfq);
+PRINT 'đã dọn RFQ chia kết quả';

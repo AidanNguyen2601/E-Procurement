@@ -19,6 +19,8 @@
         <div class="col-md-6"><label asp-for="EvaluationMethod" class="form-label"></label>
             <select asp-for="EvaluationMethod" class="form-select" asp-items="Html.GetEnumSelectList<EvaluationMethod>()" id="evalMethod"></select>
             <div class="small text-muted">@L["Báo giá không chào đủ các dòng hoặc không đạt kỹ thuật bị loại trước khi xét giá. Giá so sánh là giá sau VAT."]</div></div>
+        <div class="col-12 order-last"><div class="form-check"><input asp-for="AllowSplitAward" class="form-check-input" /><label asp-for="AllowSplitAward" class="form-check-label"></label></div>
+            <div class="small text-muted">@L["Thư mời sẽ ghi rõ điều này và nhà cung cấp được chào một phần. Không chọn mà vẫn chia thì phải trình Giám đốc duyệt."]</div></div>
         <div class="col-md-2 weights"><label asp-for="PriceWeight" class="form-label"></label><input asp-for="PriceWeight" class="form-control" /></div>
         <div class="col-md-2 weights"><label asp-for="TechnicalWeight" class="form-label"></label><input asp-for="TechnicalWeight" class="form-control" /></div>
         <div class="col-md-2 weights"><label asp-for="DeliveryWeight" class="form-label"></label><input asp-for="DeliveryWeight" class="form-control" /></div>

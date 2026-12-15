@@ -170,7 +170,7 @@
                 <td><a asp-controller="Rfqs" asp-action="Details" asp-route-id="@r.Id" class="fw-semibold">@r.Number</a><br />
                     <a asp-controller="Rfqs" asp-action="Compare" asp-route-id="@r.Id" class="small">@L["Xem xếp hạng"]</a></td>
                 <td>@r.Title<br /><small class="text-muted">@r.PurchaseRequest?.Number · @r.Buyer?.FullName</small></td>
-                <td class="fw-semibold">@r.ProposedVendor?.Name<br /><small class="text-muted">@r.Vendors.FirstOrDefault(v => v.VendorId == r.ProposedVendorId)?.GrandTotal.ToMoney() đ</small></td>
+                <td class="fw-semibold">@r.PickedNames<br /><small class="text-muted">@r.PickedTotal.GetValueOrDefault().ToMoney() đ</small></td>
                 <td class="small">@r.AwardReason</td>
                 <td class="small text-danger">@r.ResultApprovalReason</td>
                 <td>

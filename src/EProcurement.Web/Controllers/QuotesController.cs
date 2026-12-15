@@ -46,7 +46,7 @@ public class QuotesController : ProcControllerBase
     /// <summary>Chào giá cạnh tranh: mọi báo giá của NCC được mời</summary>
     public async Task<IActionResult> Competitive(string? q, bool pending = false)
     {
-        var query = Db.RfqVendors.AsNoTracking().Include(v => v.Vendor).Include(v => v.Rfq).ThenInclude(r => r!.AwardedVendor)
+        var query = Db.RfqVendors.AsNoTracking().Include(v => v.Vendor).Include(v => v.Rfq).ThenInclude(r => r!.Awards)
             .Where(v => v.Rfq!.Status != RfqStatus.Draft);
         if (pending) query = query.Where(v => v.Rfq!.Status == RfqStatus.Open);
         if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(v => v.Rfq!.Number.Contains(k) || v.Rfq.Title.Contains(k) || v.Vendor!.Name.Contains(k)); }
@@ -61,7 +61,7 @@ public class QuotesController : ProcControllerBase
     /// <summary>Đánh giá hồ sơ chào giá: RFQ đã hết hạn / đã mở / chờ duyệt / đã chọn</summary>
     public async Task<IActionResult> Evaluations()
     {
-        var list = await Db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.ProposedVendor).Include(r => r.AwardedVendor).Include(r => r.Package)
+        var list = await Db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.ProposedVendor).Include(r => r.AwardedVendor).Include(r => r.Awards).ThenInclude(a => a.Vendor).Include(r => r.Package)
             .Where(r => r.Status == RfqStatus.Opened || r.Status == RfqStatus.PendingApproval || r.Status == RfqStatus.Awarded
                         || (r.Status == RfqStatus.Open && r.Deadline < DateTime.Today))
             .OrderBy(r => r.Status == RfqStatus.Awarded).ThenByDescending(r => r.OpenedAt ?? r.Deadline).Take(200).ToListAsync();

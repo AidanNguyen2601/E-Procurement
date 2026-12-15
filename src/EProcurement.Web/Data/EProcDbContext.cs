@@ -33,6 +33,7 @@ public class EProcDbContext : DbContext
     public DbSet<Rfq> Rfqs => Set<Rfq>();
     public DbSet<RfqLine> RfqLines => Set<RfqLine>();
     public DbSet<RfqVendor> RfqVendors => Set<RfqVendor>();
+    public DbSet<RfqAward> RfqAwards => Set<RfqAward>();
     public DbSet<VendorQuoteLine> VendorQuoteLines => Set<VendorQuoteLine>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
@@ -191,6 +192,7 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<DirectAward>().HasIndex(x => x.Status);
         modelBuilder.Entity<Rfq>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<RfqVendor>().HasIndex(x => new { x.RfqId, x.VendorId }).IsUnique();
+        modelBuilder.Entity<RfqAward>().HasIndex(x => new { x.RfqId, x.RfqLineId, x.VendorId }).IsUnique();
         modelBuilder.Entity<PurchaseOrder>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<GoodsReceipt>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<ApprovalHistory>().HasIndex(x => new { x.DocumentType, x.DocumentId });
@@ -380,14 +382,22 @@ public static class DocNumbers
     public static EProcurement.Web.Infrastructure.NumberingSettings Rules { get; set; } = new();
 
     /// <summary>Số kế tiếp cho loại chứng từ <paramref name="key"/> (tiền tố mặc định: PR, PO, HD…)</summary>
-    public static async Task<string> NextAsync(IQueryable<string> existing, string key, DateTime? date = null)
+    public static async Task<string> NextAsync(IQueryable<string> existing, string key, DateTime? date = null) => (await NextManyAsync(existing, key, 1, date))[0];
+
+    /// <summary>Nhiều số kế tiếp, để lưu các chứng từ cùng loại trong một lần</summary>
+    public static async Task<List<string>> NextManyAsync(IQueryable<string> existing, string key, int count, DateTime? date = null)
     {
         var (head0, digits) = HeadOf(key, date ?? DateTime.Today);
         var head = (EProcurement.Web.Infrastructure.LegalEntities.NumberPrefix.Value ?? "") + head0;
         var n = await existing.CountAsync(x => x.StartsWith(head)) + 1;
-        string no;
-        do no = head + n++.ToString().PadLeft(digits, '0'); while (await existing.AnyAsync(x => x == no));
-        return no;
+        var res = new List<string>();
+        while (res.Count < count)
+        {
+            string no;
+            do no = head + n++.ToString().PadLeft(digits, '0'); while (await existing.AnyAsync(x => x == no));
+            res.Add(no);
+        }
+        return res;
     }
 
     public static (string Head, int Digits) HeadOf(string key, DateTime date)

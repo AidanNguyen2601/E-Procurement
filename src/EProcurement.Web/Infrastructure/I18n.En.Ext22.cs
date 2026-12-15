@@ -1,0 +1,36 @@
+namespace EProcurement.Web.Infrastructure;
+
+public static partial class I18n
+{
+    /// <summary>Bản dịch: chia kết quả chào giá cho nhiều nhà cung cấp</summary>
+    private static Dictionary<string, string> Ext22() => new(StringComparer.Ordinal)
+    {
+        ["Chia kết quả"] = "Split award", ["Chia cho nhiều NCC"] = "Split between suppliers", ["So sánh phương án"] = "Compare scenarios", ["Phương án"] = "Scenario", ["Phân bổ số lượng"] = "Quantity allocation",
+        ["Một nhà cung cấp (hạng 1)"] = "One supplier (rank 1)", ["Tốt nhất từng mặt hàng"] = "Best offer per item", ["Tối đa 2 nhà cung cấp, giá thấp nhất"] = "At most 2 suppliers, lowest price", ["Tối đa 3 nhà cung cấp, giá thấp nhất"] = "At most 3 suppliers, lowest price", ["Giao nhanh nhất từng mặt hàng"] = "Fastest delivery per item",
+        ["So với một NCC"] = "Versus one supplier", ["Giao chậm nhất"] = "Latest delivery", ["Duyệt ngay"] = "Approved immediately", ["Trình Giám đốc"] = "Director approval", ["Dùng phương án này"] = "Use this scenario", ["Đề xuất ở bảng so sánh"] = "Propose on the comparison page",
+        ["{0} mặt hàng, {1} đ"] = "{0} items, {1} VND", ["hạng {0}"] = "rank {0}", ["chọn {0}"] = "awarded {0}", ["Hết"] = "All", ["Giao hết mặt hàng này cho NCC"] = "Give the whole item to this supplier", ["gồm VAT"] = "incl. VAT",
+        ["(hạng theo giá sau VAT từng mặt hàng)"] = "(ranked by price incl. VAT per item)", ["(hạng theo tổng điểm từng mặt hàng)"] = "(ranked by total score per item)",
+        ["Cao hơn phương án một nhà cung cấp:"] = "Higher than the one-supplier scenario by:", ["Thấp hơn phương án một nhà cung cấp:"] = "Lower than the one-supplier scenario by:", ["Còn mặt hàng chưa phân bổ đủ."] = "Some items are not fully allocated.", ["Phương án cần ít nhất hai nhà cung cấp."] = "The allocation needs at least two suppliers.",
+        ["Lý do chọn phương án"] = "Reason for this allocation", ["Đề xuất phương án chia"] = "Propose split award", ["Đề xuất chia kết quả theo bảng phân bổ này?"] = "Propose the split award as allocated?", ["← Bảng so sánh"] = "← Comparison",
+        ["Không xét khi chia:"] = "Not eligible for a split:", ["không đạt kỹ thuật"] = "technically failed", ["chỉ nhận trọn gói"] = "full award only", ["không chào đủ các dòng"] = "incomplete quotation",
+        ["Mỗi nhà cung cấp được lập một đơn mua hàng nháp riêng. Khi trình duyệt, giá trị các đơn cùng RFQ được cộng dồn để xét ngưỡng."] = "Each supplier gets a separate draft purchase order. On submission, the values of all orders from this RFQ are added up against the approval limit.",
+        ["Không có phương án chia tính sẵn (có mặt hàng không ai chào, hoặc một NCC đã tốt nhất ở mọi mặt hàng). Có thể tự phân bổ bên dưới."] = "No ready-made split scenario (an item has no offer, or one supplier is best on every item). You can allocate manually below.",
+        ["Thư mời không nêu trước việc chia kết quả, nên mọi phương án chia phải trình Giám đốc duyệt và chỉ xét báo giá chào đủ các dòng."] = "The invitation did not announce a split award, so every split needs Director approval and only complete quotations are eligible.",
+        ["Kết quả được phép chia theo mặt hàng; báo giá chào thiếu dòng vẫn được xét cho mặt hàng đã chào."] = "The award may be split by item; incomplete quotations remain eligible for the items they cover.",
+        ["Có thể chia kết quả cho nhiều nhà cung cấp, nhưng phải trình Giám đốc duyệt vì thư mời không nêu trước."] = "The award can be split between suppliers, but needs Director approval because the invitation did not announce it.",
+        ["Cho phép chia kết quả cho nhiều nhà cung cấp"] = "Allow splitting the award between suppliers", ["Cho phép chia theo mặt hàng, đã nêu trong thư mời"] = "May be split by item, as stated in the invitation", ["Thư mời không nêu việc chia"] = "Not announced in the invitation",
+        ["Thư mời sẽ ghi rõ điều này và nhà cung cấp được chào một phần. Không chọn mà vẫn chia thì phải trình Giám đốc duyệt."] = "The invitation will say so and suppliers may quote part of the list. Splitting without this option needs Director approval.",
+        ["Chỉ nhận trọn gói (không nhận giao từng phần)"] = "Full award only (no partial award)", ["Giá này chỉ áp dụng khi được giao trọn gói (phải chào đủ mọi mặt hàng)"] = "Prices apply to a full award only (all items must be quoted)", ["Chỉ nhận trọn gói thì phải chào đủ mọi mặt hàng."] = "A full-award-only quotation must cover every item.",
+        ["Kết quả chia cho nhiều nhà cung cấp"] = "Award split between suppliers", ["Kết quả chia theo mặt hàng và số lượng:"] = "Award split by item and quantity:",
+        ["Kết quả có thể chia cho nhiều nhà cung cấp theo từng mặt hàng hoặc số lượng. Quý công ty được chào một phần danh mục; nếu giá chỉ áp dụng khi được giao trọn gói, vui lòng ghi rõ trong báo giá."] = "The award may be split between suppliers by item or quantity. You may quote part of the list; if your prices apply to a full award only, please state so in the quotation.",
+        ["Kết quả có thể chia cho nhiều nhà cung cấp theo từng mặt hàng. Quý công ty được chào một phần; để đơn giá 0 ở mặt hàng không chào."] = "The award may be split between suppliers by item. You may quote part of the list; leave the price at 0 for items you do not quote.",
+        ["Chúc mừng! Báo giá của quý công ty được chọn cho các mặt hàng dưới đây. Bộ phận mua hàng sẽ gửi đơn đặt hàng."] = "Congratulations! Your quotation was selected for the items below. Purchasing will send the purchase order.",
+        ["cung cấp các mặt hàng dưới đây của gói mua sắm này. Đơn đặt hàng chính thức sẽ được gửi tới Quý công ty trong thời gian tới."] = "to supply the items below of this package. The official purchase order will be sent to you shortly.",
+        ["Chỉ chia kết quả sau khi mở báo giá và trước khi đề xuất kết quả."] = "The award can be split only after opening quotations and before proposing a result.", ["Cần ít nhất hai nhà cung cấp đạt kỹ thuật và nhận giao từng phần để chia kết quả."] = "Splitting needs at least two technically compliant suppliers that accept a partial award.",
+        ["Nhập lý do chọn phương án chia."] = "Enter the reason for this allocation.", ["Lý do tối đa 1000 ký tự."] = "The reason is limited to 1000 characters.", ["Số lượng phải từ 0 trở lên và tối đa hai chữ số thập phân."] = "Quantities must be 0 or more with at most two decimals.",
+        ["Phương án có nhà cung cấp hoặc mặt hàng không hợp lệ."] = "The allocation contains an invalid supplier or item.", ["Phương án chỉ có một nhà cung cấp. Dùng nút Đề xuất NCC này ở bảng so sánh."] = "The allocation has only one supplier. Use Propose this supplier on the comparison page.",
+        ["\"{0}\": đã phân bổ {1}, cần đúng {2}."] = "\"{0}\": {1} allocated, exactly {2} required.", ["{0} không chào giá \"{1}\"."] = "{0} did not quote \"{1}\".",
+        ["Đã đề xuất chia kết quả cho {0} nhà cung cấp. Kết quả cần Giám đốc duyệt: {1}."] = "Proposed splitting the award between {0} suppliers. Director approval is required: {1}.",
+        ["Đã chia kết quả cho {0} nhà cung cấp và tạo các đơn mua hàng nháp {1}. Kiểm tra rồi trình duyệt từng đơn."] = "Award split between {0} suppliers; draft purchase orders {1} created. Review and submit each order.",
+    };
+}

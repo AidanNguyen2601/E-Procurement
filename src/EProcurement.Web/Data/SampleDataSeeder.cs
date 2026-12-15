@@ -108,6 +108,7 @@ public static class SampleDataSeeder
         await db.Tenders.Where(x => tenderIds.Contains(x.Id)).ExecuteDeleteAsync();
         await db.DirectAwardLines.Where(x => daIds.Contains(x.DirectAwardId)).ExecuteDeleteAsync();
         await db.DirectAwards.Where(x => daIds.Contains(x.Id)).ExecuteDeleteAsync();
+        await db.RfqAwards.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
         await db.VendorQuoteLines.Where(x => rfqIds.Contains(x.RfqVendor!.RfqId)).ExecuteDeleteAsync();
         await db.RfqVendors.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
         await db.RfqLines.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();

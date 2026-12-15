@@ -221,7 +221,8 @@ public class PackageProgressService
         var tenderAward = (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.Tender && tenderIds.Contains(h.DocumentId) && h.Action.StartsWith("Giám đốc phê duyệt kết quả lựa chọn nhà thầu"))
             .Select(h => new { h.DocumentId, h.CreatedAt }).ToListAsync()).GroupBy(h => h.DocumentId).ToDictionary(g => g.Key, g => g.Min(x => x.CreatedAt));
         var rfqIds = rfqs.Select(r => r.Id).ToList();
-        var rfqAward = (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.RFQ && rfqIds.Contains(h.DocumentId) && h.Action.StartsWith("Chọn NCC trúng"))
+        var rfqAward = (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.RFQ && rfqIds.Contains(h.DocumentId)
+                && (h.Action.StartsWith("Chọn NCC trúng") || h.Action.StartsWith("Duyệt kết quả") || h.Action.StartsWith("Giám đốc duyệt kết quả") || h.Action.StartsWith("Quản trị duyệt kết quả")))
             .Select(h => new { h.DocumentId, h.CreatedAt }).ToListAsync()).GroupBy(h => h.DocumentId).ToDictionary(g => g.Key, g => g.Min(x => x.CreatedAt));
         var invoicePo = invoices.ToDictionary(i => i.Id, i => i.PurchaseOrderId);
         var poPkg = pos.ToDictionary(p => p.Id, p => p.PackageId);

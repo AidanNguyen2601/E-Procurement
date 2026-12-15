@@ -187,14 +187,15 @@ public static class DynamicReports
         new DatasetDef
         {
             Key = "rfq_quotes", EntityColumn = "r.CompanyId", Label = "Báo giá chào hàng cạnh tranh", Description = "Mỗi NCC được mời trong một RFQ: phản hồi, giá chào, kết quả kỹ thuật, trúng / không.",
-            From = "RfqVendors rv JOIN Rfqs r ON r.Id = rv.RfqId JOIN Vendors v ON v.Id = rv.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = r.PurchaseRequestId",
+            From = "RfqVendors rv JOIN Rfqs r ON r.Id = rv.RfqId JOIN Vendors v ON v.Id = rv.VendorId LEFT JOIN PurchaseRequests pr ON pr.Id = r.PurchaseRequestId " +
+                   "OUTER APPLY (SELECT TOP 1 1 AS Won FROM RfqAwards a WHERE a.RfqId = rv.RfqId AND a.VendorId = rv.VendorId) aw",
             Fields = new List<FieldDef>
             {
                 T("rfq_number", "Số RFQ", "r.Number"), T("rfq_title", "Tiêu đề RFQ", "r.Title"), D("issue_date", "Ngày phát hành", "r.IssueDate"), E<RfqStatus>("rfq_status", "Trạng thái RFQ", "r.Status"),
                 E<EvaluationMethod>("eval_method", "Phương pháp đánh giá", "r.EvaluationMethod"), T("vendor", "Nhà cung cấp", "v.Name"), T("department", "Phòng ban", "pr.Department"),
                 B("responded", "Đã báo giá", "rv.Responded"), M("quote_total", "Giá chào (trước VAT)", "rv.TotalAmount"), N("lead_time", "Thời gian giao (ngày)", "rv.LeadTimeDays"),
                 B("tech_pass", "Đạt kỹ thuật", "rv.TechnicalPass"), N("tech_score", "Điểm kỹ thuật", "rv.TechnicalScore"),
-                B("awarded", "Trúng", "CASE WHEN r.AwardedVendorId = rv.VendorId THEN 1 ELSE 0 END")
+                B("awarded", "Trúng", $"CASE WHEN r.AwardedVendorId = rv.VendorId OR (r.Status = {(int)RfqStatus.Awarded} AND aw.Won = 1) THEN 1 ELSE 0 END")
             }.Concat(Period("issue", "Ngày phát hành", "r.IssueDate")).ToList()
         },
         new DatasetDef

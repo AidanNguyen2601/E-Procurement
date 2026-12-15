@@ -325,3 +325,17 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - **Nhân sự nghỉ:** Bàn giao công việc chuyển được việc duyệt và bước luồng đang gán đích danh.
 - **Hai người duyệt cùng lúc:** một người được ghi nhận, người kia nhận báo tải lại rồi duyệt tiếp.
 - Kiểm thử: `ApprovalFlowTests`, `tests/e2e/approval-flow.js` (luồng thử chỉ khớp khoảng giá trị hẹp).
+
+## 34. Chia kết quả chào giá cho nhiều nhà cung cấp
+
+- **Phạm vi:** chào hàng cạnh tranh (RFQ). Đấu thầu và chỉ định thầu vẫn chọn một NCC.
+- **Nêu trước trong thư mời:** khi tạo RFQ, tích **Cho phép chia kết quả cho nhiều nhà cung cấp**. Thư mời và cổng NCC sẽ ghi rõ; NCC được chào một phần danh mục, hoặc tích **Chỉ nhận trọn gói** (khi đó phải chào đủ và không được xét khi chia). Không tích mà vẫn chia thì chỉ xét báo giá chào đủ các dòng và luôn phải trình Giám đốc.
+- **Thao tác:** mở báo giá → đánh giá kỹ thuật → So sánh & xếp hạng → **Chia cho nhiều NCC**. Chọn một phương án tính sẵn hoặc tự nhập số lượng cho từng NCC (chia được cả số lượng của một mặt hàng), nhập lý do rồi đề xuất. Mỗi mặt hàng phải được phân bổ đúng bằng số lượng cần mua.
+- **Phương án tính sẵn** (`SplitAwards.Scenarios`): một NCC hạng 1; tốt nhất từng mặt hàng; tối đa 2 và tối đa 3 NCC với tổng thấp nhất (duyệt mọi tổ hợp); giao nhanh nhất. Phương án trùng nhau chỉ hiện một lần. Giá so sánh là giá sau VAT; phương pháp chấm điểm thì hạng của từng mặt hàng tính theo tổng điểm với đúng trọng số của RFQ.
+- **Duyệt ngay** khi mọi phần đều giao cho báo giá hạng 1 của mặt hàng đó, mỗi mặt hàng đủ `MinValidQuotes` báo giá, và thư mời đã nêu việc chia. Ngược lại **trình Giám đốc** (ký mật khẩu) kèm lý do cụ thể. Giám đốc trả lại thì phân bổ bị xóa; nội dung đã đề xuất còn trong nhật ký.
+- **Sau khi duyệt:** mỗi NCC một đơn hàng nháp, theo VAT, thời gian giao, điều khoản của NCC đó. Các đơn được lưu cùng lúc với kết quả RFQ.
+- **Không lách ngưỡng duyệt:** khi trình duyệt hoặc điều chỉnh đơn, giá trị các đơn khác (chưa hủy) của cùng RFQ được cộng dồn để chọn luồng duyệt và so với hạn mức.
+- **NCC thấy gì:** NCC trúng chỉ thấy mặt hàng và số lượng của mình; NCC không trúng thấy tên các NCC được chọn. Thông báo kết quả (bản in) cũng theo cách này.
+- **Dữ liệu:** bảng `RfqAwards` chỉ có dòng khi kết quả được chia (`Rfqs.IsSplitAward`). `AwardedVendorId` khi đó là NCC nhận phần lớn nhất; báo cáo tính NCC trúng theo cả hai. Nội dung ký số của kết quả chia gồm bảng phân bổ; chữ ký của các kết quả một NCC trước đây không đổi.
+- **Giới hạn:** không để lại mặt hàng chưa có người nhận (hủy RFQ và mời lại); không có giá bậc thang theo số lượng, đơn giá giữ nguyên khi chỉ giao một phần; NCC từ chối đơn thì phần đó phải xử lý ngoài luồng, chưa tự chuyển cho NCC kế tiếp. RFQ không có màn hình sửa, nên lựa chọn cho phép chia phải đặt lúc tạo.
+- Kiểm thử: `SplitAwardTests`, `tests/e2e/split-award.js` (tự tạo dữ liệu, `cleanup.sql` dọn).
