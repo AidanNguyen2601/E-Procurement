@@ -49,6 +49,14 @@ public class FinanceService
         var r = new MatchResult();
         if (inv.VendorId != po.VendorId) r.Issues.Add("Hóa đơn không cùng nhà cung cấp với PO");
         if (po.Status is PoStatus.Cancelled or PoStatus.Draft or PoStatus.PendingApproval) r.Issues.Add($"PO đang ở trạng thái {po.Status.GetDisplayName()}");
+        if (inv.IsPriceAdjustment)
+        {
+            // hóa đơn điều chỉnh tăng: không có số lượng, chỉ đối chiếu với chênh lệch giá còn lại của đơn
+            var gap = await PriceSettlement.LoadAsync(_db, po.Id, inv.Id);
+            if (inv.SubTotal > Math.Max(0, gap.Net)) r.Issues.Add($"Tiền điều chỉnh {inv.SubTotal.ToMoney()} > chênh lệch giá còn phải trả {Math.Max(0, gap.Net).ToMoney()}");
+            CheckTax(inv, po, r);
+            return r;
+        }
         var others = await _db.InvoiceLines.AsNoTracking()
             .Where(l => l.Invoice!.PurchaseOrderId == po.Id && l.InvoiceId != inv.Id && l.Invoice.Status != InvoiceStatus.Rejected)
             .GroupBy(l => l.PurchaseOrderLineId).Select(g => new { g.Key, Q = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Q);
@@ -63,10 +71,34 @@ public class FinanceService
             r.Lines.Add(new MatchLine(pl, pl.Quantity, pl.ReceivedQuantity, before, l.Quantity, pl.UnitPrice, l.UnitPrice, issues));
         }
         if (inv.Lines.Count == 0) r.Issues.Add("Hóa đơn chưa có dòng hàng");
+        CheckTax(inv, po, r);
+        return r;
+    }
+
+    private static void CheckTax(Invoice inv, PurchaseOrder po, MatchResult r)
+    {
         var expectedVat = Math.Round(inv.SubTotal * po.VatPercent / 100m, 0);
         if (Math.Abs(inv.VatAmount - expectedVat) > VatTolerance) r.Issues.Add($"Thuế GTGT {inv.VatAmount.ToMoney()} ≠ {po.VatPercent:0.#}% × tiền hàng ({expectedVat.ToMoney()})");
         if (inv.Total != inv.SubTotal + inv.VatAmount) r.Issues.Add("Tổng thanh toán ≠ tiền hàng + thuế");
-        return r;
+    }
+
+    /// <summary>
+    /// Đơn hàng vừa đổi giá: đối chiếu lại các hóa đơn chưa lên đề nghị thanh toán. Hóa đơn Giám đốc đã chấp nhận sai lệch thì giữ nguyên, trừ khi giá giảm.
+    /// Trả về các hóa đơn đổi trạng thái (nơi gọi ghi nhật ký và lưu).
+    /// </summary>
+    public async Task<List<(Invoice Invoice, bool Ok)>> RematchAsync(PurchaseOrder po, bool priceCut)
+    {
+        var changed = new List<(Invoice, bool)>();
+        var open = await _db.Invoices.Include(i => i.Lines).Where(i => i.PurchaseOrderId == po.Id && (i.Status == InvoiceStatus.Received || i.Status == InvoiceStatus.Matched || i.Status == InvoiceStatus.Exception)).ToListAsync();
+        foreach (var inv in open)
+        {
+            var m = await MatchAsync(inv, po);
+            if (!m.Ok && inv.Status == InvoiceStatus.Matched && inv.DecisionNote != null && !priceCut) continue;
+            var to = m.Ok ? InvoiceStatus.Matched : InvoiceStatus.Exception;
+            inv.MatchNote = m.Summary.Length > 2000 ? m.Summary[..2000] : m.Summary;
+            if (inv.Status != to) { inv.Status = to; changed.Add((inv, m.Ok)); }
+        }
+        return changed;
     }
 
     /// <summary>

@@ -44,6 +44,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
         ViewBag.Shipments = await Db.PoShipments.Include(s => s.VendorUser).Where(s => s.PurchaseOrderId == id).OrderBy(s => s.CreatedAt).ToListAsync();
         ViewBag.Threshold = await Matrix.PoDirectorAsync(po.PurchaseRequest?.Department);
         ViewBag.OverCeiling = await OverCeilingAsync(po);
+        ViewBag.PriceGap = await PriceSettlement.LoadAsync(Db, id);
         ViewBag.Changes = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.Lines).Include(c => c.RequestedBy).Include(c => c.DecidedBy)
             .Where(c => c.PurchaseOrderId == id).OrderByDescending(c => c.Revision).ToListAsync();
         return View(po);

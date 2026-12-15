@@ -15,6 +15,7 @@
                 @if (Model.FileName != null) { <div><a asp-action="File" asp-route-id="@Model.Id" class="small">@Icon.Svg("file-text", 14) @Model.FileName</a></div> }</div>
         </div>
     </div></div>
+    @if (Model.IsPriceAdjustment) { <div class="alert alert-info small">@L["Hóa đơn điều chỉnh tăng: đơn hàng đổi giá sau khi đã có hóa đơn. Không có số lượng, chỉ đối chiếu số tiền với chênh lệch giá của đơn."]</div> }
     <div class="card mb-3 @(m.Ok ? "border-success" : "border-danger")"><div class="card-header d-flex align-items-center gap-2">
         <span class="@(m.Ok ? "text-success" : "text-danger") d-inline-flex">@Icon.Svg(m.Ok ? "shield-check" : "alert", 16)</span> @L["Đối chiếu 3 bên: PO – phiếu nhận – hóa đơn"]</div>
         <div class="card-body p-0"><table class="table table-sm mb-0 small align-middle">

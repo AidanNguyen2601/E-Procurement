@@ -31,6 +31,15 @@
         @if (Model.ClosedShortAt != null && Model.Status == PoStatus.Received) { <span class="badge bg-warning text-dark">@L["Đóng – giao thiếu"]</span> }</div>
 </div></div>
 @if (pending != null) { <partial name="_PendingChange" model="pending" /> }
+@if (ViewBag.PriceGap is PriceGap { Net: not 0 } gap)
+{
+    var finance = User.IsAdmin() || User.IsInRole(AppRoles.Accountant);
+    <div class="alert alert-warning small d-flex flex-wrap align-items-center gap-2">
+        <span>@(gap.Net > 0 ? L["Đơn đã tăng giá sau khi có hóa đơn: chờ nhà cung cấp xuất hóa đơn điều chỉnh tăng {0} đ (chưa VAT).", gap.Net.ToMoney()] : L["Đơn đã giảm giá sau khi có hóa đơn: chờ nhà cung cấp xuất hóa đơn ghi có {0} đ (chưa VAT).", (-gap.Net).ToMoney()])</span>
+        @if (finance && gap.Net > 0) { <a class="btn btn-sm btn-primary" asp-controller="Invoices" asp-action="Adjustment" asp-route-poId="@Model.Id">@L["Ghi nhận hóa đơn điều chỉnh tăng"]</a> }
+        @if (finance && gap.Net < 0) { <a class="btn btn-sm btn-primary" asp-controller="CreditNotes" asp-action="Create" asp-route-poId="@Model.Id" asp-route-priceGap="true">@L["Ghi nhận hóa đơn ghi có"]</a> }
+    </div>
+}
 @if (overCeiling.Count > 0 && Model.Status == PoStatus.Draft)
 {
     <div class="alert alert-warning small">@Icon.Svg("alert", 14) <b>@L["Vượt giá trần bảng giá tiêu chuẩn"]</b> – đơn phải trình Giám đốc duyệt:
@@ -52,6 +61,7 @@
         <a class="btn btn-success" asp-controller="GoodsReceipts" asp-action="Create" asp-route-poId="@Model.Id">@L["Nhận hàng"]</a>
         @if (pending == null) { <a class="btn btn-outline-primary" asp-action="Adjust" asp-route-id="@Model.Id">@L["Điều chỉnh đơn"]</a> }
     }
+    @if (buyer && pending == null && PoChangeRules.PriceOnly(Model) && Model.ContractId == null) { <a class="btn btn-outline-primary" asp-action="Adjust" asp-route-id="@Model.Id">@L["Điều chỉnh giá"]</a> }
     @if (buyer && Model.Status is PoStatus.Issued or PoStatus.PartiallyReceived or PoStatus.Received && Model.Lines.Any(l => l.ReceivedQuantity > 0))
     {
         <a class="btn btn-outline-warning" asp-controller="VendorReturns" asp-action="Create" asp-route-poId="@Model.Id">@L["Trả hàng"]</a>

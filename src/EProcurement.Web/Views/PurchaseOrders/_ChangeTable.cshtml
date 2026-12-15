@@ -4,7 +4,7 @@
     <tbody>
     @foreach (var l in Model.Lines.Where(l => l.Changed))
     {
-        <tr><td>@l.Description</td><td class="money">@l.OldQuantity.ToQty()</td><td class="money @(l.OldQuantity != l.NewQuantity ? "fw-bold" : "")">@l.NewQuantity.ToQty()</td>
+        <tr><td>@l.Description @if (l.IsNew) { <span class="badge bg-info text-dark">@L["thêm mới"]</span> }</td><td class="money">@l.OldQuantity.ToQty()</td><td class="money @(l.OldQuantity != l.NewQuantity ? "fw-bold" : "")">@l.NewQuantity.ToQty()</td>
             <td class="money">@l.OldPrice.ToMoney()</td><td class="money @(l.OldPrice != l.NewPrice ? "fw-bold" : "")">@l.NewPrice.ToMoney()</td><td class="money">@l.Delta.ToMoney()</td></tr>
     }
     @if (Model.OldDeliveryDate != Model.NewDeliveryDate) { <tr><td>@L["Ngày giao hàng"]</td><td colspan="5">@Model.OldDeliveryDate.ToDate() → <b>@Model.NewDeliveryDate.ToDate()</b></td></tr> }

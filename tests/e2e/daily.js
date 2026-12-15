@@ -96,6 +96,36 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   const blocked = await req.request.get(B + '/PurchaseOrders/Adjust/' + id1, { maxRedirects: 0 }); ok('người đề nghị không mở được màn điều chỉnh', blocked.status() !== 200, blocked.status());
   await buyer.goto(B + '/PurchaseOrders/Print/' + id1); ok('bản in ghi lần điều chỉnh', (await text(buyer)).includes('DC02'), '');
 
+  console.log('[2b] Thêm mặt hàng vào đơn');
+  await buyer.goto(B + '/PurchaseOrders/Adjust/' + id1); await buyer.click('#adjAdd summary');
+  const nl = buyer.locator('#adjAdd tr.line').first(); await nl.locator('[data-f=Description]').fill('E2E Kệ sách'); await nl.locator('[data-f=Unit]').fill('Cái'); await nl.locator('[data-f=Quantity]').fill('2'); await nl.locator('[data-f=Price]').fill('50000');
+  ok('tổng tiền trên form tính cả hàng thêm', (await buyer.innerText('#adjTotal')).includes('1.716.000'), await buyer.innerText('#adjTotal'));
+  await buyer.click('#adjAdd [data-add-line]');   // dòng trống thừa không được gửi
+  await buyer.fill('[name=reason]', 'E2E cần thêm kệ'); await go(buyer, () => buyer.click('button:has-text("Lưu điều chỉnh")'));
+  ok('thêm mặt hàng: luôn chờ Giám đốc', (await text(buyer)).includes('chờ Giám đốc duyệt') && (await text(buyer)).includes('E2E Kệ sách') && (await text(buyer)).includes('1.606.000'), (await text(buyer)).slice(0, 500));
+  const decide = async (url) => { await dir.goto(B + url); await dir.locator('form[action*="DecideChange"] [name=signPassword]').fill(PASS); await go(dir, () => dir.locator('form[action*="DecideChange"] button[value=true]').click()); return text(dir); };
+  ok('duyệt: mặt hàng vào đơn, tổng đúng', (await decide(dl1)).includes('1.716.000') && (await dir.locator('td:has-text("E2E Kệ sách")').count()) >= 1, '');
+
+  console.log('[2c] Đổi giá hàng đã nhận, đã có hóa đơn');
+  const acc = await login('ketoan.tt');
+  const reprice = async (n, price) => { const u = await find(n); await buyer.goto(B + u); await go(buyer, () => buyer.click('a[href*="/PurchaseOrders/Adjust/"]')); await buyer.locator('.adj-p').first().fill(String(price)); await buyer.fill('[name=reason]', 'E2E đổi giá'); await go(buyer, () => buyer.click('button:has-text("Lưu điều chỉnh")')); return u; };
+  const dl3 = await reprice('E2E-PO-DL3', 90000);
+  ok('giảm giá đơn đã nhận đủ: vẫn chờ Giám đốc', (await text(buyer)).includes('chờ Giám đốc duyệt'), (await text(buyer)).slice(0, 400));
+  ok('duyệt giảm giá: báo chờ hóa đơn ghi có 100.000', (await decide(dl3)).includes('ghi có 100.000'), '');
+  await acc.goto(B + '/Invoices?keyword=E2E-DL3'); ok('hóa đơn giá cũ chuyển sang lệch', (await text(acc)).includes('Lệch'), '');
+  await acc.goto(B + dl3); await go(acc, () => acc.click('a:has-text("Ghi nhận hóa đơn ghi có")'));
+  ok('form ghi có điền sẵn chênh lệch và VAT', (await acc.inputValue('[name=SubTotal]')) === '100000' && (await acc.inputValue('[name=VatAmount]')) === '10000', await acc.inputValue('[name=SubTotal]'));
+  await acc.fill('[name=CreditNoteNo]', 'E2E-GC-1'); await go(acc, () => acc.click('button:has-text("Ghi nhận")'));
+  await acc.goto(B + dl3); ok('ghi nhận xong thì hết chênh lệch', !(await text(acc)).includes('chờ nhà cung cấp xuất'), '');
+
+  const dl4 = await reprice('E2E-PO-DL4', 110000);
+  ok('duyệt tăng giá: báo chờ hóa đơn điều chỉnh tăng 100.000', (await decide(dl4)).includes('điều chỉnh tăng 100.000'), '');
+  await ncc.goto(B + '/PortalOrders/Details/' + dl4.split('/').pop());
+  await ncc.fill('#adjInvoice [name=InvoiceNo]', 'E2E-DC-4'); await ncc.setInputFiles('#adjInvoice [name=file]', { name: 'hd.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF e2e') });
+  await go(ncc, () => ncc.click('#adjInvoice button')); ok('NCC gửi hóa đơn điều chỉnh tăng qua cổng: khớp', (await text(ncc)).includes('khớp') && (await ncc.locator('#adjInvoice').count()) === 0, (await text(ncc)).slice(0, 500));
+  await acc.goto(B + '/Invoices?keyword=E2E-DC-4'); ok('kế toán thấy hóa đơn điều chỉnh đã khớp, số tiền 110.000', (await text(acc)).includes('110.000') && (await text(acc)).includes('Khớp 3 bên'), '');
+  await go(acc, () => acc.locator('tbody a[href*="/Invoices/Details/"]').first().click()); ok('trang hóa đơn điều chỉnh mở được, có đề nghị thanh toán', (await text(acc)).includes('Hóa đơn điều chỉnh tăng') && (await text(acc)).includes('Số tiền theo hóa đơn'), acc.url());
+
   console.log('[3] Đóng đơn giao thiếu');
   const dl2 = await find('E2E-PO-DL2'); await buyer.goto(B + dl2);
   ok('đơn nhận một phần có nút đóng, không có nút hủy', (await buyer.locator('form[action*="CloseShort"]').count()) === 1 && (await buyer.locator('form[action*="/Cancel"]').count()) === 0, '');

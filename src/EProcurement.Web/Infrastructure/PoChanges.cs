@@ -7,14 +7,19 @@ namespace EProcurement.Web.Infrastructure;
 /// <summary>Giá trị mới của một dòng đơn hàng do người mua nhập</summary>
 public record PoLineInput(int LineId, decimal Quantity, decimal Price);
 
+/// <summary>Mặt hàng thêm vào đơn</summary>
+public record PoNewLine(int? ItemId, string Description, string? Unit, decimal Quantity, decimal Price);
+
 /// <summary>Quy tắc điều chỉnh / đóng đơn mua hàng đã gửi NCC (thuần tính toán để kiểm thử)</summary>
 public static class PoChangeRules
 {
-    public static bool CanChange(PurchaseOrder po) => po.Status is PoStatus.Issued or PoStatus.PartiallyReceived;
+    public static bool CanChange(PurchaseOrder po) => po.Status is PoStatus.Issued or PoStatus.PartiallyReceived || PriceOnly(po);
+    /// <summary>Đơn đã nhận đủ (hoặc đã đóng): chỉ còn chỉnh đơn giá, vì gói và đề nghị đã hoàn tất</summary>
+    public static bool PriceOnly(PurchaseOrder po) => po.Status == PoStatus.Received;
     public static bool CanCloseShort(PurchaseOrder po) => po.Status == PoStatus.PartiallyReceived && po.Lines.Any(l => l.ReceivedQuantity > 0);
 
     /// <summary>Lập phiếu từ đơn hiện tại và giá trị mới (dòng không gửi lên thì giữ nguyên)</summary>
-    public static PurchaseOrderChange Build(PurchaseOrder po, IEnumerable<PoLineInput> input, DateTime deliveryDate, string? address, string reason, int revision, int userId, DateTime now)
+    public static PurchaseOrderChange Build(PurchaseOrder po, IEnumerable<PoLineInput> input, DateTime deliveryDate, string? address, string reason, int revision, int userId, DateTime now, IEnumerable<PoNewLine>? added = null)
     {
         var map = input.GroupBy(i => i.LineId).ToDictionary(g => g.Key, g => g.Last());
         var ch = new PurchaseOrderChange
@@ -28,10 +33,12 @@ public static class PoChangeRules
             var n = map.GetValueOrDefault(l.Id);
             ch.Lines.Add(new PurchaseOrderChangeLine
             {
-                PurchaseOrderLineId = l.Id, Description = l.Description, Unit = l.Unit, OldQuantity = l.Quantity, OldPrice = l.UnitPrice,
+                PurchaseOrderLineId = l.Id, ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, OldQuantity = l.Quantity, OldPrice = l.UnitPrice,
                 NewQuantity = n == null ? l.Quantity : Math.Round(n.Quantity, 3), NewPrice = n == null ? l.UnitPrice : Math.Round(n.Price, 0)
             });
         }
+        foreach (var n in added ?? Array.Empty<PoNewLine>())
+            ch.Lines.Add(new PurchaseOrderChangeLine { IsNew = true, ItemId = n.ItemId, Description = n.Description, Unit = n.Unit, NewQuantity = Math.Round(n.Quantity, 3), NewPrice = Math.Round(n.Price, 0) });
         ch.NewTotal = TotalOf(ch, po.VatPercent);
         return ch;
     }
@@ -47,22 +54,27 @@ public static class PoChangeRules
     public static decimal SubTotalOf(PurchaseOrderChange ch) => ch.Lines.Sum(l => Math.Round(l.NewQuantity * l.NewPrice, 0));
     private static decimal TotalOf(PurchaseOrderChange ch, decimal vat) { var s = SubTotalOf(ch); return s + Math.Round(s * vat / 100m, 0); }
 
-    /// <summary>Lỗi không cho điều chỉnh. Gọi cả khi lập lẫn khi duyệt (trong lúc chờ có thể đã nhận thêm hàng / có hóa đơn).</summary>
-    /// <param name="invoicedLines">Các dòng đã có hóa đơn</param>
-    public static List<string> Validate(PurchaseOrder po, PurchaseOrderChange ch, IReadOnlySet<int> invoicedLines)
+    /// <summary>Lỗi không cho điều chỉnh. Gọi cả khi lập lẫn khi duyệt (trong lúc chờ có thể đã nhận thêm hàng).</summary>
+    public static List<string> Validate(PurchaseOrder po, PurchaseOrderChange ch)
     {
         var e = new List<string>();
         if (ch.Lines.All(l => !l.Changed) && ch.NewDeliveryDate == ch.OldDeliveryDate && ch.NewDeliveryAddress == ch.OldDeliveryAddress)
             e.Add(I18n.T("Chưa có thay đổi nào so với đơn hiện tại."));
         if (ch.NewDeliveryDate != ch.OldDeliveryDate && ch.NewDeliveryDate < po.OrderDate.Date) e.Add(I18n.T("Ngày giao hàng phải sau ngày đặt hàng"));
-        foreach (var l in ch.Lines.Where(l => l.Changed))
+        if (PriceOnly(po) && (ch.NewDeliveryDate != ch.OldDeliveryDate || ch.NewDeliveryAddress != ch.OldDeliveryAddress || ch.Lines.Any(l => l.IsNew || l.OldQuantity != l.NewQuantity)))
+            e.Add(I18n.T("Đơn đã nhận đủ chỉ điều chỉnh được đơn giá."));
+        foreach (var l in ch.Lines.Where(l => l.IsNew))
+        {
+            if (string.IsNullOrWhiteSpace(l.Description)) e.Add(I18n.T("Mỗi dòng cần có diễn giải."));
+            if (l.NewQuantity <= 0 || l.NewPrice <= 0) e.Add(I18n.T("\"{0}\": mặt hàng thêm mới cần số lượng và đơn giá lớn hơn 0.", l.Description));
+            if (l.ItemId.HasValue && po.Lines.Any(p => p.ItemId == l.ItemId && p.Description == l.Description)) e.Add(I18n.T("\"{0}\" đã có trong đơn – sửa số lượng ở dòng đó.", l.Description));
+        }
+        foreach (var l in ch.Lines.Where(l => l.Changed && !l.IsNew))
         {
             var pl = po.Lines.FirstOrDefault(x => x.Id == l.PurchaseOrderLineId);
             if (pl == null) { e.Add(I18n.T("Dòng \"{0}\" không còn trong đơn hàng.", l.Description)); continue; }
             if (l.NewQuantity < 0 || l.NewPrice < 0) e.Add(I18n.T("\"{0}\": số lượng và đơn giá không được âm.", l.Description));
             else if (l.NewQuantity < pl.ReceivedQuantity) e.Add(I18n.T("\"{0}\": số lượng mới ({1}) nhỏ hơn số đã nhận ({2}).", l.Description, l.NewQuantity.ToQty(), pl.ReceivedQuantity.ToQty()));
-            if (l.NewPrice != l.OldPrice && (pl.ReceivedQuantity > 0 || invoicedLines.Contains(pl.Id)))
-                e.Add(I18n.T("\"{0}\": đã nhận hàng hoặc đã có hóa đơn nên không đổi đơn giá – dùng hóa đơn điều chỉnh / ghi có.", l.Description));
             if (l.NewPrice != l.OldPrice && po.ContractId.HasValue)
                 e.Add(I18n.T("\"{0}\": đơn giá theo hợp đồng – điều chỉnh bằng phụ lục hợp đồng.", l.Description));
         }
@@ -72,10 +84,17 @@ public static class PoChangeRules
 
     /// <summary>Các lý do buộc Giám đốc duyệt; rỗng = áp dụng ngay</summary>
     /// <param name="awardTotal">Giá trị (gồm VAT) trên tờ trình chỉ định đã duyệt, nếu đơn lập theo chỉ định</param>
-    public static List<string> ApprovalReasons(PurchaseOrder po, PurchaseOrderChange ch, decimal directorLimit, decimal? awardTotal, string? budgetProblem, DateTime today)
+    /// <param name="invoicedLines">Các dòng đã có hóa đơn</param>
+    public static List<string> ApprovalReasons(PurchaseOrder po, PurchaseOrderChange ch, decimal directorLimit, decimal? awardTotal, string? budgetProblem, DateTime today, IReadOnlySet<int>? invoicedLines = null)
     {
         var r = new List<string>();
-        foreach (var l in ch.Lines.Where(l => l.NewPrice > l.OldPrice)) r.Add($"Tăng đơn giá {l.Description}: {l.OldPrice.ToMoney()} → {l.NewPrice.ToMoney()}");
+        foreach (var l in ch.Lines.Where(l => l.IsNew)) r.Add($"Thêm mặt hàng ngoài đơn đã duyệt: {l.Description}, {l.NewQuantity.ToQty()} × {l.NewPrice.ToMoney()}");
+        foreach (var l in ch.Lines.Where(l => !l.IsNew && l.NewPrice != l.OldPrice))
+        {
+            var settled = po.Lines.Any(p => p.Id == l.PurchaseOrderLineId && p.ReceivedQuantity > 0) || (l.PurchaseOrderLineId is int id && invoicedLines?.Contains(id) == true);
+            if (settled) r.Add($"Đổi đơn giá hàng đã nhận / đã có hóa đơn {l.Description}: {l.OldPrice.ToMoney()} → {l.NewPrice.ToMoney()}");
+            else if (l.NewPrice > l.OldPrice) r.Add($"Tăng đơn giá {l.Description}: {l.OldPrice.ToMoney()} → {l.NewPrice.ToMoney()}");
+        }
         if (ch.NewTotal > ch.OldTotal && ch.NewTotal > directorLimit && !po.ContractId.HasValue) r.Add($"Giá trị tăng lên {ch.NewTotal.ToMoney()}, vượt ngưỡng {directorLimit.ToMoney()}");
         if (ch.NewTotal > ch.OldTotal && awardTotal is decimal a && ch.NewTotal > a) r.Add($"Vượt giá trị tờ trình chỉ định {a.ToMoney()}");
         if (budgetProblem != null) r.Add("Ngân sách: " + budgetProblem);
@@ -87,17 +106,25 @@ public static class PoChangeRules
     /// <summary>Đưa phiếu vào đơn hàng: đổi dòng, tính lại tiền, cập nhật trạng thái; điều chỉnh thường thì NCC phải xác nhận lại</summary>
     public static void Apply(PurchaseOrder po, PurchaseOrderChange ch, DateTime now)
     {
-        foreach (var l in ch.Lines)
+        var wasReceived = po.Status == PoStatus.Received;
+        foreach (var l in ch.Lines.Where(l => !l.IsNew))
         {
             var pl = po.Lines.First(x => x.Id == l.PurchaseOrderLineId);
             pl.Quantity = l.NewQuantity; pl.UnitPrice = l.NewPrice;
         }
+        var sort = po.Lines.Count == 0 ? 0 : po.Lines.Max(x => x.SortOrder);
+        foreach (var l in ch.Lines.Where(l => l.IsNew))
+        {
+            var pl = new PurchaseOrderLine { ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, Quantity = l.NewQuantity, UnitPrice = l.NewPrice, SortOrder = ++sort };
+            po.Lines.Add(pl);
+            l.PurchaseOrderLine = pl;
+        }
         po.Recalculate();
         po.DeliveryDate = ch.NewDeliveryDate; po.DeliveryAddress = ch.NewDeliveryAddress;
         po.Revision = ch.Revision; po.RevisedAt = now;
-        ch.Status = PoChangeStatus.Applied; ch.NewTotal = po.Total;
+        ch.Status = PoChangeStatus.Applied; ch.AppliedAt = now; ch.NewTotal = po.Total;
         if (ch.Kind == PoChangeKind.CloseShort) po.ClosedShortAt = now;
-        else { po.VendorConfirmedAt = null; po.VendorPromisedDate = null; po.VendorRejectedAt = null; po.VendorResponse = null; }
+        else if (!wasReceived) { po.VendorConfirmedAt = null; po.VendorPromisedDate = null; po.VendorRejectedAt = null; po.VendorResponse = null; }
         if (po.Lines.Any(l => l.ReceivedQuantity > 0)) po.Status = po.Lines.All(l => l.ReceivedQuantity >= l.Quantity) ? PoStatus.Received : PoStatus.PartiallyReceived;
     }
 
@@ -107,7 +134,8 @@ public static class PoChangeRules
     {
         string Say(string vi, params object?[] a) => localize ? I18n.T(vi, a) : string.Format(vi, a);
         var p = new List<string>();
-        foreach (var l in ch.Lines.Where(l => l.Changed))
+        foreach (var l in ch.Lines.Where(l => l.IsNew)) p.Add(Say("thêm {0}: SL {1} × {2}", l.Description, l.NewQuantity.ToQty(), l.NewPrice.ToMoney()));
+        foreach (var l in ch.Lines.Where(l => l.Changed && !l.IsNew))
         {
             if (l.OldQuantity != l.NewQuantity) p.Add(Say("{0}: SL {1} → {2}", l.Description, l.OldQuantity.ToQty(), l.NewQuantity.ToQty()));
             if (l.OldPrice != l.NewPrice) p.Add(Say("{0}: giá {1} → {2}", l.Description, l.OldPrice.ToMoney(), l.NewPrice.ToMoney()));

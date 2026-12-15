@@ -144,7 +144,7 @@ public partial class MobileApiController
                     Fields(("Đơn mua hàng", c.PurchaseOrder.Number), ("Nhà cung cấp", c.PurchaseOrder.Vendor?.Name), ("Giá trị hiện tại", c.OldTotal.ToMoney() + " đ"), ("Giá trị sau điều chỉnh", c.NewTotal.ToMoney() + " đ"),
                         ("Ngày giao", c.OldDeliveryDate == c.NewDeliveryDate ? null : $"{c.OldDeliveryDate:dd/MM/yyyy} → {c.NewDeliveryDate:dd/MM/yyyy}"),
                         ("Địa điểm giao", c.OldDeliveryAddress == c.NewDeliveryAddress ? null : c.NewDeliveryAddress), ("Lý do", c.Reason), ("Cần duyệt vì", c.ApprovalReason), ("Người đề nghị", c.RequestedBy?.FullName)),
-                    c.Lines.Where(l => l.Changed).Select(l => Line(l.Description, $"{l.OldQuantity:0.###} × {l.OldPrice.ToMoney()} → {l.NewQuantity:0.###} × {l.NewPrice.ToMoney()} {l.Unit}", l.Delta)),
+                    c.Lines.Where(l => l.Changed).Select(l => Line(l.Description, l.IsNew ? I18n.T("Thêm mới: {0} {1} × {2}", l.NewQuantity.ToQty(), l.Unit, l.NewPrice.ToMoney()) : $"{l.OldQuantity:0.###} × {l.OldPrice.ToMoney()} → {l.NewQuantity:0.###} × {l.NewPrice.ToMoney()} {l.Unit}", l.Delta)),
                     c.Status == PoChangeStatus.Pending && !self, self ? "Người đề nghị không tự duyệt đề nghị của mình." : null, self, historyDocId: c.PurchaseOrderId);
             }
             case "contract-settlement":

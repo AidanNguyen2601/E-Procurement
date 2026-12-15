@@ -3074,6 +3074,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<bool>("IsPriceAdjustment")
+                        .HasColumnType("bit");
+
                     b.Property<string>("MatchNote")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -4842,6 +4845,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AppliedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ApprovalReason")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -4937,6 +4943,12 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<bool>("IsNew")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ItemId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("NewPrice")
                         .HasColumnType("decimal(18,0)");
 
@@ -4952,7 +4964,7 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("PurchaseOrderChangeId")
                         .HasColumnType("int");
 
-                    b.Property<int>("PurchaseOrderLineId")
+                    b.Property<int?>("PurchaseOrderLineId")
                         .HasColumnType("int");
 
                     b.Property<string>("Unit")
@@ -9589,8 +9601,7 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasOne("EProcurement.Web.Models.Entities.PurchaseOrderLine", "PurchaseOrderLine")
                         .WithMany()
                         .HasForeignKey("PurchaseOrderLineId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("PurchaseOrderChange");
 
