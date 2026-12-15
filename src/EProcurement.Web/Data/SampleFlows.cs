@@ -474,33 +474,24 @@ public static class SampleFlows
         var vuIds = await db.VendorUsers.Where(x => x.Email.EndsWith(VendorDomain)).Select(x => x.Id).ToListAsync();
         var pqIds = await db.Prequalifications.Where(x => x.Number.StartsWith(P)).Select(x => x.Id).ToListAsync();
         var appIds = await db.PrequalificationApplications.Where(a => pqIds.Contains(a.PrequalificationId) || (a.VendorUserId != null && vuIds.Contains(a.VendorUserId.Value))).Select(a => a.Id).ToListAsync();
-        await db.PrequalificationScores.Where(s => appIds.Contains(s.ApplicationId)).ExecuteDeleteAsync();
-        await db.PrequalificationDocuments.Where(s => appIds.Contains(s.ApplicationId)).ExecuteDeleteAsync();
-        await db.PrequalificationApplications.Where(a => appIds.Contains(a.Id)).ExecuteDeleteAsync();
-        await db.PrequalificationCriteria.Where(c => pqIds.Contains(c.PrequalificationId)).ExecuteDeleteAsync();
-        await db.Prequalifications.Where(x => pqIds.Contains(x.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.PrequalificationApplications, appIds);
+        await SampleCleaner.DeleteAsync(db, db.Prequalifications, pqIds);
 
         var spIds = await db.StandardPriceLists.Where(x => x.Number.StartsWith(P)).Select(x => x.Id).ToListAsync();
-        await db.StandardPriceLines.Where(l => spIds.Contains(l.ListId)).ExecuteDeleteAsync();
-        await db.StandardPriceLists.Where(x => spIds.Contains(x.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.StandardPriceLists, spIds);
         await db.PriceRecords.Where(x => x.SourceNote != null && x.SourceNote.StartsWith(Tag)).ExecuteDeleteAsync();
 
         var planIds = await db.ProcurementPlans.Where(x => x.Note != null && x.Note.StartsWith(Tag)).Select(x => x.Id).ToListAsync();
-        await db.ProcurementPlanLines.Where(l => planIds.Contains(l.PlanId)).ExecuteDeleteAsync();
-        await db.ProcurementPlans.Where(x => planIds.Contains(x.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.ProcurementPlans, planIds);
 
         foreach (var (type, ids) in new[] { (DocType.Prequalification, pqIds), (DocType.StandardPriceList, spIds), (DocType.Plan, planIds) })
             await db.ApprovalHistories.Where(x => x.DocumentType == type && ids.Contains(x.DocumentId)).ExecuteDeleteAsync();
 
         // Hoạt động của tài khoản cổng NCC mẫu
         var docIds = await db.VendorDocuments.Where(d => (d.Note != null && d.Note.StartsWith(Tag)) || (d.UploadedByVendorUserId != null && vuIds.Contains(d.UploadedByVendorUserId.Value))).Select(d => d.Id).ToListAsync();
-        await db.PrequalificationDocuments.Where(d => docIds.Contains(d.VendorDocumentId)).ExecuteDeleteAsync();
-        await db.VendorDocuments.Where(d => docIds.Contains(d.Id)).ExecuteDeleteAsync();
-        await db.TenderQuestions.Where(q => vuIds.Contains(q.VendorUserId)).ExecuteDeleteAsync();
-        await db.PoShipments.Where(s => vuIds.Contains(s.VendorUserId)).ExecuteDeleteAsync();
-        await db.VendorSubmissions.Where(s => vuIds.Contains(s.VendorUserId)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.VendorDocuments, docIds);
         await db.Invoices.Where(i => i.VendorUserId != null && vuIds.Contains(i.VendorUserId.Value)).ExecuteUpdateAsync(s => s.SetProperty(i => i.VendorUserId, (int?)null));
-        await db.VendorUsers.Where(x => vuIds.Contains(x.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.VendorUsers, vuIds);
 
         await db.FormTemplates.Where(f => f.Code != null && f.Code.StartsWith(P)).ExecuteDeleteAsync();
 
@@ -519,10 +510,7 @@ public static class SampleFlows
         // Nhóm hàng cấp 1 mẫu: nhóm con về lại cấp gốc
         var sampleCats = await db.Categories.Where(c => c.Code.StartsWith(P)).Select(c => c.Id).ToListAsync();
         await db.Categories.Where(c => c.ParentId != null && sampleCats.Contains(c.ParentId.Value)).ExecuteUpdateAsync(s => s.SetProperty(c => c.ParentId, (int?)null));
-        foreach (var id in sampleCats)
-            if (!await db.Items.AnyAsync(i => i.CategoryId == id) && !await db.VendorCategories.AnyAsync(v => v.CategoryId == id)
-                && !await db.CriteriaSets.AnyAsync(s => s.CategoryId == id) && !await db.Prequalifications.AnyAsync(p => p.CategoryId == id))
-                await db.Categories.Where(c => c.Id == id).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteUnusedAsync(db, db.Categories, sampleCats);   // còn hàng hóa, NCC, luồng duyệt… dùng thì giữ lại
     }
 
     // ------------------------------------------------------------------ tệp mẫu

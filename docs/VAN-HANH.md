@@ -347,3 +347,12 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - **Sửa RFQ:** RFQ nháp sửa được mọi nội dung trừ gói và đề nghị. RFQ đã phát hành mà chưa có báo giá nào thì **Thu hồi để sửa** (bắt buộc lý do); phát hành lại thì kiểm tra thời hạn tối thiểu như lần đầu. Nhật ký ghi những phần đã sửa. Không bỏ được NCC đã từng nộp báo giá.
 - **Giới hạn:** hệ thống không tự giao cho NCC kế tiếp mà cần người mua đề xuất và Giám đốc ký. Đơn đã nhận một phần rồi đóng vì giao thiếu không trả phần thiếu về RFQ (lập đề nghị mới nếu còn cần). Đơn của kết quả một NCC đã hủy từ trước bản này không tự hiện phần thiếu. Hệ thống không gửi email cho NCC khi thu hồi RFQ: người mua tự báo.
 - Kiểm thử: `SplitAwardTests`, `RfqRemainderTests`, `tests/e2e/split-award.js` (tự tạo dữ liệu, `cleanup.sql` dọn).
+
+## 35. Gỡ dữ liệu mẫu
+
+- **Cách làm:** Thiết lập → Dữ liệu mẫu → **Gỡ dữ liệu mẫu** (Quản trị). Sao lưu trước. Cả quá trình nằm trong một giao dịch: lỗi thì không có gì bị mất.
+- **Bị xóa:** chứng từ có số `MAU-`, chứng từ bắt buộc gắn với chúng (ví dụ phiếu nhận hàng, hóa đơn, trả hàng bạn lập trên đơn mẫu, đơn đặt theo hợp đồng mẫu), cùng nhật ký, chữ ký, bình luận, tệp, việc chờ duyệt, thông báo của các chứng từ đó.
+- **Được giữ:** người dùng, NCC, hàng hóa của bộ chính; chứng từ thật chỉ tham chiếu tới chứng từ mẫu (liên kết bị bỏ trống). NCC, hàng hóa của bộ khối lượng lớn và nhóm hàng mẫu bị xóa, trừ khi dữ liệu thật còn dùng.
+- Sau khi gỡ, điểm NCC và điểm rủi ro được tính lại theo dữ liệu còn lại; các lần chụp điểm rủi ro cũ vẫn nằm trong lịch sử.
+- **Kỹ thuật:** `SampleCleaner` đi theo khóa ngoại của mô hình EF (bắt buộc → xóa theo, tùy chọn → bỏ liên kết) nên thêm bảng mới không phải sửa. Thêm loại chứng từ mới vào `DocType` thì khai báo trong `SampleCleaner.DocTypes` (`SampleCleanerTests` sẽ báo nếu quên).
+- Kiểm thử: `SampleCleanerTests`; CI chạy `tests/e2e/sample-cycle.sh` (gỡ rồi nạp lại trên SQL Server). Không chạy script này trên hệ thống thật.

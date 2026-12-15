@@ -63,7 +63,6 @@ public static class SampleStrategy
     {
         await db.KraljicOverrides.Where(o => o.Note.StartsWith(Marker)).ExecuteDeleteAsync();
         var ids = await db.RfxTemplates.Where(t => t.Description != null && t.Description.StartsWith(Marker)).Select(t => t.Id).ToListAsync();
-        await db.RfxTemplateItems.Where(i => ids.Contains(i.TemplateId)).ExecuteDeleteAsync();
-        await db.RfxTemplates.Where(t => ids.Contains(t.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.RfxTemplates, ids);
     }
 }

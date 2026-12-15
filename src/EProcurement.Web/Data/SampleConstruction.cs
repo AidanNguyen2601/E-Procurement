@@ -300,37 +300,16 @@ public static class SampleConstruction
         var amIds = await db.ContractAmendments.Where(a => contractIds.Contains(a.ContractId)).Select(a => a.Id).ToListAsync();
         var bidderIds = await db.TenderBidders.Where(b => tenderIds.Contains(b.TenderId)).Select(b => b.Id).ToListAsync();
 
-        await db.Payments.Where(p => payIds.Contains(p.Id)).ExecuteDeleteAsync();
-        await db.BoqAcceptanceLines.Where(l => accIds.Contains(l.AcceptanceId)).ExecuteDeleteAsync();
-        await db.BoqAcceptances.Where(a => accIds.Contains(a.Id)).ExecuteDeleteAsync();
-        await db.ContractAmendmentLines.Where(l => amIds.Contains(l.AmendmentId)).ExecuteDeleteAsync();
-        await db.ContractAmendments.Where(a => amIds.Contains(a.Id)).ExecuteDeleteAsync();
-        await db.ContractGuarantees.Where(g => contractIds.Contains(g.ContractId)).ExecuteDeleteAsync();
-        await db.ContractMilestones.Where(m => contractIds.Contains(m.ContractId)).ExecuteDeleteAsync();
-        await db.ContractLines.Where(l => contractIds.Contains(l.ContractId)).ExecuteDeleteAsync();
-        await db.Contracts.Where(c => contractIds.Contains(c.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.Payments, payIds);
+        await SampleCleaner.DeleteAsync(db, db.BoqAcceptances, accIds);
+        await SampleCleaner.DeleteAsync(db, db.ContractAmendments, amIds);
+        await SampleCleaner.DeleteAsync(db, db.Contracts, contractIds);
 
-        await db.TenderAppraisals.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderQuestions.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderNegotiations.Where(n => bidderIds.Contains(n.TenderBidderId)).ExecuteDeleteAsync();
-        await db.TenderScores.Where(s => bidderIds.Contains(s.TenderBidderId)).ExecuteDeleteAsync();
-        await db.TenderBidLines.Where(l => bidderIds.Contains(l.TenderBidderId)).ExecuteDeleteAsync();
-        await db.TenderBidders.Where(b => bidderIds.Contains(b.Id)).ExecuteDeleteAsync();
-        await db.TenderCommitteeMembers.Where(m => tenderIds.Contains(m.TenderId)).ExecuteDeleteAsync();
-        await db.TenderLines.Where(l => tenderIds.Contains(l.TenderId)).ExecuteDeleteAsync();
-        await db.Tenders.Where(t => tenderIds.Contains(t.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.TenderBidders, bidderIds);
+        await SampleCleaner.DeleteAsync(db, db.Tenders, tenderIds);
 
-        await db.BoqVersions.Where(v => pkgIds.Contains(v.PackageId)).ExecuteDeleteAsync();
-        await db.BoqItems.Where(i => pkgIds.Contains(i.PackageId)).ExecuteDeleteAsync();
-        await db.PackageMembers.Where(m => pkgIds.Contains(m.PackageId)).ExecuteDeleteAsync();
-        await db.PurchaseRequests.Where(p => prIds.Contains(p.Id)).ExecuteUpdateAsync(s => s.SetProperty(p => p.PackageId, (int?)null));
-        await db.PackageFields.Where(f => pkgIds.Contains(f.PackageId)).ExecuteDeleteAsync();
-        await db.ProcurementPackages.Where(p => pkgIds.Contains(p.Id)).ExecuteDeleteAsync();
-        await db.SelectionPlans.Where(p => planIds.Contains(p.Id)).ExecuteDeleteAsync();
-        await db.PurchaseRequestLines.Where(l => prIds.Contains(l.PurchaseRequestId)).ExecuteDeleteAsync();
-        await db.PurchaseRequests.Where(p => prIds.Contains(p.Id)).ExecuteDeleteAsync();
-
-        foreach (var (type, ids) in new[] { (DocType.Package, pkgIds), (DocType.Tender, tenderIds), (DocType.Contract, contractIds), (DocType.Payment, payIds), (DocType.SelectionPlan, planIds), (DocType.PR, prIds) })
-            await db.ApprovalHistories.Where(h => h.DocumentType == type && ids.Contains(h.DocumentId)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.ProcurementPackages, pkgIds);
+        await SampleCleaner.DeleteAsync(db, db.SelectionPlans, planIds);
+        await SampleCleaner.DeleteAsync(db, db.PurchaseRequests, prIds);
     }
 }

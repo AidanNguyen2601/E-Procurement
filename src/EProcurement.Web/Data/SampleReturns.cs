@@ -70,8 +70,7 @@ public static class SampleReturns
         var rIds = await db.VendorReturns.Where(r => (r.Note != null && r.Note.StartsWith(Marker)) || r.PurchaseOrder!.Number.StartsWith(SampleDataSeeder.Prefix)).Select(r => r.Id).ToListAsync();
         var cIds = await db.VendorCreditNotes.Where(c => (c.Note != null && c.Note.StartsWith(Marker)) || c.PurchaseOrder!.Number.StartsWith(SampleDataSeeder.Prefix) || (c.VendorReturnId != null && rIds.Contains(c.VendorReturnId.Value))).Select(c => c.Id).ToListAsync();
         await db.ApprovalHistories.Where(h => (h.DocumentType == DocType.VendorReturn && rIds.Contains(h.DocumentId)) || (h.DocumentType == DocType.CreditNote && cIds.Contains(h.DocumentId))).ExecuteDeleteAsync();
-        await db.VendorCreditNotes.Where(c => cIds.Contains(c.Id)).ExecuteDeleteAsync();
-        await db.VendorReturnLines.Where(l => rIds.Contains(l.VendorReturnId)).ExecuteDeleteAsync();
-        await db.VendorReturns.Where(r => rIds.Contains(r.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.VendorCreditNotes, cIds);
+        await SampleCleaner.DeleteAsync(db, db.VendorReturns, rIds);
     }
 }

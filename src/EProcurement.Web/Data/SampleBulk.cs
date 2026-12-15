@@ -231,23 +231,12 @@ public static class SampleBulk
         return done;
     }
 
-    /// <summary>Gỡ danh mục NCC / hàng hóa nạp khối lượng lớn (gọi sau khi chứng từ mẫu đã gỡ)</summary>
+    /// <summary>Gỡ danh mục NCC / hàng hóa nạp khối lượng lớn (gọi sau khi chứng từ mẫu đã gỡ). NCC, hàng hóa đang có trong chứng từ thật thì giữ lại.</summary>
     public static async Task RemoveAsync(EProcDbContext db)
     {
         var vIds = await db.Vendors.Where(v => v.Code.StartsWith(VendorPrefix)).Select(v => v.Id).ToListAsync();
         var iIds = await db.Items.Where(i => i.Code.StartsWith(ItemPrefix)).Select(i => i.Id).ToListAsync();
-        if (vIds.Count + iIds.Count == 0) return;
-        db.StockMovements.RemoveRange(await db.StockMovements.Where(m => iIds.Contains(m.ItemId)).ToListAsync());
-        db.ItemStockPolicies.RemoveRange(await db.ItemStockPolicies.Where(p => iIds.Contains(p.ItemId)).ToListAsync());
-        db.PriceRecords.RemoveRange(await db.PriceRecords.Where(r => iIds.Contains(r.ItemId) || (r.VendorId != null && vIds.Contains(r.VendorId.Value))).ToListAsync());
-        db.VendorEvaluations.RemoveRange(await db.VendorEvaluations.Where(e => vIds.Contains(e.VendorId)).ToListAsync());
-        db.VendorDocuments.RemoveRange(await db.VendorDocuments.Where(d => vIds.Contains(d.VendorId)).ToListAsync());
-        db.VendorFinancials.RemoveRange(await db.VendorFinancials.Where(f => vIds.Contains(f.VendorId)).ToListAsync());
-        db.VendorRiskSnapshots.RemoveRange(await db.VendorRiskSnapshots.Where(s => vIds.Contains(s.VendorId)).ToListAsync());
-        db.VendorCategories.RemoveRange(await db.VendorCategories.Where(c => vIds.Contains(c.VendorId)).ToListAsync());
-        await db.SaveChangesAsync();
-        db.Items.RemoveRange(await db.Items.Where(i => iIds.Contains(i.Id)).ToListAsync());
-        db.Vendors.RemoveRange(await db.Vendors.Where(v => vIds.Contains(v.Id)).ToListAsync());
-        await db.SaveChangesAsync();
+        await SampleCleaner.DeleteUnusedAsync(db, db.Items, iIds, SampleCleaner.ItemOwned);
+        await SampleCleaner.DeleteUnusedAsync(db, db.Vendors, vIds, SampleCleaner.VendorOwned);
     }
 }

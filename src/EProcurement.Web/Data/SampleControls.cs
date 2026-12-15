@@ -109,10 +109,7 @@ public static class SampleControls
         var vIds = await db.Vendors.Where(v => v.Code.StartsWith("MAU-TRUNG-") || v.Code.StartsWith("MAU-MOI-")).Select(v => v.Id).ToListAsync();
         var poIds = await db.PurchaseOrders.Where(p => p.Number.StartsWith("MAU-PO-BT-")).Select(p => p.Id).ToListAsync();
         await db.ApprovalHistories.Where(h => h.DocumentType == DocType.PO && poIds.Contains(h.DocumentId)).ExecuteDeleteAsync();
-        await db.PurchaseOrderLines.Where(l => poIds.Contains(l.PurchaseOrderId)).ExecuteDeleteAsync();
-        await db.PurchaseOrders.Where(p => poIds.Contains(p.Id)).ExecuteDeleteAsync();
-        await db.VendorRiskSnapshots.Where(s => vIds.Contains(s.VendorId)).ExecuteDeleteAsync();
-        await db.VendorEvaluations.Where(e => vIds.Contains(e.VendorId)).ExecuteDeleteAsync();
-        await db.Vendors.Where(v => vIds.Contains(v.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.PurchaseOrders, poIds);
+        await SampleCleaner.DeleteUnusedAsync(db, db.Vendors, vIds, SampleCleaner.VendorOwned);
     }
 }
