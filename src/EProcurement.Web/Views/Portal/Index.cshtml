@@ -24,7 +24,7 @@
             @foreach (var x in Model.Invitations)
             {
                 var r = x.Rfq!;
-                var status = r.Status == RfqStatus.Open ? (x.Responded ? "Đã nộp" : "Chưa nộp") : r.Status == RfqStatus.Awarded ? (r.WonBy(x.VendorId) ? "Được chọn" : "Không được chọn") : r.Status.GetDisplayName();
+                var status = r.Status == RfqStatus.Open ? (x.Responded ? "Đã nộp" : "Chưa nộp") : r.HasResult ? (r.WonBy(x.VendorId) ? "Được chọn" : "Không được chọn") : r.Status.GetDisplayName();
                 <tr><td><a asp-controller="PortalRfqs" asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td><td>@r.Title</td><td>@r.Deadline.ToDate()</td>
                     <td><span class="badge @(status == "Chưa nộp" ? "bg-warning text-dark" : status == "Được chọn" ? "bg-success" : "bg-light text-dark border")">@L[status]</span></td></tr>
             }

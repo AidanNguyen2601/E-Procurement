@@ -32,6 +32,7 @@
     @if (buyer && Model.Status == RfqStatus.Draft)
     {
         <form asp-action="Publish" asp-route-id="@Model.Id" method="post"><button class="btn btn-primary">@L["Phát hành RFQ"]</button></form>
+        <a class="btn btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id">@L["Sửa RFQ"]</a>
     }
     @if (canOpen)
     {
@@ -48,7 +49,7 @@
         <a class="btn btn-outline-secondary" asp-action="Report" asp-route-id="@Model.Id" target="_blank">@L["Biên bản đánh giá"]</a>
     }
     @foreach (var po in orders) { <a class="btn btn-success" asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@po.Id">@L["Xem đơn hàng"] @po.Number</a> }
-    @if (buyer && Model.Status is RfqStatus.Draft or RfqStatus.Open or RfqStatus.Opened or RfqStatus.PendingApproval)
+    @if (buyer && !Model.HasResult && Model.Status != RfqStatus.Cancelled)
     {
         <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="ms-auto d-flex gap-1" data-confirm="@L["Hủy RFQ này?"]">
             <input name="reason" class="form-control form-control-sm" placeholder="@L["Lý do hủy"]" /><button class="btn btn-sm btn-outline-danger text-nowrap">@L["Hủy RFQ"]</button>
@@ -69,6 +70,14 @@
         {
             <div class="small text-muted mt-1">@L["Mở báo giá được sau khi hết hạn nộp ("]@Model.Deadline.ToDate()@L[") hoặc khi tất cả NCC đã gửi báo giá."]</div>
         }
+        @if (Model.Status == RfqStatus.Open && responded == 0)
+        {
+            <form asp-action="Recall" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap gap-2 align-items-center mt-2" data-confirm="@L["Thu hồi RFQ về nháp để sửa? Nhà cung cấp sẽ không thấy RFQ trên cổng cho tới khi phát hành lại."]">
+                <span class="small text-nowrap">@L["Chưa có báo giá nào, cần sửa nội dung?"]</span>
+                <input name="reason" class="form-control form-control-sm flex-grow-1" style="width:auto" placeholder="@L["Lý do thu hồi (bắt buộc)"]" />
+                <button class="btn btn-sm btn-outline-secondary text-nowrap">@L["Thu hồi để sửa"]</button>
+            </form>
+        }
     </div></div>
 }
 
@@ -86,12 +95,36 @@
     </div></div>
 }
 
+@{ var need = Model.Status == RfqStatus.Awarded ? SplitAwards.Need(Model) : new Dictionary<int, decimal>(); }
+@if (need.Count > 0)
+{
+    <div class="card mb-3 border-warning" id="remainder"><div class="card-header">@L["Phần chưa có nhà cung cấp"]</div><div class="card-body">
+        <ul class="mb-2">@foreach (var l in Model.Lines.Where(l => need.ContainsKey(l.Id))) { <li>@l.Description: <b>@need[l.Id].ToQty()</b> @l.Unit</li> }</ul>
+        @if (buyer)
+        {
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                @if (SplitAwards.Candidates(Model).Count > 0) { <a class="btn btn-sm btn-primary" asp-action="Split" asp-route-id="@Model.Id">@L["Chuyển cho nhà cung cấp khác"]</a> }
+                else { <span class="small text-muted">@L["Không còn báo giá nào nhận được phần này."]</span> }
+                <form asp-action="FollowUp" asp-route-id="@Model.Id" method="post" data-confirm="@L["Lập RFQ mới mời báo giá cho phần này?"]"><button class="btn btn-sm btn-outline-primary">@L["Mời báo giá bổ sung"]</button></form>
+                <form asp-action="CloseRemainder" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" data-confirm="@L["Không mua phần này nữa?"]"><input name="reason" maxlength="500" class="form-control form-control-sm" placeholder="@L["Lý do không mua (bắt buộc)"]" /><button class="btn btn-sm btn-outline-danger text-nowrap">@L["Không mua nữa"]</button></form>
+            </div>
+        }
+    </div></div>
+}
+
 <div class="row g-3">
     <div class="col-lg-8">
         <div class="card mb-3"><div class="card-body">
             <div class="d-flex justify-content-between"><h5>@Model.Title</h5></div>
             <dl class="row small mb-0 info">
                 <dt class="col-sm-3">@L["Từ đề nghị"]</dt><dd class="col-sm-9">@if (Model.PurchaseRequest != null) { <a asp-controller="PurchaseRequests" asp-action="Details" asp-route-id="@Model.PurchaseRequestId">@Model.PurchaseRequest.Number</a> <span>@L["– dự toán"] @Model.PurchaseRequest.EstimatedTotal.ToMoney() đ</span> } else { <span>—</span> }</dd>
+                @if (Model.ParentRfq != null) { <dt class="col-sm-3">@L["Bổ sung cho RFQ"]</dt><dd class="col-sm-9"><a asp-action="Details" asp-route-id="@Model.ParentRfqId">@Model.ParentRfq.Number</a></dd> }
+                @foreach (var g in Model.Remainders.GroupBy(x => (x.FollowUpRfqId, x.Reason)))
+                {
+                    <dt class="col-sm-3">@(g.Key.FollowUpRfqId != null ? L["Đã mời bổ sung"] : L["Không mua nữa"])</dt>
+                    <dd class="col-sm-9">@if (g.First().FollowUpRfq != null) { <a asp-action="Details" asp-route-id="@g.Key.FollowUpRfqId">@g.First().FollowUpRfq!.Number</a><span>: </span> }
+                        @string.Join(", ", g.Select(x => Model.Lines.FirstOrDefault(l => l.Id == x.RfqLineId)?.Description + " × " + x.Quantity.ToQty()))@(g.Key.Reason == null ? "" : " – " + g.Key.Reason)</dd>
+                }
                 <dt class="col-sm-3">@L["Phát hành / hạn"]</dt><dd class="col-sm-9">@Model.IssueDate.ToDate() → <b class="@(Model.Status == RfqStatus.Open && Model.Deadline < DateTime.Today ? "text-danger" : "")">@Model.Deadline.ToDate()</b>
                     @if (Model.OpenedAt.HasValue) { <span class="text-muted"> @L["· mở báo giá"] @Model.OpenedAt.Value.ToDateTime()</span> }</dd>
                 <dt class="col-sm-3">@L["Phương pháp đánh giá"]</dt><dd class="col-sm-9">@Model.EvaluationMethod.GetDisplayName()
@@ -137,7 +170,7 @@
                         <a class="btn btn-sm btn-outline-secondary" asp-action="Invitation" asp-route-id="@Model.Id" asp-route-vendorId="@v.VendorId" target="_blank">@L["Thư mời"]</a>
                         @if (((Dictionary<int, string>)ViewBag.Online).TryGetValue(v.Id, out var onl)) { <span class="badge bg-success-subtle text-success" title="@onl">Online</span><div class="small text-muted">@onl</div> }
                         else if (buyer && Model.Status == RfqStatus.Open) { <a class="btn btn-sm btn-outline-primary" asp-action="EnterQuote" asp-route-rfqVendorId="@v.Id">@(v.Responded ? L["Sửa báo giá"] : L["Nhập báo giá"])</a> }
-                        @if (Model.Status == RfqStatus.Awarded && v.Responded) { <a class="btn btn-sm btn-outline-success" asp-action="ResultNotice" asp-route-id="@Model.Id" asp-route-vendorId="@v.VendorId" target="_blank">@L["Thông báo KQ"]</a> }
+                        @if (Model.HasResult && v.Responded) { <a class="btn btn-sm btn-outline-success" asp-action="ResultNotice" asp-route-id="@Model.Id" asp-route-vendorId="@v.VendorId" target="_blank">@L["Thông báo KQ"]</a> }
                     </td>
                 </tr>
             }

@@ -13,13 +13,14 @@
     @if (r.AllowSplitAward) { <div class="small mt-1 text-primary">@L["Kết quả có thể chia cho nhiều nhà cung cấp theo từng mặt hàng. Quý công ty được chào một phần; để đơn giá 0 ở mặt hàng không chào."]</div> }
 </div></div>
 
-@if (r.Status == RfqStatus.Awarded)
+@if (r.HasResult)
 {
-    var mine = r.Awards.Where(a => a.VendorId == Model.VendorId).ToList();
+    var mine = r.Awards.Where(a => a.VendorId == Model.VendorId && a.State == RfqAwardState.Active).ToList();
     <div class="alert @(r.WonBy(Model.VendorId) ? "alert-success" : "alert-secondary")">
         @(mine.Any() ? L["Chúc mừng! Báo giá của quý công ty được chọn cho các mặt hàng dưới đây. Bộ phận mua hàng sẽ gửi đơn đặt hàng."]
             : r.WonBy(Model.VendorId) ? L["Chúc mừng! Báo giá của quý công ty được chọn. Bộ phận mua hàng sẽ gửi đơn đặt hàng."]
-            : L["Kết quả: đơn vị được chọn là {0}. Cảm ơn quý công ty đã tham gia.", r.PickedNames])
+            : r.WonNames == null ? L["Đã có kết quả. Báo giá của quý công ty hiện không có phần được chọn."]
+            : L["Kết quả: đơn vị được chọn là {0}. Cảm ơn quý công ty đã tham gia.", r.WonNames])
         @if (mine.Any()) { <ul class="mb-0 mt-1">@foreach (var l in lines) { foreach (var a in mine.Where(a => a.RfqLineId == l.Id)) { <li>@l.Description: @a.Quantity.ToQty() @l.Unit</li> } }</ul> }
     </div>
 }
@@ -57,6 +58,7 @@ else if (r.Status == RfqStatus.Cancelled) { <div class="alert alert-secondary">@
         </div>
         @if (r.AllowSplitAward)
         {
+            <partial name="_QuoteTiers" model="new EProcurement.Web.ViewModels.QuoteTiersViewModel { Lines = lines.Select(l => (l.Id, l.Description, l.Quantity)).ToList() }" />
             <div class="form-check mt-2 small"><input class="form-check-input" type="checkbox" name="fullAwardOnly" value="true" id="fullAwardOnly" /><label class="form-check-label" for="fullAwardOnly">@L["Giá này chỉ áp dụng khi được giao trọn gói (phải chào đủ mọi mặt hàng)"]</label></div>
         }
         <button class="btn btn-primary mt-3" data-confirm="@L["Nộp báo giá? Nội dung sẽ được niêm phong đến khi mở báo giá."]">@L["Nộp báo giá"]</button>

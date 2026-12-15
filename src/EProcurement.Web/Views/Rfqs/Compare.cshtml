@@ -54,7 +54,7 @@ else
                     var q = s.Quote.QuoteLines.FirstOrDefault(x => x.RfqLineId == l.Id);
                     var best = s.Valid && q != null && Model.LowestByLine.TryGetValue(l.Id, out var lo) && q.UnitPrice == lo;
                     <td class="money @(best ? "best" : "") @(s.Rank == 1 ? "winner" : "") @(s.Valid ? "" : "text-muted")">
-                        @if (q != null && q.UnitPrice > 0) { @q.UnitPrice.ToMoney()<div class="small text-muted">= @q.Amount.ToMoney()</div> foreach (var a in r.Awards.Where(a => a.RfqLineId == l.Id && a.VendorId == s.Quote.VendorId)) { <span class="badge bg-success">@L["chọn {0}", a.Quantity.ToQty()]</span> } } else { <span class="text-danger">@L["không chào"]</span> }
+                        @if (q != null && q.UnitPrice > 0) { @q.UnitPrice.ToMoney()<div class="small text-muted">= @q.Amount.ToMoney()</div> foreach (var t in q.Tiers.OrderBy(t => t.MinQuantity)) { <div class="small text-muted">@L["từ {0}: {1}", t.MinQuantity.ToQty(), t.UnitPrice.ToMoney()]</div> } foreach (var a in r.ShownAwards.Where(a => a.RfqLineId == l.Id && a.VendorId == s.Quote.VendorId)) { <span class="badge bg-success">@L["chọn {0}", a.Quantity.ToQty()]</span> } } else { <span class="text-danger">@L["không chào"]</span> }
                     </td>
                 }
             </tr>

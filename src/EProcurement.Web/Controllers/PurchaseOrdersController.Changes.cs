@@ -169,10 +169,13 @@ public partial class PurchaseOrdersController
         await Db.SaveChangesAsync();
     }
 
-    /// <summary>Tổng giá trị các đơn khác sinh từ cùng một RFQ đã chia kết quả (0 nếu không chia)</summary>
-    private async Task<decimal> SplitSiblingsAsync(PurchaseOrder po) =>
-        po.RfqId is int rfq && await Db.Rfqs.AnyAsync(r => r.Id == rfq && r.IsSplitAward)
-            ? await Db.PurchaseOrders.Where(p => p.RfqId == rfq && p.Id != po.Id && p.Status != PoStatus.Cancelled).SumAsync(p => (decimal?)p.Total) ?? 0 : 0;
+    /// <summary>Tổng giá trị các đơn khác sinh từ cùng một RFQ, kể cả các RFQ mời bổ sung của nó (0 nếu chỉ có một đơn)</summary>
+    private async Task<decimal> SplitSiblingsAsync(PurchaseOrder po)
+    {
+        if (po.RfqId is not int rfq) return 0;
+        var family = await RfqRemainders.FamilyAsync(Db, rfq);
+        return await Db.PurchaseOrders.Where(p => p.RfqId != null && family.Contains(p.RfqId.Value) && p.Id != po.Id && p.Status != PoStatus.Cancelled).SumAsync(p => (decimal?)p.Total) ?? 0;
+    }
 
     private async Task<HashSet<int>> InvoicedLinesAsync(int poId) =>
         (await Db.InvoiceLines.Where(l => l.PurchaseOrderLine!.PurchaseOrderId == poId && l.Invoice!.Status != InvoiceStatus.Rejected).Select(l => l.PurchaseOrderLineId).Distinct().ToListAsync()).ToHashSet();

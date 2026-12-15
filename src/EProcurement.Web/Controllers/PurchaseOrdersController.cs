@@ -374,8 +374,10 @@ public partial class PurchaseOrdersController : ProcControllerBase
         foreach (var ch in await Db.PurchaseOrderChanges.Where(c => c.PurchaseOrderId == id && c.Status == PoChangeStatus.Pending).ToListAsync())
         { ch.Status = PoChangeStatus.Withdrawn; ch.DecidedById = Me; ch.DecidedAt = DateTime.Now; ch.DecisionNote = "Đơn hàng bị hủy"; }
         Log(DocType.PO, id, "Hủy đơn mua hàng", reason);
+        var rfq = await RfqRemainders.OrderCancelledAsync(Db, po);
+        if (rfq != null) Log(DocType.RFQ, rfq.Id, $"Hủy {po.Number} – phần hàng trở lại trạng thái chưa có NCC", reason);
         await Db.SaveChangesAsync();
-        TempData["Success"] = I18n.T("Đã hủy {0}.", po.Number);
+        TempData["Success"] = I18n.T("Đã hủy {0}.", po.Number) + (rfq == null ? "" : " " + I18n.T("Phần hàng của đơn chưa có nhà cung cấp: mở {0} để chuyển cho nhà cung cấp khác.", rfq.Number));
         return RedirectToAction(nameof(Details), new { id });
     }
 

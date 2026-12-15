@@ -108,7 +108,7 @@ public partial class StandardReports
             .Where(x => x.Status == RfqStatus.Awarded && x.IssueDate >= f.From && x.IssueDate < f.ToExclusive).AsSplitQuery().ToListAsync();
         foreach (var g in rfqs.GroupBy(x => x.Lines.Select(l => l.Item?.Category?.Name).FirstOrDefault(n => n != null) ?? "(Ngoài danh mục)"))
         {
-            var top = g.SelectMany(x => x.IsSplitAward ? x.Awards.Select(a => a.Vendor?.Name ?? "?").Distinct() : new[] { x.AwardedVendor?.Name ?? "?" }).GroupBy(n => n).Select(w => new { w.Key, N = w.Count() }).OrderByDescending(w => w.N).First();
+            var top = g.SelectMany(x => x.IsSplitAward ? x.ShownAwards.Select(a => a.Vendor?.Name ?? "?").Distinct() : new[] { x.AwardedVendor?.Name ?? "?" }).GroupBy(n => n).Select(w => new { w.Key, N = w.Count() }).OrderByDescending(w => w.N).First();
             if (top.N >= 3 && top.N * 100 / g.Count() >= 75)
                 flags.Add(new("Trúng liên tục", $"{g.Key} · {top.Key}", $"Thắng {top.N}/{g.Count()} RFQ của nhóm hàng trong kỳ – rà soát danh sách mời, luân phiên NCC", null, "Trung bình"));
         }

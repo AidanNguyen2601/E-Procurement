@@ -117,10 +117,14 @@ public class SplitAwardTests
     }
 
     [Fact]
-    public void No_ready_made_split_when_an_item_has_no_offer()
+    public void Item_without_any_offer_is_reported_as_left_open()
     {
         var r = Build(true, (1, new decimal[] { 100, 0 }, 5, 10), (2, new decimal[] { 90, 0 }, 5, 10));
-        Assert.Empty(SplitAwards.Scenarios(r));
+        var best = SplitAwards.Scenarios(r).Single(s => s.Key == "best");
+        Assert.Equal(2, best.Parts.Single().VendorId);
+        Assert.Equal(new[] { "Hàng 2" }, best.Missing);
+        Assert.NotEmpty(SplitAwards.Validate(r, best.Parts));
+        Assert.Empty(SplitAwards.Validate(r, best.Parts, allowRemainder: true));
     }
 
     // ----- luồng qua controller -----

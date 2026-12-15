@@ -76,6 +76,9 @@ public class PoFormViewModel
 
 public class RfqCreateViewModel
 {
+    /// <summary>0 = tạo mới</summary>
+    public int Id { get; set; }
+    public string? Number { get; set; }
     public int? PurchaseRequestId { get; set; }
     /// <summary>Gói mua sắm (đã duyệt trong KHLCNT) – hồ sơ lập theo gói</summary>
     public int? PackageId { get; set; }
@@ -104,9 +107,34 @@ public class SplitAwardViewModel
     /// <summary>Lý do phải trình Giám đốc của từng phương án tính sẵn</summary>
     public Dictionary<string, List<string>> NeedsApproval { get; set; } = new();
     public Dictionary<int, List<EProcurement.Web.Infrastructure.LineOffer>> Offers { get; set; } = new();
+    /// <summary>Số lượng cần phân bổ của từng mặt hàng</summary>
+    public Dictionary<int, decimal> Need { get; set; } = new();
+    /// <summary>Lần chọn đầu (false = chuyển phần còn lại sau khi đã có kết quả)</summary>
+    public bool IsFirst { get; set; } = true;
+    public bool AllowRemainder { get; set; }
+    /// <summary>Phương án đề xuất được ở trang này (lần đầu, giao cả gói cho một NCC thì dùng bảng so sánh)</summary>
+    public bool CanUse(EProcurement.Web.Infrastructure.SplitScenario s) => !IsFirst || s.Shares.Count > 1 || s.Missing.Count > 0;
     public string? Selected { get; set; }
     public List<SplitPartInput> Parts { get; set; } = new();
     public string? Reason { get; set; }
+}
+
+/// <summary>Giá theo số lượng NCC khai thêm</summary>
+public class QuoteTierInput
+{
+    public int RfqLineId { get; set; }
+    public decimal? MinQuantity { get; set; }
+    public decimal? UnitPrice { get; set; }
+
+    /// <summary>Bỏ dòng trống; dòng nhập dở được giữ (giá trị 0) để báo lỗi</summary>
+    public static List<EProcurement.Web.Infrastructure.QuoteTierPayload> Clean(IEnumerable<QuoteTierInput>? rows) => (rows ?? Array.Empty<QuoteTierInput>())
+        .Where(t => t.MinQuantity != null || t.UnitPrice != null).Select(t => new EProcurement.Web.Infrastructure.QuoteTierPayload(t.RfqLineId, t.MinQuantity ?? 0, Math.Round(t.UnitPrice ?? 0, 0))).ToList();
+}
+
+public class QuoteTiersViewModel
+{
+    public List<(int Id, string Name, decimal Quantity)> Lines { get; set; } = new();
+    public List<QuoteTierInput> Tiers { get; set; } = new();
 }
 
 public class SplitPartInput
@@ -128,6 +156,7 @@ public class QuoteEntryViewModel
     [Range(0, 100)][Display(Name = "VAT (%)")] public decimal VatPercent { get; set; } = 10;
     [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
     [Display(Name = "Chỉ nhận trọn gói (không nhận giao từng phần)")] public bool FullAwardOnly { get; set; }
+    public List<QuoteTierInput> Tiers { get; set; } = new();
     public List<QuoteEntryLine> Lines { get; set; } = new();
 }
 

@@ -1,10 +1,12 @@
 @model RfqCreateViewModel
 @{
-    ViewData["Title"] = "Tạo yêu cầu báo giá";
+    var edit = Model.Id > 0;
+    ViewData["Title"] = edit ? $"Sửa {Model.Number}" : "Tạo yêu cầu báo giá";
     ViewData["PriceLabel"] = null;
     ViewData["ItemsJson"] = ViewBag.ItemsJson;
 }
-<form asp-action="Create" method="post">
+<form action="@(edit ? Url.Action("Edit", new { id = Model.Id }) : Url.Action("Create", new { id = (int?)null }))" method="post">
+    @Html.AntiForgeryToken()
     <input type="hidden" asp-for="PurchaseRequestId" /><input type="hidden" asp-for="PackageId" />
     <partial name="_PackageBanner" model="ViewBag.Package as ProcurementPackage" />
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -47,9 +49,17 @@
             </div>
         </div>
     </div>
-    <button class="btn btn-outline-primary" name="publish" value="false">@L["Lưu nháp"]</button>
-    <button class="btn btn-primary" name="publish" value="true">@L["Lưu & phát hành"]</button>
-    <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a>
+    @if (edit)
+    {
+        <button class="btn btn-primary" id="saveRfq">@L["Lưu"]</button>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-light">@L["Hủy"]</a>
+    }
+    else
+    {
+        <button class="btn btn-outline-primary" name="publish" value="false">@L["Lưu nháp"]</button>
+        <button class="btn btn-primary" name="publish" value="true">@L["Lưu & phát hành"]</button>
+        <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a>
+    }
 </form>
 @section Scripts {
 <script>

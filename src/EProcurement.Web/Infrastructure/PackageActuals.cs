@@ -139,11 +139,13 @@ public class PackageActualsService
             {
                 case ProcurementMethod.CompetitiveQuotation:
                 {
-                    var rfq = await _db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.Awards).ThenInclude(a => a.Vendor).Where(r => r.PackageId == p.Id && r.Status == RfqStatus.Awarded).OrderByDescending(r => r.Id).FirstOrDefaultAsync();
+                    // gói có thể có thêm các RFQ mời bổ sung cho phần chưa có NCC: cộng mọi kết quả đang có hiệu lực
+                    var rfqs = (await _db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.Awards).ThenInclude(a => a.Vendor).AsSplitQuery()
+                        .Where(r => r.PackageId == p.Id && (r.Status == RfqStatus.Awarded || r.Status == RfqStatus.PendingApproval)).OrderBy(r => r.Id).ToListAsync()).Where(r => r.HasResult && r.WonNames != null).ToList();
                     v.SelectedLabel = "Giá báo giá được chọn";
-                    if (rfq != null)
+                    if (rfqs.Count > 0)
                     {
-                        v.RfqId = rfq.Id; v.HasSelection = true; v.Vendor = rfq.PickedNames; v.Result.AwardPrice = rfq.PickedSubTotal ?? 0;
+                        v.RfqId = rfqs[0].Id; v.HasSelection = true; v.Vendor = string.Join(", ", rfqs.SelectMany(r => r.WonNames!.Split(", ")).Distinct()); v.Result.AwardPrice = rfqs.Sum(r => r.WonSubTotal);
                     }
                     break;
                 }

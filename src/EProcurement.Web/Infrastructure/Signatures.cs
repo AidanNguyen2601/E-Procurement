@@ -66,7 +66,7 @@ public class SignatureService
             // kết quả chia: nội dung ký gồm cả bảng phân bổ; kết quả một NCC giữ nguyên cấu trúc để chữ ký cũ vẫn khớp
             DocType.RFQ when await _db.Rfqs.AsNoTracking().AnyAsync(x => x.Id == id && x.IsSplitAward) => await _db.Rfqs.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.ProposedVendorId, x.EvaluationMethod,
                 Quotes = x.Vendors.OrderBy(v => v.VendorId).Select(v => new { v.VendorId, v.TotalAmount, v.VatPercent, v.TechnicalPass, v.TechnicalScore }),
-                Awards = x.Awards.OrderBy(a => a.RfqLineId).ThenBy(a => a.VendorId).Select(a => new { a.RfqLineId, a.VendorId, a.Quantity, a.UnitPrice }) }).FirstOrDefaultAsync(),
+                Awards = x.Awards.Where(a => a.State != RfqAwardState.Voided).OrderBy(a => a.RfqLineId).ThenBy(a => a.VendorId).ThenBy(a => a.Round).Select(a => new { a.RfqLineId, a.VendorId, a.Quantity, a.UnitPrice }) }).FirstOrDefaultAsync(),
             DocType.RFQ => await _db.Rfqs.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.ProposedVendorId, x.EvaluationMethod,
                 Quotes = x.Vendors.OrderBy(v => v.VendorId).Select(v => new { v.VendorId, v.TotalAmount, v.VatPercent, v.TechnicalPass, v.TechnicalScore }) }).FirstOrDefaultAsync(),
             DocType.DirectAward => await _db.DirectAwards.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.VendorId, x.Reason, x.NegotiatedTotal, x.VatPercent,

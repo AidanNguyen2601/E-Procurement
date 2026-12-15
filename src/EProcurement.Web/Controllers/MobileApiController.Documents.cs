@@ -79,7 +79,7 @@ public partial class MobileApiController
                         ("Từ đề nghị", r.PurchaseRequest?.Number), ("Người phụ trách", r.Buyer?.FullName)),
                     r.IsSplitAward && priced
                         // chia kết quả: người duyệt phải thấy giao gì, cho ai, giá nào
-                        ? r.Awards.OrderBy(a => r.Lines.FirstOrDefault(l => l.Id == a.RfqLineId)?.SortOrder).ThenByDescending(a => a.Amount)
+                        ? r.ShownAwards.OrderBy(a => r.Lines.FirstOrDefault(l => l.Id == a.RfqLineId)?.SortOrder).ThenByDescending(a => a.Amount)
                             .Select(a => { var l = r.Lines.First(x => x.Id == a.RfqLineId); return Line(l.Description, $"{a.Vendor?.Name}: {a.Quantity:0.###} {l.Unit} × {a.UnitPrice.ToMoney()} đ", a.Amount); })
                         : r.Vendors.Where(v => v.Responded).OrderBy(v => v.TotalAmount).Select(v => Line(v.Vendor?.Name, v.VendorId == r.ProposedVendorId ? "Được đề xuất" : "Báo giá hợp lệ đã nhận", priced ? v.TotalAmount : null)),
                     r.Status == RfqStatus.PendingApproval);

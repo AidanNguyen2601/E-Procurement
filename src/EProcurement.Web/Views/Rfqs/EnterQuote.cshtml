@@ -35,6 +35,10 @@
         </tbody>
         <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">@L["Tổng trước VAT"]</td><td class="money" id="sum">0</td><td></td></tr></tfoot>
     </table></div></div>
+    @if (Model.RfqVendor?.Rfq?.AllowSplitAward == true)
+    {
+        <div class="card mb-3"><div class="card-body py-2"><partial name="_QuoteTiers" model="new QuoteTiersViewModel { Tiers = Model.Tiers, Lines = Model.Lines.Select(l => (l.RfqLineId, l.Description, l.Quantity)).ToList() }" /></div></div>
+    }
     <button class="btn btn-primary">@L["Lưu báo giá"]</button>
     <a asp-action="Details" asp-route-id="@Model.RfqVendor?.RfqId" class="btn btn-light">@L["Hủy"]</a>
 </form>
@@ -43,6 +47,7 @@
     function calc() {
         let s = 0;
         document.querySelectorAll('tbody tr').forEach(tr => {
+            if (!tr.querySelector('.qty')) return;   // bảng giá theo số lượng
             const q = parseFloat(tr.querySelector('.qty').dataset.q) || 0, p = parseFloat(tr.querySelector('.price').value) || 0;
             tr.querySelector('.amt').textContent = Math.round(q * p).toLocaleString('vi-VN'); s += q * p;
         });

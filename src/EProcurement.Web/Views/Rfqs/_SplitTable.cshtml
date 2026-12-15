@@ -2,14 +2,15 @@
 <table class="table table-sm mb-0" data-grid="off" id="splitResult">
     <thead><tr><th>@L["Nhà cung cấp"]</th><th>@L["Hàng hóa / dịch vụ"]</th><th class="money">@L["Số lượng"]</th><th class="money">@L["Đơn giá"]</th><th class="money">@L["Thành tiền"]</th></tr></thead>
     <tbody>
-    @foreach (var g in Model.Awards.GroupBy(a => a.VendorId).OrderByDescending(g => g.Sum(a => a.Amount)))
+    @* Khi chờ duyệt chuyển phần còn lại: hiện cả phần đang có hiệu lực lẫn phần đề xuất; phần của đơn đã hủy gạch ngang *@
+    @foreach (var g in Model.Awards.GroupBy(a => (a.VendorId, a.Round, a.State)).OrderBy(g => g.Key.State).ThenByDescending(g => g.Sum(a => a.Amount)))
     {
         var first = true;
         foreach (var l in Model.Lines)
         {
             foreach (var a in g.Where(a => a.RfqLineId == l.Id))
             {
-                <tr><td class="fw-semibold">@(first ? a.Vendor?.Name : "")</td><td>@l.Description</td><td class="money">@a.Quantity.ToQty() @l.Unit</td><td class="money">@a.UnitPrice.ToMoney()</td><td class="money">@a.Amount.ToMoney()</td></tr>
+                <tr class="@(a.State == RfqAwardState.Voided ? "text-muted text-decoration-line-through" : a.State == RfqAwardState.Proposed ? "table-warning" : "")"><td class="fw-semibold">@(first ? a.Vendor?.Name : "")@if (first && a.State != RfqAwardState.Active) { <span class="badge bg-light text-dark border ms-1">@a.State.GetDisplayName()</span> }@if (first && a.PurchaseOrder != null) { <span class="small fw-normal"> @a.PurchaseOrder.Number</span> }</td><td>@l.Description</td><td class="money">@a.Quantity.ToQty() @l.Unit</td><td class="money">@a.UnitPrice.ToMoney()</td><td class="money">@a.Amount.ToMoney()</td></tr>
                 first = false;
             }
         }
