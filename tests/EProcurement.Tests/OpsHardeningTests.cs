@@ -77,6 +77,10 @@ public class OpsHardeningTests
         new ConcurrencyInterceptor(new HttpContextAccessor { HttpContext = http }).Apply(db);
         Assert.Equal(stale, db.Entry(pr).Property(x => x.RowVersion).OriginalValue);       // đúng thực thể có Id khớp
         Assert.NotEqual(stale, db.Entry(other).Property(x => x.RowVersion).OriginalValue); // thực thể khác không bị đụng
+        // lưu lần hai trong cùng yêu cầu ("Lưu & gửi duyệt"): không áp lại phiên bản cũ của form
+        db.Entry(pr).Property(x => x.RowVersion).OriginalValue = new byte[] { 9 };
+        new ConcurrencyInterceptor(new HttpContextAccessor { HttpContext = http }).Apply(db);
+        Assert.Equal(new byte[] { 9 }, db.Entry(pr).Property(x => x.RowVersion).OriginalValue);
     }
 
     [Fact]

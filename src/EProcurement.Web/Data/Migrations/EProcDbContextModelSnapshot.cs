@@ -332,6 +332,108 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("ApprovalDelegations");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalFlow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MaxAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("MinAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<bool>("SkipWeekend")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("DocumentType", "IsActive");
+
+                    b.ToTable("ApprovalFlows");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalFlowStep", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApprovalFlowId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Approver")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("EscalateTo")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("MinAmount")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequireAll")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SlaHours")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalFlowId");
+
+                    b.ToTable("ApprovalFlowSteps");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalHistory", b =>
                 {
                     b.Property<int>("Id")
@@ -403,6 +505,100 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("CompanyId", "Type", "Department");
 
                     b.ToTable("ApprovalLimits");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ActivatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Approver")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DecidedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EscalateTo")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime?>("EscalatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FlowName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequireAll")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<bool>("SkipWeekend")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SlaHours")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("Status", "DueAt");
+
+                    b.HasIndex("DocumentType", "DocumentId", "Round");
+
+                    b.HasIndex("Status", "DocumentType", "Approver");
+
+                    b.ToTable("ApprovalTasks");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Attachment", b =>
@@ -8268,6 +8464,27 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("ToUser");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalFlow", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalFlowStep", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.ApprovalFlow", "ApprovalFlow")
+                        .WithMany("Steps")
+                        .HasForeignKey("ApprovalFlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovalFlow");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalHistory", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "User")
@@ -8277,6 +8494,16 @@ namespace EProcurement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalTask", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DecidedBy");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Attachment", b =>
@@ -10776,6 +11003,11 @@ namespace EProcurement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ApprovalFlow", b =>
+                {
+                    b.Navigation("Steps");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Auction", b =>

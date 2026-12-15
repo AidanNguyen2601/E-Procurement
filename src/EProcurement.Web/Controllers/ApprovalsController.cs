@@ -9,8 +9,8 @@ using Microsoft.Extensions.Options;
 
 namespace EProcurement.Web.Controllers;
 
-/// <summary>Hộp thư chờ duyệt của người dùng hiện tại (PR + PO)</summary>
-[Authorize(Roles = AppRoles.Approvers)]
+/// <summary>Hộp thư chờ duyệt của người dùng hiện tại (PR + PO). Mọi vai trò mở được vì luồng cấu hình có thể giao cho bất kỳ ai; mỗi người chỉ thấy việc của mình.</summary>
+[Authorize]
 public class ApprovalsController : ProcControllerBase
 {
     /// <summary>Mỗi nhóm chờ duyệt chỉ hiện tối đa ngần này mục (cũ nhất / ưu tiên nhất trước) để hộp thư luôn mở nhanh dù tồn đọng lớn</summary>
@@ -24,7 +24,10 @@ public class ApprovalsController : ProcControllerBase
     {
         var vm = new ApprovalInboxViewModel();
         var prQ = Db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).AsNoTracking();
-        vm.Requests = await ApprovalRules.PendingRequests(prQ, User).OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
+        var flows = HttpContext.RequestServices.GetRequiredService<ApprovalFlowService>();
+        var prFlow = await flows.PendingIdsAsync(User, DocType.PR); var poFlow = await flows.PendingIdsAsync(User, DocType.PO);
+        ViewBag.PrSteps = await flows.StepTextAsync(DocType.PR, prFlow); ViewBag.PoSteps = await flows.StepTextAsync(DocType.PO, poFlow);
+        vm.Requests = await ApprovalRules.PendingRequests(prQ, User, prFlow).OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
         vm.Requests = vm.Requests.OrderByDescending(p => p.Priority).ThenBy(p => p.SubmittedAt).ToList();
         var budgets = HttpContext.RequestServices.GetRequiredService<BudgetService>();
         var flags = new Dictionary<int, string>();
@@ -33,9 +36,8 @@ public class ApprovalsController : ProcControllerBase
                 if (BudgetService.Problem(await budgets.CheckAsync(p)) is string problem) flags[p.Id] = problem;
         ViewBag.BudgetFlags = flags;
 
-        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
-            vm.Orders = await Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest)
-                .Where(p => p.Status == PoStatus.PendingApproval).OrderBy(p => p.CreatedAt).Take(Cap).ToListAsync();
+        vm.Orders = await ApprovalRules.PendingOrders(Db.PurchaseOrders.Include(p => p.Vendor).Include(p => p.Buyer).Include(p => p.PurchaseRequest), Db, User, poFlow)
+            .OrderBy(p => p.CreatedAt).Take(Cap).ToListAsync();
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
             vm.PoChanges = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(c => c.RequestedBy)
                 .Where(c => c.Status == PoChangeStatus.Pending).OrderBy(c => c.RequestedAt).Take(Cap).ToListAsync();

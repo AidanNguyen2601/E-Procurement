@@ -26,7 +26,7 @@ public class OrderingController : ProcControllerBase
         var ordered = await db.PurchaseOrderLines.Where(l => l.PurchaseOrder!.ContractId == c.Id && l.PurchaseOrder.Status != PoStatus.Cancelled)
             .Select(l => new { l.ItemId, l.Description, l.Quantity }).ToListAsync();
         var pending = await db.PurchaseRequestLines.Where(l => l.PurchaseRequest!.ContractId == c.Id && l.PurchaseRequestId != excludePrId
-                && (l.PurchaseRequest.Status == PrStatus.Submitted || l.PurchaseRequest.Status == PrStatus.PendingDirector || l.PurchaseRequest.Status == PrStatus.Approved))
+                && (l.PurchaseRequest.Status == PrStatus.Submitted || l.PurchaseRequest.Status == PrStatus.PendingDirector || l.PurchaseRequest.Status == PrStatus.InApproval || l.PurchaseRequest.Status == PrStatus.Approved))
             .Select(l => new { l.ItemId, l.Description, l.Quantity }).ToListAsync();
         return c.Lines.ToDictionary(l => l.Id, l =>
         {

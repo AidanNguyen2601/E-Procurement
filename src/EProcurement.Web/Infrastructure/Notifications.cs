@@ -147,6 +147,7 @@ public class NotificationService
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Đề nghị chờ Giám đốc duyệt: {pr.Number}", $"{label} · {pr.EstimatedTotal.ToMoney()} đ", e, $"act:PR:{pr.Id}:{pr.Status}");
                 if (pr.Status == PrStatus.Approved)
                     Add(await UsersAsync(u => u.Role == AppRoles.Buyer), NotificationKind.Action, $"Đề nghị đã duyệt, chờ mua hàng: {pr.Number}", label, e, $"act:PR:{pr.Id}:{pr.Status}");
+                if (pr.Status == PrStatus.InApproval) await FlowTasksAsync(e, $"Đề nghị chờ bạn duyệt: {pr.Number}", $"{label} · {pr.EstimatedTotal.ToMoney()} đ");
                 Owner(pr.RequesterId, e, $"{pr.Number}: {e.Action}", pr.Status == PrStatus.Rejected ? NotificationKind.Warning : NotificationKind.Info);
                 break;
             }
@@ -154,7 +155,7 @@ public class NotificationService
             {
                 var po = await _db.PurchaseOrders.AsNoTracking().Include(x => x.PurchaseRequest).Include(x => x.Vendor).FirstOrDefaultAsync(x => x.Id == e.Id);
                 if (po == null) return;
-                if (po.Status == PoStatus.PendingApproval)
+                if (po.Status == PoStatus.PendingApproval && !await FlowTasksAsync(e, $"Đơn mua hàng chờ bạn duyệt: {po.Number}", $"{po.Vendor?.Name} · {po.Total.ToMoney()} đ"))
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Đơn mua hàng chờ duyệt: {po.Number}", $"{po.Vendor?.Name} · {po.Total.ToMoney()} đ", e, $"act:PO:{po.Id}:{po.Status}");
                 var ch = await _db.PurchaseOrderChanges.AsNoTracking().FirstOrDefaultAsync(c => c.PurchaseOrderId == po.Id && c.Status == PoChangeStatus.Pending);
                 if (ch != null)
@@ -281,6 +282,30 @@ public class NotificationService
                 break;
             }
         }
+    }
+
+    /// <summary>Báo người duyệt của bước đang chờ trong luồng cấu hình; false = chứng từ không đi theo luồng</summary>
+    private async Task<bool> FlowTasksAsync(DocEvent e, string title, string message)
+    {
+        var tasks = await _db.ApprovalTasks.AsNoTracking().Where(t => t.DocumentType == e.Type && t.DocumentId == e.Id && t.Status == ApprovalTaskStatus.Pending).ToListAsync();
+        foreach (var t in tasks)
+            Add(await ApprovalActors.NotifyAsync(_db, t), NotificationKind.Action, title, $"{message} · bước {t.Name}" + (t.DueAt != null ? $" · hạn {t.DueAt:dd/MM HH:mm}" : ""), e, $"act:task:{t.Id}");
+        return tasks.Count > 0;
+    }
+
+    /// <summary>Báo người được chuyển cấp và người lập chứng từ sau khi một bước duyệt quá hạn</summary>
+    public async Task NotifyEscalationsAsync(IReadOnlyList<ApprovalTask> tasks)
+    {
+        await TemplatesAsync();
+        foreach (var t in tasks)
+        {
+            var no = t.DocumentType == DocType.PR ? await _db.PurchaseRequests.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync()
+                : await _db.PurchaseOrders.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync();
+            var url = UrlOf(t.DocumentType, t.DocumentId);
+            Add(await ApprovalActors.NotifyAsync(_db, t), NotificationKind.Action, $"Quá hạn duyệt, chuyển cấp: {no}", $"Bước {t.Name} quá hạn {t.DueAt:dd/MM/yyyy HH:mm}", null, $"act:task:{t.Id}:esc", url, t.DocumentType, t.DocumentId);
+            Add(new[] { t.OwnerId }, NotificationKind.Info, $"{no}: bước {t.Name} quá hạn, đã chuyển cấp", null, null, $"info:task:{t.Id}:esc", url, t.DocumentType, t.DocumentId);
+        }
+        await _db.SaveChangesAsync();
     }
 
     // ------------------------------------------------------------------ nhắc hạn định kỳ
@@ -487,7 +512,9 @@ public class NotificationService
                     ? await UsersAsync(u => u.Role == AppRoles.Approver && u.Department == pr.Department && u.Id != pr.RequesterId) : directors;
                 R(to, NotificationKind.Reminder, $"Nhắc: {pr.Number} chờ duyệt từ {pr.SubmittedAt.ToDate()}", pr.Title, DocType.PR, pr.Id, $"rem:PR:{pr.Id}:stale:{week}");
             }
-            foreach (var po in await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval && p.CreatedAt < stale).ToListAsync())
+            foreach (var t in await _db.ApprovalTasks.AsNoTracking().Where(t => t.Status == ApprovalTaskStatus.Pending && t.ActivatedAt < stale).ToListAsync())
+                R(await ApprovalActors.NotifyAsync(_db, t), NotificationKind.Reminder, $"Nhắc: {t.DocumentType.GetDisplayName()} chờ bạn duyệt từ {t.ActivatedAt.ToDate()}", $"Bước {t.Name}", t.DocumentType, t.DocumentId, $"rem:task:{t.Id}:stale:{week}");
+            foreach (var po in await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval && p.CreatedAt < stale && !_db.ApprovalTasks.Any(t => t.DocumentType == DocType.PO && t.DocumentId == p.Id && t.Status == ApprovalTaskStatus.Pending)).ToListAsync())
                 R(directors, NotificationKind.Reminder, $"Nhắc: {po.Number} chờ duyệt", null, DocType.PO, po.Id, $"rem:PO:{po.Id}:stale:{week}");
             foreach (var c in await _db.PurchaseOrderChanges.AsNoTracking().Include(c => c.PurchaseOrder).Where(c => c.Status == PoChangeStatus.Pending && c.RequestedAt < stale).ToListAsync())
                 R(directors, NotificationKind.Reminder, $"Nhắc: điều chỉnh {c.Code} của {c.PurchaseOrder!.Number} chờ duyệt", null, DocType.PO, c.PurchaseOrderId, $"rem:PO:{c.PurchaseOrderId}:change:{c.Id}:stale:{week}");
@@ -598,6 +625,17 @@ public class NotificationWorker : BackgroundService
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Quét đề nghị định kỳ lỗi"); } // không để lỗi ở đây chặn nhắc hạn và email
                 var svc = scope.ServiceProvider.GetRequiredService<NotificationService>();
+                try
+                {
+                    var moved = await scope.ServiceProvider.GetRequiredService<ApprovalFlowService>().EscalateDueAsync(DateTime.Now);
+                    if (moved.Count > 0) { await svc.NotifyEscalationsAsync(moved); _log.LogInformation("Luồng duyệt: chuyển cấp {Count} việc quá hạn", moved.Count); }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // vd. có người vừa duyệt đúng lúc chuyển cấp: bỏ các thay đổi dở để lần quét sau làm lại
+                    scope.ServiceProvider.GetRequiredService<EProcDbContext>().ChangeTracker.Clear();
+                    _log.LogWarning(ex, "Quét chuyển cấp duyệt lỗi");
+                }
                 var n = await svc.RunRemindersAsync();
                 var m = await svc.SendEmailsAsync(stop);
                 if (n + m > 0) _log.LogInformation("Thông báo: {Reminders} nhắc hạn mới, {Emails} email đã gửi", n, m);

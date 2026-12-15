@@ -13,13 +13,13 @@
     var buyer = User.IsPurchasing();
     var changes = (List<PurchaseOrderChange>)ViewBag.Changes;
     var pending = changes.FirstOrDefault(c => c.Status == PoChangeStatus.Pending);
-    var canDecide = Model.Status == PoStatus.PendingApproval && (User.IsInRole(AppRoles.Director) || User.IsAdmin());
+    bool canDecide = ViewBag.CanDecide, hasFlow = ViewBag.HasFlow;
     var flow = new[] { PoStatus.Draft, PoStatus.PendingApproval, PoStatus.Approved, PoStatus.Issued, PoStatus.PartiallyReceived, PoStatus.Received };
     var received = Model.Lines.Sum(l => l.Quantity) == 0 ? 0 : Model.Lines.Sum(l => Math.Min(l.ReceivedQuantity, l.Quantity)) * 100 / Model.Lines.Sum(l => l.Quantity);
 }
 <div class="card mb-3"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div class="flow">
-        @foreach (var s in flow.Where(s => s != PoStatus.PendingApproval || needsDirector))
+        @foreach (var s in flow.Where(s => s != PoStatus.PendingApproval || needsDirector || hasFlow))
         {
             var cls = Model.Status == PoStatus.Cancelled ? "" : (int)s < (int)Model.Status ? "done" : s == Model.Status ? "current" : "";
             <span class="step @cls">@s.GetDisplayName()</span>
@@ -30,6 +30,7 @@
         @if (Model.Revision > 0 && Model.ClosedShortAt == null) { <span class="badge bg-info-subtle text-info-emphasis">@L["Đã điều chỉnh"] @Model.RevisedAt.ToDateTime()</span> }
         @if (Model.ClosedShortAt != null && Model.Status == PoStatus.Received) { <span class="badge bg-warning text-dark">@L["Đóng – giao thiếu"]</span> }</div>
 </div></div>
+@await Component.InvokeAsync("ApprovalSteps", new { type = DocType.PO, id = Model.Id })
 @if (pending != null) { <partial name="_PendingChange" model="pending" /> }
 @if (ViewBag.PriceGap is PriceGap { Net: not 0 } gap)
 {
@@ -50,7 +51,7 @@
     @if (buyer && Model.Status == PoStatus.Draft)
     {
         <a class="btn btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id">@L["Sửa"]</a>
-        <form asp-action="Submit" asp-route-id="@Model.Id" method="post"><button class="btn btn-primary">@(needsDirector ? L["Trình Giám đốc duyệt"] : L["Duyệt đơn hàng"])</button></form>
+        <form asp-action="Submit" asp-route-id="@Model.Id" method="post"><button class="btn btn-primary">@(needsDirector ? L["Trình Giám đốc duyệt"] : L["Trình duyệt"])</button></form>
     }
     @if (buyer && Model.Status == PoStatus.Approved)
     {
@@ -83,7 +84,7 @@
 @if (canDecide)
 {
     <div class="card mb-3 border-warning"><div class="card-body">
-        <div class="fw-semibold mb-2">Phê duyệt Giám đốc – giá trị @Model.Total.ToMoney() đ@(Model.Total > threshold ? L[" vượt ngưỡng {0} đ", threshold.ToMoney()] : "")</div>
+        <div class="fw-semibold mb-2">@(hasFlow ? L["Phê duyệt bước hiện tại"] : L["Phê duyệt Giám đốc"]) – @L["giá trị"] @Model.Total.ToMoney() đ@(!hasFlow && Model.Total > threshold ? L[" vượt ngưỡng {0} đ", threshold.ToMoney()] : "")</div>
         @if (Model.PriceDeviationReason != null) { <div class="small mb-2 text-danger">@L["Mua sắm trực tiếp có đơn giá cao hơn PO tham chiếu"] @Model.ReferencePo?.Number: @Model.PriceDeviationReason</div> }
         @if (overCeiling.Count > 0) { <div class="small mb-2 text-danger">Vượt giá trần tiêu chuẩn: @string.Join("; ", overCeiling.Select(o => $"{o.Description} {o.Price.ToMoney()} > {o.Std.Ceiling.ToMoney()}")) · Lý do: @Model.StandardPriceReason</div> }
         <form asp-action="Decide" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">

@@ -1,5 +1,5 @@
 @model ApprovalInboxViewModel
-@{ ViewData["Title"] = "Chứng từ chờ tôi duyệt"; var returnUrl = "/Approvals"; }
+@{ ViewData["Title"] = "Chứng từ chờ tôi duyệt"; var returnUrl = "/Approvals"; var prSteps = (Dictionary<int, string>)ViewBag.PrSteps; var poSteps = (Dictionary<int, string>)ViewBag.PoSteps; }
 @if (Model.Requests.Count > EProcurement.Web.Controllers.ApprovalsController.BudgetFlagCap) { <div class="alert alert-light border small">@L["Cảnh báo ngân sách chỉ hiển thị cho {0} đề nghị đầu; các đề nghị còn lại vẫn được kiểm tra khi mở chi tiết hoặc duyệt.", EProcurement.Web.Controllers.ApprovalsController.BudgetFlagCap]</div> }
 @if (ViewBag.Capped == true) { <div class="alert alert-warning small">@L["Có nhóm chờ duyệt vượt {0} mục – chỉ hiển thị {0} mục đầu (ưu tiên cao / cũ nhất trước). Xử lý xong sẽ hiện tiếp các mục còn lại.", EProcurement.Web.Controllers.ApprovalsController.Cap]</div> }
 <div class="card mb-4"><div class="card-header">@L["Đề nghị mua hàng ("]@Model.Requests.Count)</div>
@@ -16,7 +16,7 @@
             <td>@p.NeededDate.ToDate()</td>
             <td class="money">@p.EstimatedTotal.ToMoney()
                 @if (((Dictionary<int, string>)ViewBag.BudgetFlags).TryGetValue(p.Id, out var bp)) { <div><span class="badge bg-danger" title="@bp">@L["Vượt ngân sách"]</span></div> }</td>
-            <td><partial name="_Badge" model="p.Status" /></td>
+            <td>@if (prSteps.TryGetValue(p.Id, out var st)) { <span class="badge bg-warning text-dark">@L["Bước"] @st</span> } else { <partial name="_Badge" model="p.Status" /> }</td>
             <td>
                 <form asp-controller="PurchaseRequests" asp-action="Decide" asp-route-id="@p.Id" method="post" class="d-flex gap-1">
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
@@ -203,14 +203,17 @@
         </table></div></div>
     }
 
-    <div class="card"><div class="card-header">@L["Đơn mua hàng vượt ngưỡng ("]@Model.Orders.Count)</div>
+}
+@if (User.IsInRole(AppRoles.Director) || User.IsAdmin() || Model.Orders.Any())
+{
+    <div class="card"><div class="card-header">@L["Đơn mua hàng chờ duyệt ("]@Model.Orders.Count)</div>
     <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>@L["Số PO"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Từ PR"]</th><th>@L["Người lập"]</th><th class="money">@L["Tổng giá trị"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
         <tbody>
         @foreach (var p in Model.Orders)
         {
             <tr>
-                <td><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a></td>
+                <td><a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a>@if (poSteps.TryGetValue(p.Id, out var ps)) { <div><span class="badge bg-warning text-dark">@L["Bước"] @ps</span></div> }</td>
                 <td>@p.Vendor?.Name</td><td>@p.PurchaseRequest?.Number</td><td>@p.Buyer?.FullName</td>
                 <td class="money fw-bold">@p.Total.ToMoney()</td>
                 <td>

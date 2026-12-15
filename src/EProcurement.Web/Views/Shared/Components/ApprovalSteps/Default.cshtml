@@ -1,0 +1,28 @@
+@model List<ApprovalTask>
+@if (Model.Count > 0)
+{
+    var names = (Dictionary<int, string>)ViewBag.Names; var stages = Model.GroupBy(t => t.Order).OrderBy(g => g.Key).ToList(); var n = 0;
+    <div class="card mb-3" id="approvalSteps"><div class="card-header">@L["Các bước duyệt"] <span class="small text-muted fw-normal">· @Model[0].FlowName@(Model[0].Round > 1 ? " · " + L["lần trình {0}", Model[0].Round] : "")</span></div>
+        <div class="card-body p-0"><table class="table table-sm mb-0 align-middle" data-grid="off">
+            <thead><tr><th style="width:60px">@L["Bước"]</th><th>@L["Nội dung"]</th><th>@L["Người duyệt"]</th><th>@L["Hạn"]</th><th>@L["Trạng thái"]</th></tr></thead>
+            <tbody>
+            @foreach (var g in stages)
+            {
+                n++; var first = true;
+                foreach (var t in g)
+                {
+                    var overdue = t.Status == ApprovalTaskStatus.Pending && t.DueAt < DateTime.Now;
+                    <tr class="@(t.Status == ApprovalTaskStatus.Pending ? "table-warning" : "")">
+                        <td>@if (first) { <b>@n</b> }</td>
+                        <td>@t.Name @if (first && g.Count() > 1) { <div class="small text-muted">@(t.RequireAll ? L["song song, tất cả phải duyệt"] : L["song song, chỉ cần một người duyệt"])</div> }</td>
+                        <td>@ApprovalActors.Text(t.Approver, names) @if (t.EscalatedAt != null) { <div class="small text-danger">@L["chuyển cấp cho {0} lúc {1}", ApprovalActors.Text(t.EscalateTo, names), t.EscalatedAt.ToDateTime()]</div> }</td>
+                        <td class="small @(overdue ? "text-danger fw-semibold" : "")">@(t.DueAt != null ? t.DueAt.ToDateTime() : t.SlaHours > 0 ? L["{0} giờ", t.SlaHours] : "")</td>
+                        <td><span class="badge @(t.Status switch { ApprovalTaskStatus.Approved => "bg-success", ApprovalTaskStatus.Rejected => "bg-danger", ApprovalTaskStatus.Pending => "bg-warning text-dark", _ => "bg-light text-dark border" })">@t.Status.GetDisplayName()</span>
+                            @if (t.DecidedBy != null) { <div class="small text-muted">@t.DecidedBy.FullName · @t.DecidedAt.ToDateTime()</div> } @if (t.Note != null) { <div class="small text-muted">@L[t.Note]</div> }</td>
+                    </tr>
+                    first = false;
+                }
+            }
+            </tbody>
+        </table></div></div>
+}

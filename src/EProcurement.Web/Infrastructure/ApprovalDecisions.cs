@@ -9,13 +9,23 @@ namespace EProcurement.Web.Infrastructure;
 public static class ApprovalRules
 {
     /// <summary>Đề nghị đang chờ người này duyệt (chưa sắp xếp, chưa giới hạn số dòng)</summary>
-    public static IQueryable<PurchaseRequest> PendingRequests(IQueryable<PurchaseRequest> q, ClaimsPrincipal user)
+    /// <param name="flowIds">Các đề nghị chờ người này theo luồng cấu hình (<see cref="ApprovalFlowService.PendingIdsAsync"/>)</param>
+    public static IQueryable<PurchaseRequest> PendingRequests(IQueryable<PurchaseRequest> q, ClaimsPrincipal user, IReadOnlyCollection<int>? flowIds = null)
     {
-        if (user.IsAdmin()) return q.Where(p => p.Status == PrStatus.Submitted || p.Status == PrStatus.PendingDirector);
-        if (user.IsInRole(AppRoles.Director)) return q.Where(p => p.Status == PrStatus.PendingDirector);
+        var ids = flowIds ?? Array.Empty<int>();
+        if (user.IsAdmin()) return q.Where(p => p.Status == PrStatus.Submitted || p.Status == PrStatus.PendingDirector || (p.Status == PrStatus.InApproval && ids.Contains(p.Id)));
+        if (user.IsInRole(AppRoles.Director)) return q.Where(p => p.Status == PrStatus.PendingDirector || (p.Status == PrStatus.InApproval && ids.Contains(p.Id)));
         var dept = user.GetDepartment();
-        var me = user.GetUserId();
-        return q.Where(p => p.Status == PrStatus.Submitted && p.Department == dept && p.RequesterId != me);
+        var me = user.GetUserId(); var approver = user.IsInRole(AppRoles.Approver);
+        return q.Where(p => (approver && p.Status == PrStatus.Submitted && p.Department == dept && p.RequesterId != me) || (p.Status == PrStatus.InApproval && ids.Contains(p.Id)));
+    }
+
+    /// <summary>Đơn hàng đang chờ người này duyệt: theo luồng cấu hình, hoặc (Giám đốc / Quản trị) đơn không đi theo luồng</summary>
+    public static IQueryable<PurchaseOrder> PendingOrders(IQueryable<PurchaseOrder> q, EProcDbContext db, ClaimsPrincipal user, IReadOnlyCollection<int> flowIds)
+    {
+        var director = CanDecideOrders(user);
+        return q.Where(p => p.Status == PoStatus.PendingApproval && (flowIds.Contains(p.Id)
+            || (director && !db.ApprovalTasks.Any(t => t.DocumentType == DocType.PO && t.DocumentId == p.Id && t.Status == ApprovalTaskStatus.Pending))));
     }
 
     public static bool CanDecide(PurchaseRequest pr, ClaimsPrincipal user)
@@ -57,9 +67,10 @@ public class ApprovalDecisions
     private readonly BudgetService _budgets;
     private readonly SettingsStore _store;
     private readonly ProcurementSettings _settings;
+    private readonly ApprovalFlowService _flows;
 
-    public ApprovalDecisions(EProcDbContext db, ApprovalMatrix matrix, BudgetService budgets, SettingsStore store, IOptions<ProcurementSettings> s)
-    { _db = db; _matrix = matrix; _budgets = budgets; _store = store; _settings = s.Value; }
+    public ApprovalDecisions(EProcDbContext db, ApprovalMatrix matrix, BudgetService budgets, SettingsStore store, IOptions<ProcurementSettings> s, ApprovalFlowService flows)
+    { _db = db; _matrix = matrix; _budgets = budgets; _store = store; _settings = s.Value; _flows = flows; }
 
     public bool BudgetBlocks => string.Equals(_settings.BudgetControl, "Block", StringComparison.OrdinalIgnoreCase);
 
@@ -71,7 +82,7 @@ public class ApprovalDecisions
         return BudgetService.Problem(await _budgets.CheckAsync(pr), localize);
     }
 
-    public async Task<Decision> RequestAsync(PurchaseRequest pr, bool approve, string? comment)
+    public async Task<Decision> RequestAsync(PurchaseRequest pr, ClaimsPrincipal user, bool approve, string? comment)
     {
         if (!approve && string.IsNullOrWhiteSpace(comment)) return new(I18n.T("Vui lòng nhập lý do từ chối."));
         var level = pr.Status == PrStatus.Submitted ? "Trưởng bộ phận" : "Giám đốc";
@@ -80,6 +91,15 @@ public class ApprovalDecisions
             if (BudgetBlocks) return new(I18n.T("Không duyệt được – vượt / chưa có ngân sách: ") + budget);
             if (string.IsNullOrWhiteSpace(comment)) return new(I18n.T("Đề nghị vượt / chưa có ngân sách – nhập ý kiến (lý do chấp thuận) khi duyệt. ") + budget);
             comment = $"{comment.Trim()} [Duyệt vượt ngân sách: {await BudgetProblemAsync(pr, localize: false)}]";
+        }
+        if (pr.Status == PrStatus.InApproval)
+        {
+            var d = await _flows.DecideAsync(user, DocType.PR, pr.Id, approve, comment);
+            if (d.Error != null) return new(d.Error);
+            pr.Status = d.Outcome switch { FlowOutcome.Approved => PrStatus.Approved, FlowOutcome.Rejected => PrStatus.Rejected, _ => PrStatus.InApproval };
+            // luôn cập nhật chứng từ: hai người duyệt song song cùng lúc thì một người nhận báo xung đột, không ai bỏ sót việc chuyển bước
+            _db.Entry(pr).Property(p => p.Status).IsModified = true;
+            return new(null, d.Action, d.Comment);
         }
         if (!approve)
         {
@@ -102,6 +122,14 @@ public class ApprovalDecisions
         if (approve && Sod.Guard(await Sod.SettingsAsync(_store), Sod.PoApprove, me, new int?[] { await Sod.PoCreatorAsync(_db, po.Id) }, I18n.T("người lập PO không được tự duyệt PO đó")) is string sod)
             return new(sod);
         if (!approve && string.IsNullOrWhiteSpace(comment)) return new(I18n.T("Vui lòng nhập lý do trả lại."));
+        if (await _flows.IsRunningAsync(DocType.PO, po.Id))
+        {
+            var d = await _flows.DecideAsync(user, DocType.PO, po.Id, approve, comment);
+            if (d.Error != null) return new(d.Error);
+            po.Status = d.Outcome switch { FlowOutcome.Approved => PoStatus.Approved, FlowOutcome.Rejected => PoStatus.Draft, _ => PoStatus.PendingApproval };
+            _db.Entry(po).Property(p => p.Status).IsModified = true;
+            return new(null, d.Action, d.Comment);
+        }
         po.Status = approve ? PoStatus.Approved : PoStatus.Draft;
         return new(null, approve ? "Giám đốc duyệt" : "Giám đốc trả lại", comment);
     }

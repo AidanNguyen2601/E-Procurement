@@ -59,7 +59,7 @@ public class BudgetService
     public BudgetService(EProcDbContext db) => _db = db;
 
     private static readonly PrStatus[] Reserving = { PrStatus.Approved, PrStatus.Processing };
-    private static readonly PrStatus[] Waiting = { PrStatus.Submitted, PrStatus.PendingDirector };
+    private static readonly PrStatus[] Waiting = { PrStatus.Submitted, PrStatus.PendingDirector, PrStatus.InApproval };
 
     public async Task<List<BudgetStatus>> StatusAsync(int year, int? excludePrId = null)
     {

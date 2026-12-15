@@ -34,6 +34,7 @@ public class SettingsController : Controller
         {
             ["users"] = await _db.Users.CountAsync(u => u.IsActive),
             ["limits"] = await _db.ApprovalLimits.CountAsync(),
+            ["flows"] = await _db.ApprovalFlows.CountAsync(f => f.IsActive),
             ["criteria"] = await _db.CriteriaSets.CountAsync(c => c.IsActive),
             ["tender"] = await _db.CriteriaSets.CountAsync(c => c.IsActive && (c.Kind == CriteriaKind.TenderQualification || c.Kind == CriteriaKind.TenderTechnical)),
             ["vendors"] = await _db.Vendors.CountAsync(),

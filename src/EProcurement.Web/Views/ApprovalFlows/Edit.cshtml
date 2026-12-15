@@ -1,0 +1,73 @@
+@using EProcurement.Web.Controllers
+@model FlowForm
+@{
+    var cats = (List<KeyValuePair<int, string>>)ViewBag.Categories; var companies = (List<KeyValuePair<int, string>>)ViewBag.Companies; var users = (List<KeyValuePair<int, string>>)ViewBag.Users;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+@functions {
+    Microsoft.AspNetCore.Html.IHtmlContent Approvers(string? selected, bool escalate, List<KeyValuePair<int, string>> users)
+    {
+        var b = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+        void Opt(string value, string text) => b.AppendHtml("<option value=\"").Append(value).AppendHtml(value == (selected ?? "") ? "\" selected>" : "\">").Append(text).AppendHtml("</option>");
+        Opt("", escalate ? I18n.T("Không chuyển") : I18n.T("-- Chọn người duyệt --"));
+        Opt(ApprovalFlowRules.Dept, I18n.T("Trưởng bộ phận của phòng đề nghị")); Opt(ApprovalFlowRules.Parent, I18n.T("Trưởng đơn vị cấp trên"));
+        foreach (var r in ApprovalFlowRules.Roles) Opt(ApprovalFlowRules.Role(r), I18n.T("Vai trò: {0}", AppRoles.DisplayName(r)));
+        foreach (var u in users) Opt(ApprovalFlowRules.User(u.Key), u.Value);
+        return b;
+    }
+}
+<form asp-action="Save" method="post" id="flowForm">
+    <input type="hidden" name="Id" value="@Model.Id" /><input type="hidden" name="RowVersion" value="@(ViewData["RowVersion"] as string)" />
+    <div class="card mb-3"><div class="card-header">@L["Phạm vi áp dụng"]</div><div class="card-body row g-3">
+        <div class="col-md-5"><label class="form-label">@L["Tên luồng"]</label><input name="Name" value="@Model.Name" maxlength="150" required class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Loại chứng từ"]</label><select name="DocumentType" class="form-select"><option value="PR" selected="@(Model.DocumentType == DocType.PR)">@DocType.PR.GetDisplayName()</option><option value="PO" selected="@(Model.DocumentType == DocType.PO)">@DocType.PO.GetDisplayName()</option></select></div>
+        <div class="col-md-4"><label class="form-label">@L["Pháp nhân"]</label><select name="CompanyId" class="form-select"><option value="0">@L["Mọi pháp nhân"]</option>@foreach (var c in companies) { <option value="@c.Key" selected="@(c.Key == Model.CompanyId)">@c.Value</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">@L["Phòng ban"]</label><select name="Department" class="form-select"><option value="">@L["Mọi phòng ban"]</option>@foreach (var d in ((IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Departments).Select(d => d.Text)) { <option value="@d" selected="@(d == Model.Department)">@d</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">@L["Nhóm hàng"]</label><select name="CategoryId" class="form-select"><option value="">@L["Mọi nhóm hàng"]</option>@foreach (var c in cats) { <option value="@c.Key" selected="@(c.Key == Model.CategoryId)">@c.Value</option> }</select></div>
+        <div class="col-md-3"><label class="form-label">@L["Giá trị từ (đ)"]</label><input name="MinAmount" type="number" min="0" step="1" required value="@Model.MinAmount.ToString("0", inv)" class="form-control text-end" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Đến dưới (đ, để trống = không giới hạn)"]</label><input name="MaxAmount" type="number" min="0" step="1" value="@Model.MaxAmount?.ToString("0", inv)" class="form-control text-end" /></div>
+        <div class="col-12 d-flex flex-wrap gap-4">
+            <label><input type="checkbox" name="SkipWeekend" value="true" class="form-check-input" checked="@Model.SkipWeekend" /> @L["Hạn duyệt không tính thứ Bảy, Chủ nhật"]</label>
+            <label><input type="checkbox" name="IsActive" value="true" class="form-check-input" checked="@Model.IsActive" /> @L["Bật luồng này"]</label></div>
+    </div></div>
+    <div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center">@L["Các bước duyệt"]<button type="button" class="btn btn-sm btn-outline-primary" id="addStep">@L["+ Thêm bước"]</button></div>
+        <div class="table-responsive"><table class="table mb-0 align-middle" data-grid="off" style="min-width:1080px">
+            <thead><tr><th style="width:80px">@L["Thứ tự"]</th><th>@L["Tên bước"]</th><th style="width:230px">@L["Người duyệt"]</th><th style="width:140px">@L["Khi song song"]</th><th style="width:140px">@L["Chỉ khi trên (đ)"]</th><th style="width:90px">@L["Hạn (giờ)"]</th><th style="width:230px">@L["Quá hạn chuyển cho"]</th><th></th></tr></thead>
+            <tbody id="steps">
+            @foreach (var s in Model.Steps)
+            {
+                <tr class="flow-step">
+                    <td><input data-s="Order" type="number" min="1" max="20" required value="@s.Order" class="form-control form-control-sm" /></td>
+                    <td><input data-s="Name" maxlength="100" required value="@s.Name" class="form-control form-control-sm" /></td>
+                    <td><select data-s="Approver" required class="form-select form-select-sm">@Approvers(s.Approver, false, users)</select></td>
+                    <td><select data-s="RequireAll" class="form-select form-select-sm"><option value="true" selected="@s.RequireAll">@L["Tất cả duyệt"]</option><option value="false" selected="@(!s.RequireAll)">@L["Chỉ cần một"]</option></select></td>
+                    <td><input data-s="MinAmount" type="number" min="0" step="1" required value="@s.MinAmount.ToString("0", inv)" class="form-control form-control-sm text-end" /></td>
+                    <td><input data-s="SlaHours" type="number" min="0" max="720" required value="@s.SlaHours" class="form-control form-control-sm" /></td>
+                    <td><select data-s="EscalateTo" class="form-select form-select-sm">@Approvers(s.EscalateTo, true, users)</select></td>
+                    <td><button type="button" class="btn btn-sm btn-link text-danger remove-step" title="@L["Xóa bước"]">✕</button></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        <div class="card-footer small text-muted">@L["Các bước cùng số thứ tự chạy song song. Hạn 0 giờ = không đặt hạn. Quá hạn thì người được chuyển và người duyệt ban đầu đều duyệt được; hệ thống không tự duyệt thay ai."]
+            @L["Người lập chứng từ không tự duyệt. Quản trị luôn duyệt thay được. Đơn hàng vượt giá trần luôn có thêm bước Giám đốc."]</div>
+    </div>
+    <button class="btn btn-primary">@L["Lưu luồng"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a>
+</form>
+@section Scripts {
+<script>
+    (function () {
+        var f = document.getElementById('flowForm'), body = document.getElementById('steps');
+        document.getElementById('addStep').addEventListener('click', function () {
+            var rows = body.querySelectorAll('.flow-step'), tr = rows[rows.length - 1].cloneNode(true), q = function (n) { return tr.querySelector('[data-s=' + n + ']'); };
+            q('Order').value = (parseInt(rows[rows.length - 1].querySelector('[data-s=Order]').value, 10) || rows.length) + 1;
+            q('Name').value = ''; q('Approver').value = ''; q('EscalateTo').value = ''; q('RequireAll').value = 'true'; q('MinAmount').value = 0; q('SlaHours').value = 0;
+            body.appendChild(tr); q('Name').focus();
+        });
+        body.addEventListener('click', function (e) { if (e.target.classList.contains('remove-step') && body.querySelectorAll('.flow-step').length > 1) e.target.closest('tr').remove(); });
+        f.addEventListener('submit', function () {
+            body.querySelectorAll('.flow-step').forEach(function (tr, i) { tr.querySelectorAll('[data-s]').forEach(function (el) { el.name = 'Steps[' + i + '].' + el.dataset.s; }); });
+        });
+    })();
+</script>
+}

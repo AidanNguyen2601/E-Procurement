@@ -66,7 +66,13 @@ public class SlaService
         var items = new List<(DocType, int, string, string, DateTime)>();
         var pr = await _db.PurchaseRequests.AsNoTracking().Where(p => p.Status == PrStatus.Submitted || p.Status == PrStatus.PendingDirector).Select(p => new { p.Id, p.Number, p.Status, At = p.SubmittedAt ?? p.CreatedAt }).ToListAsync();
         items.AddRange(pr.Select(p => (DocType.PR, p.Id, p.Number, p.Status == PrStatus.Submitted ? "Chờ trưởng bộ phận duyệt" : "Chờ Giám đốc duyệt", p.At)));
-        var po = await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval).Select(p => new { p.Id, p.Number, At = p.CreatedAt }).ToListAsync();
+        // luồng cấu hình: tính giờ chờ từ lúc tới lượt từng bước
+        var ft = await _db.ApprovalTasks.AsNoTracking().Where(t => t.Status == ApprovalTaskStatus.Pending).Select(t => new { t.DocumentType, t.DocumentId, t.Name, At = t.ActivatedAt ?? DateTime.Now }).ToListAsync();
+        var prIds = ft.Where(t => t.DocumentType == DocType.PR).Select(t => t.DocumentId).Distinct().ToList(); var poIds = ft.Where(t => t.DocumentType == DocType.PO).Select(t => t.DocumentId).Distinct().ToList();
+        var nums = (await _db.PurchaseRequests.AsNoTracking().Where(p => prIds.Contains(p.Id)).Select(p => new { p.Id, p.Number }).ToListAsync()).ToDictionary(p => (DocType.PR, p.Id), p => p.Number);
+        foreach (var p in await _db.PurchaseOrders.AsNoTracking().Where(p => poIds.Contains(p.Id)).Select(p => new { p.Id, p.Number }).ToListAsync()) nums[(DocType.PO, p.Id)] = p.Number;
+        items.AddRange(ft.Where(t => nums.ContainsKey((t.DocumentType, t.DocumentId))).Select(t => (t.DocumentType, t.DocumentId, nums[(t.DocumentType, t.DocumentId)], "Chờ duyệt: " + t.Name, t.At)));
+        var po = await _db.PurchaseOrders.AsNoTracking().Where(p => p.Status == PoStatus.PendingApproval && !poIds.Contains(p.Id)).Select(p => new { p.Id, p.Number, At = p.CreatedAt }).ToListAsync();
         items.AddRange(po.Select(p => (DocType.PO, p.Id, p.Number, "Chờ Giám đốc duyệt PO", p.At)));
         var pc = await _db.PurchaseOrderChanges.AsNoTracking().Where(c => c.Status == PoChangeStatus.Pending).Select(c => new { Id = c.PurchaseOrderId, c.PurchaseOrder!.Number, At = c.RequestedAt }).ToListAsync();
         items.AddRange(pc.Select(p => (DocType.PO, p.Id, p.Number, "Chờ Giám đốc duyệt điều chỉnh PO", p.At)));
