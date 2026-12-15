@@ -198,7 +198,7 @@ Quản trị chỉnh nội dung tại `/Glossary/Manage` (thêm / sửa / ẩn /
 
 Mọi thay đổi được ghi vào bảng `GlossaryChanges` (người sửa, thời gian, nội dung trước / sau) và xem tại `/Glossary/History`; có thể khôi phục một mục về trạng thái trước một thay đổi. Lịch sử không tự xóa.
 
-**Chạy tự động trên GitHub:** job `e2e` trong `.github/workflows/ci.yml` dựng bản Docker, chạy `tests/e2e/ci-prepare.sh` (chờ sẵn sàng, nạp dữ liệu mẫu) rồi chạy ba bộ kiểm thử. Job mới thêm, **chưa từng chạy trên máy chủ GitHub** nên đang đặt `continue-on-error: true`; khi chạy xanh ổn định thì bỏ dòng đó để thành bắt buộc. Bộ `password.js` làm mọi người dùng khác bị buộc đổi mật khẩu nên phải chạy cuối; `cleanup.sql` gỡ cờ này khi chạy cục bộ.
+**Chạy tự động trên GitHub:** job `e2e` trong `.github/workflows/ci.yml` dựng bản Docker, chạy `tests/e2e/ci-prepare.sh` (chờ sẵn sàng, nạp dữ liệu mẫu) rồi chạy các bộ kiểm thử. Job này **bắt buộc**: một bài lỗi là CI lỗi, và các bài sau bài đó không chạy. Bộ `password.js` làm mọi người dùng khác bị buộc đổi mật khẩu nên phải chạy cuối; `cleanup.sql` gỡ cờ này khi chạy cục bộ.
 
 ## 21. Phân trang, chỉ mục và đo hiệu năng (cập nhật)
 
