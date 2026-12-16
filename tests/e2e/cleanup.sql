@@ -117,3 +117,16 @@ DELETE FROM RfqVendors WHERE RfqId IN (SELECT Id FROM @rfq);
 DELETE FROM RfqLines WHERE RfqId IN (SELECT Id FROM @rfq);
 DELETE FROM Rfqs WHERE Id IN (SELECT Id FROM @rfq);
 PRINT 'đã dọn RFQ chia kết quả';
+
+-- Kho và kiểm kê của ops.js
+DECLARE @wh TABLE (Id INT); INSERT @wh SELECT Id FROM Warehouses WHERE Code LIKE 'E2E-%';
+IF EXISTS (SELECT 1 FROM @wh) BEGIN
+  DECLARE @st TABLE (Id INT); INSERT @st SELECT Id FROM Stocktakes WHERE WarehouseId IN (SELECT Id FROM @wh);
+  DELETE FROM Notifications WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
+  DELETE FROM ApprovalHistories WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
+  DELETE FROM StockMovements WHERE StocktakeId IN (SELECT Id FROM @st) OR WarehouseId IN (SELECT Id FROM @wh);
+  DELETE FROM StocktakeLines WHERE StocktakeId IN (SELECT Id FROM @st);
+  DELETE FROM Stocktakes WHERE Id IN (SELECT Id FROM @st);
+  DELETE FROM Warehouses WHERE Id IN (SELECT Id FROM @wh);
+  PRINT 'đã dọn kho E2E';
+END

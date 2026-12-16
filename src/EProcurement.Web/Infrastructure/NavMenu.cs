@@ -140,6 +140,7 @@ public static class NavMenu
                 L("VendorRisk", "Rủi ro nhà cung cấp", "shield-check", "VendorRisk"),
                 L("VendorBankChanges", "Đổi tài khoản NCC", "shield-check", "VendorBankChanges"),
                 pd || accountant ? L("Inventory", "Tồn kho & đặt hàng lại", "package", "Inventory") : null,
+                pd || accountant ? L("Warehouses", "Kho & kiểm kê", "package", "Warehouses") : null,
                 L("PriceBank", "Ngân hàng giá", "database", "PriceBank"),
                 pd ? L("pb-records", "Lịch sử giá", "clock", "PriceBank", "Records") : null,
                 L("StandardPrices", "Bảng giá tiêu chuẩn", "tag", "StandardPrices"),
@@ -147,6 +148,7 @@ public static class NavMenu
 
             finance ? G("rpt", "Báo cáo", "bar-chart",
                 L("Reports", "Báo cáo mua sắm", "bar-chart", "Reports"),
+                L("ReportSubscriptions", "Báo cáo gửi email", "send", "ReportSubscriptions"),
                 L("ReportBuilder", "Báo cáo động", "sliders", "ReportBuilder"),
                 L("Grni", "Hàng nhận chưa có hóa đơn (GRNI)", "receipt", "Grni"),
                 finance || director ? L("CashFlow", "Dòng tiền chi & chiết khấu sớm", "wallet", "CashFlow") : null,
@@ -193,6 +195,8 @@ public static class NavMenu
                 admin ? L("Channels", "Kênh thông báo ngoài (Teams, Zalo)", "bell", "Channels") : null,
                 admin ? L("Webhooks", "Webhook tích hợp", "send", "Webhooks") : null,
                 admin ? L("set-Email", "Email, thông báo", "send", "Settings", "Email") : null,
+                L("VendorMails", "Email gửi NCC", "send", "VendorMails"),
+
                 admin ? L("set-Templates", "Mẫu thông báo", "bell", "Settings", "Templates") : null,
                 admin ? L("set-Numbering", "Mã tự sinh", "tag", "Settings", "Numbering") : null,
                 L("Categories", "Phân cấp hàng hóa dịch vụ", "network", "Categories"),

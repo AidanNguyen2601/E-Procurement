@@ -1,0 +1,13 @@
+@model List<Stocktake>
+@{ var status = ViewBag.Status as StocktakeStatus?; }
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Trạng thái"]</label><select name="status" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var s in Enum.GetValues<StocktakeStatus>()) { <option value="@((int)s)" selected="@(status == s)">@s.GetDisplayName()</option> }</select></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+    <div class="ms-auto d-flex gap-2"><a asp-controller="Warehouses" asp-action="Index" class="btn btn-light">@L["Kho"]</a>@if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-primary">@L["+ Mở đợt kiểm kê"]</a> }</div>
+</form>
+<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0" data-paging="off" id="stocktakes">
+    <thead><tr><th>@L["Số"]</th><th>@L["Kho"]</th><th>@L["Ngày"]</th><th class="money">@L["Mặt hàng"]</th><th class="money">@L["Lệch"]</th><th>@L["Người lập"]</th><th>@L["Trạng thái"]</th></tr></thead>
+    <tbody>@foreach (var s in Model) { <tr><td><a asp-action="Details" asp-route-id="@s.Id" class="fw-semibold">@s.Number</a></td><td>@s.Warehouse?.Name</td><td>@s.Date.ToDate()</td><td class="money">@s.Lines.Count</td><td class="money">@WarehouseStock.Variances(s.Lines).Count</td><td>@s.CreatedBy?.FullName</td>
+        <td><span class="badge @(s.Status switch { StocktakeStatus.Approved => "bg-success", StocktakeStatus.Cancelled => "bg-secondary", StocktakeStatus.PendingApproval => "bg-warning text-dark", _ => "bg-info text-dark" })">@s.Status.GetDisplayName()</span></td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Chưa có đợt kiểm kê."]</td></tr> }</tbody></table></div></div>
+<partial name="_PagerQs" />

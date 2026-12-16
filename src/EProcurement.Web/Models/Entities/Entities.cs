@@ -782,6 +782,9 @@ public class GoodsReceipt : IVersioned, IEntityScoped
     [Display(Name = "Người nhận")] public int ReceivedById { get; set; }
     public AppUser? ReceivedBy { get; set; }
     [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    /// <summary>Kho nhập hàng; null = kho mặc định</summary>
+    [Display(Name = "Kho nhập")] public int? WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public ICollection<GoodsReceiptLine> Lines { get; set; } = new List<GoodsReceiptLine>();
 }

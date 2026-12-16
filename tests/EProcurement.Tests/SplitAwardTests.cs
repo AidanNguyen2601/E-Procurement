@@ -137,6 +137,7 @@ public class SplitAwardTests
     private static RfqsController As(EProcDbContext db, int userId, string role)
     {
         var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, userId.ToString()), new Claim(ClaimTypes.Role, role) }, "t")) };
+        http.RequestServices = TestServices.Create(db);
         return new RfqsController(db, TestDb.Settings()) { ControllerContext = new ControllerContext { HttpContext = http }, TempData = new TempDataDictionary(http, new NoTempData()) };
     }
 

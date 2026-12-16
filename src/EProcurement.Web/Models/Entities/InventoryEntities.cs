@@ -4,7 +4,102 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace EProcurement.Web.Models.Entities;
 
 // ===================================================================== D1. Tồn kho và điểm đặt hàng lại
-public enum StockMovementType { [Display(Name = "Xuất kho")] Issue = 1, [Display(Name = "Điều chỉnh kiểm kê")] Adjust = 2 }
+public enum StockMovementType
+{
+    [Display(Name = "Xuất kho")] Issue = 1, [Display(Name = "Điều chỉnh kiểm kê")] Adjust = 2,
+    [Display(Name = "Chuyển kho (đi)")] TransferOut = 3, [Display(Name = "Chuyển kho (đến)")] TransferIn = 4
+}
+
+/// <summary>
+/// Kho của một pháp nhân. Mỗi pháp nhân có đúng một kho mặc định (tự tạo khi cần): nhận hàng, xuất kho và tồn đầu kỳ không chọn kho thì vào kho này.
+/// Số tồn của toàn công ty (điểm đặt hàng lại, đề nghị bổ sung) vẫn tính trên tổng các kho.
+/// </summary>
+public class Warehouse : IEntityScoped
+{
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Required(ErrorMessage = "Nhập mã kho"), StringLength(20)][Display(Name = "Mã kho")] public string Code { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Nhập tên kho"), StringLength(150)][Display(Name = "Tên kho")] public string Name { get; set; } = string.Empty;
+    [StringLength(300)][Display(Name = "Địa chỉ")] public string? Address { get; set; }
+    [Display(Name = "Kho mặc định")] public bool IsDefault { get; set; }
+    [Display(Name = "Đang dùng")] public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>Phiếu chuyển hàng giữa hai kho (tạo cặp dòng xuất / nhập trong <see cref="StockMovement"/>)</summary>
+public class StockTransfer : IEntityScoped
+{
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Required, StringLength(30)] public string Number { get; set; } = string.Empty;
+    public int FromWarehouseId { get; set; }
+    public Warehouse? FromWarehouse { get; set; }
+    public int ToWarehouseId { get; set; }
+    public Warehouse? ToWarehouse { get; set; }
+    [DataType(DataType.Date)] public DateTime Date { get; set; } = DateTime.Today;
+    [StringLength(300)] public string? Note { get; set; }
+    public int CreatedById { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public ICollection<StockTransferLine> Lines { get; set; } = new List<StockTransferLine>();
+}
+
+public class StockTransferLine
+{
+    public int Id { get; set; }
+    public int StockTransferId { get; set; }
+    public StockTransfer? StockTransfer { get; set; }
+    public int ItemId { get; set; }
+    public Item? Item { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
+}
+
+public enum StocktakeStatus
+{
+    [Display(Name = "Đang kiểm")] Counting = 1, [Display(Name = "Chờ duyệt")] PendingApproval = 2,
+    [Display(Name = "Đã duyệt")] Approved = 3, [Display(Name = "Đã hủy")] Cancelled = 4
+}
+
+/// <summary>
+/// Đợt kiểm kê một kho: chụp số tồn trên hệ thống, đếm thực tế (nhập hoặc quét mã), chênh lệch được Giám đốc duyệt rồi
+/// ghi thành điều chỉnh kiểm kê của kho. Chỉ mặt hàng đang theo dõi tồn kho mới kiểm kê được.
+/// </summary>
+public class Stocktake : IEntityScoped, IVersioned
+{
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    [Required, StringLength(30)] public string Number { get; set; } = string.Empty;
+    public int WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
+    [DataType(DataType.Date)] public DateTime Date { get; set; } = DateTime.Today;
+    [StringLength(300)] public string? Note { get; set; }
+    public StocktakeStatus Status { get; set; } = StocktakeStatus.Counting;
+    public int CreatedById { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? SubmittedAt { get; set; }
+    public int? DecidedById { get; set; }
+    public AppUser? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    [StringLength(500)] public string? DecisionNote { get; set; }
+    public ICollection<StocktakeLine> Lines { get; set; } = new List<StocktakeLine>();
+}
+
+public class StocktakeLine
+{
+    public int Id { get; set; }
+    public int StocktakeId { get; set; }
+    public Stocktake? Stocktake { get; set; }
+    public int ItemId { get; set; }
+    public Item? Item { get; set; }
+    /// <summary>Tồn trên hệ thống lúc bắt đầu kiểm kê</summary>
+    [Column(TypeName = "decimal(18,2)")] public decimal SystemQty { get; set; }
+    /// <summary>Số đếm thực tế; null = chưa đếm (không điều chỉnh)</summary>
+    [Column(TypeName = "decimal(18,2)")] public decimal? CountedQty { get; set; }
+    [StringLength(300)] public string? Note { get; set; }
+    [NotMapped] public decimal? Diff => CountedQty - SystemQty;
+}
 
 /// <summary>
 /// Chính sách tồn kho của một mặt hàng được theo dõi. Nhập kho lấy từ phiếu nhận hàng (số lượng đạt) kể từ ngày bắt đầu theo dõi;
@@ -22,6 +117,8 @@ public class ItemStockPolicy : IEntityScoped
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Điểm đặt hàng lại")] public decimal ReorderPoint { get; set; }
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Tồn an toàn")] public decimal SafetyStock { get; set; }
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Số lượng đặt mỗi lần")] public decimal ReorderQty { get; set; }
+    /// <summary>Kho đang giữ tồn đầu kỳ; null = kho mặc định (ghi cố định khi đổi kho mặc định để tồn từng kho không xê dịch)</summary>
+    public int? OpeningWarehouseId { get; set; }
     [Range(0, 365)][Display(Name = "Thời gian giao hàng (ngày)")] public int LeadTimeDays { get; set; } = 14;
     public bool IsActive { get; set; } = true;
     [StringLength(300)][Display(Name = "Ghi chú")] public string? Note { get; set; }
@@ -39,6 +136,11 @@ public class StockMovement : IEntityScoped
     /// <summary>Xuất: số dương (trừ tồn). Điều chỉnh: số có dấu (+ tăng, − giảm)</summary>
     [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
     [DataType(DataType.Date)] public DateTime Date { get; set; } = DateTime.Today;
+    /// <summary>Kho phát sinh; null = kho mặc định (dữ liệu trước khi có nhiều kho)</summary>
+    public int? WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
+    public int? TransferId { get; set; }
+    public int? StocktakeId { get; set; }
     [StringLength(100)] public string? Department { get; set; }
     [StringLength(300)] public string? Note { get; set; }
     public int? UserId { get; set; }

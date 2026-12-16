@@ -97,6 +97,7 @@ jobs:
           node daily.js
           node approval-flow.js
           node split-award.js
+          node ops.js
           node password-meter.js
           node narrow.js
           SAMPLE_CYCLE=1 bash sample-cycle.sh    # gỡ và nạp lại dữ liệu mẫu, sau khi các bài trên đã tạo thêm chứng từ

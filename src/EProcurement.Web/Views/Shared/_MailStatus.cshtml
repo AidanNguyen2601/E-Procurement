@@ -1,0 +1,3 @@
+@model MailStatus
+@{ var cls = Model switch { MailStatus.Sent => "bg-success", MailStatus.Failed => "bg-danger", MailStatus.Skipped => "bg-secondary", _ => "bg-warning text-dark" }; }
+<span class="badge @cls">@Model.GetDisplayName()</span>

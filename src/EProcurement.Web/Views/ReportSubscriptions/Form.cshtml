@@ -1,0 +1,37 @@
+@model ReportSubscription
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Đăng ký báo cáo gửi email" : "Sửa đăng ký báo cáo";
+    var reports = (StandardReports.Definition[])ViewBag.Reports;
+}
+<form method="post" class="card" style="max-width:760px">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger px-3 pt-3"></div>
+    <div class="card-body row g-3">
+        <div class="col-12"><label class="form-label" for="ReportKey">@L["Báo cáo"]</label>
+            <select name="ReportKey" id="ReportKey" class="form-select">@foreach (var r in reports) { <option value="@r.Key" selected="@(r.Key == Model.ReportKey)">@r.Title</option> }</select></div>
+        <div class="col-md-4"><label class="form-label" for="Frequency">@L["Tần suất"]</label>
+            <select name="Frequency" id="Frequency" class="form-select">@foreach (var f in Enum.GetValues<ReportFrequency>()) { <option value="@((int)f)" selected="@(f == Model.Frequency)">@f.GetDisplayName()</option> }</select></div>
+        <div class="col-md-4 freq-week"><label class="form-label" for="DayOfWeek">@L["Thứ"]</label>
+            <select name="DayOfWeek" id="DayOfWeek" class="form-select">@for (var d = 1; d <= 7; d++) { var v = d % 7; <option value="@v" selected="@(v == Model.DayOfWeek)">@ReportSchedule.DayNames[v]</option> }</select></div>
+        <div class="col-md-4 freq-month"><label class="form-label" for="DayOfMonth">@L["Ngày trong tháng (1–28)"]</label><input name="DayOfMonth" id="DayOfMonth" type="number" min="1" max="28" value="@Model.DayOfMonth" class="form-control" /></div>
+        <div class="col-md-4"><label class="form-label" for="Hour">@L["Giờ gửi (0–23)"]</label><input name="Hour" id="Hour" type="number" min="0" max="23" value="@Model.Hour" class="form-control" /></div>
+        <div class="col-md-6"><label class="form-label" for="Period">@L["Kỳ số liệu"]</label>
+            <select name="Period" id="Period" class="form-select">@foreach (var p in Enum.GetValues<ReportPeriod>()) { <option value="@((int)p)" selected="@(p == Model.Period)">@p.GetDisplayName()</option> }</select></div>
+        <div class="col-md-6"><label class="form-label" for="Department">@L["Phòng ban"]</label>
+            <select name="Department" id="Department" class="form-select" asp-items="ViewBag.Departments"><option value="">@L["Tất cả"]</option></select></div>
+        <div class="col-12 d-flex gap-4">
+            <div class="form-check"><input type="checkbox" class="form-check-input" name="AttachExcel" value="true" id="att" checked="@Model.AttachExcel" /><input type="hidden" name="AttachExcel" value="false" /><label class="form-check-label" for="att">@L["Đính kèm tệp Excel đầy đủ"]</label></div>
+            <div class="form-check"><input type="checkbox" class="form-check-input" name="IsActive" value="true" id="act" checked="@Model.IsActive" /><input type="hidden" name="IsActive" value="false" /><label class="form-check-label" for="act">@L["Đang bật"]</label></div></div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary">@L["Lưu"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a></div>
+</form>
+@section Scripts {
+<script>
+    (function () {
+        const f = document.getElementById('Frequency'), dep = document.getElementById('Department');
+        if (dep) dep.value = @Json.Serialize(Model.Department ?? "");
+        const sync = () => { document.querySelectorAll('.freq-week').forEach(e => e.style.display = f.value === '2' ? '' : 'none'); document.querySelectorAll('.freq-month').forEach(e => e.style.display = f.value === '3' ? '' : 'none'); };
+        f.addEventListener('change', sync); sync();
+    })();
+</script>
+}

@@ -41,6 +41,7 @@ public class AlertSettings
         new("stale-approval", "Chứng từ chờ duyệt lâu", "Nhắc người duyệt khi đề nghị / đơn hàng chờ duyệt quá số ngày (nhắc lại mỗi tuần)", "ngày", 2, 1, 30),
         new("package-due-soon", "Gói sắp đến hạn giai đoạn", "Nhắc người phụ trách gói trước hạn của giai đoạn hiện tại (theo hạn mức & thời gian gói)", "ngày trước hạn", 2, 0, 30),
         new("package-overdue", "Gói quá hạn giai đoạn", "Cảnh báo người phụ trách gói và Giám đốc khi gói quá thời gian của giai đoạn hiện tại (nhắc lại mỗi tuần)", "ngày ân hạn", 0, 0, 60),
+        new("rfq-vendor-reminder", "Nhắc NCC nộp báo giá", "Gửi email nhắc các nhà cung cấp được mời mà chưa nộp báo giá khi RFQ sắp hết hạn", "ngày trước hạn", 2, 1, 30),
         new("rfq-open", "Đủ điều kiện mở báo giá", "Báo người mua khi RFQ đã đủ điều kiện mở báo giá", "", 0, 0, 0),
         new("tender-open", "Đến giờ mở thầu", "Báo bên mời thầu khi đã đến giờ đóng thầu để mở thầu", "", 0, 0, 0),
     };
@@ -79,6 +80,8 @@ public class EmailConfig
     public string? Password { get; set; }
     public string From { get; set; } = "eprocurement@company.local";
     public string FromName { get; set; } = "E-Procurement";
+    /// <summary>Gửi email cho nhà cung cấp (thư mời, kết quả, đơn hàng…); chỉ có tác dụng khi đã bật gửi email</summary>
+    public bool VendorEnabled { get; set; } = true;
     /// <summary>Địa chỉ trang web để tạo liên kết trong email</summary>
     public string BaseUrl { get; set; } = "http://localhost:8110";
 

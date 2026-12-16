@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EProcurement.Web.Controllers;
 
 public record MobileReceiptLine(int LineId, decimal Accepted, decimal Rejected, string? LotNo, DateTime? ExpiryDate, string? Serials, string? Note);
-public record MobileReceipt(DateTime? ReceiptDate, string? DeliveryNoteNo, string? Note, List<MobileReceiptLine>? Lines);
+public record MobileReceipt(DateTime? ReceiptDate, string? DeliveryNoteNo, string? Note, List<MobileReceiptLine>? Lines, int? WarehouseId = null);
 
 /// <summary>Nhận hàng bằng điện thoại: chọn đơn (quét mã QR trên đơn), quét mã vạch từng mặt hàng để cộng số nhận, rồi lập phiếu nhận qua chính action của web</summary>
 public partial class MobileApiController
@@ -44,9 +44,10 @@ public partial class MobileApiController
         var po = await _db.PurchaseOrders.AsNoTracking().Include(p => p.Vendor).Include(p => p.Lines).ThenInclude(l => l.Item).FirstOrDefaultAsync(p => p.Id == id);
         if (po == null) return NotFound(new { error = I18n.T("Không tìm thấy đơn hàng.") });
         if (!Receivable.Contains(po.Status)) return Fail(409, "Chỉ nhận hàng cho PO đã gửi NCC.");
+        var whs = await _db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).Select(w => new { w.Id, w.Name, w.IsDefault }).ToListAsync();
         return Ok(new
         {
-            po.Id, po.Number, vendor = po.Vendor?.Name, deliveryDate = po.DeliveryDate, address = po.DeliveryAddress,
+            po.Id, po.Number, vendor = po.Vendor?.Name, deliveryDate = po.DeliveryDate, address = po.DeliveryAddress, warehouses = whs,
             status = po.Status.GetDisplayName(),
             lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new
             {
@@ -96,7 +97,7 @@ public partial class MobileApiController
         if (po == null) return NotFound(new { error = I18n.T("Không tìm thấy đơn hàng.") });
         var vm = new ReceiptFormViewModel
         {
-            PurchaseOrderId = id, ReceiptDate = (m.ReceiptDate ?? DateTime.Today).Date, DeliveryNoteNo = m.DeliveryNoteNo?.Trim(), Note = m.Note?.Trim(),
+            PurchaseOrderId = id, ReceiptDate = (m.ReceiptDate ?? DateTime.Today).Date, DeliveryNoteNo = m.DeliveryNoteNo?.Trim(), Note = m.Note?.Trim(), WarehouseId = m.WarehouseId,
             // chỉ nhận các dòng thật sự thuộc đơn này; dòng lạ bị bỏ qua thay vì lập nhầm
             Lines = (m.Lines ?? new()).Where(l => po.Lines.Any(x => x.Id == l.LineId)).Select(l => new ReceiptLineInput
             {
@@ -122,5 +123,31 @@ public partial class MobileApiController
             number = grn, status = status.GetDisplayName(), complete = status == PoStatus.Received,
             message = web.TempData["Success"] as string ?? "Đã lưu.", info = web.TempData["Info"] as string
         });
+    }
+
+    /// <summary>Thêm ảnh hàng nhận vào phiếu vừa lập (mỗi lần một ảnh JPEG / PNG, tối đa 8 ảnh)</summary>
+    [HttpPost("receiving/receipts/{number}/photos")]
+    [RequestSizeLimit(ReceiptPhotos.MaxBytes + 1024 * 1024)]
+    public async Task<IActionResult> ReceiptPhoto(string number, IFormFile? file)
+    {
+        if (!await MayReceiveAsync()) return Forbid(MobileAuthHandler.SchemeName);
+        var grn = await _db.GoodsReceipts.AsNoTracking().Where(g => g.Number == number).Select(g => new { g.Id, g.Number, g.PurchaseOrderId, g.ReceivedById, g.CreatedAt }).FirstOrDefaultAsync();
+        if (grn == null) return NotFound(new { error = I18n.T("Không tìm thấy phiếu nhận.") });
+        var note = ReceiptPhotos.NoteFor(grn.Number);
+        var existing = await _db.Attachments.CountAsync(a => a.DocumentType == DocType.PO && a.DocumentId == grn.PurchaseOrderId && a.Note == note);
+        if (ReceiptPhotos.Problem(grn.CreatedAt, DateTime.Now, existing, grn.ReceivedById == Me || User.IsAdmin()) is string problem) return Fail(403, problem);
+        if (file == null || file.Length == 0) return Fail(400, "Chưa có ảnh.");
+        if (file.Length > ReceiptPhotos.MaxBytes) return Fail(400, "Ảnh quá lớn (tối đa 8 MB).");
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+        if (ReceiptPhotos.Detect(bytes) is not { } kind) return Fail(400, "Chỉ nhận ảnh JPEG hoặc PNG.");
+        _db.Attachments.Add(new Attachment
+        {
+            DocumentType = DocType.PO, DocumentId = grn.PurchaseOrderId, FileName = $"{grn.Number}-anh-{existing + 1}{kind.Extension}", ContentType = kind.ContentType,
+            Size = bytes.Length, Data = bytes, Note = note, UploadedById = Me, UploadedAt = DateTime.Now
+        });
+        await _db.SaveChangesAsync();
+        return Ok(new { count = existing + 1 });
     }
 }

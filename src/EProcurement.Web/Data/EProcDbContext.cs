@@ -34,6 +34,8 @@ public class EProcDbContext : DbContext
     public DbSet<RfqLine> RfqLines => Set<RfqLine>();
     public DbSet<RfqVendor> RfqVendors => Set<RfqVendor>();
     public DbSet<RfqAward> RfqAwards => Set<RfqAward>();
+    public DbSet<VendorEmail> VendorEmails => Set<VendorEmail>();
+    public DbSet<ReportSubscription> ReportSubscriptions => Set<ReportSubscription>();
     public DbSet<RfqRemainder> RfqRemainders => Set<RfqRemainder>();
     public DbSet<VendorQuoteTier> VendorQuoteTiers => Set<VendorQuoteTier>();
     public DbSet<VendorQuoteLine> VendorQuoteLines => Set<VendorQuoteLine>();
@@ -120,6 +122,11 @@ public class EProcDbContext : DbContext
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<ItemStockPolicy> ItemStockPolicies => Set<ItemStockPolicy>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+    public DbSet<Stocktake> Stocktakes => Set<Stocktake>();
+    public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
     public DbSet<ChannelLog> ChannelLogs => Set<ChannelLog>();
     public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
     public DbSet<LegalProvision> LegalProvisions => Set<LegalProvision>();
@@ -195,6 +202,10 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Rfq>().HasIndex(x => x.Number).IsUnique();
         modelBuilder.Entity<RfqVendor>().HasIndex(x => new { x.RfqId, x.VendorId }).IsUnique();
         modelBuilder.Entity<RfqAward>().HasIndex(x => new { x.RfqId, x.Round, x.RfqLineId, x.VendorId }).IsUnique();
+        modelBuilder.Entity<VendorEmail>().HasIndex(x => new { x.Key, x.ToEmail }).IsUnique().HasFilter("[Key] IS NOT NULL");
+        modelBuilder.Entity<VendorEmail>().HasIndex(x => new { x.Status, x.CreatedAt });
+        modelBuilder.Entity<ReportSubscription>().HasIndex(x => new { x.UserId, x.IsActive });
+        modelBuilder.Entity<VendorEmail>().HasIndex(x => new { x.DocumentType, x.DocumentId });
         modelBuilder.Entity<RfqRemainder>().HasOne(x => x.Rfq).WithMany(r => r.Remainders).HasForeignKey(x => x.RfqId);
         modelBuilder.Entity<RfqRemainder>().HasOne(x => x.FollowUpRfq).WithMany().HasForeignKey(x => x.FollowUpRfqId);
         modelBuilder.Entity<Rfq>().HasOne(x => x.ParentRfq).WithMany().HasForeignKey(x => x.ParentRfqId);
@@ -243,6 +254,15 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<WebhookDelivery>().HasIndex(x => new { x.Status, x.NextAttemptAt });
         modelBuilder.Entity<ItemStockPolicy>().HasIndex(x => new { x.CompanyId, x.ItemId }).IsUnique();
         modelBuilder.Entity<StockMovement>().HasIndex(x => new { x.ItemId, x.Date });
+        modelBuilder.Entity<StockMovement>().HasIndex(x => x.WarehouseId);
+        modelBuilder.Entity<Warehouse>().HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        modelBuilder.Entity<Warehouse>().HasIndex(x => new { x.CompanyId, x.IsDefault }).IsUnique().HasFilter("[IsDefault] = 1");
+        modelBuilder.Entity<StockTransfer>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.WarehouseId, x.Status });
+        modelBuilder.Entity<StocktakeLine>().HasIndex(x => new { x.StocktakeId, x.ItemId }).IsUnique();
+        modelBuilder.Entity<StockTransfer>().HasOne(x => x.FromWarehouse).WithMany().HasForeignKey(x => x.FromWarehouseId);
+        modelBuilder.Entity<StockTransfer>().HasOne(x => x.ToWarehouse).WithMany().HasForeignKey(x => x.ToWarehouseId);
         modelBuilder.Entity<ChannelLog>().HasIndex(x => x.At);
         modelBuilder.Entity<LegalDocument>().HasIndex(x => x.Number);
         modelBuilder.Entity<LegalDocument>().HasIndex(x => new { x.Type, x.Status });

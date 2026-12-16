@@ -180,7 +180,7 @@
             </div></div>
         }
     </div>
-    <div class="col-lg-4">
+    <div class="col-lg-4">@await Component.InvokeAsync("VendorMails", new { type = EProcurement.Web.Models.Entities.DocType.PO, id = Model.Id })
         @{ var ships = (List<PoShipment>)ViewBag.Shipments; }
         @if (Model.VendorConfirmedAt != null || Model.VendorRejectedAt != null || ships.Any() || Model.Status == PoStatus.Issued)
         {

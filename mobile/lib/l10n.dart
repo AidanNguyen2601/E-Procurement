@@ -150,6 +150,11 @@ const _en = <String, String>{
   'Không tải được tệp – kiểm tra kết nối.': 'Could not download the file – check your connection.', 'Máy chủ không phản hồi.': 'The server did not respond.',
   'Máy chủ trả về dữ liệu không đọc được.': 'The server returned unreadable data.', 'Thử quá nhiều lần – đợi một phút.': 'Too many attempts – wait a minute.',
   'Không mở được tệp.': 'Could not open the file.',
+  'Kho nhập': 'Receiving warehouse',
+  // ảnh hàng nhận
+  'Ảnh hàng nhận (tùy chọn)': 'Photos of received goods (optional)', 'Chụp ảnh': 'Take photo', 'Chọn ảnh': 'Choose photo', 'Đã đính kèm': 'Attached', 'ảnh': 'photo(s)',
+  'ảnh chưa gửi được: đính kèm lại ở đơn hàng trên web.': 'photo(s) could not be sent: attach them again on the purchase order on the web.',
+  'Không mở được camera hoặc thư viện ảnh. Kiểm tra quyền của ứng dụng.': 'Could not open the camera or photo library. Check the app permissions.',
   // nhận hàng bằng quét mã
   'Nhận hàng': 'Receive goods', 'Quét mã': 'Scan code', 'Quét mã đơn / hàng': 'Scan order / item code', 'Quét hàng': 'Scan items', 'Quét hàng nhận': 'Scan received items',
   'Nhập mã': 'Enter code', 'Tra mã': 'Look up', 'Đèn pin': 'Torch', 'Đã quét': 'Scanned',

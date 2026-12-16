@@ -1,0 +1,12 @@
+@{ ViewData["Title"] = "Mở đợt kiểm kê"; var whs = (List<Warehouse>)ViewBag.Warehouses; int? wid = ViewBag.WarehouseId; }
+<form method="post" class="card" style="max-width:640px">
+    @Html.AntiForgeryToken()
+    <div class="card-body row g-3">
+        <div class="col-md-7"><label class="form-label" for="warehouseId">@L["Kho"]</label><select id="warehouseId" name="warehouseId" class="form-select">@foreach (var w in whs) { <option value="@w.Id" selected="@(w.Id == wid || (wid == null && w.IsDefault))">@w.Name</option> }</select></div>
+        <div class="col-md-5"><label class="form-label" for="date">@L["Ngày kiểm kê"]</label><input id="date" name="date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-12"><label class="form-label" for="note">@L["Ghi chú"]</label><input id="note" name="note" class="form-control" maxlength="300" placeholder="@L["Ví dụ: kiểm kê cuối quý"]" /></div>
+        <div class="col-12"><div class="form-check"><input type="checkbox" class="form-check-input" id="includeZero" name="includeZero" value="true" /><label class="form-check-label" for="includeZero">@L["Gồm cả hàng tồn bằng 0 (để nhập hàng mới tìm thấy)"]</label></div>
+            <div class="form-text">@L["Hệ thống chụp số tồn hiện tại của kho. Khi đếm không hiện số này (kiểm mù); chênh lệch được Giám đốc duyệt rồi ghi thành điều chỉnh."]</div></div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary">@L["Mở đợt kiểm kê"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a></div>
+</form>

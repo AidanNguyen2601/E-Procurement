@@ -77,7 +77,7 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   await go(ncc, () => ncc.click('button:has-text("Xác nhận đơn hàng")')); ok('NCC xác nhận lại', (await text(ncc)).includes('Đã xác nhận lúc'), '');
 
   await adjust(null, 120000, 'E2E NCC tăng giá');
-  ok('tăng giá: chờ Giám đốc, đơn giữ nguyên', (await text(buyer)).includes('chờ Giám đốc duyệt') && (await text(buyer)).includes('1.430.000') && (await buyer.locator('a:has-text("Điều chỉnh đơn")').count()) === 0, '');
+  ok('tăng giá: chờ Giám đốc, đơn giữ nguyên', (await text(buyer)).includes('chờ Giám đốc duyệt') && (await text(buyer)).includes('1.430.000') && (await buyer.locator('a.btn:has-text("Điều chỉnh đơn")').count()) === 0, JSON.stringify([(await text(buyer)).includes('chờ Giám đốc duyệt'), (await text(buyer)).includes('1.430.000'), await buyer.locator('a.btn:has-text("Điều chỉnh đơn")').count(), buyer.url()]));
   await ncc.goto(B + '/PortalOrders/Details/' + id1); ok('NCC chưa thấy phiếu chờ duyệt', !(await text(ncc)).includes('DC02'), '');
   await dir.goto(B + '/Approvals'); ok('hộp duyệt của Giám đốc có phiếu', (await text(dir)).includes('E2E-PO-DL1'), '');
   await dir.goto(B + dl1); await dir.locator('form[action*="DecideChange"] [name=signPassword]').fill('sai-mat-khau'); await go(dir, () => dir.locator('form[action*="DecideChange"] button[value=true]').click());

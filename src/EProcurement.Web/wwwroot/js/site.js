@@ -2,7 +2,7 @@
 window.eprocT = (function () {
     const en = {
         '-- Hàng ngoài danh mục --': '-- Item not in catalog --', 'Mật khẩu ký': 'Signing password', 'Nhập mật khẩu để ký xác nhận quyết định': 'Enter your password to sign this decision',
-        'Không tìm thấy chức năng': 'No matching function', 'Chưa có bộ tiêu chí phù hợp': 'No matching criteria set', 'tiêu chí': 'criteria',
+        'Không tìm thấy chức năng': 'No matching function', 'Xem tất cả kết quả': 'See all results', 'Chưa có bộ tiêu chí phù hợp': 'No matching criteria set', 'tiêu chí': 'criteria',
         ' (bắt buộc – đạt / không đạt)': ' (mandatory – pass / fail)', 'Tối đa 5 file tài liệu khác.': 'Up to 5 other documents.', 'điểm': 'points', 'đã hết giờ': 'time is up', 'ngày': 'days'
     };
     const isEn = (document.documentElement.lang || 'vi') === 'en';
@@ -155,10 +155,37 @@ window.eprocT = (function () {
         });
         if (!searching) groups.forEach(d => d.open = hasActive(d) || (accordion() && d.classList.contains('nav-tree') ? false : d.dataset.key in saved ? saved[d.dataset.key] : true));
     });
+    // Tìm chứng từ, nhà cung cấp, hàng hóa (gợi ý khi gõ từ 2 ký tự; Enter mở trang kết quả khi không có chức năng khớp)
+    const docOut = document.getElementById('nav-doc-results');
+    let docTimer = 0, docSeq = 0;
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function docSearch() {
+        if (!docOut) return;
+        const q = box.value.trim(), seq = ++docSeq;
+        clearTimeout(docTimer);
+        if (q.length < 2) { docOut.hidden = true; docOut.innerHTML = ''; return; }
+        docTimer = setTimeout(async () => {
+            try {
+                const r = await fetch('/Search/Suggest?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } });
+                if (!r.ok || seq !== docSeq) return;
+                const groups = await r.json();
+                docOut.innerHTML = groups.map(g => '<div class="nav-doc-group">' + esc(g.label) + '</div>' + g.hits.map(h =>
+                    '<a class="nav-doc-hit" href="' + esc(h.url) + '"><b>' + esc(h.number) + '</b> ' + esc(h.title) + (h.status ? ' <span class="nav-doc-status">' + esc(h.status) + '</span>' : '') + '</a>').join('')).join('')
+                    + '<a class="nav-doc-all" href="/Search?q=' + encodeURIComponent(q) + '">' + esc(eprocT('Xem tất cả kết quả')) + '</a>';
+                docOut.hidden = false;
+            } catch { /* gợi ý không thiết yếu */ }
+        }, 250);
+    }
+    box?.addEventListener('input', docSearch);
     box?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { const first = sidebar.querySelector('nav a:not(.nav-hit-hidden)'); if (first) { e.preventDefault(); location.href = first.href; } }
-        if (e.key === 'Escape') { box.value = ''; box.dispatchEvent(new Event('input')); }
+        if (e.key === 'Enter') {
+            const first = sidebar.querySelector('nav a:not(.nav-hit-hidden)');
+            if (first) { e.preventDefault(); location.href = first.href; }
+            else if (box.value.trim().length >= 2) { e.preventDefault(); location.href = '/Search?go=true&q=' + encodeURIComponent(box.value.trim()); }
+        }
+        if (e.key === 'Escape') { box.value = ''; box.dispatchEvent(new Event('input')); if (docOut) docOut.hidden = true; }
     });
+    document.addEventListener('click', e => { if (docOut && !e.target.closest('.nav-search')) docOut.hidden = true; });
     // Mục đang xem nằm ngoài vùng nhìn thấy của menu → cuộn tới giữa
     const act = sidebar.querySelector('nav a.active'), navEl = sidebar.querySelector('nav');
     if (act && navEl) {
@@ -245,7 +272,11 @@ function fitHorizontalNav() {
         if (!out.children.length) out.innerHTML = '<div class="small text-muted px-2 py-1">' + eprocT('Không tìm thấy chức năng') + '</div>';
     });
     box?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { const a = out.querySelector('a'); if (a) { e.preventDefault(); location.href = a.href; } }
+        if (e.key === 'Enter') {
+            const a = out.querySelector('a');
+            if (a) { e.preventDefault(); location.href = a.href; }
+            else if (box.value.trim().length >= 2) { e.preventDefault(); location.href = '/Search?go=true&q=' + encodeURIComponent(box.value.trim()); }   // không có chức năng khớp: tìm chứng từ
+        }
     });
     // đo lại khi đổi kích thước cửa sổ và khi phông chữ tải xong (làm đổi bề rộng chữ)
     let pending = 0;
