@@ -189,6 +189,10 @@ public class Vendor : IVersioned
     [EmailAddress(ErrorMessage = "Email không hợp lệ"), StringLength(150)]
     [Display(Name = "Email")]
     public string? Email { get; set; }
+    /// <summary>Ngôn ngữ thư gửi NCC: null = tiếng Việt, "en" = tiếng Anh</summary>
+    [StringLength(2)]
+    [Display(Name = "Ngôn ngữ email")]
+    public string? MailLanguage { get; set; }
 
     [StringLength(150)]
     [Display(Name = "Người liên hệ")]
@@ -786,6 +790,11 @@ public class GoodsReceipt : IVersioned, IEntityScoped
     [Display(Name = "Kho nhập")] public int? WarehouseId { get; set; }
     public Warehouse? Warehouse { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
+    /// <summary>Phiếu nhập sai đã hủy: vẫn lưu, không tính vào bất kỳ số liệu nào (bộ lọc chung)</summary>
+    public DateTime? CancelledAt { get; set; }
+    public int? CancelledById { get; set; }
+    public AppUser? CancelledBy { get; set; }
+    [StringLength(500)][Display(Name = "Lý do hủy")] public string? CancelReason { get; set; }
     public ICollection<GoodsReceiptLine> Lines { get; set; } = new List<GoodsReceiptLine>();
 }
 
@@ -892,6 +901,7 @@ public class Notification
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? ReadAt { get; set; }
     public DateTime? EmailedAt { get; set; }
+    public DateTime? PushedAt { get; set; }
 }
 
 // =====================================================================

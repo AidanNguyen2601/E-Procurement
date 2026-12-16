@@ -177,6 +177,25 @@ const _en = <String, String>{
   'đã đủ số lượng còn lại': 'the remaining quantity is already complete',
   'Đây là mã QR của đơn này – hãy quét mã vạch hàng.': 'This is the QR code of this order – scan the item barcodes.', 'Đây là mã của đơn khác.': 'This is the code of another order.',
   'không có trong đơn này hoặc đã nhận đủ.': 'is not on this order or is already fully received.',
+  // kiểm kê
+  'Kiểm kê kho': 'Stocktake',
+  'Tài khoản này không kiểm kê kho.': 'This account does not count stock.',
+  'đã đếm': 'counted',
+  'Không có đợt kiểm kê nào đang mở.': 'No stocktake is open.',
+  'Mở đợt kiểm kê mới': 'Start a new stocktake',
+  'Gồm cả hàng tồn bằng 0': 'Include items with zero stock',
+  'Mở đợt kiểm kê': 'Start stocktake',
+  'Quét hàng đang đếm': 'Scan items being counted',
+  'Mỗi lần quét cộng 1 vào số đếm. Hàng ngoài danh sách được thêm vào đợt.': 'Each scan adds 1 to the count. Items not on the list are added.',
+  'Không tìm thấy mặt hàng có mã này.': 'No item has this code.',
+  'số đếm không hợp lệ': 'invalid count',
+  'Gửi kết quả kiểm kê?': 'Submit the stocktake?',
+  'Hàng chưa đếm sẽ không được điều chỉnh.': 'Uncounted items will not be adjusted.',
+  'Hoàn tất và gửi duyệt': 'Finish and submit',
+  'Lưu số đếm': 'Save counts',
+  'Đếm': 'Count',
+  'Đang đếm': 'Counting',
+
   // trạng thái từ máy chủ (khi máy chủ chưa dịch)
   'Chờ Giám đốc duyệt': 'Awaiting Director approval',
 };

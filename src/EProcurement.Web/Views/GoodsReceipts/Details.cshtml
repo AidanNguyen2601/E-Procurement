@@ -2,6 +2,17 @@
 @{ ViewData["Title"] = $"Phiếu nhận hàng {Model.Number}"; }
 <div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In phiếu"]</button>
     <a class="btn btn-outline-primary" asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@Model.PurchaseOrderId">@L["Xem đơn hàng"]</a></div>
+@if (Model.CancelledAt != null)
+{
+    <div class="alert alert-danger" id="cancelledNote"><b>@L["PHIẾU ĐÃ HỦY"]</b> – @Model.CancelledBy?.FullName, @Model.CancelledAt.Value.ToString("dd/MM/yyyy HH:mm"). @L["Lý do:"] @Model.CancelReason</div>
+}
+else if (User.IsPurchasing())
+{
+    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mb-3 no-print" id="cancelReceipt" data-confirm="@L["Hủy phiếu nhận này? Số đã nhận của đơn hàng và tồn kho sẽ giảm lại."]">
+        <input name="reason" class="form-control form-control-sm" style="max-width:360px" maxlength="500" required placeholder="@L["Lý do hủy (nhập sai số lượng, sai kho…)"]" />
+        <button class="btn btn-sm btn-outline-danger">@L["Hủy phiếu nhận"]</button>
+    </form>
+}
 <div class="card paper"><div class="card-body p-4">
     <div class="text-center mb-3"><h4 class="mb-0">@L["PHIẾU NHẬN HÀNG"]</h4><div>@L["Số:"] @Model.Number @L["· Ngày:"] @Model.ReceiptDate.ToDate()</div></div>
     <div class="small mb-3">@L["Đơn hàng:"] <b>@Model.PurchaseOrder?.Number</b> @L["· Nhà cung cấp:"] <b>@Model.PurchaseOrder?.Vendor?.Name</b> @L["· Phiếu giao hàng NCC:"] @Model.DeliveryNoteNo</div>

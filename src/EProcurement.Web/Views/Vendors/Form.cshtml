@@ -24,6 +24,7 @@
         <div class="col-md-6"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
         <div class="col-md-3"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" /></div>
         <div class="col-md-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+        <div class="col-md-3"><label asp-for="MailLanguage" class="form-label"></label><select asp-for="MailLanguage" class="form-select"><option value="">Tiếng Việt</option><option value="en">English</option></select></div>
         <div class="col-md-4"><label asp-for="ContactPerson" class="form-label"></label><input asp-for="ContactPerson" class="form-control" /></div>
         <div class="col-md-2"><label asp-for="ContactPhone" class="form-label"></label><input asp-for="ContactPhone" class="form-control" /></div>
         <div class="col-md-3"><label asp-for="BankAccount" class="form-label"></label><input asp-for="BankAccount" class="form-control" readonly="@(Model.Id != 0)" />@if (Model.Id != 0) { <div class="form-text"><a asp-controller="VendorBankChanges" asp-action="Create" asp-route-vendorId="@Model.Id">@L["Đề nghị đổi tài khoản (có xác minh)"]</a></div> }</div>

@@ -46,7 +46,7 @@ public static class WarehouseStock
             .Select(l => new { Item = l.PurchaseOrderLine!.ItemId!.Value, l.GoodsReceipt!.CompanyId, l.GoodsReceipt.WarehouseId, l.GoodsReceipt.ReceiptDate, l.QuantityAccepted }).ToListAsync())
             .Select(x => new StockFlow(x.Item, x.CompanyId, x.WarehouseId, x.ReceiptDate, x.QuantityAccepted)).ToList();
         var returns = (await db.VendorReturnLines.AsNoTracking().Where(l => l.VendorReturn!.Status == ReturnStatus.Confirmed && l.PurchaseOrderLine!.ItemId != null && ids.Contains(l.PurchaseOrderLine.ItemId.Value))
-            .Select(l => new { Item = l.PurchaseOrderLine!.ItemId!.Value, l.VendorReturn!.CompanyId, Wh = l.VendorReturn.GoodsReceipt != null ? l.VendorReturn.GoodsReceipt.WarehouseId : null, At = l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate, l.Quantity }).ToListAsync())
+            .Select(l => new { Item = l.PurchaseOrderLine!.ItemId!.Value, l.VendorReturn!.CompanyId, Wh = l.VendorReturn.WarehouseId ?? (l.VendorReturn.GoodsReceipt != null ? l.VendorReturn.GoodsReceipt.WarehouseId : null), At = l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate, l.Quantity }).ToListAsync())
             .Select(x => new StockFlow(x.Item, x.CompanyId, x.Wh, x.At, x.Quantity)).ToList();
         var moves = await db.StockMovements.AsNoTracking().Where(m => ids.Contains(m.ItemId)).ToListAsync();
         return Compute(pols, defaults, receipts, returns, moves);

@@ -14,6 +14,8 @@ public class ReturnForm
 {
     public int PurchaseOrderId { get; set; }
     public int? GoodsReceiptId { get; set; }
+    /// <summary>Kho xuất hàng trả; bỏ trống khi đã chọn phiếu nhận</summary>
+    public int? WarehouseId { get; set; }
     public DateTime ReturnDate { get; set; } = DateTime.Today;
     public ReturnReason Reason { get; set; } = ReturnReason.Defective;
     public string? Note { get; set; }
@@ -66,6 +68,7 @@ public class VendorReturnsController : ProcControllerBase
         if (!Returnable(po) || po.Lines.All(l => l.ReceivedQuantity <= 0)) { TempData["Error"] = I18n.T("PO chưa có hàng đã nhận để trả."); return RedirectToAction("Details", "PurchaseOrders", new { id = poId }); }
         ViewBag.Po = po; ViewBag.Pending = await PendingAsync(poId);
         ViewBag.Receipts = await Db.GoodsReceipts.AsNoTracking().Where(g => g.PurchaseOrderId == poId).OrderByDescending(g => g.ReceiptDate).ToListAsync();
+        ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
         ViewData["Title"] = "Lập phiếu trả hàng – " + po.Number;
         var form = new ReturnForm
         {
@@ -104,12 +107,14 @@ public class VendorReturnsController : ProcControllerBase
         }));
         if (f.ReturnDate.Date > DateTime.Today) errors.Add(I18n.T("Ngày trả không được ở tương lai."));
         if (f.GoodsReceiptId.HasValue && !await Db.GoodsReceipts.AnyAsync(g => g.Id == f.GoodsReceiptId && g.PurchaseOrderId == po.Id)) errors.Add(I18n.T("Phiếu nhận không thuộc PO này."));
+        var warehouseId = await ReturnWarehouseAsync(po.Id, f.GoodsReceiptId, f.WarehouseId);
+        if (warehouseId.Error != null) errors.Add(warehouseId.Error);
         if (f.Reason == ReturnReason.Other && string.IsNullOrWhiteSpace(f.Note)) errors.Add(I18n.T("Lý do khác: ghi rõ trong ghi chú."));
         if (errors.Count > 0) { TempData["Error"] = string.Join(" ", errors); return RedirectToAction(nameof(Create), new { poId = po.Id, grnId = f.GoodsReceiptId }); }
 
         var r = new VendorReturn
         {
-            Number = await DocNumbers.NextAsync(Db.VendorReturns.Select(x => x.Number), "TH"), PurchaseOrderId = po.Id, VendorId = po.VendorId!.Value, GoodsReceiptId = f.GoodsReceiptId,
+            Number = await DocNumbers.NextAsync(Db.VendorReturns.Select(x => x.Number), "TH"), PurchaseOrderId = po.Id, VendorId = po.VendorId!.Value, GoodsReceiptId = f.GoodsReceiptId, WarehouseId = warehouseId.Id,
             ReturnDate = f.ReturnDate.Date, Reason = f.Reason, Note = string.IsNullOrWhiteSpace(f.Note) ? null : f.Note.Trim(), CreatedById = Me
         };
         foreach (var l in f.Lines.Where(l => l.Quantity > 0))
@@ -124,6 +129,21 @@ public class VendorReturnsController : ProcControllerBase
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0}.", r.Number);
         return RedirectToAction(nameof(Details), new { id = r.Id });
+    }
+
+    /// <summary>
+    /// Kho bị trừ khi trả: theo phiếu nhận đã chọn; không chọn phiếu thì theo kho người lập chọn, hoặc kho duy nhất đã nhận hàng của đơn.
+    /// Đơn nhận ở nhiều kho mà không chỉ rõ thì báo lỗi.
+    /// </summary>
+    private async Task<(int? Id, string? Error)> ReturnWarehouseAsync(int poId, int? grnId, int? chosen)
+    {
+        var fallback = (await Db.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.IsDefault))?.Id;
+        var receipts = await Db.GoodsReceipts.AsNoTracking().Where(g => g.PurchaseOrderId == poId).Select(g => new { g.Id, g.WarehouseId }).ToListAsync();
+        if (grnId.HasValue) return (receipts.FirstOrDefault(g => g.Id == grnId)?.WarehouseId ?? fallback, null);
+        if (chosen.HasValue)
+            return await Db.Warehouses.AnyAsync(w => w.Id == chosen && w.IsActive) ? (chosen, null) : (null, I18n.T("Chọn kho đang dùng."));
+        var used = receipts.Select(g => g.WarehouseId ?? fallback).Distinct().ToList();
+        return used.Count > 1 ? (null, I18n.T("Đơn này nhận hàng ở nhiều kho: chọn phiếu nhận hoặc kho xuất trả.")) : (used.FirstOrDefault() ?? fallback, null);
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]
@@ -150,6 +170,22 @@ public class VendorReturnsController : ProcControllerBase
         if (await ConflictBlockAsync(r.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         if (string.IsNullOrWhiteSpace(confirmRef)) { TempData["Error"] = I18n.T("Nhập chứng từ NCC xác nhận đã nhận lại hàng (biên bản / phiếu nhập lại)."); return RedirectToAction(nameof(Details), new { id }); }
         var po = (await LoadPoAsync(r.PurchaseOrderId))!;
+        // tồn của kho xuất trả không được âm
+        var items = r.Lines.Select(l => new { po.Lines.First(x => x.Id == l.PurchaseOrderLineId).ItemId, l.Quantity }).Where(x => x.ItemId.HasValue)
+            .GroupBy(x => x.ItemId!.Value).ToDictionary(x => x.Key, x => x.Sum(l => l.Quantity));
+        var wh = r.WarehouseId ?? (await ReturnWarehouseAsync(po.Id, r.GoodsReceiptId, null)).Id;
+        var tracked = items.Keys.ToList();
+        tracked = await Db.ItemStockPolicies.Where(p => p.IsActive && tracked.Contains(p.ItemId) && p.TrackFrom <= DateTime.Today).Select(p => p.ItemId).ToListAsync();
+        if (tracked.Count > 0 && wh.HasValue)
+        {
+            var stock = await WarehouseStock.LoadAsync(Db, tracked);
+            var shortItem = tracked.FirstOrDefault(i => stock.GetValueOrDefault((i, wh.Value)) < items[i]);
+            if (shortItem != 0)
+            {
+                TempData["Error"] = I18n.T("Kho xuất trả không đủ tồn cho \"{0}\". Chuyển kho hoặc hủy phiếu trả và lập lại đúng kho.", (await Db.Items.FindAsync(shortItem))?.Name);
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
         var before = po.Status;
         ReturnRules.ApplyConfirmed(po, r.Lines);
         r.Status = ReturnStatus.Confirmed; r.ConfirmedAt = DateTime.Now; r.ConfirmedById = Me; r.ConfirmRef = confirmRef.Trim();

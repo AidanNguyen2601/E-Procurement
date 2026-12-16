@@ -93,6 +93,9 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.Reporting.StandardRep
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.CatalogService>();
 builder.Services.Configure<EProcurement.Web.Infrastructure.NotificationSettings>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.NotificationService>();
+builder.Services.Configure<EProcurement.Web.Infrastructure.PushSettings>(builder.Configuration.GetSection("Push"));
+builder.Services.AddSingleton<EProcurement.Web.Infrastructure.IPushTransport, EProcurement.Web.Infrastructure.FcmTransport>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.PushService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.IMailTransport, EProcurement.Web.Infrastructure.SmtpMailTransport>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.VendorMailService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.GlobalSearchService>();

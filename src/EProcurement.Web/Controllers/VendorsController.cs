@@ -142,6 +142,7 @@ public class VendorsController : ProcControllerBase
             v.CreatedAt = DateTime.Now;
             v.Rating = 0;
             v.Categories = new List<VendorCategory>();
+            v.MailLanguage = v.MailLanguage == I18n.EnCode ? I18n.EnCode : null;
             Db.Vendors.Add(v);
             await Db.SaveChangesAsync();
         }
@@ -149,7 +150,7 @@ public class VendorsController : ProcControllerBase
         {
             v = await Db.Vendors.Include(x => x.Categories).FirstOrDefaultAsync(x => x.Id == model.Id) ?? throw new InvalidOperationException();
             v.Code = model.Code; v.Name = model.Name; v.TaxCode = model.TaxCode; v.Address = model.Address; v.Phone = model.Phone;
-            v.Email = model.Email; v.ContactPerson = model.ContactPerson; v.ContactPhone = model.ContactPhone; // Tài khoản ngân hàng chỉ đổi qua VendorBankChanges
+            v.Email = model.Email; v.MailLanguage = model.MailLanguage == I18n.EnCode ? I18n.EnCode : null; v.ContactPerson = model.ContactPerson; v.ContactPhone = model.ContactPhone; // Tài khoản ngân hàng chỉ đổi qua VendorBankChanges
             v.PaymentTerms = model.PaymentTerms; v.Status = model.Status; v.Note = model.Note;
             if (User.IsFinance()) { v.EarlyDiscountPercent = model.EarlyDiscountPercent; v.EarlyDiscountDays = model.EarlyDiscountPercent > 0 ? model.EarlyDiscountDays : 0; }
             if (User.IsFinance()) { v.TaxProfile = model.TaxProfile; v.SupplyKind = model.TaxProfile == TaxProfile.ForeignContractor ? model.SupplyKind ?? SupplyKind.Services : null; } // diện thuế ảnh hưởng số tiền chi: chỉ kế toán đổi

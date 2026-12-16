@@ -244,7 +244,7 @@ public static class DynamicReports
         new DatasetDef
         {
             Key = "receipts", EntityColumn = "g.CompanyId", Label = "Nhận hàng", Description = "Mỗi dòng phiếu nhận hàng: số lượng đạt / không đạt, NCC, giao đúng hạn hay trễ.",
-            From = "GoodsReceiptLines gl JOIN GoodsReceipts g ON g.Id = gl.GoodsReceiptId JOIN PurchaseOrderLines pl ON pl.Id = gl.PurchaseOrderLineId " +
+            From = "GoodsReceiptLines gl JOIN GoodsReceipts g ON g.Id = gl.GoodsReceiptId AND g.CancelledAt IS NULL JOIN PurchaseOrderLines pl ON pl.Id = gl.PurchaseOrderLineId " +
                    "JOIN PurchaseOrders po ON po.Id = g.PurchaseOrderId LEFT JOIN Vendors v ON v.Id = po.VendorId",
             Fields = new List<FieldDef>
             {

@@ -650,6 +650,12 @@ public class NotificationWorker : BackgroundService
                     _log.LogWarning(ex, "Quét chuyển cấp duyệt lỗi");
                 }
                 var n = await svc.RunRemindersAsync();
+                try
+                {
+                    var pushed = await scope.ServiceProvider.GetRequiredService<PushService>().SendPendingAsync(stop);
+                    if (pushed > 0) _log.LogInformation("Thông báo đẩy: {Count} lượt gửi", pushed);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi thông báo đẩy lỗi"); }
                 var m = await svc.SendEmailsAsync(stop);
                 if (n + m > 0) _log.LogInformation("Thông báo: {Reminders} nhắc hạn mới, {Emails} email đã gửi", n, m);
                 try

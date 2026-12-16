@@ -402,6 +402,37 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - **Kiểm kê** (`StocktakesController`, số `KK-…`): chụp tồn hệ thống của kho → đếm (nhập số hoặc quét mã vạch bằng máy quét gõ phím, mỗi lần quét cộng 1; **không hiện tồn hệ thống khi đếm**) → gửi. Số đếm khớp hết thì hoàn tất ngay; có chênh lệch thì **Giám đốc / Quản trị duyệt**, khi duyệt ghi điều chỉnh = số đếm − tồn lúc chụp vào kho (dòng chưa đếm bỏ qua). Điều chỉnh làm tồn âm (do đã xuất hàng sau khi chụp) bị chặn; Giám đốc có thể trả lại đếm lại. Mỗi kho một đợt đang mở. Giá trị chênh lệch tính ước tính theo giá tham khảo. Giám đốc nhận thông báo khi có đợt chờ duyệt.
 - **Dữ liệu:** bảng `Warehouses`, `StockTransfers(+Lines)`, `Stocktakes(+Lines)`; thêm `WarehouseId` ở `StockMovements` và `GoodsReceipts`; `DocType.Stocktake` có nhật ký riêng.
 - Kiểm thử: `WarehouseTests`, `tests/e2e/ops.js`.
-- **Giới hạn:** kiểm kê đếm trên web (máy quét mã vạch gõ phím hoặc trình duyệt trên điện thoại); chưa có màn hình đếm trong ứng dụng điện thoại. Trả hàng NCC không có phiếu nhận gốc tính vào kho mặc định. Không có vị trí / kệ bên trong kho, lô, hạn dùng theo kho.
+- **Giới hạn:** kiểm kê đếm trên web (máy quét mã vạch gõ phím hoặc trình duyệt trên điện thoại); ứng dụng điện thoại cũng đếm được (mục 43). Trả hàng NCC ghi kho xuất trả (mục 42). Không có vị trí / kệ bên trong kho, lô, hạn dùng theo kho.
 
 - **Ký duyệt:** Giám đốc duyệt / trả lại đợt kiểm kê phải nhập lại mật khẩu ký như các chứng từ khác (chữ ký gắn mã băm số hệ thống và số đếm).
+
+## 41. Hủy phiếu nhận hàng nhập sai
+
+- Mở phiếu nhận → nhập lý do → **Hủy phiếu nhận** (người mua hàng / quản trị). Số đã nhận của đơn, tồn kho, trạng thái đơn / đề nghị / gói được trả lại; phiếu kiểm tra chất lượng chưa làm của lô bị xóa.
+- Phiếu **không bị xóa**: đánh dấu đã hủy, vẫn xem được ở cuối danh sách **Giao nhận hàng**; số phiếu không dùng lại. Mọi báo cáo, API và tính toán bỏ qua phiếu đã hủy.
+- **Không hủy được** khi: đã có phiếu trả hàng / khiếu nại từ phiếu này, kiểm tra chất lượng đã có kết quả, hóa đơn đã lập vượt số còn lại (từ chối hóa đơn trước), hàng đã xuất / chuyển khỏi kho, hoặc kho đang / đã kiểm kê mặt hàng đó sau khi nhận.
+- Ảnh hàng nhận vẫn nằm trong tệp đính kèm của đơn.
+
+## 42. Kho xuất trả hàng và email nhà cung cấp bằng tiếng Anh
+
+- Phiếu trả hàng ghi **kho xuất trả**: theo phiếu nhận đã chọn; không chọn phiếu thì theo ô **Kho xuất trả**, hoặc kho duy nhất đã nhận hàng của đơn. Đơn nhận ở nhiều kho bắt buộc chỉ rõ. Xác nhận trả bị chặn nếu kho không đủ tồn.
+- Nhà cung cấp → sửa hồ sơ → **Ngôn ngữ email**: chọn English thì thư mời báo giá, nhắc hạn, kết quả, đơn hàng… gửi bằng tiếng Anh (chỉ câu chữ của hệ thống; tên hàng, yêu cầu, lý do do người dùng nhập giữ nguyên). Thư đã xếp hàng trước khi đổi không đổi lại.
+
+## 43. Kiểm kê trên điện thoại
+
+- Ứng dụng → menu tài khoản → **Kiểm kê kho** (người mua hàng / quản trị): mở đợt cho một kho, quét mã vạch / mã hàng (mỗi lần cộng 1) hoặc gõ số, **Lưu số đếm**, **Hoàn tất và gửi duyệt**. Quét hàng đang theo dõi mà chưa có trong danh sách sẽ thêm vào đợt.
+- Vẫn đếm mù (máy chủ không gửi tồn hệ thống). Giám đốc duyệt trên web, có ký mật khẩu.
+- Cần mạng khi mở và gửi; số đang gõ chưa lưu mất khi thoát màn hình.
+
+## 44. Thông báo đẩy cho ứng dụng điện thoại
+
+Mặc định **tắt**. Để bật cần một dự án Firebase của đơn vị:
+
+1. Tạo dự án Firebase, thêm ứng dụng Android với mã gói `vn.eprocurement.eprocurement_mobile`.
+2. Lấy `projectId`, `appId` (mobilesdk_app_id), `apiKey`, `senderId` (project number). Tạo **khóa tài khoản dịch vụ** (JSON) có quyền gửi FCM; đặt tệp trên máy chủ, gắn vào container chỉ đọc, **không** đưa vào mã nguồn.
+3. Đặt biến `EPROC_PUSH_PROJECT_ID`, `EPROC_PUSH_APP_ID`, `EPROC_PUSH_API_KEY`, `EPROC_PUSH_SENDER_ID`, `EPROC_PUSH_SERVICE_ACCOUNT` (đường dẫn trong container) rồi khởi động lại. Thiếu một trong năm thì tính năng tắt.
+
+- Ứng dụng tự đăng ký sau khi đăng nhập (xin quyền thông báo). Đăng xuất hoặc thu hồi thiết bị thì ngừng gửi.
+- Chỉ **tiêu đề** thông báo đi qua máy chủ Google; nội dung xem trong ứng dụng. Tiêu đề có thể chứa số chứng từ và tên nhà cung cấp.
+- Gửi theo chu kỳ của tiến trình nền (`Notifications:IntervalMinutes`), chỉ thông báo tạo trong một giờ gần nhất.
+- **Giới hạn:** chưa thử với dự án Firebase và điện thoại thật; chỉ Android.

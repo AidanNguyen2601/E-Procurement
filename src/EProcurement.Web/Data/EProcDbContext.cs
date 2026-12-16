@@ -180,6 +180,9 @@ public class EProcDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         ApplyEntityScope(modelBuilder);
+        // phiếu nhận đã hủy không xuất hiện ở bất kỳ truy vấn nào (trừ khi IgnoreQueryFilters)
+        modelBuilder.Entity<GoodsReceipt>().HasQueryFilter(e => (FilterAll || e.CompanyId == FilterCompanyId) && e.CancelledAt == null);
+        modelBuilder.Entity<GoodsReceiptLine>().HasQueryFilter(l => l.GoodsReceipt!.CancelledAt == null);
         modelBuilder.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
         modelBuilder.Entity<UserEntity>().HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique();
         modelBuilder.Entity<LegalEntity>().HasIndex(x => x.Code).IsUnique();

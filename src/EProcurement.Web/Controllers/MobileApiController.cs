@@ -159,6 +159,7 @@ public partial class MobileApiController : ControllerBase
             role = AppRoles.DisplayName(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? ""),
             canApprove = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver) || await Service<ApprovalFlowService>().IsFlowApproverAsync(User),
             canReceive = await MayReceiveAsync(),
+            canCount = await MayStocktakeAsync(),
             requireSignature = _settings.RequireSignature,
             unread = await _db.Notifications.CountAsync(n => n.UserId == Me && n.ReadAt == null),
             // pháp nhân: gửi lại header X-Entity để chuyển

@@ -8,11 +8,13 @@ import '../ui_text.dart';
 
 import '../alerts.dart';
 import '../api.dart';
+import '../push.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'delegation.dart';
 import 'devices.dart';
 import 'receiving.dart';
+import 'stocktake.dart';
 import 'settings.dart';
 import 'password.dart';
 import 'security.dart';
@@ -52,6 +54,7 @@ class _ShellState extends State<Shell> {
       if (launched != null) _openPayload(launched);
     });
     _startAlerts();
+    registerPush(widget.api);
   }
 
   @override
@@ -146,6 +149,8 @@ class _ShellState extends State<Shell> {
         });
       case 'security':
         _push(SecurityScreen(api: widget.api));
+      case 'stocktake':
+        _push(StocktakeListScreen(api: widget.api));
       case 'receiving':
         _push(ReceivingListScreen(api: widget.api));
       case 'delegation':
@@ -259,6 +264,7 @@ class _ShellState extends State<Shell> {
               const PopupMenuItem(value: 'password', child: Text('Đổi mật khẩu')),
               const PopupMenuItem(value: 'security', child: Text('Xác thực hai lớp')),
               if (me['canReceive'] == true) const PopupMenuItem(value: 'receiving', child: Text('Nhận hàng')),
+              if (me['canCount'] == true) const PopupMenuItem(value: 'stocktake', child: Text('Kiểm kê kho')),
               if (me['canApprove'] == true) const PopupMenuItem(value: 'delegation', child: Text('Ủy quyền duyệt')),
               const PopupMenuItem(value: 'settings', child: Text('Cài đặt')),
               const PopupMenuItem(value: 'devices', child: Text('Thiết bị đăng nhập')),
