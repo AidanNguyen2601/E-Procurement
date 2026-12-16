@@ -398,26 +398,6 @@ public static class SampleAdvanced
         return done;
     }
 
-    /// <summary>
-    /// Gỡ dữ liệu của các tính năng nâng cao gắn với chứng từ mẫu (MAU-…): quyết toán, điều chỉnh giá, công thức chỉ số, liên danh, kê khai năng lực, yêu cầu năng lực,
-    /// làm rõ HSMT của gói thầu xây dựng mẫu, file đính kèm mẫu. Gọi trước SampleConstruction.RemoveAsync.
-    /// </summary>
-    public static async Task RemoveAsync(EProcDbContext db)
-    {
-        var contractIds = await db.Contracts.Where(c => c.Number.StartsWith(P)).Select(c => c.Id).ToListAsync();
-        var tenderIds = await db.Tenders.Where(t => t.Number.StartsWith(P)).Select(t => t.Id).ToListAsync();
-        await db.Payments.Where(p => p.ContractId != null && contractIds.Contains(p.ContractId.Value) && (p.SettlementId != null || p.PriceAdjustmentId != null))
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SettlementId, (int?)null).SetProperty(p => p.PriceAdjustmentId, (int?)null));
-        await db.ContractSettlements.Where(s => contractIds.Contains(s.ContractId)).ExecuteDeleteAsync();
-        await db.ContractPriceAdjustments.Where(a => contractIds.Contains(a.ContractId)).ExecuteDeleteAsync();
-        await db.ContractPriceIndices.Where(i => contractIds.Contains(i.ContractId)).ExecuteDeleteAsync();
-        var bidderIds = await db.TenderBidders.Where(b => tenderIds.Contains(b.TenderId)).Select(b => b.Id).ToListAsync();
-        await db.TenderBidderCapabilities.Where(c => bidderIds.Contains(c.TenderBidderId)).ExecuteDeleteAsync();
-        await db.TenderBidderPartners.Where(p => bidderIds.Contains(p.TenderBidderId)).ExecuteDeleteAsync();
-        await db.TenderRequirements.Where(r => tenderIds.Contains(r.TenderId)).ExecuteDeleteAsync();
-        var xdTenders = await db.Tenders.Where(t => t.Number.StartsWith(P + "TD-XD")).Select(t => t.Id).ToListAsync();
-        await db.TenderClarifications.Where(c => xdTenders.Contains(c.TenderId)).ExecuteDeleteAsync();
-        await db.Attachments.Where(a => a.Note == SampleFlows.Tag).ExecuteDeleteAsync();
-        // Gói nâng cao (khác gói A, B của dữ liệu xây dựng) được SampleConstruction.RemoveAsync gỡ theo tiền tố GM-XD / TD-XD / HD-XD / PR-XD / KH-XD
-    }
+    /// <summary>Gỡ file đính kèm mẫu. Quyết toán, điều chỉnh giá, liên danh, kê khai năng lực… bám theo hợp đồng / gói thầu mẫu nên được SampleCleaner xóa cùng chứng từ đó.</summary>
+    public static Task RemoveAsync(EProcDbContext db) => db.Attachments.Where(a => a.Note == SampleFlows.Tag).ExecuteDeleteAsync();
 }

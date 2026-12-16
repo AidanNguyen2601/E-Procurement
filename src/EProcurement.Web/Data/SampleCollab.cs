@@ -54,7 +54,6 @@ public static class SampleCollab
         await db.ApprovalHistories.Where(h => h.DocumentType == DocType.ServiceEntry && eIds.Contains(h.DocumentId)).ExecuteDeleteAsync();
         await db.DocComments.Where(c => c.Body.StartsWith(Marker) || (c.DocumentType == DocType.ServiceEntry && eIds.Contains(c.DocumentId))).ExecuteDeleteAsync();
         await db.DocWatches.Where(w => w.DocumentType == DocType.ServiceEntry && eIds.Contains(w.DocumentId)).ExecuteDeleteAsync();
-        await db.ServiceEntryLines.Where(l => eIds.Contains(l.ServiceEntryId)).ExecuteDeleteAsync();
-        await db.ServiceEntries.Where(s => eIds.Contains(s.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.ServiceEntries, eIds);
     }
 }

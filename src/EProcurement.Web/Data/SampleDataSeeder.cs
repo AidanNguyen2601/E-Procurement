@@ -61,81 +61,33 @@ public static class SampleDataSeeder
 
         var pkgIds = await db.ProcurementPackages.Where(x => x.Number.StartsWith(Prefix) || x.PurchaseRequests.Any(p => prIds.Contains(p.Id))).Select(x => x.Id).ToListAsync();
 
-        // Chứng từ thật tham chiếu tới chứng từ mẫu → bỏ liên kết
-        await db.PurchaseRequests.Where(x => !prIds.Contains(x.Id) && x.PackageId != null && pkgIds.Contains(x.PackageId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PackageId, (int?)null));
-        await db.Rfqs.Where(x => !rfqIds.Contains(x.Id) && x.PackageId != null && pkgIds.Contains(x.PackageId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PackageId, (int?)null));
-        await db.PurchaseOrders.Where(x => !poIds.Contains(x.Id) && x.PackageId != null && pkgIds.Contains(x.PackageId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PackageId, (int?)null));
-        await db.Tenders.Where(x => !tenderIds.Contains(x.Id) && x.PackageId != null && pkgIds.Contains(x.PackageId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PackageId, (int?)null));
-        await db.DirectAwards.Where(x => !daIds.Contains(x.Id) && x.PackageId != null && pkgIds.Contains(x.PackageId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PackageId, (int?)null));
-        await db.PurchaseOrders.Where(x => !poIds.Contains(x.Id) && x.ReferencePoId != null && poIds.Contains(x.ReferencePoId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ReferencePoId, (int?)null));
-        await db.PurchaseOrders.Where(x => !poIds.Contains(x.Id) && x.RfqId != null && rfqIds.Contains(x.RfqId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.RfqId, (int?)null));
-        await db.PurchaseOrders.Where(x => !poIds.Contains(x.Id) && x.PurchaseRequestId != null && prIds.Contains(x.PurchaseRequestId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PurchaseRequestId, (int?)null));
-        await db.Rfqs.Where(x => !rfqIds.Contains(x.Id) && x.PurchaseRequestId != null && prIds.Contains(x.PurchaseRequestId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PurchaseRequestId, (int?)null));
-        await db.PurchaseRequests.Where(x => x.ContractId != null && contractIds.Contains(x.ContractId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ContractId, (int?)null));
-        await db.ProcurementPlanLines.Where(x => x.PurchaseRequestId != null && prIds.Contains(x.PurchaseRequestId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PurchaseRequestId, (int?)null));
+        // Chứng từ thật tham chiếu tới chứng từ mẫu (liên kết tùy chọn) được giữ lại, SampleCleaner bỏ liên kết
 
         // Hóa đơn, thanh toán, giao hàng, nộp online gắn với chứng từ mẫu
         var invIds = await db.Invoices.Where(x => poIds.Contains(x.PurchaseOrderId)).Select(x => x.Id).ToListAsync();
         var payIds = await db.Payments.Where(x => (x.InvoiceId != null && invIds.Contains(x.InvoiceId.Value)) || (x.ContractId != null && contractIds.Contains(x.ContractId.Value))).Select(x => x.Id).ToListAsync();
-        await db.Payments.Where(x => payIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.InvoiceLines.Where(x => invIds.Contains(x.InvoiceId)).ExecuteDeleteAsync();
-        await db.Invoices.Where(x => invIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.PoShipments.Where(x => poIds.Contains(x.PurchaseOrderId)).ExecuteDeleteAsync();
-        await db.VendorSubmissions.Where(x => (x.RfqVendorId != null && rfqIds.Contains(x.RfqVendor!.RfqId)) || (x.TenderBidderId != null && tenderIds.Contains(x.TenderBidder!.TenderId))
-            || (x.DirectAwardId != null && daIds.Contains(x.DirectAwardId.Value))).ExecuteDeleteAsync();
-        await db.TenderNegotiations.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderAppraisals.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderQuestions.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.ContractAmendments.Where(x => contractIds.Contains(x.ContractId)).ExecuteDeleteAsync();
-        await db.ContractMilestones.Where(x => contractIds.Contains(x.ContractId)).ExecuteDeleteAsync();
-        await db.ContractGuarantees.Where(x => contractIds.Contains(x.ContractId)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.Payments, payIds);
+        await SampleCleaner.DeleteAsync(db, db.Invoices, invIds);
+        await SampleCleaner.DeleteAsync(db, db.VendorSubmissions, await db.VendorSubmissions.Where(x => (x.RfqVendorId != null && rfqIds.Contains(x.RfqVendor!.RfqId)) || (x.TenderBidderId != null && tenderIds.Contains(x.TenderBidder!.TenderId))
+            || (x.DirectAwardId != null && daIds.Contains(x.DirectAwardId.Value))).Select(x => x.Id).ToListAsync());
+        await SampleCleaner.DeleteAsync(db, db.VendorEvaluations, await db.VendorEvaluations.Where(x => x.PurchaseOrderId != null && poIds.Contains(x.PurchaseOrderId.Value)).Select(x => x.Id).ToListAsync());
 
-        await db.VendorEvaluations.Where(x => x.PurchaseOrderId != null && poIds.Contains(x.PurchaseOrderId.Value)).ExecuteDeleteAsync();
-        await db.GoodsReceiptLines.Where(x => poIds.Contains(x.GoodsReceipt!.PurchaseOrderId)).ExecuteDeleteAsync();
-        await db.GoodsReceipts.Where(x => poIds.Contains(x.PurchaseOrderId)).ExecuteDeleteAsync();
-        await db.PurchaseOrderLines.Where(x => poIds.Contains(x.PurchaseOrderId)).ExecuteDeleteAsync();
-        await db.RfqAwards.Where(x => !rfqIds.Contains(x.RfqId) && x.PurchaseOrderId != null && poIds.Contains(x.PurchaseOrderId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.PurchaseOrderId, (int?)null));
-        await db.RfqAwards.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
-        await db.RfqRemainders.Where(x => rfqIds.Contains(x.RfqId) || (x.FollowUpRfqId != null && rfqIds.Contains(x.FollowUpRfqId.Value))).ExecuteDeleteAsync();
-        await db.Rfqs.Where(x => x.ParentRfqId != null && rfqIds.Contains(x.ParentRfqId.Value)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ParentRfqId, (int?)null));
-        await db.PurchaseOrders.Where(x => poIds.Contains(x.Id)).ExecuteDeleteAsync();
-
-        await db.ContractLines.Where(x => contractIds.Contains(x.ContractId)).ExecuteDeleteAsync();
-        await db.Contracts.Where(x => contractIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.TenderScores.Where(x => tenderIds.Contains(x.TenderBidder!.TenderId)).ExecuteDeleteAsync();
-        await db.TenderBidLines.Where(x => tenderIds.Contains(x.TenderBidder!.TenderId)).ExecuteDeleteAsync();
-        await db.TenderBidders.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderCommitteeMembers.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderClarifications.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderComplaints.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.TenderLines.Where(x => tenderIds.Contains(x.TenderId)).ExecuteDeleteAsync();
-        await db.Tenders.Where(x => tenderIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.DirectAwardLines.Where(x => daIds.Contains(x.DirectAwardId)).ExecuteDeleteAsync();
-        await db.DirectAwards.Where(x => daIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.VendorQuoteTiers.Where(x => rfqIds.Contains(x.VendorQuoteLine!.RfqVendor!.RfqId)).ExecuteDeleteAsync();
-        await db.VendorQuoteLines.Where(x => rfqIds.Contains(x.RfqVendor!.RfqId)).ExecuteDeleteAsync();
-        await db.RfqVendors.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
-        await db.RfqLines.Where(x => rfqIds.Contains(x.RfqId)).ExecuteDeleteAsync();
-        await db.Rfqs.Where(x => rfqIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.PurchaseRequestLines.Where(x => prIds.Contains(x.PurchaseRequestId)).ExecuteDeleteAsync();
-        await db.PurchaseRequests.Where(x => prIds.Contains(x.Id)).ExecuteDeleteAsync();
-        await db.PackageMembers.Where(x => pkgIds.Contains(x.PackageId)).ExecuteDeleteAsync();
-        await db.PackageFields.Where(x => pkgIds.Contains(x.PackageId)).ExecuteDeleteAsync();
-        await db.ProcurementPackages.Where(x => pkgIds.Contains(x.Id)).ExecuteDeleteAsync();
+        // Dòng chi tiết, phiếu nhận hàng, điều chỉnh, nhật ký, chữ ký, tệp… của từng chứng từ được SampleCleaner xóa theo khóa ngoại
+        await SampleCleaner.DeleteAsync(db, db.PurchaseOrders, poIds);
+        await SampleCleaner.DeleteAsync(db, db.Contracts, contractIds);
+        await SampleCleaner.DeleteAsync(db, db.Tenders, tenderIds);
+        await SampleCleaner.DeleteAsync(db, db.DirectAwards, daIds);
+        await SampleCleaner.DeleteAsync(db, db.Rfqs, rfqIds);
+        await SampleCleaner.DeleteAsync(db, db.PurchaseRequests, prIds);
+        await SampleCleaner.DeleteAsync(db, db.ProcurementPackages, pkgIds);
         var emptyPlans = await db.SelectionPlans.Where(x => (x.Number.StartsWith(Prefix) || x.Number.StartsWith("KH-CD-")) && !x.Packages.Any()).Select(x => x.Id).ToListAsync();
-        await db.SelectionPlans.Where(x => emptyPlans.Contains(x.Id)).ExecuteDeleteAsync();
-        foreach (var (type, ids) in new[] { (DocType.Package, pkgIds), (DocType.SelectionPlan, emptyPlans) })
-            await db.ApprovalHistories.Where(x => x.DocumentType == type && ids.Contains(x.DocumentId)).ExecuteDeleteAsync();
-
-        foreach (var (type, ids) in new[] { (DocType.PR, prIds), (DocType.PO, poIds), (DocType.RFQ, rfqIds), (DocType.DirectAward, daIds), (DocType.Tender, tenderIds), (DocType.Contract, contractIds), (DocType.Invoice, invIds), (DocType.Payment, payIds) })
-        {
-            await db.ApprovalHistories.Where(x => x.DocumentType == type && ids.Contains(x.DocumentId)).ExecuteDeleteAsync();
-            await db.Attachments.Where(x => x.DocumentType == type && ids.Contains(x.DocumentId)).ExecuteDeleteAsync();
-        }
-        await db.Budgets.Where(b => b.Note == Builder.BudgetNote).ExecuteDeleteAsync();
-        await SampleBulk.RemoveAsync(db);   // NCC / hÃ ng hÃ³a náº¡p khá»i lÆ°á»£ng lá»n (chá»©ng tá»« cá»§a chÃºng ÄÃ£ ÄÆ°á»£c gá»¡ á» trÃªn theo sá» MAU-â¦)
+        await SampleCleaner.DeleteAsync(db, db.SelectionPlans, emptyPlans);
+        await SampleCleaner.DeleteAsync(db, db.Budgets, await db.Budgets.Where(b => b.Note == Builder.BudgetNote).Select(b => b.Id).ToListAsync());
+        await SampleBulk.RemoveAsync(db);   // NCC / hàng hóa nạp khối lượng lớn (chứng từ của chúng đã được gỡ ở trên theo số MAU-…)
         await tx.CommitAsync();
         await RecalculateRatingsAsync(db);
+        // điểm rủi ro của NCC còn lại đang tính theo chứng từ mẫu: chụp lại theo dữ liệu thật
+        if (await db.VendorRiskSnapshots.AnyAsync()) await EProcurement.Web.Infrastructure.VendorRiskService.RefreshAsync(db, DateTime.Now, true);
     }
 
     /// <summary>Điểm NCC = trung bình các phiếu đánh giá (giống khi đánh giá trên hệ thống); NCC chưa có phiếu giữ nguyên điểm.</summary>

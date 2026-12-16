@@ -85,9 +85,7 @@ public static class SampleQuality
         var cIds = await db.VendorComplaints.Where(c => c.Description.StartsWith(Marker) || c.PurchaseOrder!.Number.StartsWith(SampleDataSeeder.Prefix)).Select(c => c.Id).ToListAsync();
         var qIds = await db.QualityInspections.Where(q => (q.Note != null && q.Note.StartsWith(Marker)) || q.PurchaseOrder!.Number.StartsWith(SampleDataSeeder.Prefix)).Select(q => q.Id).ToListAsync();
         await db.ApprovalHistories.Where(h => (h.DocumentType == DocType.Complaint && cIds.Contains(h.DocumentId)) || (h.DocumentType == DocType.Inspection && qIds.Contains(h.DocumentId))).ExecuteDeleteAsync();
-        await db.VendorComplaints.Where(c => cIds.Contains(c.Id)).ExecuteDeleteAsync();
-        await db.QualityInspectionPhotos.Where(p => qIds.Contains(p.QualityInspectionId)).ExecuteDeleteAsync();
-        await db.QualityInspectionLines.Where(l => qIds.Contains(l.QualityInspectionId)).ExecuteDeleteAsync();
-        await db.QualityInspections.Where(q => qIds.Contains(q.Id)).ExecuteDeleteAsync();
+        await SampleCleaner.DeleteAsync(db, db.VendorComplaints, cIds);
+        await SampleCleaner.DeleteAsync(db, db.QualityInspections, qIds);
     }
 }
