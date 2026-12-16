@@ -28,12 +28,27 @@ public class GoodsReceiptsController : ProcControllerBase
 
     public async Task<IActionResult> Details(int id)
     {
-        var g = await Db.GoodsReceipts.Include(x => x.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(x => x.ReceivedBy)
+        var g = await Db.GoodsReceipts.Include(x => x.Warehouse).Include(x => x.PurchaseOrder).ThenInclude(p => p!.Vendor).Include(x => x.ReceivedBy)
             .Include(x => x.Lines).ThenInclude(l => l.PurchaseOrderLine).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (g == null) return NotFound();
         ViewBag.Inspection = await Db.QualityInspections.AsNoTracking().FirstOrDefaultAsync(q => q.GoodsReceiptId == id);
+        var note = ReceiptPhotos.NoteFor(g.Number);
+        ViewBag.Photos = await Db.Attachments.AsNoTracking().Where(a => a.DocumentType == DocType.PO && a.DocumentId == g.PurchaseOrderId && a.Note == note && a.ContentType.StartsWith("image/"))
+            .OrderBy(a => a.Id).Select(a => new PhotoRef(a.Id, a.FileName)).ToListAsync();
         return View(g);
     }
+
+    private int Work => HttpContext.RequestServices.GetRequiredService<ICurrentEntity>().WorkId;
+
+    private async Task LoadWarehousesAsync()
+    {
+        await WarehouseStock.EnsureDefaultAsync(Db, Work);
+        ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
+    }
+
+    /// <summary>Kho nhập: kho được chọn (phải đang dùng) hoặc kho mặc định khi không chọn</summary>
+    private async Task<Warehouse?> ResolveWarehouseAsync(int? id) =>
+        id.HasValue ? await Db.Warehouses.FirstOrDefaultAsync(w => w.Id == id && w.IsActive) : await WarehouseStock.EnsureDefaultAsync(Db, Work);
 
     [Authorize(Roles = AppRoles.Purchasing)]
     public async Task<IActionResult> Create(int poId)
@@ -45,6 +60,7 @@ public class GoodsReceiptsController : ProcControllerBase
             TempData["Error"] = I18n.T("Chỉ nhận hàng cho PO đã gửi NCC.");
             return RedirectToAction("Details", "PurchaseOrders", new { id = poId });
         }
+        await LoadWarehousesAsync();
         return View(new ReceiptFormViewModel
         {
             PurchaseOrderId = poId, PurchaseOrder = po,
@@ -78,14 +94,18 @@ public class GoodsReceiptsController : ProcControllerBase
         if (vm.Lines.All(l => l.QuantityAccepted <= 0 && l.QuantityRejected <= 0))
             ModelState.AddModelError(string.Empty, I18n.T("Nhập số lượng nhận cho ít nhất một dòng."));
         if (vm.ReceiptDate > DateTime.Today) ModelState.AddModelError(nameof(vm.ReceiptDate), I18n.T("Ngày nhận không được ở tương lai"));
+        var warehouse = await ResolveWarehouseAsync(vm.WarehouseId);
+        if (warehouse == null) ModelState.AddModelError(nameof(vm.WarehouseId), I18n.T("Chọn kho đang dùng."));
         if (!ModelState.IsValid)
         {
             vm.PurchaseOrder = po;
+            await LoadWarehousesAsync();
             return View(vm);
         }
 
         var g = new GoodsReceipt
         {
+            WarehouseId = warehouse!.Id,
             Number = await DocNumbers.NextAsync(Db.GoodsReceipts.Select(x => x.Number), "GRN"), PurchaseOrderId = po.Id,
             ReceiptDate = vm.ReceiptDate, DeliveryNoteNo = vm.DeliveryNoteNo, Note = vm.Note, ReceivedById = Me, CreatedAt = DateTime.Now
         };

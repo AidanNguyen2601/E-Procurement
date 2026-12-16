@@ -1,0 +1,25 @@
+@model List<SearchGroup>
+@{ string q = ViewBag.Query; }
+<form method="get" class="toolbar">
+    <div class="flex-grow-1"><label class="form-label small mb-1" for="sq">@L["Tìm theo số chứng từ, tên, mã nhà cung cấp, mã số thuế, mã hàng, mã vạch"]</label>
+        <input id="sq" name="q" value="@q" class="form-control" autofocus placeholder="@L["Ví dụ: PO-2026-0008, Sao Mai, 0100000001"]" /></div>
+    <button class="btn btn-primary">@L["Tìm"]</button>
+</form>
+@if (q.Length < GlobalSearchService.MinLength)
+{
+    <div class="text-muted">@L["Nhập ít nhất {0} ký tự.", GlobalSearchService.MinLength]</div>
+}
+else if (!Model.Any())
+{
+    <div class="alert alert-light border">@L["Không tìm thấy kết quả cho"] <b>@q</b>. @L["Kết quả chỉ gồm những loại và chứng từ bạn được xem."]</div>
+}
+@foreach (var g in Model)
+{
+    <div class="card mb-3 search-group" data-group="@g.Key"><div class="card-header d-flex justify-content-between">@L[g.Label] <span class="small text-muted">@g.Hits.Count@if (g.MoreUrl != null) { <a class="ms-2" href="@g.MoreUrl">@L["Xem trong danh sách"]</a> }</span></div>
+    <div class="card-body p-0"><table class="table table-hover mb-0 align-middle" data-grid="off"><tbody>
+        @foreach (var h in g.Hits)
+        {
+            <tr><td style="width:180px"><a class="fw-semibold" href="@h.Url">@h.Number</a></td><td>@h.Title<div class="small text-muted">@h.Detail</div></td><td class="text-end">@if (h.Status != null) { <span class="badge bg-light text-dark border">@h.Status</span> }</td></tr>
+        }
+    </tbody></table></div></div>
+}

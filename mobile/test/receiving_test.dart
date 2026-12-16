@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 import 'package:eprocurement_mobile/api.dart';
+import 'dart:typed_data';
+
 import 'package:eprocurement_mobile/l10n.dart';
+import 'package:eprocurement_mobile/photos.dart';
 import 'package:eprocurement_mobile/scanner.dart';
 import 'package:eprocurement_mobile/screens/receiving.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +176,127 @@ void main() {
     expect(body['deliveryNoteNo'], 'PGH-99');
     final lines = (body['lines'] as List).cast<Map<String, dynamic>>();
     expect(lines.map((l) => [l['lineId'], l['accepted']]), [[70, 2], [71, 1]]);
+  });
+
+  // ảnh PNG 1x1 hợp lệ
+  final png = Uint8List.fromList(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+
+  testWidgets('chụp ảnh hàng nhận: hiện ảnh nhỏ, xóa được, gửi lên phiếu vừa lập, báo số ảnh đã đính kèm', (tester) async {
+    final uploads = <String>[];
+    final api = await signedIn(MockClient((req) async {
+      final path = req.url.path.replaceFirst('/api/mobile/', '');
+      if (path == 'receiving/orders/7' && req.method == 'GET') return json(order);
+      if (path == 'receiving/orders/7' && req.method == 'POST') return json({'number': 'GRN-9', 'status': 'Nhận một phần', 'complete': false, 'message': 'Đã lập GRN-9.', 'info': null});
+      if (path == 'receiving/receipts/GRN-9/photos' && req.method == 'POST') {
+        uploads.add(req.headers['content-type'] ?? '');
+        return uploads.length == 3 ? json({'error': 'Đã quá 48 giờ'}, 403) : json({'count': uploads.length});
+      }
+      return json({'error': 'không có'}, 404);
+    }));
+    var asked = 0;
+    final taken = <PhotoOrigin>[];
+    Future<PickedPhoto?> source(PhotoOrigin o) async {
+      taken.add(o);
+      return ++asked == 4 ? null : PickedPhoto('a$asked.png', png);   // lần thứ 4 người dùng bỏ qua
+    }
+
+    String? result;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => Scaffold(body: Center(child: TextButton(
+        onPressed: () async => result = await Navigator.of(c).push<String>(MaterialPageRoute(builder: (_) => ReceivingOrderScreen(api: api, orderId: 7, photoSource: source))),
+        child: const Text('mở')))))));
+    await tester.tap(find.text('mở'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('addPhotoCamera')));
+    await tester.tap(find.byKey(const Key('addPhotoCamera')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('addPhotoGallery')));
+    await tester.tap(find.byKey(const Key('addPhotoGallery')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addPhotoCamera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addPhotoCamera')));   // bỏ qua: không thêm
+    await tester.pumpAndSettle();
+    expect(taken, [PhotoOrigin.camera, PhotoOrigin.gallery, PhotoOrigin.camera, PhotoOrigin.camera]);
+    expect(find.byKey(const Key('photo2')), findsOneWidget);
+    expect(find.byKey(const Key('photo3')), findsNothing);
+    await tester.tap(find.byKey(const Key('removePhoto0')));
+    await tester.pump();
+    expect(find.byKey(const Key('photo1')), findsOneWidget);
+    expect(find.byKey(const Key('photo2')), findsNothing);
+    await tester.tap(find.byKey(const Key('addPhotoCamera')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('plus71')));
+    await tester.tap(find.byKey(const Key('plus71')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('submitReceipt')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmReceive')));
+    await tester.pumpAndSettle();
+
+    expect(uploads, hasLength(3));
+    expect(uploads.every((c) => c.startsWith('multipart/form-data')), isTrue);
+    expect(result, contains('Đã lập GRN-9.'));
+    expect(result, contains('1 ảnh chưa gửi được'), reason: 'ảnh thứ ba bị từ chối nên phải được báo');
+  });
+
+  testWidgets('nhiều kho: chọn kho nhập và gửi kèm phiếu; một kho thì không hiện ô chọn', (tester) async {
+    Map<String, dynamic>? posted;
+    final api = await signedIn(MockClient((req) async {
+      final path = req.url.path.replaceFirst('/api/mobile/', '');
+      if (path == 'receiving/orders/7' && req.method == 'GET') {
+        return json({...order, 'warehouses': [{'id': 1, 'name': 'Kho chính', 'isDefault': true}, {'id': 2, 'name': 'Kho Hà Nội', 'isDefault': false}]});
+      }
+      if (path == 'receiving/orders/7') { posted = jsonDecode(req.body) as Map<String, dynamic>; return json({'number': 'GRN-9', 'message': 'Đã lập GRN-9.', 'info': null}); }
+      return json({'error': 'không có'}, 404);
+    }));
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) => Scaffold(body: Center(child: TextButton(
+        onPressed: () => Navigator.of(c).push<String>(MaterialPageRoute(builder: (_) => ReceivingOrderScreen(api: api, orderId: 7))), child: const Text('mở')))))));
+    await tester.tap(find.text('mở'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('warehouse')), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('plus71')));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('warehouse')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kho Hà Nội').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('submitReceipt')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmReceive')));
+    await tester.pumpAndSettle();
+    expect(posted!['warehouseId'], 2);
+
+    final single = await signedIn(MockClient((req) async => json(order)));
+    await tester.pumpWidget(MaterialApp(home: ReceivingOrderScreen(api: single, orderId: 7)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('warehouse')), findsNothing);
+  });
+
+  testWidgets('không có ảnh: phiếu nhận lập bình thường, không gọi tải ảnh', (tester) async {
+    var photoCalls = 0;
+    final api = await signedIn(MockClient((req) async {
+      final path = req.url.path.replaceFirst('/api/mobile/', '');
+      if (path == 'receiving/orders/7' && req.method == 'GET') return json(order);
+      if (path == 'receiving/orders/7') return json({'number': 'GRN-9', 'message': 'Đã lập GRN-9.', 'info': null});
+      if (path.endsWith('/photos')) photoCalls++;
+      return json({'error': 'không có'}, 404);
+    }));
+    await tester.pumpWidget(MaterialApp(home: ReceivingOrderScreen(api: api, orderId: 7)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('plus71')));
+    await tester.tap(find.byKey(const Key('plus71')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('submitReceipt')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmReceive')));
+    await tester.pumpAndSettle();
+    expect(photoCalls, 0);
   });
 
   testWidgets('nhập quá số còn lại: ô báo lỗi và nút lập phiếu bị khóa', (tester) async {

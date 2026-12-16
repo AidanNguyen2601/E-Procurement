@@ -43,6 +43,9 @@ public class InventoryController : ProcControllerBase
         var row = (await Stock.LoadAsync(Db, DateTime.Today, id)).FirstOrDefault();
         var p = row?.Policy ?? await Db.ItemStockPolicies.AsNoTracking().FirstOrDefaultAsync(x => x.ItemId == id) ?? new ItemStockPolicy { ItemId = id, TrackFrom = DateTime.Today };
         ViewBag.Item = item; ViewBag.Row = row; ViewBag.Policy = p;
+        await WarehouseStock.EnsureDefaultAsync(Db, Work);
+        ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
+        ViewBag.WhQty = (await WarehouseStock.LoadAsync(Db, new[] { id })).Where(s => s.Key.Item == id).ToDictionary(s => s.Key.Warehouse, s => s.Value);
         ViewBag.Moves = await Db.StockMovements.AsNoTracking().Include(m => m.User).Where(m => m.ItemId == id).OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).Take(100).ToListAsync();
         ViewBag.Receipts = await Db.GoodsReceiptLines.AsNoTracking().Where(l => l.PurchaseOrderLine!.ItemId == id && l.GoodsReceipt!.ReceiptDate >= p.TrackFrom)
             .Select(l => new { l.GoodsReceipt!.Number, l.GoodsReceipt.ReceiptDate, l.QuantityAccepted, Po = l.PurchaseOrderLine!.PurchaseOrder!.Number }).OrderByDescending(x => x.ReceiptDate).Take(50).ToListAsync();
@@ -70,9 +73,11 @@ public class InventoryController : ProcControllerBase
         return Back();
     }
 
+    private int Work => HttpContext.RequestServices.GetRequiredService<ICurrentEntity>().WorkId;
+
     [Authorize(Roles = AppRoles.Purchasing)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Move(int itemId, StockMovementType type, decimal quantity, DateTime? date, string? department, string? note)
+    public async Task<IActionResult> Move(int itemId, StockMovementType type, decimal quantity, DateTime? date, string? department, string? note, int? warehouseId = null)
     {
         IActionResult Back(string? err = null, string? ok = null) { if (err != null) TempData["Error"] = err; if (ok != null) TempData["Success"] = ok; return RedirectToAction(nameof(Item), new { id = itemId }); }
         var row = (await Stock.LoadAsync(Db, DateTime.Today, itemId)).FirstOrDefault(); if (row == null) return Back(I18n.T("Mặt hàng chưa được theo dõi tồn kho."));
@@ -80,14 +85,18 @@ public class InventoryController : ProcControllerBase
         if (d > DateTime.Today) return Back(I18n.T("Ngày không được ở tương lai."));
         if (d < row.Policy.TrackFrom.Date) return Back(I18n.T("Ngày không được trước ngày bắt đầu theo dõi."));
         if (quantity == 0) return Back(I18n.T("Nhập số lượng khác 0."));
+        if (type is not (StockMovementType.Issue or StockMovementType.Adjust)) return BadRequest();   // chuyển kho có phiếu riêng
+        var wh = warehouseId.HasValue ? await Db.Warehouses.FirstOrDefaultAsync(w => w.Id == warehouseId && w.IsActive) : await WarehouseStock.EnsureDefaultAsync(Db, Work);
+        if (wh == null) return Back(I18n.T("Chọn kho đang dùng."));
+        var have = await WarehouseStock.OnHandAsync(Db, itemId, wh.Id);
         if (type == StockMovementType.Issue)
         {
             if (quantity < 0) return Back(I18n.T("Số lượng xuất phải lớn hơn 0."));
-            if (quantity > row.OnHand) return Back(I18n.T("Số lượng xuất ({0}) vượt tồn hiện có ({1}).", quantity.ToQty(), row.OnHand.ToQty()));
+            if (quantity > have) return Back(I18n.T("Số lượng xuất ({0}) vượt tồn hiện có của kho {1} ({2}).", quantity.ToQty(), wh.Name, have.ToQty()));
         }
-        else if (row.OnHand + quantity < 0) return Back(I18n.T("Điều chỉnh làm tồn âm."));
+        else if (have + quantity < 0) return Back(I18n.T("Điều chỉnh làm tồn âm."));
         else if (string.IsNullOrWhiteSpace(note)) return Back(I18n.T("Nêu lý do điều chỉnh (kiểm kê, hư hỏng…)."));
-        Db.StockMovements.Add(new StockMovement { ItemId = itemId, Type = type, Quantity = quantity, Date = d, Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), UserId = Me });
+        Db.StockMovements.Add(new StockMovement { ItemId = itemId, Type = type, Quantity = quantity, Date = d, WarehouseId = wh.Id, Department = string.IsNullOrWhiteSpace(department) ? null : department.Trim(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), UserId = Me });
         await Db.SaveChangesAsync();
         return Back(ok: type == StockMovementType.Issue ? I18n.T("Đã ghi nhận xuất kho.") : I18n.T("Đã ghi nhận điều chỉnh kiểm kê."));
     }

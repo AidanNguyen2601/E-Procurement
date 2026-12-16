@@ -1,0 +1,10 @@
+@model List<VendorEmail>
+<div class="card mb-3"><div class="card-header">@L["Email gửi NCC"] <span class="small fw-normal text-muted">(@Model.Count)</span></div>
+<div class="card-body p-0"><table class="table table-sm mb-0 small" data-grid="off">
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr><td><a asp-controller="VendorMails" asp-action="Details" asp-route-id="@m.Id">@m.Kind.GetDisplayName()</a><div class="text-muted">@m.Vendor?.Name · @m.ToEmail</div></td>
+            <td class="text-end text-nowrap"><partial name="_MailStatus" model="m.Status" /><div class="text-muted">@m.CreatedAt.ToString("dd/MM HH:mm")</div></td></tr>
+    }
+    </tbody></table></div></div>

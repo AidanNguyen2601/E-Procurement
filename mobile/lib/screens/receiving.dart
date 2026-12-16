@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' hide Text;
 import '../api.dart';
 import '../format.dart';
 import '../l10n.dart';
+import '../photos.dart';
 import '../scanner.dart';
 import '../theme.dart';
 import '../ui_text.dart';
@@ -14,8 +15,9 @@ String _iso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toStr
 
 /// Danh sách đơn hàng đang chờ nhận; quét mã QR trên đơn (hoặc mã vạch hàng, nếu chỉ một đơn đang chờ mặt hàng đó) để mở thẳng đơn.
 class ReceivingListScreen extends StatefulWidget {
-  const ReceivingListScreen({super.key, required this.api, this.cameraBuilder});
+  const ReceivingListScreen({super.key, required this.api, this.cameraBuilder, this.photoSource = pickPhoto});
   final Api api;
+  final PhotoSource photoSource;
 
   /// Chỉ dùng khi kiểm thử (thay camera thật)
   final CameraBuilder? cameraBuilder;
@@ -59,7 +61,7 @@ class _ReceivingListScreenState extends State<ReceivingListScreen> {
 
   Future<void> _open(int orderId, {String? scanned}) async {
     final done = await Navigator.of(context).push<String>(MaterialPageRoute(
-        builder: (_) => ReceivingOrderScreen(api: widget.api, orderId: orderId, initialCode: scanned, cameraBuilder: widget.cameraBuilder)));
+        builder: (_) => ReceivingOrderScreen(api: widget.api, orderId: orderId, initialCode: scanned, cameraBuilder: widget.cameraBuilder, photoSource: widget.photoSource)));
     if (done != null && mounted) setState(() => _notice = done);
     await _load();
   }
@@ -189,7 +191,8 @@ class _LineState {
 
 /// Nhận hàng của một đơn: quét mã vạch từng sản phẩm để cộng số nhận (mỗi lần quét +1), chỉnh tay khi cần, rồi lập phiếu nhận.
 class ReceivingOrderScreen extends StatefulWidget {
-  const ReceivingOrderScreen({super.key, required this.api, required this.orderId, this.initialCode, this.cameraBuilder});
+  const ReceivingOrderScreen({super.key, required this.api, required this.orderId, this.initialCode, this.cameraBuilder, this.photoSource = pickPhoto});
+  final PhotoSource photoSource;
   final Api api;
   final int orderId;
   final String? initialCode;
@@ -207,6 +210,52 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
   String? _error;
   String? _flash;
   bool _busy = false;
+  int? _warehouse;
+  final List<PickedPhoto> _photos = [];
+  static const int _maxPhotos = 6;
+
+  Future<void> _addPhoto(PhotoOrigin origin) async {
+    if (_photos.length >= _maxPhotos) return;
+    try {
+      final p = await widget.photoSource(origin);
+      if (p != null && mounted) setState(() => _photos.add(p));
+    } catch (_) {
+      // máy không mở được camera / thư viện ảnh (chưa cấp quyền…)
+      if (mounted) setState(() => _error = tr('Không mở được camera hoặc thư viện ảnh. Kiểm tra quyền của ứng dụng.'));
+    }
+  }
+
+  /// Gửi các ảnh lên phiếu vừa lập; trả về số ảnh đã gửi được
+  Future<int> _uploadPhotos(String number) async {
+    var sent = 0;
+    for (final p in _photos) {
+      try {
+        await widget.api.upload('receiving/receipts/${Uri.encodeComponent(number)}/photos', p.name.isEmpty ? 'anh.jpg' : p.name, p.bytes);
+        sent++;
+      } on ApiException {
+        // ảnh này không gửi được: các ảnh còn lại vẫn thử, người dùng được báo số ảnh thiếu
+      }
+    }
+    return sent;
+  }
+
+  Widget _photoSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SectionTitle(tr('Ảnh hàng nhận (tùy chọn)')),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var i = 0; i < _photos.length; i++)
+            Stack(key: Key('photo$i'), children: [
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(_photos[i].bytes, width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 72, height: 72, child: Icon(Icons.image)))),
+              Positioned(
+                  right: 0,
+                  top: 0,
+                  child: InkWell(key: Key('removePhoto$i'), onTap: () => setState(() => _photos.removeAt(i)), child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 14, color: Colors.white)))),
+            ]),
+          if (_photos.length < _maxPhotos) ...[
+            OutlinedButton.icon(key: const Key('addPhotoCamera'), onPressed: _busy ? null : () => _addPhoto(PhotoOrigin.camera), icon: const Icon(Icons.photo_camera_outlined), label: Text(tr('Chụp ảnh'))),
+            OutlinedButton.icon(key: const Key('addPhotoGallery'), onPressed: _busy ? null : () => _addPhoto(PhotoOrigin.gallery), icon: const Icon(Icons.photo_library_outlined), label: Text(tr('Chọn ảnh'))),
+          ],
+        ]),
+      ]);
 
   @override
   void initState() {
@@ -231,6 +280,8 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
       setState(() {
         _order = o;
         _lines = [for (final l in (o['lines'] as List).cast<Map<String, dynamic>>()) _LineState(l)];
+        final whs = ((o['warehouses'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        _warehouse = whs.length > 1 ? (whs.firstWhere((w) => w['isDefault'] == true, orElse: () => whs.first)['id'] as int) : null;
       });
       final code = widget.initialCode;
       if (code != null) {
@@ -320,6 +371,7 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
       final res = await widget.api.post('receiving/orders/${widget.orderId}', body: {
         'deliveryNoteNo': _deliveryNote.text.trim(),
         'note': _note.text.trim(),
+        if (_warehouse != null) 'warehouseId': _warehouse,
         'lines': [
           for (final l in picked)
             {
@@ -335,7 +387,15 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
       }) as Map<String, dynamic>;
       if (!mounted) return;
       final info = res['info'] as String?;
-      Navigator.of(context).pop('${res['message']}${info == null ? '' : ' $info'}');
+      var photoNote = '';
+      if (_photos.isNotEmpty) {
+        final sent = await _uploadPhotos('${res['number']}');
+        photoNote = sent == _photos.length
+            ? ' ${tr('Đã đính kèm')} $sent ${tr('ảnh')}.'
+            : ' ${_photos.length - sent} ${tr('ảnh chưa gửi được: đính kèm lại ở đơn hàng trên web.')}';
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop('${res['message']}${info == null ? '' : ' $info'}$photoNote');
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -458,6 +518,17 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
                         style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
                     const SizedBox(height: 10),
                     TextField(key: const Key('deliveryNote'), controller: _deliveryNote, decoration: InputDecoration(labelText: tr('Số phiếu giao hàng của NCC'))),
+                    if (_warehouse != null) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<int>(
+                        key: const Key('warehouse'),
+                        initialValue: _warehouse,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: tr('Kho nhập')),
+                        items: [for (final w in (o['warehouses'] as List).cast<Map<String, dynamic>>()) DropdownMenuItem<int>(value: w['id'] as int, child: Text('${w['name']}', overflow: TextOverflow.ellipsis))],
+                        onChanged: _busy ? null : (v) => setState(() => _warehouse = v),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -469,6 +540,8 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
               for (final l in _lines) _lineCard(l),
               const SizedBox(height: 4),
               TextField(controller: _note, maxLines: 2, decoration: InputDecoration(labelText: tr('Ghi chú phiếu nhận'))),
+              const SizedBox(height: 4),
+              _photoSection(),
             ]),
     );
   }

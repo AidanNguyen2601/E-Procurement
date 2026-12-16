@@ -1,0 +1,29 @@
+@model List<ReportSubscription>
+@{
+    ViewData["Title"] = "Báo cáo gửi email";
+    var companies = (Dictionary<int, string>)ViewBag.Companies; var me = User.GetUserId();
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="text-muted small">@L["Báo cáo chuẩn được dựng theo quyền và pháp nhân của bạn rồi gửi tới email"] <b>@ViewBag.Email</b>@L[" theo lịch, kèm tệp Excel."]</div>
+    <a asp-action="Create" class="btn btn-primary">@L["+ Đăng ký báo cáo"]</a>
+</div>
+<div class="card"><div class="card-body p-0"><table class="table mb-0 align-middle" data-grid="off" id="subs">
+    <thead><tr><th>@L["Báo cáo"]</th>@if (User.IsAdmin()) { <th>@L["Người nhận"]</th> }<th>@L["Lịch gửi"]</th><th>@L["Kỳ số liệu"]</th><th>@L["Gửi gần nhất"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        var def = StandardReports.All.FirstOrDefault(r => r.Key == s.ReportKey);
+        <tr class="@(s.IsActive ? "" : "text-muted")">
+            <td><b>@(def?.Title ?? s.ReportKey)</b>@if (!string.IsNullOrEmpty(s.Department)) { <div class="small">@s.Department</div> }<div class="small text-muted">@(s.CompanyId == 0 ? L["Tất cả pháp nhân"] : companies.GetValueOrDefault(s.CompanyId, ""))</div></td>
+            @if (User.IsAdmin()) { <td>@s.User?.FullName</td> }
+            <td>@ReportSchedule.Describe(s)@if (!s.IsActive) { <span class="badge bg-secondary ms-1">@L["Tắt"]</span> }</td>
+            <td>@s.Period.GetDisplayName()</td>
+            <td class="small">@(s.LastSentAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")@if (!string.IsNullOrEmpty(s.LastError)) { <div class="text-danger">@L[s.LastError]@if (s.FailedRuns >= ReportSchedule.MaxFailedRuns) { <span> · @L["đã tạm dừng"]</span> }</div> }</td>
+            <td class="text-end text-nowrap">
+                @if (s.UserId == me) { <form asp-action="SendNow" asp-route-id="@s.Id" method="post" class="d-inline"><button class="btn btn-sm btn-outline-primary">@L["Gửi thử"]</button></form> }
+                <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-sm btn-outline-secondary">@L["Sửa"]</a>
+                <form asp-action="Toggle" asp-route-id="@s.Id" method="post" class="d-inline"><button class="btn btn-sm btn-outline-secondary">@(s.IsActive ? L["Tắt"] : L["Bật"])</button></form>
+                <form asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline" data-confirm="@L["Xóa đăng ký này?"]"><button class="btn btn-sm btn-outline-danger">@L["Xóa"]</button></form></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Chưa đăng ký báo cáo nào."]</td></tr> }
+    </tbody></table></div></div>

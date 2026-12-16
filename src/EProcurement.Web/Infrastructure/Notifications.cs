@@ -62,7 +62,7 @@ public class NotificationService
     public async Task<EmailConfig> EmailConfigAsync() => _store == null
         ? EmailConfig.FromLegacy(_s) : await _store.GetAsync(SettingsStore.Email, () => EmailConfig.FromLegacy(_s));
 
-    private static SmtpClient Smtp(EmailConfig e)
+    public static SmtpClient Smtp(EmailConfig e)
     {
         var smtp = new SmtpClient(e.Host, e.Port) { EnableSsl = e.EnableSsl, Timeout = 20000 };
         if (!string.IsNullOrEmpty(e.UserName)) smtp.Credentials = new NetworkCredential(e.UserName, e.Password);
@@ -77,6 +77,8 @@ public class NotificationService
 
     private async Task<string> CompanyAsync() =>
         _store == null ? "" : (await _store.GetAsync(SettingsStore.Print, () => new PrintSettings())).CompanyName;
+    /// <summary>Tên công ty để ghi vào thư (thiết lập biểu mẫu in); chưa đặt thì dùng tên hệ thống</summary>
+    public async Task<string> CompanyNameAsync() => await CompanyAsync() is { Length: > 0 } c ? c : "E-Procurement";
 
     /// <summary>Gửi email thử bằng cấu hình và mẫu đang nhập (trước khi lưu)</summary>
     public async Task SendTestAsync(EmailConfig e, NotifyTemplates tpl, string to, string recipientName)
@@ -112,6 +114,7 @@ public class NotificationService
         DocType.Complaint => $"/Complaints/Details/{id}",
         DocType.BudgetTransfer => $"/Budgets/Transfers",
         DocType.ServiceEntry => $"/ServiceEntries/Details/{id}",
+        DocType.Stocktake => $"/Stocktakes/Details/{id}",
         _ => "/"
     };
 
@@ -165,6 +168,16 @@ public class NotificationService
                     Add(new[] { po.PurchaseRequest.RequesterId }, po.ClosedShortAt != null ? NotificationKind.Warning : NotificationKind.Info,
                         (po.ClosedShortAt != null ? "Đơn hàng đóng khi giao thiếu: " : "Hàng đã về đủ: ") + po.Number,
                         $"Theo đề nghị {po.PurchaseRequest.Number} – {po.PurchaseRequest.Title}", e, $"info:PO:{po.Id}:received", UrlOf(DocType.PR, po.PurchaseRequest.Id));
+                break;
+            }
+            case DocType.Stocktake:
+            {
+                var k = await _db.Stocktakes.AsNoTracking().Include(x => x.Warehouse).FirstOrDefaultAsync(x => x.Id == e.Id);
+                if (k == null) return;
+                if (k.Status == StocktakeStatus.PendingApproval)
+                    Add(await DirectorsAsync(), NotificationKind.Action, $"Kiểm kê chờ duyệt: {k.Number}", $"Kho {k.Warehouse?.Name} · {WarehouseStock.Variances(await _db.StocktakeLines.AsNoTracking().Where(l => l.StocktakeId == k.Id).ToListAsync()).Count} mặt hàng lệch", e,
+                        $"act:KK:{k.Id}:{k.SubmittedAt:yyyyMMddHHmmss}");
+                Owner(k.CreatedById, e, $"{k.Number}: {e.Action}");
                 break;
             }
             case DocType.RFQ:
@@ -639,6 +652,20 @@ public class NotificationWorker : BackgroundService
                 var n = await svc.RunRemindersAsync();
                 var m = await svc.SendEmailsAsync(stop);
                 if (n + m > 0) _log.LogInformation("Thông báo: {Reminders} nhắc hạn mới, {Emails} email đã gửi", n, m);
+                try
+                {
+                    var vm = scope.ServiceProvider.GetRequiredService<VendorMailService>();
+                    var queued = await vm.RunRemindersAsync(DateTime.Today);
+                    var vs = await vm.SendPendingAsync(stop);
+                    if (queued + vs > 0) _log.LogInformation("Email NCC: {Queued} thư nhắc hạn mới, {Sent} thư đã gửi", queued, vs);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi email NCC lỗi"); }
+                try
+                {
+                    var rs = await ReportMailer.RunDueAsync(_sp, DateTime.Now, _log, stop);
+                    if (rs > 0) _log.LogInformation("Báo cáo định kỳ: đã gửi {Count} thư", rs);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi báo cáo định kỳ lỗi"); }
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Quét thông báo lỗi"); }
             await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, _s.IntervalMinutes)), stop);

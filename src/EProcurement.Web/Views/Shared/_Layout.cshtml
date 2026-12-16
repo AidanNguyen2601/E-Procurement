@@ -38,7 +38,7 @@
     <aside class="sidebar">
         <div class="brand-row"><a class="brand" asp-controller="Home" asp-action="Index" title="eProcurement">e<span>Procurement</span></a>
             <button type="button" class="sb-btn" data-nav-mini title="@L["Rút gọn / mở rộng menu (Ctrl+B)"]" aria-label="@L["Rút gọn menu"]">@Icon.Svg("chevron-down", 16)</button></div>
-        <div class="nav-search"><input type="search" id="nav-search" placeholder="@L["Tìm chức năng…"]" autocomplete="off" aria-label="@L["Tìm chức năng trong menu"]" /></div>
+        <div class="nav-search"><input type="search" id="nav-search" placeholder="@L["Tìm chức năng, chứng từ…"]" autocomplete="off" aria-label="@L["Tìm chức năng trong menu và chứng từ"]" /><div id="nav-doc-results" class="nav-doc-results" hidden></div></div>
         <nav>
             <partial name="_NavVertical" model="menu" />
         </nav>

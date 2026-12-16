@@ -87,9 +87,25 @@ public partial class RfqsController
             r.Status = RfqStatus.Draft;
             Log(DocType.RFQ, id, "Thu hồi RFQ để sửa", reason.Trim());
             await Db.SaveChangesAsync();
+            await VendorMail.RfqRecalledAsync((await LoadRfqAsync(id))!, reason.Trim(), Me);
             TempData["Success"] = I18n.T("Đã thu hồi {0}. Sửa xong thì phát hành lại và báo cho các nhà cung cấp được mời.", r.Number);
             return RedirectToAction(nameof(Edit), new { id });
         }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>Người mua gửi lại thư mời cho một NCC (thư tự động đã gửi lúc phát hành)</summary>
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendInvitation(int id, int vendorId)
+    {
+        var r = await LoadRfqAsync(id);
+        if (r == null) return NotFound();
+        if (r.Status != RfqStatus.Open || r.Vendors.All(v => v.VendorId != vendorId)) return BadRequest();
+        await VendorMail.RfqInvitedAsync(r, vendorId, Me);
+        Log(DocType.RFQ, id, "Gửi lại email thư mời", r.Vendors.First(v => v.VendorId == vendorId).Vendor?.Name);
+        await Db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã xếp email thư mời gửi {0}. Xem trạng thái ở khung Email gửi NCC.", r.Vendors.First(v => v.VendorId == vendorId).Vendor?.Name);
         return RedirectToAction(nameof(Details), new { id });
     }
 

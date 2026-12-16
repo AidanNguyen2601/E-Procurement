@@ -356,3 +356,52 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 - Sau khi gỡ, điểm NCC và điểm rủi ro được tính lại theo dữ liệu còn lại; các lần chụp điểm rủi ro cũ vẫn nằm trong lịch sử.
 - **Kỹ thuật:** `SampleCleaner` đi theo khóa ngoại của mô hình EF (bắt buộc → xóa theo, tùy chọn → bỏ liên kết) nên thêm bảng mới không phải sửa. Thêm loại chứng từ mới vào `DocType` thì khai báo trong `SampleCleaner.DocTypes` (`SampleCleanerTests` sẽ báo nếu quên).
 - Kiểm thử: `SampleCleanerTests`; CI chạy `tests/e2e/sample-cycle.sh` (gỡ rồi nạp lại trên SQL Server). Không chạy script này trên hệ thống thật.
+
+## 36. Email gửi nhà cung cấp
+
+- **Gửi gì:** thư mời báo giá (phát hành RFQ, người mua cũng gửi lại được từng NCC), nhắc hạn nộp, gia hạn, thu hồi, hủy, kết quả (NCC trúng nhận kèm mặt hàng được giao, NCC không trúng nhận thư cảm ơn, không nêu tên NCC khác; chuyển phần còn lại chỉ báo NCC vừa được giao thêm), đơn hàng mới / điều chỉnh / hủy (chỉ khi đơn đã gửi NCC), yêu cầu báo giá chỉ định. Nội dung thư bằng tiếng Việt.
+- **Gửi tới:** email liên hệ của NCC và email các tài khoản cổng đang hoạt động đã được xác nhận, bỏ trùng, bỏ địa chỉ sai. NCC không có email nào thì ghi một dòng "Không gửi" để người mua biết và liên hệ cách khác.
+- **Bật / tắt:** Thiết lập → Email: cần bật **Gửi email thông báo** (máy chủ SMTP) và **Gửi email cho nhà cung cấp**. Tắt thì thư vẫn được ghi, trạng thái **Không gửi**, không có thư nào đi.
+- **Hàng đợi** (bảng `VendorEmails`, `VendorMailService`): thư xếp hàng rồi tiến trình nền gửi mỗi chu kỳ `Notifications:IntervalMinutes`, thử lại tối đa 3 lần, quá 3 ngày chưa gửi được thì **Lỗi**. Nhật ký ở menu **Email gửi NCC** (lọc theo trạng thái, loại, NCC; xem nội dung; **Gửi lại** thư lỗi / không gửi) và ở khung **Email gửi NCC** trên trang RFQ, đơn hàng, chỉ định thầu.
+- **Nhắc hạn:** Thiết lập → Cảnh báo → "Nhắc NCC nộp báo giá" (mặc định 2 ngày trước hạn); mỗi NCC một thư cho mỗi hạn nộp, gia hạn thì nhắc lại.
+- **Lỗi không chặn nghiệp vụ:** xếp thư lỗi chỉ ghi nhật ký máy chủ, phát hành RFQ / gửi đơn vẫn thành công.
+- Kiểm thử: `VendorMailTests`, `SmtpDeliveryTests` (gửi thật qua một máy chủ SMTP tối giản trong bộ test, gồm tiếng Việt và tệp đính kèm).
+- **Giới hạn:** chưa có ngôn ngữ riêng cho từng NCC (thư tiếng Việt); thư không có tệp đính kèm; email trả lời không được xử lý (NCC phản hồi trên cổng).
+
+## 37. Báo cáo gửi email theo lịch
+
+- **Đăng ký:** Báo cáo → **Báo cáo gửi email**, hoặc nút **Gửi email định kỳ** ở màn hình một báo cáo chuẩn. Chọn báo cáo, tần suất (ngày / tuần / tháng, ngày 1–28), giờ, kỳ số liệu (7 / 30 ngày, tuần trước, tháng trước, từ đầu tháng / năm), phòng ban, có đính kèm Excel không. Quản trị xem mọi đăng ký; mỗi người sửa, tắt, xóa và **Gửi thử** đăng ký của mình.
+- **Quyền:** báo cáo dựng đúng bằng quyền của người đăng ký: vai trò được xem báo cáo, chức năng Báo cáo chưa bị tắt ở phân quyền, thuộc pháp nhân đã đăng ký (đăng ký "tất cả pháp nhân" chỉ cho người cấp tập đoàn). Người đã nghỉ hoặc mất quyền thì thư không gửi và đăng ký ghi lý do.
+- **Lịch** (`ReportSchedule`): chỉ xét thời điểm gửi gần nhất; máy chủ tắt qua nhiều kỳ thì gửi **một** thư, không bù. Đăng ký mới hoặc bật lại không gửi bù kỳ đã qua. Lỗi liên tiếp 5 lần thì tự tạm dừng; sửa hoặc bật lại để chạy tiếp.
+- **Nội dung:** chỉ tiêu và 10 dòng đầu của bảng đầu tiên trong thân thư, đủ số liệu ở tệp Excel đính kèm, kèm liên kết mở báo cáo trên web.
+- Chạy cùng tiến trình nền của thông báo, nên `Notifications:BackgroundEnabled=false` thì không gửi.
+- Kiểm thử: `ReportMailTests`.
+
+## 38. Tìm kiếm toàn cục
+
+- Ô tìm ở đầu menu: từ 2 ký tự gợi ý tối đa 4 kết quả mỗi loại; Enter mở **trang kết quả** (`/Search?q=`, 25 kết quả mỗi loại, liên kết sang danh sách đã lọc). Gõ đúng một số chứng từ rồi Enter thì mở thẳng chứng từ đó.
+- **Tìm được:** đề nghị mua hàng, đơn mua hàng (theo số hoặc tên NCC), RFQ, chỉ định thầu, gói thầu, gói mua sắm, hợp đồng, hóa đơn (số nội bộ và số hóa đơn), thanh toán, nhà cung cấp (tên, mã, mã số thuế, email), hàng hóa (mã, tên; **mã vạch phải khớp đúng**).
+- **Quyền** (`GlobalSearchService`): mỗi loại chỉ hiện cho vai trò được xem chức năng đó và chưa bị tắt ở Thiết lập phân quyền; đề nghị mua hàng theo đúng quy tắc danh sách (mua hàng / Giám đốc thấy tất cả, trưởng bộ phận thấy phòng mình và của mình, còn lại chỉ của mình); chứng từ theo pháp nhân đang làm việc. Người nhà cung cấp không dùng được.
+- Kiểm thử: `SearchTests`.
+- **Giới hạn:** không tìm trong nội dung dòng hàng, tệp đính kèm hay nhật ký; tìm bằng so khớp chuỗi con, không bỏ dấu tiếng Việt khi gõ.
+
+## 39. Ảnh hàng nhận trên điện thoại
+
+- Màn hình **Nhận hàng** của ứng dụng có phần **Ảnh hàng nhận**: chụp hoặc chọn tối đa 6 ảnh (tự thu nhỏ còn 1600 px, chất lượng 80). Ảnh gửi lên ngay sau khi lập phiếu nhận; ảnh nào lỗi mạng được báo số ảnh thiếu để đính kèm lại trên web.
+- **API:** `POST /api/mobile/receiving/receipts/{số phiếu}/photos` (multipart, một ảnh mỗi lần, tối đa 8 MB và 8 ảnh mỗi phiếu). Máy chủ nhận dạng JPEG / PNG theo nội dung, không tin tên tệp. Chỉ người lập phiếu (hoặc Quản trị) thêm được, trong 48 giờ.
+- **Lưu ở đâu:** tệp đính kèm của **đơn hàng** với ghi chú "Ảnh nhận hàng GRN-…"; hiện thành dải ảnh nhỏ ở trang phiếu nhận hàng và ở khung tệp đính kèm của đơn.
+- Kiểm thử: `ReceiptPhotoTests`, `mobile/test/receiving_test.dart`.
+- **Giới hạn:** đã kiểm thử bằng giả lập camera và đường tải lên; việc mở camera thật trên điện thoại cần thử trên thiết bị.
+
+## 40. Kho nhiều điểm, chuyển kho và kiểm kê
+
+- **Kho** (menu Nguồn cung → **Kho & kiểm kê**): mỗi pháp nhân có một **kho mặc định** (tự tạo "Kho chính") và thêm được các kho khác (mã duy nhất trong pháp nhân). Tồn đầu kỳ, dòng nhận hàng / xuất kho không ghi kho đều thuộc kho mặc định; đổi kho mặc định thì các dòng này được ghi cố định vào kho cũ nên tồn từng kho không xê dịch. Không ngừng dùng được kho còn hàng, kho mặc định hoặc kho đang kiểm kê.
+- **Tồn theo kho** (`WarehouseStock`): đầu kỳ (kho mặc định) + nhập (số đạt, kho của phiếu nhận) − trả NCC (kho của phiếu nhận) − xuất + điều chỉnh + chuyển đến − chuyển đi. **Tổng các kho luôn bằng tồn toàn công ty**, nên điểm đặt hàng lại và đề nghị bổ sung không đổi. Chỉ mặt hàng đang theo dõi tồn kho.
+- **Nhận hàng, xuất kho:** chọn kho khi công ty có từ hai kho (web và điện thoại); xuất kho và điều chỉnh không vượt tồn của kho đã chọn.
+- **Chuyển kho:** phiếu `CK-…`, chọn kho đi, kho đến, nhiều mặt hàng; không vượt tồn kho đi; ghi một cặp phát sinh chuyển đi / chuyển đến.
+- **Kiểm kê** (`StocktakesController`, số `KK-…`): chụp tồn hệ thống của kho → đếm (nhập số hoặc quét mã vạch bằng máy quét gõ phím, mỗi lần quét cộng 1; **không hiện tồn hệ thống khi đếm**) → gửi. Số đếm khớp hết thì hoàn tất ngay; có chênh lệch thì **Giám đốc / Quản trị duyệt**, khi duyệt ghi điều chỉnh = số đếm − tồn lúc chụp vào kho (dòng chưa đếm bỏ qua). Điều chỉnh làm tồn âm (do đã xuất hàng sau khi chụp) bị chặn; Giám đốc có thể trả lại đếm lại. Mỗi kho một đợt đang mở. Giá trị chênh lệch tính ước tính theo giá tham khảo. Giám đốc nhận thông báo khi có đợt chờ duyệt.
+- **Dữ liệu:** bảng `Warehouses`, `StockTransfers(+Lines)`, `Stocktakes(+Lines)`; thêm `WarehouseId` ở `StockMovements` và `GoodsReceipts`; `DocType.Stocktake` có nhật ký riêng.
+- Kiểm thử: `WarehouseTests`, `tests/e2e/ops.js`.
+- **Giới hạn:** kiểm kê đếm trên web (máy quét mã vạch gõ phím hoặc trình duyệt trên điện thoại); chưa có màn hình đếm trong ứng dụng điện thoại. Trả hàng NCC không có phiếu nhận gốc tính vào kho mặc định. Không có vị trí / kệ bên trong kho, lô, hạn dùng theo kho.
+
+- **Ký duyệt:** Giám đốc duyệt / trả lại đợt kiểm kê phải nhập lại mật khẩu ký như các chứng từ khác (chữ ký gắn mã băm số hệ thống và số đếm).

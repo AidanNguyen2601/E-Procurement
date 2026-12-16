@@ -9,6 +9,10 @@
             <input type="checkbox" class="form-check-input" name="Enabled" value="true" id="en" checked="@Model.Enabled" /><input type="hidden" name="Enabled" value="false" />
             <label class="form-check-label fw-semibold" for="en">@L["Gửi email thông báo"]</label></div>
             <div class="form-text">@L["Mỗi chu kỳ, thông báo chưa đọc (trong 3 ngày) được gửi tới email của người nhận – trừ người tắt nhận email và loại thông báo đã tắt email ở"] <a asp-action="Templates">@L["Mẫu thông báo"]</a>.</div></div>
+        <div class="col-12"><div class="form-check">
+            <input type="checkbox" class="form-check-input" name="VendorEnabled" value="true" id="ven" checked="@Model.VendorEnabled" /><input type="hidden" name="VendorEnabled" value="false" />
+            <label class="form-check-label" for="ven">@L["Gửi email cho nhà cung cấp"]</label>
+            <div class="form-text">@L["Thư mời báo giá, nhắc hạn, kết quả, đơn hàng mới / điều chỉnh / hủy gửi tới email liên hệ và tài khoản cổng của nhà cung cấp. Xem nhật ký ở"] <a asp-controller="VendorMails" asp-action="Index">@L["Email gửi NCC"]</a>.</div></div></div>
         <div class="col-md-6"><label class="form-label">@L["Máy chủ SMTP"]</label><input name="Host" value="@Model.Host" class="form-control" placeholder="smtp.office365.com" /></div>
         <div class="col-md-3"><label class="form-label">@L["Cổng"]</label><input name="Port" type="number" value="@Model.Port" class="form-control" /></div>
         <div class="col-md-3 d-flex align-items-end"><div class="form-check mb-2"><input type="checkbox" class="form-check-input" name="EnableSsl" value="true" id="ssl" checked="@Model.EnableSsl" /><input type="hidden" name="EnableSsl" value="false" /><label for="ssl" class="form-check-label">SSL / TLS</label></div></div>

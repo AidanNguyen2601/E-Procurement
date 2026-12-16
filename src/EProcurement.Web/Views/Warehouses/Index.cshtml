@@ -1,0 +1,26 @@
+@model List<Warehouse>
+@{ var items = (Dictionary<int, int>)ViewBag.Items; }
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a asp-action="Transfers" class="btn btn-outline-primary">@L["Chuyển kho"]</a>
+    <a asp-controller="Stocktakes" asp-action="Index" class="btn btn-outline-primary">@L["Kiểm kê"]</a>
+    <a asp-controller="Inventory" asp-action="Index" class="btn btn-outline-secondary">@L["Tồn kho & đặt hàng lại"]</a>
+    @if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-primary ms-auto">@L["+ Thêm kho"]</a> }
+</div>
+<div class="small text-muted mb-2">@L["Tồn từng mặt hàng được tính theo kho. Điểm đặt hàng lại và đề nghị bổ sung vẫn xét trên tổng tồn của các kho."]</div>
+<div class="card"><div class="card-body p-0"><table class="table mb-0 align-middle" data-grid="off" id="whTable">
+    <thead><tr><th>@L["Mã"]</th><th>@L["Tên kho"]</th><th>@L["Địa chỉ"]</th><th class="money">@L["Mặt hàng có tồn"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var w in Model)
+    {
+        <tr class="@(w.IsActive ? "" : "text-muted")"><td class="fw-semibold">@w.Code</td>
+            <td>@w.Name@if (w.IsDefault) { <span class="badge bg-primary ms-1">@L["Mặc định"]</span> }@if (!w.IsActive) { <span class="badge bg-secondary ms-1">@L["Ngừng dùng"]</span> }</td>
+            <td class="small">@w.Address</td><td class="money">@items.GetValueOrDefault(w.Id)</td>
+            <td class="text-end text-nowrap"><a asp-action="Stock" asp-route-id="@w.Id" class="btn btn-sm btn-outline-primary">@L["Xem tồn"]</a>
+                @if (User.IsPurchasing())
+                {
+                    <a asp-action="Edit" asp-route-id="@w.Id" class="btn btn-sm btn-outline-secondary">@L["Sửa"]</a>
+                    @if (!w.IsDefault && w.IsActive) { <form asp-action="SetDefault" asp-route-id="@w.Id" method="post" class="d-inline" data-confirm="@L["Đặt làm kho mặc định?"]"><button class="btn btn-sm btn-outline-secondary">@L["Đặt mặc định"]</button></form> }
+                    @if (!w.IsDefault) { <form asp-action="Toggle" asp-route-id="@w.Id" method="post" class="d-inline"><button class="btn btn-sm btn-outline-secondary">@(w.IsActive ? L["Ngừng dùng"] : L["Dùng lại"])</button></form> }
+                }</td></tr>
+    }
+    </tbody></table></div></div>

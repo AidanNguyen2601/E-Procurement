@@ -5,10 +5,16 @@
 <div class="card paper"><div class="card-body p-4">
     <div class="text-center mb-3"><h4 class="mb-0">@L["PHIẾU NHẬN HÀNG"]</h4><div>@L["Số:"] @Model.Number @L["· Ngày:"] @Model.ReceiptDate.ToDate()</div></div>
     <div class="small mb-3">@L["Đơn hàng:"] <b>@Model.PurchaseOrder?.Number</b> @L["· Nhà cung cấp:"] <b>@Model.PurchaseOrder?.Vendor?.Name</b> @L["· Phiếu giao hàng NCC:"] @Model.DeliveryNoteNo</div>
+    @if (Model.Warehouse != null) { <div class="small mb-2">@L["Kho nhập:"] <b>@Model.Warehouse.Name</b></div> }
     <table class="table table-bordered table-sm">
         <thead><tr><th>@L["Hàng hóa"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL đặt"]</th><th class="money">@L["SL đạt"]</th><th class="money">@L["SL không đạt"]</th><th>@L["Ghi chú"]</th></tr></thead>
         <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.PurchaseOrderLine?.Description</td><td>@l.PurchaseOrderLine?.Unit</td><td class="money">@l.PurchaseOrderLine?.Quantity.ToQty()</td><td class="money">@l.QuantityAccepted.ToQty()</td><td class="money">@l.QuantityRejected.ToQty()</td><td>@l.Note</td></tr> }</tbody>
     </table>
+    @if (ViewBag.Photos is List<PhotoRef> photos && photos.Count > 0)
+    {
+        <div class="no-print mb-3" id="receiptPhotos"><div class="small fw-semibold mb-1">@L["Ảnh hàng nhận (chụp bằng điện thoại)"]</div>
+            <div class="d-flex flex-wrap gap-2">@foreach (var p in photos) { <a href="@Url.Action("Download", "Attachments", new { id = p.Id })" target="_blank" rel="noopener"><img src="@Url.Action("Download", "Attachments", new { id = p.Id })" alt="@p.FileName" loading="lazy" style="height:110px;border:1px solid #ddd;border-radius:6px" /></a> }</div></div>
+    }
     @if (Model.Lines.Any(l => l.LotNo != null || l.ExpiryDate != null || l.SerialNumbers != null || l.WarrantyMonths != null))
     {
         <table class="table table-sm table-bordered small"><thead><tr><th>@L["Hàng hóa"]</th><th>@L["Số lô"]</th><th>@L["Hạn dùng"]</th><th>@L["Bảo hành đến"]</th><th>@L["Số serial"]</th></tr></thead><tbody>

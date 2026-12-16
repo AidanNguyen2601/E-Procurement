@@ -360,6 +360,7 @@ public class SettingsController : Controller
             Enabled = model.Enabled, Host = model.Host?.Trim() ?? "", Port = Math.Clamp(model.Port, 1, 65535), EnableSsl = model.EnableSsl,
             UserName = string.IsNullOrWhiteSpace(model.UserName) ? null : model.UserName.Trim(),
             Password = clearPassword ? null : string.IsNullOrEmpty(model.Password) ? old.Password : model.Password,
+            VendorEnabled = model.VendorEnabled,
             From = model.From?.Trim() ?? "", FromName = string.IsNullOrWhiteSpace(model.FromName) ? "E-Procurement" : model.FromName.Trim(),
             BaseUrl = string.IsNullOrWhiteSpace(model.BaseUrl) ? old.BaseUrl : model.BaseUrl.Trim().TrimEnd('/')
         };

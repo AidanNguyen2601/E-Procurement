@@ -305,6 +305,7 @@ public class DirectAwardsController : ProcControllerBase
         d.QuoteRequirements = string.IsNullOrWhiteSpace(requirements) ? null : requirements.Trim();
         Log(DocType.DirectAward, id, round ? "Gửi lại yêu cầu báo giá cho NCC (vòng mới)" : "Gửi hồ sơ chào giá chỉ định cho NCC qua cổng", $"Hạn nộp {deadline.ToDateTime()}");
         await Db.SaveChangesAsync();
+        await VendorMail.QuoteRequestedAsync(d, d.Vendor?.Name ?? "", Me);
         TempData["Success"] = I18n.T("Đã gửi yêu cầu báo giá tới {0}. NCC nộp báo giá niêm phong trên cổng NCC trước {1}.", d.Vendor?.Name, deadline.ToDateTime());
         return RedirectToAction(nameof(Details), new { id });
     }

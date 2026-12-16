@@ -300,6 +300,32 @@ class Api {
 
   Future<void> markRead(int id) => _send('POST', 'notifications/$id/read');
 
+  /// Tải một tệp lên (multipart, trường "file"); trả về nội dung JSON của máy chủ
+  Future<Map<String, dynamic>> upload(String path, String fileName, List<int> bytes) async {
+    final http.Response response;
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('$server/api/mobile/$path'));
+      request.headers['Accept'] = 'application/json';
+      request.headers['Accept-Language'] = language.value;
+      if (_token != null) request.headers['Authorization'] = 'Bearer $_token';
+      if (entity != null) request.headers['X-Entity'] = entity!;
+      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+      response = await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 60)));
+    } on TimeoutException {
+      throw ApiException(0, 'Máy chủ không phản hồi.');
+    } catch (_) {
+      throw ApiException(0, 'Không kết nối được máy chủ $server.');
+    }
+    dynamic data;
+    try {
+      data = response.body.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      data = null;
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300 && data is Map<String, dynamic>) return data;
+    throw ApiException(response.statusCode, (data is Map ? data['error'] as String? : null) ?? 'Lỗi máy chủ (${response.statusCode}).');
+  }
+
   Future<dynamic> _send(String method, String path, {Map<String, dynamic>? body, bool anonymous = false}) async {
     final http.Response response;
     try {

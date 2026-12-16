@@ -101,6 +101,7 @@ public partial class RfqsController : ProcControllerBase
         await Db.SaveChangesAsync();
 
         Log(DocType.RFQ, rfq.Id, publish ? "Phát hành RFQ" : "Tạo RFQ nháp");
+        var announce = publish;
         if (pkg != null)
         {
             foreach (var pr in pkg.PurchaseRequests.Where(r => r.Status == PrStatus.Approved)) Log(DocType.PR, pr.Id, $"Mua hàng lập {rfq.Number} (gói {pkg.Number})");
@@ -108,6 +109,7 @@ public partial class RfqsController : ProcControllerBase
             await Packages.StartAsync(Db, pkg.Id);
         }
         await Db.SaveChangesAsync();
+        if (announce) await VendorMail.RfqInvitedAsync(await LoadRfqAsync(rfq.Id) ?? rfq, null, Me);
         TempData["Success"] = I18n.T("Đã tạo {0}, mời {1} nhà cung cấp.", rfq.Number, vm.VendorIds.Count);
         return RedirectToAction(nameof(Details), new { id = rfq.Id });
     }
@@ -146,6 +148,7 @@ public partial class RfqsController : ProcControllerBase
         r.IssueDate = DateTime.Today;
         Log(DocType.RFQ, id, "Phát hành RFQ", $"Hạn nộp báo giá {r.Deadline.ToDate()}");
         await Db.SaveChangesAsync();
+        await VendorMail.RfqInvitedAsync((await LoadRfqAsync(id))!, null, Me);
         TempData["Success"] = I18n.T("Đã phát hành {0}. In thư mời gửi NCC từ trang chi tiết.", r.Number);
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -165,8 +168,10 @@ public partial class RfqsController : ProcControllerBase
         else
         {
             Log(DocType.RFQ, id, $"Gia hạn nộp báo giá {r.Deadline.ToDate()} → {newDeadline.ToDate()}", reason);
+            var was = r.Deadline;
             r.Deadline = newDeadline.Date;
             await Db.SaveChangesAsync();
+            if (r.Status == RfqStatus.Open) await VendorMail.RfqExtendedAsync((await LoadRfqAsync(id))!, was, reason, Me);
             TempData["Success"] = I18n.T("Đã gia hạn {0} đến {1}. Thông báo lại cho các NCC được mời.", r.Number, r.Deadline.ToDate());
         }
         return RedirectToAction(nameof(Details), new { id });
@@ -494,6 +499,7 @@ public partial class RfqsController : ProcControllerBase
         foreach (var po in pos) Log(DocType.PO, po.Id, $"Tạo từ {r.Number}", pos.Count > 1 ? $"Kết quả chia cho {pos.Count} NCC, cùng các đơn {string.Join(", ", pos.Where(p => p != po).Select(p => p.Number))}" : null);
         await Db.SaveChangesAsync();
         if (tx != null) await tx.CommitAsync();
+        await VendorMail.RfqResultAsync(r, r.Round > 0 ? fresh.Select(a => a.VendorId).ToHashSet() : null, Me);
         return pos;
     }
 
@@ -526,6 +532,7 @@ public partial class RfqsController : ProcControllerBase
         var r = await Db.Rfqs.FindAsync(id);
         if (r == null) return NotFound();
         if (r.HasResult || r.Status == RfqStatus.Cancelled) return BadRequest();
+        var announced = r.Status != RfqStatus.Draft;
         r.Status = RfqStatus.Cancelled;
         if (r.ParentRfqId is int parentId)
         {
@@ -537,6 +544,7 @@ public partial class RfqsController : ProcControllerBase
         }
         Log(DocType.RFQ, id, "Hủy RFQ", reason);
         await Db.SaveChangesAsync();
+        if (announced) await VendorMail.RfqCancelledAsync((await LoadRfqAsync(id))!, reason, Me);
         TempData["Success"] = I18n.T("Đã hủy {0}.", r.Number);
         return RedirectToAction(nameof(Details), new { id });
     }

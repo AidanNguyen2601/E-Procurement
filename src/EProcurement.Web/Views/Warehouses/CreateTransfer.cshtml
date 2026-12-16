@@ -1,0 +1,43 @@
+@using EProcurement.Web.Controllers
+@model TransferForm
+@{
+    ViewData["Title"] = "Lập phiếu chuyển kho";
+    var whs = (List<Warehouse>)ViewBag.Warehouses; var items = (System.Collections.IEnumerable)ViewBag.Items; var stock = (Dictionary<string, decimal>)ViewBag.Stock;
+    var inv = System.Globalization.CultureInfo.InvariantCulture; var i = 0;
+}
+<form method="post" class="card" id="transferForm">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger px-3 pt-3"></div>
+    <div class="card-body row g-3">
+        <div class="col-md-4"><label class="form-label" for="FromWarehouseId">@L["Từ kho"]</label><select id="FromWarehouseId" name="FromWarehouseId" class="form-select"><option value="">@L["-- Chọn --"]</option>@foreach (var w in whs) { <option value="@w.Id" selected="@(w.Id == Model.FromWarehouseId)">@w.Name</option> }</select></div>
+        <div class="col-md-4"><label class="form-label" for="ToWarehouseId">@L["Đến kho"]</label><select id="ToWarehouseId" name="ToWarehouseId" class="form-select"><option value="">@L["-- Chọn --"]</option>@foreach (var w in whs) { <option value="@w.Id" selected="@(w.Id == Model.ToWarehouseId)">@w.Name</option> }</select></div>
+        <div class="col-md-4"><label class="form-label" for="Date">@L["Ngày"]</label><input id="Date" name="Date" type="date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-12"><label class="form-label" for="Note">@L["Ghi chú"]</label><input id="Note" name="Note" value="@Model.Note" class="form-control" maxlength="300" /></div>
+        <div class="col-12"><table class="table table-sm mb-1" id="lines" data-grid="off"><thead><tr><th>@L["Hàng hóa"]</th><th style="width:130px" class="money">@L["Tồn kho đi"]</th><th style="width:150px">@L["Số lượng chuyển"]</th><th style="width:40px"></th></tr></thead><tbody>
+            @foreach (var l in Model.Lines)
+            {
+                <tr class="tline"><td><select name="Lines[@i].ItemId" class="form-select form-select-sm item"><option value="">@L["-- Chọn hàng --"]</option>@foreach (dynamic it in items) { <option value="@it.Id" selected="@(it.Id == l.ItemId)">@it.Code – @it.Name (@it.Unit)</option> }</select></td>
+                    <td class="money have">—</td><td><input name="Lines[@i].Quantity" type="number" min="0.01" step="0.01" value="@(l.Quantity == 0 ? "" : l.Quantity.ToString(inv))" class="form-control form-control-sm text-end qty" /></td>
+                    <td><button type="button" class="btn btn-sm btn-link text-danger del" title="@L["Xóa dòng"]">✕</button></td></tr>
+                i++;
+            }</tbody></table>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="addLine">@L["+ Thêm dòng"]</button></div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary">@L["Lập phiếu chuyển"]</button> <a asp-action="Transfers" class="btn btn-light">@L["Hủy"]</a></div>
+</form>
+@section Scripts {
+<script>
+    (function () {
+        const stock = @Json.Serialize(stock), form = document.getElementById('transferForm'), body = form.querySelector('#lines tbody');
+        const reindex = () => body.querySelectorAll('tr.tline').forEach((tr, n) => tr.querySelectorAll('[name]').forEach(e => e.name = e.name.replace(/Lines\[\d+\]/, 'Lines[' + n + ']')));
+        function refresh() {
+            const from = document.getElementById('FromWarehouseId').value;
+            body.querySelectorAll('tr.tline').forEach(tr => { const it = tr.querySelector('.item').value; const q = stock[it + ':' + from]; tr.querySelector('.have').textContent = it && from ? (q ?? 0).toLocaleString('vi-VN') : '—'; });
+        }
+        form.addEventListener('change', refresh);
+        document.getElementById('addLine').addEventListener('click', () => { const tr = body.querySelector('tr.tline').cloneNode(true); tr.querySelectorAll('input').forEach(i => i.value = ''); tr.querySelector('select').value = ''; body.appendChild(tr); reindex(); refresh(); });
+        body.addEventListener('click', e => { if (e.target.closest('.del') && body.querySelectorAll('tr.tline').length > 1) { e.target.closest('tr').remove(); reindex(); } });
+        refresh();
+    })();
+</script>
+}

@@ -208,6 +208,7 @@ public class ReceiptFormViewModel
     [DataType(DataType.Date)][Display(Name = "Ngày nhận")] public DateTime ReceiptDate { get; set; } = DateTime.Today;
     [StringLength(50)][Display(Name = "Số phiếu giao hàng NCC")] public string? DeliveryNoteNo { get; set; }
     [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
+    [Display(Name = "Kho nhập")] public int? WarehouseId { get; set; }
     public List<ReceiptLineInput> Lines { get; set; } = new();
 }
 

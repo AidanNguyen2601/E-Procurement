@@ -1,0 +1,6 @@
+@model List<StockTransfer>
+<div class="d-flex mb-3"><a asp-action="Index" class="btn btn-light">@L["← Danh sách kho"]</a>@if (User.IsPurchasing()) { <a asp-action="CreateTransfer" class="btn btn-primary ms-auto">@L["+ Lập phiếu chuyển kho"]</a> }</div>
+<div class="card"><div class="card-body p-0"><table class="table table-hover mb-0" id="transfers">
+    <thead><tr><th>@L["Số phiếu"]</th><th>@L["Ngày"]</th><th>@L["Từ kho"]</th><th>@L["Đến kho"]</th><th class="money">@L["Mặt hàng"]</th><th>@L["Người lập"]</th></tr></thead>
+    <tbody>@foreach (var t in Model) { <tr><td><a asp-action="TransferDetails" asp-route-id="@t.Id" class="fw-semibold">@t.Number</a></td><td>@t.Date.ToDate()</td><td>@t.FromWarehouse?.Name</td><td>@t.ToWarehouse?.Name</td><td class="money">@t.Lines.Count</td><td>@t.CreatedBy?.FullName</td></tr> }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Chưa có phiếu chuyển kho."]</td></tr> }</tbody></table></div></div>

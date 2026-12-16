@@ -1,0 +1,29 @@
+@model List<VendorEmail>
+@{
+    ViewData["Title"] = "Email gửi nhà cung cấp";
+    var status = ViewBag.Status as MailStatus?; var kind = ViewBag.Kind as VendorMailKind?;
+    var counts = (Dictionary<MailStatus, int>)ViewBag.Counts;
+}
+<div class="mb-2 small text-muted">@L["Thư mời báo giá, nhắc hạn, kết quả, đơn hàng gửi tới nhà cung cấp. Thư tự gửi theo chu kỳ của tiến trình nền, thử lại tối đa 3 lần."]
+    @foreach (var s in Enum.GetValues<MailStatus>()) { <a class="badge bg-light text-dark border ms-1" asp-route-status="@((int)s)">@s.GetDisplayName() @counts.GetValueOrDefault(s)</a> }</div>
+<form method="get" class="toolbar">
+    <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Tiêu đề, email, nhà cung cấp"]" /></div>
+    <div><label class="form-label small mb-1">@L["Trạng thái"]</label><select name="status" class="form-select">
+        <option value="">@L["-- Tất cả --"]</option>@foreach (var s in Enum.GetValues<MailStatus>()) { <option value="@((int)s)" selected="@(status == s)">@s.GetDisplayName()</option> }</select></div>
+    <div><label class="form-label small mb-1">@L["Loại thư"]</label><select name="kind" class="form-select">
+        <option value="">@L["-- Tất cả --"]</option>@foreach (var k in Enum.GetValues<VendorMailKind>()) { <option value="@((int)k)" selected="@(kind == k)">@k.GetDisplayName()</option> }</select></div>
+    <button class="btn btn-outline-primary">@L["Lọc"]</button>
+    @if (User.IsAdmin()) { <a class="btn btn-outline-secondary ms-auto" asp-controller="Settings" asp-action="Email">@L["Cấu hình email"]</a> }
+</form>
+<div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0" id="mailTable">
+    <thead><tr><th>@L["Thời điểm"]</th><th>@L["Loại"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Người nhận"]</th><th>@L["Tiêu đề"]</th><th>@L["Trạng thái"]</th></tr></thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr><td class="text-nowrap">@m.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@m.Kind.GetDisplayName()</td><td>@m.Vendor?.Name</td><td>@m.ToEmail</td>
+            <td><a asp-action="Details" asp-route-id="@m.Id">@m.Subject</a></td>
+            <td><partial name="_MailStatus" model="m.Status" />@if (!string.IsNullOrEmpty(m.Error)) { <div class="small text-danger">@m.Error</div> }</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Chưa có email nào."]</td></tr> }
+    </tbody></table></div></div>
+<partial name="_PagerQs" />

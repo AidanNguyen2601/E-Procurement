@@ -167,6 +167,7 @@ public partial class PurchaseOrdersController
             }
         }
         await Db.SaveChangesAsync();
+        await VendorMail.OrderChangedAsync(po, PoChangeRules.Summary(ch), Me);
     }
 
     /// <summary>Tổng giá trị các đơn khác sinh từ cùng một RFQ, kể cả các RFQ mời bổ sung của nó (0 nếu chỉ có một đơn)</summary>

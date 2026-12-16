@@ -35,6 +35,10 @@ public abstract class ProcControllerBase : Controller
     /// <summary>Chặn xử lý chứng từ của NCC mà người dùng đã khai báo quan hệ lợi ích (null = được xử lý)</summary>
     protected Task<string?> ConflictBlockAsync(params int?[] vendorIds) => ConflictRules.BlockAsync(Db, Me, vendorIds);
 
+    private VendorMailService? _vendorMail;
+    /// <summary>Email gửi nhà cung cấp (xếp hàng đợi, không làm hỏng nghiệp vụ khi lỗi)</summary>
+    protected VendorMailService VendorMail => _vendorMail ??= HttpContext.RequestServices.GetRequiredService<VendorMailService>();
+
     private ApprovalMatrix? _matrix;
     protected ApprovalMatrix Matrix => _matrix ??= HttpContext.RequestServices.GetRequiredService<ApprovalMatrix>();
 

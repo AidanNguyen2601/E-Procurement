@@ -1,0 +1,52 @@
+@using EProcurement.Web.Controllers
+@model Stocktake
+@{
+    ViewData["Title"] = "Đếm hàng " + Model.Number; var addable = (System.Collections.IEnumerable)ViewBag.Addable; var inv = System.Globalization.CultureInfo.InvariantCulture; var n = 0;
+}
+<div class="alert alert-info py-2 small">@L["Kho"] <b>@Model.Warehouse?.Name</b> · @L["Ngày"] @Model.Date.ToDate(). @L["Quét mã vạch hoặc gõ mã hàng rồi nhấn Enter: mỗi lần cộng 1 vào số đếm. Hàng chưa đếm được bỏ qua, không điều chỉnh."]</div>
+<div class="d-flex flex-wrap gap-2 mb-2 align-items-end">
+    <div><label class="form-label small mb-1" for="scan">@L["Quét mã / nhập mã hàng"]</label><input id="scan" class="form-control" autocomplete="off" autofocus style="min-width:260px" /></div>
+    <div id="scanMsg" class="small flex-grow-1" role="status"></div>
+</div>
+<form method="post" id="countForm">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="Id" value="@Model.Id" /><partial name="_RowVersion" />
+    <div class="card mb-3"><div class="card-body p-0"><table class="table mb-0 align-middle" data-grid="off" id="countTable">
+        <thead><tr><th>@L["Mã"]</th><th>@L["Hàng hóa"]</th><th>@L["Mã vạch"]</th><th>@L["ĐVT"]</th><th style="width:150px">@L["Số đếm"]</th><th>@L["Ghi chú"]</th></tr></thead>
+        <tbody>
+        @foreach (var l in Model.Lines.OrderBy(l => l.Item!.Code))
+        {
+            <tr data-code="@l.Item!.Code.ToLowerInvariant()" data-barcode="@l.Item.Barcode?.ToLowerInvariant()"><td>@l.Item.Code</td><td>@l.Item.Name</td><td class="small text-muted">@l.Item.Barcode</td><td>@l.Item.Unit</td>
+                <td><input type="hidden" name="counts[@n].LineId" value="@l.Id" /><input name="counts[@n].Counted" type="number" min="0" step="0.01" value="@(l.CountedQty?.ToString(inv))" class="form-control form-control-sm text-end counted" /></td>
+                <td><input name="counts[@n].Note" value="@l.Note" maxlength="300" class="form-control form-control-sm" /></td></tr>
+            n++;
+        }</tbody></table></div></div>
+    <button class="btn btn-outline-primary" name="submit" value="false">@L["Lưu số đếm"]</button>
+    <button class="btn btn-primary" name="submit" value="true" data-confirm="@L["Gửi kết quả kiểm kê? Hàng chưa đếm sẽ không được điều chỉnh."]">@L["Hoàn tất và gửi duyệt"]</button>
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-light">@L["Xem"]</a>
+</form>
+<form asp-action="AddLine" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3 align-items-end">
+    <div><label class="form-label small mb-1" for="addItem">@L["Thêm mặt hàng chưa có trong danh sách"]</label><select id="addItem" name="itemId" class="form-select form-select-sm" style="min-width:300px">@foreach (dynamic it in addable) { <option value="@it.Id">@it.Code – @it.Name</option> }</select></div>
+    <button class="btn btn-sm btn-outline-secondary">@L["Thêm"]</button>
+</form>
+<form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3" data-confirm="@L["Hủy đợt kiểm kê này?"]">
+    <input name="reason" class="form-control form-control-sm" style="max-width:320px" placeholder="@L["Lý do hủy"]" /><button class="btn btn-sm btn-outline-danger">@L["Hủy đợt kiểm kê"]</button>
+</form>
+@section Scripts {
+<script>
+    (function () {
+        const scan = document.getElementById('scan'), msg = document.getElementById('scanMsg'), rows = [...document.querySelectorAll('#countTable tbody tr')];
+        scan.addEventListener('keydown', e => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const c = scan.value.trim().toLowerCase(); scan.value = '';
+            if (!c) return;
+            const row = rows.find(r => r.dataset.barcode === c) || rows.find(r => r.dataset.code === c);
+            if (!row) { msg.className = 'small text-danger'; msg.textContent = @Json.Serialize(L["Không có trong danh sách: "]) + c; return; }
+            const input = row.querySelector('.counted'); input.value = ((parseFloat(input.value) || 0) + 1);
+            row.scrollIntoView({ block: 'center' }); row.classList.add('table-success'); setTimeout(() => row.classList.remove('table-success'), 700);
+            msg.className = 'small text-success'; msg.textContent = '+1 ' + row.children[1].textContent + ' → ' + input.value;
+        });
+    })();
+</script>
+}

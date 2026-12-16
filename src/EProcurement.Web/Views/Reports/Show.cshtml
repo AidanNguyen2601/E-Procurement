@@ -26,6 +26,7 @@
     <button class="btn btn-sm btn-primary">Xem</button>
     <div class="ms-auto d-flex gap-1">
         <a class="btn btn-sm btn-outline-success" asp-action="Export" asp-route-id="@Model.Key" asp-all-route-data="q">@L["Xuất Excel"]</a>
+        <a class="btn btn-sm btn-outline-primary" asp-controller="ReportSubscriptions" asp-action="Create" asp-route-key="@Model.Key">@L["Gửi email định kỳ"]</a>
         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">In</button>
     </div>
 </form>
