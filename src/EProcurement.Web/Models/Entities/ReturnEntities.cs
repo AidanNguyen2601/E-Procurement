@@ -36,6 +36,9 @@ public class VendorReturn : IEntityScoped
     public Vendor? Vendor { get; set; }
     public int? GoodsReceiptId { get; set; }
     public GoodsReceipt? GoodsReceipt { get; set; }
+    /// <summary>Kho xuất hàng trả (khi trừ tồn); null = kho của phiếu nhận, hoặc kho mặc định</summary>
+    [Display(Name = "Kho xuất trả")] public int? WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
     [DataType(DataType.Date)][Display(Name = "Ngày trả")] public DateTime ReturnDate { get; set; } = DateTime.Today;
     [Display(Name = "Lý do")] public ReturnReason Reason { get; set; } = ReturnReason.Defective;
     [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }

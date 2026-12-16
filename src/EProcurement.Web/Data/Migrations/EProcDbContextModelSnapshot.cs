@@ -3126,6 +3126,16 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CancelledById")
+                        .HasColumnType("int");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -3163,6 +3173,8 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CancelledById");
 
                     b.HasIndex("Number")
                         .IsUnique();
@@ -3879,6 +3891,10 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<bool>("Mfa")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PushToken")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");
 
@@ -3934,6 +3950,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Message")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("PushedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("datetime2");
@@ -7718,6 +7737,10 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("MailLanguage")
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -8512,6 +8535,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("VendorId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("WarehouseId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ConfirmedById");
@@ -8524,6 +8550,8 @@ namespace EProcurement.Web.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("VendorId");
+
+                    b.HasIndex("WarehouseId");
 
                     b.HasIndex("PurchaseOrderId", "Status");
 
@@ -9655,6 +9683,11 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.GoodsReceipt", b =>
                 {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "CancelledBy")
+                        .WithMany()
+                        .HasForeignKey("CancelledById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.PurchaseOrder", "PurchaseOrder")
                         .WithMany()
                         .HasForeignKey("PurchaseOrderId")
@@ -9671,6 +9704,8 @@ namespace EProcurement.Web.Data.Migrations
                         .WithMany()
                         .HasForeignKey("WarehouseId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CancelledBy");
 
                     b.Navigation("PurchaseOrder");
 
@@ -11631,6 +11666,11 @@ namespace EProcurement.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EProcurement.Web.Models.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("ConfirmedBy");
 
                     b.Navigation("CreatedBy");
@@ -11640,6 +11680,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("PurchaseOrder");
 
                     b.Navigation("Vendor");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.VendorReturnLine", b =>

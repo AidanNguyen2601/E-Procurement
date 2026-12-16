@@ -50,6 +50,12 @@ services:
       Database__AutoBackup: "true"                  # sao lưu hằng ngày sau 2 giờ, 7 bản cuốn chiếu; diễn tập phục hồi vào Chủ nhật
       Database__RequireBackupBeforeMigrate: "true"  # không nâng cấp lược đồ nếu không sao lưu được trước
       Logging__Json: "true"                         # nhật ký JSON, mỗi dòng một sự kiện
+      # thông báo đẩy (để trống = tắt), xem docs/VAN-HANH.md
+      Push__ProjectId: ${EPROC_PUSH_PROJECT_ID:-}
+      Push__AppId: ${EPROC_PUSH_APP_ID:-}
+      Push__ApiKey: ${EPROC_PUSH_API_KEY:-}
+      Push__SenderId: ${EPROC_PUSH_SENDER_ID:-}
+      Push__ServiceAccountFile: ${EPROC_PUSH_SERVICE_ACCOUNT:-}
       TZ: Asia/Ho_Chi_Minh
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/live HTTP/1.0\r\n\r\n\" >&3 && head -n1 <&3 | grep -q 200'"]

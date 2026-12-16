@@ -124,6 +124,7 @@ IF EXISTS (SELECT 1 FROM @wh) BEGIN
   DECLARE @st TABLE (Id INT); INSERT @st SELECT Id FROM Stocktakes WHERE WarehouseId IN (SELECT Id FROM @wh);
   DELETE FROM Notifications WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
   DELETE FROM ApprovalHistories WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
+  DELETE FROM DocumentSignatures WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
   DELETE FROM StockMovements WHERE StocktakeId IN (SELECT Id FROM @st) OR WarehouseId IN (SELECT Id FROM @wh);
   DELETE FROM StocktakeLines WHERE StocktakeId IN (SELECT Id FROM @st);
   DELETE FROM Stocktakes WHERE Id IN (SELECT Id FROM @st);

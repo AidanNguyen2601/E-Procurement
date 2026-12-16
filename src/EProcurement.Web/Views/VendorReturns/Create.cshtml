@@ -13,6 +13,8 @@
             <div class="col-md-5"><label class="form-label">@L["Lý do"]</label><select asp-for="Reason" asp-items="Html.GetEnumSelectList<ReturnReason>()" class="form-select"></select></div>
             <div class="col-md-4"><label class="form-label">@L["Phiếu nhận liên quan"]</label>
                 <select asp-for="GoodsReceiptId" class="form-select"><option value="">—</option>@foreach (var g in receipts) { <option value="@g.Id" selected="@(Model.GoodsReceiptId == g.Id)">@g.Number – @g.ReceiptDate.ToString("dd/MM/yyyy")</option> }</select></div>
+            <div class="col-md-3"><label class="form-label" for="WarehouseId">@L["Kho xuất trả"]</label>
+                <select asp-for="WarehouseId" class="form-select"><option value="">@L["Theo phiếu nhận"]</option>@foreach (var w in (List<Warehouse>)ViewBag.Warehouses) { <option value="@w.Id">@w.Code – @w.Name</option> }</select></div>
             <div class="col-12"><label class="form-label">@L["Ghi chú"]</label><textarea asp-for="Note" class="form-control" rows="2" maxlength="1000"></textarea></div>
         </div>
     </div></div>
