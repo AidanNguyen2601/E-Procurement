@@ -70,6 +70,13 @@ public class ApprovalsController : ProcControllerBase
         vm.Appraisals = await Db.TenderAppraisals.Include(a => a.Tender)
             .Where(a => a.AppraiserId == Me && !a.IsVoid && a.CompletedAt == null && a.Tender!.Status == TenderStatus.PendingResultApproval).ToListAsync();
 
+        // phiếu cấp phát: trưởng bộ phận duyệt phiếu của phòng mình, Giám đốc / quản trị duyệt mọi phiếu; không ai thấy phiếu của chính mình
+        if (User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver))
+        {
+            var me = Me; var dept = User.GetDepartment(); var any = User.IsAdmin() || User.IsInRole(AppRoles.Director);
+            ViewBag.StockRequests = await Db.StockRequests.AsNoTracking().Include(r => r.Requester).Include(r => r.Warehouse).Include(r => r.Lines)
+                .Where(r => r.Status == StockRequestStatus.Pending && r.RequesterId != me && (any || r.Department == dept)).OrderBy(r => r.Id).Take(Cap).ToListAsync();
+        }
         ViewBag.PrThreshold = await Matrix.PrDirectorAsync(User.GetDepartment());
         ViewBag.Capped = new[] { vm.Requests.Count, vm.Orders.Count, vm.Rfqs.Count, vm.DirectAwards.Count, vm.TenderPlans.Count, vm.TenderResults.Count, vm.Complaints.Count, vm.SelectionPlans.Count }.Any(n => n >= Cap);
         return View(vm);

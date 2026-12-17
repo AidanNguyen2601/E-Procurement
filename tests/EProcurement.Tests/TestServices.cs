@@ -41,6 +41,8 @@ public static class TestServices
         s.AddSingleton<VendorMailService>();
         s.AddSingleton(new CurrentEntity { All = false, Id = work, WorkId = work });
         s.AddSingleton<ICurrentEntity>(sp => sp.GetRequiredService<CurrentEntity>());
+        s.AddMemoryCache();
+        s.AddSingleton<SettingsStore>();
         return s.BuildServiceProvider();
     }
 }

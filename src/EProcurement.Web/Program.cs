@@ -67,7 +67,8 @@ builder.Services.AddControllersWithViews(o =>
     var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
     o.Conventions.Add(new EProcurement.Web.Infrastructure.InternalAuthConvention(new AuthorizeFilter(policy)));
     o.Filters.Add<EProcurement.Web.Infrastructure.RolePermissionFilter>(); // Thiết lập → phân quyền theo vai trò
-    o.Filters.Add<EProcurement.Web.Infrastructure.ConcurrencyExceptionFilter>();   // xung đột ghi đồng thời → thông báo thân thiện / 409
+    o.Filters.Add<EProcurement.Web.Infrastructure.ConcurrencyExceptionFilter>();
+    o.Filters.Add<EProcurement.Web.Infrastructure.InventoryLockFilter>();       // ghi vào kỳ kho đã khóa sổ → thông báo / 409   // xung đột ghi đồng thời → thông báo thân thiện / 409
     o.ModelMetadataDetailsProviders.Add(new EProcurement.Web.Infrastructure.ViValidationMetadataProvider());   // thông báo kiểm tra dữ liệu mặc định bằng tiếng Việt
     EProcurement.Web.Infrastructure.ViValidationMetadataProvider.ConfigureBinding(o.ModelBindingMessageProvider);
 }).AddDataAnnotationsLocalization(o => o.DataAnnotationLocalizerProvider = (_, f) => f.Create(typeof(EProcurement.Web.Infrastructure.I18n)));

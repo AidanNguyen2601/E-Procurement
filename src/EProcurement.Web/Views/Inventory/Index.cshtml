@@ -12,7 +12,7 @@
 </div>
 <div class="toolbar">
     @if (state.HasValue) { <a asp-action="Index" class="btn btn-link">@L["Bỏ lọc"]</a> }
-    <a asp-action="Expiry" class="btn btn-outline-warning ms-auto" id="expiryLink">@L["Hàng sắp hết hạn"]</a> <a asp-action="Forecast" class="btn btn-outline-primary">@L["Dự báo nhu cầu"]</a>
+    <a asp-action="Periods" class="btn btn-outline-secondary ms-auto" id="periodsLink">@L["Khóa sổ kho"]</a> <a asp-action="Shortages" class="btn btn-outline-danger" id="shortagesLink">@L["Kho thiếu hàng"]</a> <a asp-action="Expiry" class="btn btn-outline-warning" id="expiryLink">@L["Hàng sắp hết hạn"]</a> <a asp-action="Forecast" class="btn btn-outline-primary">@L["Dự báo nhu cầu"]</a>
     <a asp-action="Index" asp-route-state="@state" asp-route-xlsx="true" class="btn btn-outline-secondary">@L["Xuất Excel"]</a>
 </div>
 <div class="small text-muted mb-2">@L["Tồn = tồn đầu kỳ + nhập kho (số lượng đạt trên phiếu nhận hàng từ ngày bắt đầu theo dõi) − xuất kho ± điều chỉnh kiểm kê. Cần đặt khi (tồn + đang về) ≤ điểm đặt hàng lại; dưới tồn an toàn là nghiêm trọng. Một kho chung cho toàn công ty."]</div>

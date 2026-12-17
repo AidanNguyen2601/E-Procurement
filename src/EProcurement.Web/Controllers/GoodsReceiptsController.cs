@@ -94,6 +94,7 @@ public class GoodsReceiptsController : ProcControllerBase
         return View(new ReceiptFormViewModel
         {
             PurchaseOrderId = poId, PurchaseOrder = po,
+            WarehouseId = po.WarehouseId,
             Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new ReceiptLineInput
             {
                 PurchaseOrderLineId = l.Id, Description = l.Description, Unit = l.Unit, Ordered = l.Quantity, Received = l.ReceivedQuantity,
@@ -124,7 +125,7 @@ public class GoodsReceiptsController : ProcControllerBase
         if (vm.Lines.All(l => l.QuantityAccepted <= 0 && l.QuantityRejected <= 0))
             ModelState.AddModelError(string.Empty, I18n.T("Nhập số lượng nhận cho ít nhất một dòng."));
         if (vm.ReceiptDate > DateTime.Today) ModelState.AddModelError(nameof(vm.ReceiptDate), I18n.T("Ngày nhận không được ở tương lai"));
-        var warehouse = await ResolveWarehouseAsync(vm.WarehouseId);
+        var warehouse = await ResolveWarehouseAsync(vm.WarehouseId ?? po.WarehouseId);   // không chọn: kho nhận của đơn, rồi kho mặc định
         if (warehouse == null) ModelState.AddModelError(nameof(vm.WarehouseId), I18n.T("Chọn kho đang dùng."));
         if (!ModelState.IsValid)
         {
@@ -141,7 +142,7 @@ public class GoodsReceiptsController : ProcControllerBase
         };
         foreach (var l in vm.Lines.Where(l => l.QuantityAccepted > 0 || l.QuantityRejected > 0))
         {
-            g.Lines.Add(new GoodsReceiptLine { PurchaseOrderLineId = l.PurchaseOrderLineId, QuantityAccepted = l.QuantityAccepted, QuantityRejected = l.QuantityRejected, Note = l.Note,
+            g.Lines.Add(new GoodsReceiptLine { PurchaseOrderLineId = l.PurchaseOrderLineId, UnitCost = po.Lines.First(x => x.Id == l.PurchaseOrderLineId).UnitPrice, QuantityAccepted = l.QuantityAccepted, QuantityRejected = l.QuantityRejected, Note = l.Note,
                 LotNo = string.IsNullOrWhiteSpace(l.LotNo) ? null : l.LotNo.Trim(), ExpiryDate = l.ExpiryDate?.Date, SerialNumbers = string.IsNullOrWhiteSpace(l.SerialNumbers) ? null : string.Join("\n", QualityRules.ParseSerials(l.SerialNumbers)), WarrantyMonths = l.WarrantyMonths > 0 ? l.WarrantyMonths : null });
             po.Lines.First(x => x.Id == l.PurchaseOrderLineId).ReceivedQuantity += l.QuantityAccepted;
         }

@@ -451,6 +451,24 @@ public class NotificationService
                     $"Tồn {r.OnHand.ToQty()} {r.Item.Unit}, đang về {r.OnOrder.ToQty()}; điểm đặt lại {r.Policy.ReorderPoint.ToQty()}; đề xuất đặt {r.Suggested.ToQty()}", null, $"rem:ST:{r.Item.Id}:{r.State}:{week}", $"/Inventory/Item/{r.Item.Id}");
         }
 
+        // Kho thiếu hàng theo điểm đặt riêng của kho (dù tổng công ty còn đủ)
+        if (a.On("stock-reorder"))
+        {
+            var shorts = await WarehouseReorders.LoadAsync(_db);
+            if (shorts.Count > 0)
+            {
+                var buyers = await UsersAsync(u => u.Role == AppRoles.Buyer);
+                var week = System.Globalization.ISOWeek.GetWeekOfYear(today) + today.Year * 100;
+                var itemIds = shorts.Select(x => x.ItemId).Distinct().ToList();
+                var items = await _db.Items.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id);
+                var whNames = await _db.Warehouses.AsNoTracking().ToDictionaryAsync(w => w.Id, w => w.Name);
+                foreach (var x in shorts)
+                    created += Add(buyers, NotificationKind.Action, $"{whNames.GetValueOrDefault(x.WarehouseId)} thiếu hàng: {items[x.ItemId].Name}",
+                        $"Tồn kho này {x.OnHand.ToQty()} {items[x.ItemId].Unit}, điểm đặt {x.Point.ToQty()}; chuyển được {x.Transfers.Sum(t => t.Quantity).ToQty()}, cần mua {x.Buy.ToQty()}", null,
+                        $"rem:SW:{x.ItemId}:{x.WarehouseId}:{week}", "/Inventory/Shortages");
+            }
+        }
+
         // Hóa đơn đến hạn / quá hạn thanh toán
         if (a.On("invoice-due"))
         {

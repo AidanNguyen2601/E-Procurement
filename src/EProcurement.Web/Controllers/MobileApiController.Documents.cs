@@ -62,6 +62,7 @@ public partial class MobileApiController
     [HttpGet("documents/{kind}/{id:int}")]
     public async Task<IActionResult> Document(string kind, int id)
     {
+        if (kind == StockRequestKind) return await StockRequestDocumentAsync(id);
         if (MoreKinds.ContainsKey(kind)) return await MayDecideMoreAsync(kind) ? await MoreDocument(kind, id) : Forbid(MobileAuthHandler.SchemeName);
         if (!await MayDecideOtherAsync(kind)) return Forbid(MobileAuthHandler.SchemeName);
         var missing = NotFound(new { error = I18n.T("Không tìm thấy hồ sơ.") });
@@ -155,6 +156,7 @@ public partial class MobileApiController
     [HttpPost("documents/{kind}/{id:int}/decision")]
     public async Task<IActionResult> DecideDocument(string kind, int id, MobileDecision m)
     {
+        if (kind == StockRequestKind) return await DecideStockRequestAsync(id, m);
         if (MoreKinds.ContainsKey(kind)) return await MayDecideMoreAsync(kind) ? await DecideMore(kind, id, m) : Forbid(MobileAuthHandler.SchemeName);
         if (!await MayDecideOtherAsync(kind)) return Forbid(MobileAuthHandler.SchemeName);
         return kind switch

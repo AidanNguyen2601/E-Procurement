@@ -23,13 +23,13 @@
     @if (!canSee) { <div class="text-muted small">@L["Đang đếm: số tồn hệ thống chỉ hiện sau khi gửi kết quả."] @Model.Lines.Count(l => l.CountedQty.HasValue)/@Model.Lines.Count @L["mặt hàng đã đếm"].</div> }
     else
     {
-        <table class="table table-bordered table-sm" data-grid="off" id="variance"><thead><tr><th>@L["Mã"]</th><th>@L["Hàng hóa"]</th><th>@L["ĐVT"]</th><th class="money">@L["Tồn hệ thống"]</th><th class="money">@L["Số đếm"]</th><th class="money">@L["Chênh lệch"]</th><th class="money">@L["Giá trị (giá tham khảo)"]</th><th>@L["Ghi chú"]</th></tr></thead>
+        <table class="table table-bordered table-sm" data-grid="off" id="variance"><thead><tr><th>@L["Mã"]</th><th>@L["Hàng hóa"]</th><th>@L["Lô"]</th><th>@L["ĐVT"]</th><th class="money">@L["Tồn hệ thống"]</th><th class="money">@L["Số đếm"]</th><th class="money">@L["Chênh lệch"]</th><th class="money">@L["Giá trị (giá tham khảo)"]</th><th>@L["Ghi chú"]</th></tr></thead>
         <tbody>@foreach (var l in Model.Lines.OrderByDescending(l => Math.Abs((l.CountedQty ?? l.SystemQty) - l.SystemQty)).ThenBy(l => l.Item!.Code))
         {
             var d = l.CountedQty.HasValue ? l.CountedQty.Value - l.SystemQty : (decimal?)null;
-            <tr class="@(d is > 0 ? "table-success" : d is < 0 ? "table-danger" : "")"><td>@l.Item?.Code</td><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.SystemQty.ToQty()</td><td class="money">@(l.CountedQty?.ToQty() ?? "—")</td>
+            <tr class="@(d is > 0 ? "table-success" : d is < 0 ? "table-danger" : "")"><td>@l.Item?.Code</td><td>@l.Item?.Name</td><td class="small">@l.LotNo@(l.LotExpiry != null ? " · " + l.LotExpiry.Value.ToString("dd/MM/yyyy") : "")</td><td>@l.Item?.Unit</td><td class="money">@l.SystemQty.ToQty()</td><td class="money">@(l.CountedQty?.ToQty() ?? "—")</td>
                 <td class="money fw-semibold">@(d == null ? "" : (d > 0 ? "+" : "") + d.Value.ToQty())</td><td class="money">@(d == null || d == 0 ? "" : (d.Value * (l.Item?.ReferencePrice ?? 0)).ToMoney())</td><td class="small">@l.Note</td></tr>
-        }</tbody><tfoot><tr class="fw-bold"><td colspan="6" class="text-end">@L["Tổng giá trị chênh lệch (ước tính)"]</td><td class="money">@money.ToMoney()</td><td></td></tr></tfoot></table>
+        }</tbody><tfoot><tr class="fw-bold"><td colspan="7" class="text-end">@L["Tổng giá trị chênh lệch (ước tính)"]</td><td class="money">@money.ToMoney()</td><td></td></tr></tfoot></table>
     }
 </div></div>
 <div class="card mt-3 no-print"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="history" /></div></div>

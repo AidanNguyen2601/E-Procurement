@@ -117,7 +117,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                         style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
                         onPressed: () => _decide(false),
                         icon: const Icon(Icons.close, size: 18),
-                        label: Text(widget.type == 'pr' ? 'Từ chối' : 'Trả lại'),
+                        label: Text(widget.type == 'pr' || widget.type == 'stock-request' ? 'Từ chối' : 'Trả lại'),
                       ),
                     ),
                     const SizedBox(width: 12),

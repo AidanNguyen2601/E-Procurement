@@ -14,6 +14,8 @@ import '../widgets.dart';
 import 'delegation.dart';
 import 'devices.dart';
 import 'receiving.dart';
+import 'stock_request.dart';
+import 'stock_issue.dart';
 import 'stocktake.dart';
 import 'settings.dart';
 import 'password.dart';
@@ -154,6 +156,10 @@ class _ShellState extends State<Shell> {
         });
       case 'security':
         _push(SecurityScreen(api: widget.api));
+      case 'stock-issue':
+        _push(StockIssueListScreen(api: widget.api));
+      case 'stock-request':
+        _push(StockRequestListScreen(api: widget.api, requireSignature: _me?['requireSignature'] == true));
       case 'stocktake':
         _push(StocktakeListScreen(api: widget.api));
       case 'receiving':
@@ -269,6 +275,8 @@ class _ShellState extends State<Shell> {
               const PopupMenuItem(value: 'password', child: Text('Đổi mật khẩu')),
               const PopupMenuItem(value: 'security', child: Text('Xác thực hai lớp')),
               if (me['canReceive'] == true) const PopupMenuItem(value: 'receiving', child: Text('Nhận hàng')),
+              if (me['canIssueStock'] == true) const PopupMenuItem(value: 'stock-issue', child: Text('Xuất kho theo phiếu')),
+              if (me['canRequestStock'] == true) const PopupMenuItem(value: 'stock-request', child: Text('Yêu cầu cấp phát')),
               if (me['canCount'] == true) const PopupMenuItem(value: 'stocktake', child: Text('Kiểm kê kho')),
               if (me['canApprove'] == true) const PopupMenuItem(value: 'delegation', child: Text('Ủy quyền duyệt')),
               const PopupMenuItem(value: 'settings', child: Text('Cài đặt')),

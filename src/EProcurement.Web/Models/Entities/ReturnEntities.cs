@@ -65,6 +65,9 @@ public class VendorReturnLine
     /// <summary>Đơn giá PO tại thời điểm trả (chưa VAT)</summary>
     [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Lô trả lại (để trừ đúng lô trong kho); cả hai null = không ghi lô</summary>
+    [StringLength(50)] public string? LotNo { get; set; }
+    public DateTime? LotExpiry { get; set; }
 }
 
 public enum CreditNoteKind

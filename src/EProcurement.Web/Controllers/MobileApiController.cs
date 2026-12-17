@@ -160,6 +160,8 @@ public partial class MobileApiController : ControllerBase
             canApprove = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Approver) || await Service<ApprovalFlowService>().IsFlowApproverAsync(User),
             canReceive = await MayReceiveAsync(),
             canCount = await MayStocktakeAsync(),
+            canRequestStock = await MayRequestStockAsync(),
+            canIssueStock = await MayIssueStockAsync(),
             requireSignature = _settings.RequireSignature,
             unread = await _db.Notifications.CountAsync(n => n.UserId == Me && n.ReadAt == null),
             // pháp nhân: gửi lại header X-Entity để chuyển
@@ -223,6 +225,7 @@ public partial class MobileApiController : ControllerBase
             await AddOtherApprovalsAsync(items);
             await AddMoreApprovalsAsync(items);
         }
+        await AddStockRequestApprovalsAsync(items);
         // việc cần nhập nội dung dài: chỉ nhắc để mở web
         async Task Count(string label, Task<int> count) { var n = await count; if (n > 0) others.Add(new { label = I18n.T(label), count = n }); }
         if (ApprovalRules.CanDecideOrders(User) && !await DeniedAsync("Tenders"))
@@ -330,6 +333,7 @@ public partial class MobileApiController : ControllerBase
             // Thông báo lỗi không được làm hỏng nghiệp vụ đã lưu
             Service<ILogger<MobileApiController>>().LogWarning(ex, "Không tạo được thông báo");
         }
+        HttpContext.RequestServices.GetService<PushKick>()?.Request();   // đẩy ngay như khi duyệt trên web
         return Ok(new { message = done() });
     }
 

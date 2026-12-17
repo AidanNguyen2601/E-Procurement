@@ -5,14 +5,14 @@
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     <a asp-action="Index" class="btn btn-light ms-auto">@L["Tồn kho"]</a>
 </form>
-<p class="small text-muted">@L["Phiếu xuất không ghi lô nên số còn của từng lô là ước tính: hàng xuất ra được coi là lấy từ lô hết hạn trước. Hãy xuất các lô dưới đây trước."]</p>
+<p class="small text-muted">@L["Xuất, chuyển, trả NCC và kiểm kê có ghi lô được tính đúng lô. Phần ra không ghi lô (chứng từ cũ, chọn «Không ghi lô») được ước tính là lấy từ lô hết hạn trước."]</p>
 <div class="card"><div class="card-body p-0"><table class="table table-hover mb-0" data-paging="off" id="expiryLots">
-    <thead><tr><th>@L["Mặt hàng"]</th><th>@L["Kho"]</th><th>@L["Số lô"]</th><th>@L["Phiếu nhận"]</th><th>@L["Hạn dùng"]</th><th class="money">@L["Còn (ước tính)"]</th><th>@L["Tình trạng"]</th></tr></thead>
+    <thead><tr><th>@L["Mặt hàng"]</th><th>@L["Kho"]</th><th>@L["Số lô"]</th><th>@L["Phiếu nhận"]</th><th>@L["Hạn dùng"]</th><th class="money">@L["Còn lại"]</th><th>@L["Tình trạng"]</th></tr></thead>
     <tbody>@foreach (var l in Model)
     {
         var it = items.GetValueOrDefault(l.ItemId);
-        <tr><td><a asp-action="Item" asp-route-id="@l.ItemId">@it?.Code – @it?.Name</a></td><td>@whs.GetValueOrDefault(l.WarehouseId)</td><td>@l.LotNo</td><td>@l.ReceiptNumber</td><td>@l.Expiry.ToString("dd/MM/yyyy")</td>
+        <tr><td><a asp-action="Item" asp-route-id="@l.ItemId">@it?.Code – @it?.Name</a></td><td>@whs.GetValueOrDefault(l.WarehouseId)</td><td>@l.LotNo</td><td>@l.ReceiptNumber</td><td>@(l.Expiry?.ToString("dd/MM/yyyy"))</td>
             <td class="money">@l.Qty.ToQty() @it?.Unit</td>
-            <td>@if (l.Expiry < today) { <span class="badge bg-danger">@L["Đã hết hạn"]</span> } else { <span class="badge bg-warning text-dark">@L["Còn"] @((l.Expiry - today).Days) @L["ngày"]</span> }</td></tr>
+            <td>@if (l.Expiry < today) { <span class="badge bg-danger">@L["Đã hết hạn"]</span> } else { <span class="badge bg-warning text-dark">@L["Còn"] @((l.Expiry!.Value - today).Days) @L["ngày"]</span> }</td></tr>
     }
     @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted p-4">@L["Không có lô nào sắp hết hạn trong khoảng này."]</td></tr> }</tbody></table></div></div>

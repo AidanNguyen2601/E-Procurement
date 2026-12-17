@@ -37,7 +37,7 @@ public partial class StandardReports
     {
         // Lọc theo một khối / chi nhánh: gộp cả các đơn vị cấp dưới trong cơ cấu tổ chức
         if (!string.IsNullOrEmpty(f.Department) && f.Departments == null) f.Departments = await OrgUnits.SubtreeNamesAsync(_db, f.Department);
-        return await (key switch
+        return ReportI18n.Localize(await (key switch
     {
         "spend" => SpendAsync(f),
         "methods" => MethodsAsync(f),
@@ -56,7 +56,7 @@ public partial class StandardReports
         "prequal" => PrequalAsync(f),
         "consumption" => ConsumptionAsync(f),
         _ => throw new KeyNotFoundException(key)
-        });
+        }));
     }
 
     // ------------------------------------------------------------------ 8. Ngân sách – thực hiện (theo năm của ngày kết thúc kỳ lọc)

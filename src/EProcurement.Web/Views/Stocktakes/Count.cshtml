@@ -12,11 +12,11 @@
     @Html.AntiForgeryToken()
     <input type="hidden" name="Id" value="@Model.Id" /><partial name="_RowVersion" />
     <div class="card mb-3"><div class="card-body p-0"><table class="table mb-0 align-middle" data-grid="off" id="countTable">
-        <thead><tr><th>@L["Mã"]</th><th>@L["Hàng hóa"]</th><th>@L["Mã vạch"]</th><th>@L["ĐVT"]</th><th style="width:150px">@L["Số đếm"]</th><th>@L["Ghi chú"]</th></tr></thead>
+        <thead><tr><th>@L["Mã"]</th><th>@L["Hàng hóa"]</th><th>@L["Lô"]</th><th>@L["Mã vạch"]</th><th>@L["ĐVT"]</th><th style="width:150px">@L["Số đếm"]</th><th>@L["Ghi chú"]</th></tr></thead>
         <tbody>
-        @foreach (var l in Model.Lines.OrderBy(l => l.Item!.Code))
+        @foreach (var l in Model.Lines.OrderBy(l => l.Item!.Code).ThenBy(l => l.LotNo == null && l.LotExpiry == null).ThenBy(l => l.LotExpiry ?? DateTime.MaxValue))
         {
-            <tr data-code="@l.Item!.Code.ToLowerInvariant()" data-barcode="@l.Item.Barcode?.ToLowerInvariant()"><td>@l.Item.Code</td><td>@l.Item.Name</td><td class="small text-muted">@l.Item.Barcode</td><td>@l.Item.Unit</td>
+            <tr data-code="@l.Item!.Code.ToLowerInvariant()" data-barcode="@l.Item.Barcode?.ToLowerInvariant()"><td>@l.Item.Code</td><td>@l.Item.Name</td><td class="small">@l.LotNo@(l.LotExpiry != null ? " · " + l.LotExpiry.Value.ToString("dd/MM/yyyy") : "")</td><td class="small text-muted">@l.Item.Barcode</td><td>@l.Item.Unit</td>
                 <td><input type="hidden" name="counts[@n].LineId" value="@l.Id" /><input name="counts[@n].Counted" type="number" min="0" step="0.01" value="@(l.CountedQty?.ToString(inv))" class="form-control form-control-sm text-end counted" /></td>
                 <td><input name="counts[@n].Note" value="@l.Note" maxlength="300" class="form-control form-control-sm" /></td></tr>
             n++;

@@ -24,6 +24,28 @@
             @foreach (var w in whs.Concat(whQty.Keys.Where(k => whs.All(x => x.Id != k)).Select(k => new Warehouse { Id = k, Name = "#" + k })).Where(w => w.IsActive || whQty.GetValueOrDefault(w.Id) != 0))
             { <tr><td><a asp-controller="Warehouses" asp-action="Stock" asp-route-id="@w.Id">@w.Name</a>@if (w.IsDefault) { <span class="badge bg-light text-dark border ms-1">@L["mặc định"]</span> }</td><td class="money">@whQty.GetValueOrDefault(w.Id).ToQty()</td></tr> }</tbody></table></div></div>
     }
+    @{ var lots = (List<LotLeft>)ViewBag.Lots; var levels = (Dictionary<int, WarehouseStockLevel>)ViewBag.Levels; var whName = whs.ToDictionary(w => w.Id, w => w.Name); }
+    @if (lots.Count > 0)
+    {
+        <div class="card mb-3"><div class="card-header">@L["Tồn theo lô"]</div><div class="card-body p-0"><table class="table table-sm mb-0 small" data-grid="off" id="lotTable">
+            <thead><tr><th>@L["Số lô"]</th><th>@L["Hạn dùng"]</th><th>@L["Kho"]</th><th class="money">@L["Còn lại"]</th></tr></thead><tbody>
+            @foreach (var l in lots.GroupBy(l => (l.WarehouseId, l.Key)).Select(g => g.First() with { Qty = g.Sum(x => x.Qty) })) { <tr class="@(l.Expiry < DateTime.Today ? "table-danger" : "")"><td>@(l.LotNo ?? "–")</td><td>@(l.Expiry?.ToString("dd/MM/yyyy") ?? "–")</td><td>@whName.GetValueOrDefault(l.WarehouseId)</td><td class="money">@l.Qty.ToQty()</td></tr> }</tbody></table></div></div>
+    }
+    @if (row != null && buyer && whs.Count > 1)
+    {
+        <div class="card mb-3"><div class="card-header">@L["Điểm đặt hàng lại theo kho"]</div><div class="card-body">
+            <form asp-action="SaveLevels" method="post" id="levelsForm"><input type="hidden" name="itemId" value="@item.Id" />
+                <table class="table table-sm mb-2" data-grid="off"><thead><tr><th>@L["Kho"]</th><th>@L["Điểm đặt lại"]</th><th>@L["Bù tới mức"]</th></tr></thead><tbody>
+                @for (var n = 0; n < whs.Count; n++)
+                {
+                    var lv = levels.GetValueOrDefault(whs[n].Id); var ci = System.Globalization.CultureInfo.InvariantCulture;
+                    <tr><td>@whs[n].Name<input type="hidden" name="levels[@n].WarehouseId" value="@whs[n].Id" /></td>
+                        <td><input name="levels[@n].ReorderPoint" type="number" min="0" step="0.01" value="@(lv?.ReorderPoint.ToString("0.##", ci))" aria-label="@L["Điểm đặt lại"] @whs[n].Name" class="form-control form-control-sm" /></td>
+                        <td><input name="levels[@n].TargetQty" type="number" min="0" step="0.01" value="@(lv?.TargetQty?.ToString("0.##", ci))" placeholder="@L["2 lần điểm đặt"]" aria-label="@L["Bù tới mức"] @whs[n].Name" class="form-control form-control-sm" /></td></tr>
+                }</tbody></table>
+                <div class="small text-muted mb-2">@L["Để trống hoặc 0: kho không có mức riêng. Kho có tồn ≤ điểm đặt sẽ hiện ở «Kho thiếu hàng»."]</div>
+                <button class="btn btn-primary btn-sm">@L["Lưu mức theo kho"]</button></form></div></div>
+    }
     <div class="card mb-3"><div class="card-header">@L["Chính sách tồn kho"]</div><div class="card-body">
     @if (buyer)
     {
@@ -52,6 +74,12 @@
                 <div class="col-6"><input name="quantity" class="form-control form-control-sm" placeholder="@L["Số lượng (điều chỉnh: ± )"]" /></div>
                 <div class="col-6"><input name="date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
                 @if (whs.Count > 1) { <div class="col-12"><select name="warehouseId" class="form-select form-select-sm" aria-label="@L["Kho"]">@foreach (var w in whs) { <option value="@w.Id" selected="@w.IsDefault">@w.Name</option> }</select></div> }
+                @if (lots.Count > 0)
+                {
+                    <div class="col-12"><select name="lot" class="form-select form-select-sm" aria-label="@L["Lô xuất"]" id="moveLot"><option value="@LotStock.Auto">@L["Lô: tự chọn theo hạn dùng (hết hạn trước xuất trước)"]</option>
+                        @foreach (var l in lots.GroupBy(l => (l.WarehouseId, l.Key)).Select(g => g.First() with { Qty = g.Sum(x => x.Qty) })) { <option value="@l.Key">@whName.GetValueOrDefault(l.WarehouseId): @(l.LotNo ?? l.ReceiptNumber)@(l.Expiry != null ? $" – {L["HSD"]} {l.Expiry:dd/MM/yyyy}" : "") (@l.Qty.ToQty())</option> }
+                        <option value="@LotStock.None">@L["Không ghi lô"]</option></select></div>
+                }
                 <div class="col-6"><input name="department" class="form-control form-control-sm" placeholder="@L["Bộ phận nhận"]" /></div>
                 <div class="col-12"><input name="note" class="form-control form-control-sm" placeholder="@L["Ghi chú / lý do điều chỉnh"]" /></div>
                 <div class="col-12"><button class="btn btn-outline-primary btn-sm">@L["Ghi nhận"]</button></div>
@@ -61,7 +89,7 @@
 <div class="col-lg-7">
     <div class="card mb-3"><div class="card-header">@L["Xuất kho và điều chỉnh"]</div><div class="table-responsive"><table class="table table-sm mb-0 small">
         <thead><tr><th>@L["Ngày"]</th><th>@L["Loại"]</th><th class="money">@L["Số lượng"]</th><th>@L["Bộ phận / ghi chú"]</th><th>@L["Người ghi"]</th></tr></thead><tbody>
-        @foreach (var m in moves) { <tr><td>@m.Date.ToDate()</td><td>@m.Type.GetDisplayName()</td><td class="money">@(m.Type is StockMovementType.Issue or StockMovementType.TransferOut ? "−" : (m.Quantity > 0 ? "+" : "")) @m.Quantity.ToQty()</td><td>@m.Department @m.Note</td><td>@m.User?.FullName</td></tr> }
+        @foreach (var m in moves) { <tr><td>@m.Date.ToDate()</td><td>@m.Type.GetDisplayName()</td><td class="money">@(m.Type is StockMovementType.Issue or StockMovementType.TransferOut ? "−" : (m.Quantity > 0 ? "+" : "")) @m.Quantity.ToQty()</td><td>@m.Department @m.Note@if (m.LotNo != null || m.LotExpiry != null) { <span class="text-muted"> · @L["Lô"] @m.LotNo @(m.LotExpiry?.ToString("dd/MM/yyyy"))</span> }</td><td>@m.User?.FullName</td></tr> }
         @if (!moves.Any()) { <tr><td colspan="5" class="text-muted p-3">@L["Chưa có phát sinh."]</td></tr> }</tbody></table></div></div>
     <div class="card"><div class="card-header">@L["Nhập kho (từ phiếu nhận hàng)"]</div><div class="table-responsive"><table class="table table-sm mb-0 small">
         <thead><tr><th>@L["Ngày"]</th><th>@L["Phiếu nhận"]</th><th>PO</th><th class="money">@L["Số lượng đạt"]</th></tr></thead><tbody>

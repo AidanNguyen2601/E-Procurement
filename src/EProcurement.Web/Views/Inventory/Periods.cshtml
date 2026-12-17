@@ -1,0 +1,25 @@
+@model List<InventoryClose>
+@{ var locked = ViewBag.Locked as DateTime?; DateTime suggest = ViewBag.Suggest; bool canClose = User.IsAdmin() || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Accountant); bool canReopen = User.IsAdmin() || User.IsInRole(AppRoles.Director); }
+<div class="toolbar"><a asp-action="Index" class="btn btn-light">@L["Tồn kho"]</a></div>
+<div class="alert @(locked == null ? "alert-light border" : "alert-info") small" id="lockState">
+    @if (locked == null) { @L["Kho chưa khóa sổ kỳ nào."] } else { @L["Kho đã khóa sổ đến hết ngày"] <b>@locked.Value.ToString("dd/MM/yyyy")</b>@L[": không ghi được xuất, nhập, chuyển, kiểm kê, hủy phiếu nhận hay sửa tồn đầu kỳ có ngày trong kỳ đã khóa."] }
+</div>
+@if (canClose)
+{
+    <form asp-action="ClosePeriod" method="post" class="card mb-3" id="closeForm" data-confirm="@L["Khóa sổ kho đến hết tháng đã chọn? Sau đó không ghi được chứng từ kho vào kỳ này."]"><div class="card-body d-flex flex-wrap gap-2 align-items-end">
+        <div><label class="form-label small mb-1" for="periodEnd">@L["Khóa đến hết ngày (cuối tháng)"]</label><input id="periodEnd" name="periodEnd" type="date" value="@suggest.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="flex-grow-1"><label class="form-label small mb-1" for="note">@L["Ghi chú"]</label><input id="note" name="note" maxlength="300" class="form-control" /></div>
+        <button class="btn btn-primary">@L["Khóa sổ"]</button></div></form>
+}
+<div class="card"><div class="card-body p-0"><table class="table mb-0" data-grid="off" id="closes">
+    <thead><tr><th>@L["Khóa đến"]</th><th class="money">@L["Giá trị tồn"]</th><th>@L["Người khóa"]</th><th>@L["Ghi chú"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead>
+    <tbody>@{ var latest = Model.Where(c => c.ReopenedAt == null).MaxBy(c => c.PeriodEnd); }
+    @foreach (var c in Model)
+    {
+        <tr class="@(c.ReopenedAt != null ? "text-muted" : "")"><td><a asp-action="Period" asp-route-id="@c.Id" class="fw-semibold">@c.PeriodEnd.ToString("dd/MM/yyyy")</a></td><td class="money">@c.TotalValue.ToMoney()</td>
+            <td>@c.ClosedBy?.FullName – @c.ClosedAt.ToString("dd/MM/yyyy HH:mm")</td><td class="small">@c.Note</td>
+            <td>@if (c.ReopenedAt != null) { <span class="badge bg-secondary">@L["Đã mở lại"]</span> <span class="small">@c.ReopenedBy?.FullName: @c.ReopenReason</span> } else { <span class="badge bg-success">@L["Đang khóa"]</span> }</td>
+            <td>@if (canReopen && c == latest)
+                { <form asp-action="ReopenPeriod" asp-route-id="@c.Id" method="post" class="d-flex gap-1" data-confirm="@L["Mở lại kỳ này để sửa chứng từ?"]"><input name="reason" class="form-control form-control-sm" placeholder="@L["Lý do mở lại"]" aria-label="@L["Lý do mở lại"]" /><button class="btn btn-sm btn-outline-danger text-nowrap">@L["Mở lại"]</button></form> }</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted p-4">@L["Chưa khóa sổ kỳ nào."]</td></tr> }</tbody></table></div></div>

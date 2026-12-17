@@ -1,7 +1,7 @@
 @using EProcurement.Web.Controllers
 @model ReturnForm
 @{
-    var po = (PurchaseOrder)ViewBag.Po; var pending = (Dictionary<int, decimal>)ViewBag.Pending; var receipts = (List<GoodsReceipt>)ViewBag.Receipts;
+    var po = (PurchaseOrder)ViewBag.Po; var lotsByItem = (ILookup<int, LotLeft>)ViewBag.Lots; var whNames = ((List<Warehouse>)ViewBag.Warehouses).ToDictionary(w => w.Id, w => w.Name); var pending = (Dictionary<int, decimal>)ViewBag.Pending; var receipts = (List<GoodsReceipt>)ViewBag.Receipts;
     ViewData["Title"] = L["Lập phiếu trả hàng"] + " – " + po.Number;
     var lines = po.Lines.OrderBy(l => l.SortOrder).ToList();
 }
@@ -19,7 +19,7 @@
         </div>
     </div></div>
     <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
-        <thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["Đã nhận đạt"]</th><th class="text-end">@L["Đang chờ trả"]</th><th class="text-end">@L["Còn trả được"]</th><th style="width:130px">@L["SL trả"]</th><th>@L["Ghi chú"]</th></tr></thead><tbody>
+        <thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["Đã nhận đạt"]</th><th class="text-end">@L["Đang chờ trả"]</th><th class="text-end">@L["Còn trả được"]</th><th style="width:130px">@L["SL trả"]</th><th>@L["Lô"]</th><th>@L["Ghi chú"]</th></tr></thead><tbody>
         @for (var i = 0; i < lines.Count; i++)
         {
             var l = lines[i]; var max = EProcurement.Web.Infrastructure.ReturnRules.Returnable(l.ReceivedQuantity, pending.GetValueOrDefault(l.Id));
@@ -27,6 +27,13 @@
                 <td>@l.Description<input type="hidden" name="Lines[@i].PurchaseOrderLineId" value="@l.Id" /></td>
                 <td class="text-end">@l.ReceivedQuantity.ToQty() @l.Unit</td><td class="text-end">@pending.GetValueOrDefault(l.Id).ToQty()</td><td class="text-end fw-semibold">@max.ToQty()</td>
                 <td><input name="Lines[@i].Quantity" type="number" step="0.01" min="0" max="@max.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="@Model.Lines[i].Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm text-end" @(max <= 0 ? "disabled" : "") /></td>
+                <td>@{ var itemLots = l.ItemId.HasValue ? lotsByItem[l.ItemId.Value].GroupBy(x => (x.WarehouseId, x.Key)).Select(g => g.First() with { Qty = g.Sum(y => y.Qty) }).ToList() : new(); }
+                    @if (itemLots.Count > 0)
+                    {
+                        <select name="Lines[@i].Lot" class="form-select form-select-sm" aria-label="@L["Lô"]"><option value="@LotStock.None">@L["Không ghi lô"]</option>
+                            @foreach (var x in itemLots.GroupBy(x => x.Key).Select(g => g.First())) { <option value="@x.Key" selected="@(Model.Lines[i].Lot == x.Key)">@(x.LotNo ?? x.ReceiptNumber)@(x.Expiry != null ? $" – {L["HSD"]} {x.Expiry:dd/MM/yyyy}" : "") (@string.Join(", ", itemLots.Where(y => y.Key == x.Key).Select(y => $"{whNames.GetValueOrDefault(y.WarehouseId)}: {y.Qty.ToQty()}")))</option> }
+                        </select>
+                    }</td>
                 <td><input name="Lines[@i].Note" value="@Model.Lines[i].Note" class="form-control form-control-sm" maxlength="300" /></td>
             </tr>
         }
