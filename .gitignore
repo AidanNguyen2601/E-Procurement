@@ -489,3 +489,6 @@ $RECYCLE.BIN/
 # Bản sao lưu CSDL xuất ra bởi scripts/backup.ps1
 backups/
 *.bak
+
+# Đồ thị mã do Graphify sinh trên máy từng người (dựng lại bằng /graphify . --update)
+graphify-out/

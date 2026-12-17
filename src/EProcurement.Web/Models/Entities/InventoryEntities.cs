@@ -114,6 +114,8 @@ public class ItemStockPolicy : IEntityScoped
     public Item? Item { get; set; }
     [DataType(DataType.Date)][Display(Name = "Theo dõi từ ngày")] public DateTime TrackFrom { get; set; } = DateTime.Today;
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Tồn đầu kỳ")] public decimal Opening { get; set; }
+    /// <summary>Đơn giá của tồn đầu kỳ (VND, trước VAT) để tính giá trị tồn; null = lấy giá tham khảo của mặt hàng</summary>
+    [Column(TypeName = "decimal(18,2)")][Range(0, 100_000_000_000)][Display(Name = "Đơn giá tồn đầu kỳ")] public decimal? OpeningUnitCost { get; set; }
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Điểm đặt hàng lại")] public decimal ReorderPoint { get; set; }
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Tồn an toàn")] public decimal SafetyStock { get; set; }
     [Column(TypeName = "decimal(18,2)")][Range(0, 1_000_000_000)][Display(Name = "Số lượng đặt mỗi lần")] public decimal ReorderQty { get; set; }

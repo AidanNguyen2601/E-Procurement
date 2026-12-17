@@ -3496,6 +3496,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("Opening")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("OpeningUnitCost")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int?>("OpeningWarehouseId")
                         .HasColumnType("int");
 

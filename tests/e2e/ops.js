@@ -130,6 +130,12 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   ok('mua hàng xuất kho theo phiếu', (await buyer.locator('#requestStatus').innerText()).includes('Đã xuất kho'), await buyer.locator('#requestStatus').innerText());
   await buyer.goto(B + '/Inventory/Expiry');
   ok('trang hàng sắp hết hạn mở được', (await buyer.locator('#expiryLots').count()) === 1);
+  // ----- giá trị tồn kho và báo cáo tiêu hao theo phòng ban -----
+  await buyer.goto(B + '/Inventory');
+  ok('trang tồn kho có giá trị tồn bình quân', (await buyer.locator('#stockValue').count()) === 1 && /đ/.test(await buyer.locator('#stockValue').innerText()));
+  await buyer.goto(B + '/Reports/Show/consumption');
+  const repText = await buyer.locator('body').innerText();
+  ok('báo cáo xuất kho & tiêu hao theo phòng ban mở được, có phòng ban vừa cấp phát', repText.includes('Tiêu hao theo phòng ban') && repText.includes('Phòng CNTT'), repText.slice(0, 200));
   console.log('STOCKTAKE_ID=' + made.body.id);
   await api.dispose();
 

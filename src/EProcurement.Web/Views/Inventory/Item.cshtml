@@ -5,6 +5,7 @@
 }
 <div class="toolbar"><a asp-action="Index" class="btn btn-outline-secondary">← @L["Tồn kho"]</a><a asp-action="Forecast" asp-route-itemId="@item.Id" class="btn btn-outline-primary">@L["Dự báo nhu cầu"]</a></div>
 <h5>@item.Name <span class="text-muted small">@item.Code · @item.Unit</span></h5>
+@if (ViewBag.Value is ItemValue iv) { <p class="small" id="itemValue">@L["Giá trị tồn (bình quân gia quyền)"]: <b>@iv.Value.ToMoney() đ</b> · @L["Đơn giá BQ"]: <b>@iv.AvgCost.ToMoney() đ</b></p> }
 @if (row != null)
 {
     <div class="row g-3 mb-3 text-center">
@@ -30,6 +31,7 @@
             <input type="hidden" name="itemId" value="@item.Id" />
             <div class="col-6"><label class="form-label small">@L["Theo dõi từ ngày"]</label><input name="trackFrom" type="date" value="@p.TrackFrom.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
             <div class="col-6"><label class="form-label small">@L["Tồn đầu kỳ"]</label><input name="opening" value="@p.Opening.ToString("0.##")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small" for="openingUnitCost">@L["Đơn giá tồn đầu kỳ"]</label><input id="openingUnitCost" name="openingUnitCost" type="number" min="0" step="1" value="@(p.OpeningUnitCost?.ToString("0"))" placeholder="@L["Mặc định: giá tham khảo"]" class="form-control form-control-sm" /></div>
             <div class="col-6"><label class="form-label small">@L["Điểm đặt hàng lại"]</label><input name="reorderPoint" value="@p.ReorderPoint.ToString("0.##")" class="form-control form-control-sm" /></div>
             <div class="col-6"><label class="form-label small">@L["Tồn an toàn"]</label><input name="safetyStock" value="@p.SafetyStock.ToString("0.##")" class="form-control form-control-sm" /></div>
             <div class="col-6"><label class="form-label small">@L["Số lượng đặt mỗi lần"]</label><input name="reorderQty" value="@p.ReorderQty.ToString("0.##")" class="form-control form-control-sm" /></div>
