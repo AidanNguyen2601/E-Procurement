@@ -139,7 +139,12 @@ if (builder.Configuration.GetValue("Channels:Enabled", true)) builder.Services.A
 if (builder.Configuration.GetValue("Webhooks:Enabled", true)) builder.Services.AddHostedService<EProcurement.Web.Infrastructure.WebhookWorker>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.PrScheduleService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.ApprovalFlowService>();
-if (builder.Configuration.GetValue("Notifications:BackgroundEnabled", true)) builder.Services.AddHostedService<EProcurement.Web.Infrastructure.NotificationWorker>();
+if (builder.Configuration.GetValue("Notifications:BackgroundEnabled", true))
+{
+    builder.Services.AddHostedService<EProcurement.Web.Infrastructure.NotificationWorker>();
+    builder.Services.AddSingleton<EProcurement.Web.Infrastructure.PushKick>();
+    builder.Services.AddHostedService<EProcurement.Web.Infrastructure.PushDispatcher>();
+}
 
 // REST API: tối đa 120 request / phút / API key
 builder.Services.AddRateLimiter(o =>

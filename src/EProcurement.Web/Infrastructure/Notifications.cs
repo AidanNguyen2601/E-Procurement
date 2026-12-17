@@ -655,53 +655,65 @@ public class NotificationWorker : BackgroundService
         await Task.Delay(TimeSpan.FromSeconds(20), stop); // chờ khởi tạo database
         while (!stop.IsCancellationRequested)
         {
-            try
-            {
-                using var scope = _sp.CreateScope();
-                try
-                {
-                    var made = await scope.ServiceProvider.GetRequiredService<PrScheduleService>().RunDueAsync(DateTime.Today);
-                    if (made > 0) _log.LogInformation("Đề nghị định kỳ: đã tạo {Count} đề nghị nháp", made);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Quét đề nghị định kỳ lỗi"); } // không để lỗi ở đây chặn nhắc hạn và email
-                var svc = scope.ServiceProvider.GetRequiredService<NotificationService>();
-                try
-                {
-                    var moved = await scope.ServiceProvider.GetRequiredService<ApprovalFlowService>().EscalateDueAsync(DateTime.Now);
-                    if (moved.Count > 0) { await svc.NotifyEscalationsAsync(moved); _log.LogInformation("Luồng duyệt: chuyển cấp {Count} việc quá hạn", moved.Count); }
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // vd. có người vừa duyệt đúng lúc chuyển cấp: bỏ các thay đổi dở để lần quét sau làm lại
-                    scope.ServiceProvider.GetRequiredService<EProcDbContext>().ChangeTracker.Clear();
-                    _log.LogWarning(ex, "Quét chuyển cấp duyệt lỗi");
-                }
-                var n = await svc.RunRemindersAsync();
-                try
-                {
-                    var pushed = await scope.ServiceProvider.GetRequiredService<PushService>().SendPendingAsync(stop);
-                    if (pushed > 0) _log.LogInformation("Thông báo đẩy: {Count} lượt gửi", pushed);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi thông báo đẩy lỗi"); }
-                var m = await svc.SendEmailsAsync(stop);
-                if (n + m > 0) _log.LogInformation("Thông báo: {Reminders} nhắc hạn mới, {Emails} email đã gửi", n, m);
-                try
-                {
-                    var vm = scope.ServiceProvider.GetRequiredService<VendorMailService>();
-                    var queued = await vm.RunRemindersAsync(DateTime.Today);
-                    var vs = await vm.SendPendingAsync(stop);
-                    if (queued + vs > 0) _log.LogInformation("Email NCC: {Queued} thư nhắc hạn mới, {Sent} thư đã gửi", queued, vs);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi email NCC lỗi"); }
-                try
-                {
-                    var rs = await ReportMailer.RunDueAsync(_sp, DateTime.Now, _log, stop);
-                    if (rs > 0) _log.LogInformation("Báo cáo định kỳ: đã gửi {Count} thư", rs);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi báo cáo định kỳ lỗi"); }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Quét thông báo lỗi"); }
+            await RunOnceAsync(_sp, _log, stop);
             await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, _s.IntervalMinutes)), stop);
         }
+    }
+
+    /// <summary>
+    /// Một vòng quét. Mỗi bước có khối bắt lỗi riêng: một bước hỏng (vd. máy chủ email nội bộ sai mật khẩu) chỉ ghi nhật ký,
+    /// không chặn các bước sau (email nhà cung cấp, báo cáo định kỳ có hàng đợi và cấu hình riêng).
+    /// </summary>
+    public static async Task RunOnceAsync(IServiceProvider sp, ILogger log, CancellationToken stop)
+    {
+        using var scope = sp.CreateScope();
+        var s = scope.ServiceProvider;
+        async Task Step(string name, Func<Task> work)
+        {
+            try { await work(); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // bỏ các thay đổi dở để bước sau và lần quét sau không lưu nhầm (vd. có người vừa duyệt đúng lúc chuyển cấp)
+                s.GetService<EProcDbContext>()?.ChangeTracker.Clear();
+                log.LogWarning(ex, "{Step} lỗi", name);
+            }
+        }
+        await Step("Quét đề nghị định kỳ", async () =>
+        {
+            var made = await s.GetRequiredService<PrScheduleService>().RunDueAsync(DateTime.Today);
+            if (made > 0) log.LogInformation("Đề nghị định kỳ: đã tạo {Count} đề nghị nháp", made);
+        });
+        await Step("Quét chuyển cấp duyệt", async () =>
+        {
+            var moved = await s.GetRequiredService<ApprovalFlowService>().EscalateDueAsync(DateTime.Now);
+            if (moved.Count > 0) { await s.GetRequiredService<NotificationService>().NotifyEscalationsAsync(moved); log.LogInformation("Luồng duyệt: chuyển cấp {Count} việc quá hạn", moved.Count); }
+        });
+        await Step("Tạo nhắc hạn", async () =>
+        {
+            var n = await s.GetRequiredService<NotificationService>().RunRemindersAsync();
+            if (n > 0) log.LogInformation("Thông báo: {Count} nhắc hạn mới", n);
+        });
+        await Step("Gửi thông báo đẩy", async () =>
+        {
+            var pushed = await s.GetRequiredService<PushService>().SendPendingAsync(stop);
+            if (pushed > 0) log.LogInformation("Thông báo đẩy: {Count} lượt gửi", pushed);
+        });
+        await Step("Gửi email thông báo", async () =>
+        {
+            var m = await s.GetRequiredService<NotificationService>().SendEmailsAsync(stop);
+            if (m > 0) log.LogInformation("Thông báo: {Count} email đã gửi", m);
+        });
+        await Step("Gửi email NCC", async () =>
+        {
+            var vm = s.GetRequiredService<VendorMailService>();
+            var queued = await vm.RunRemindersAsync(DateTime.Today);
+            var vs = await vm.SendPendingAsync(stop);
+            if (queued + vs > 0) log.LogInformation("Email NCC: {Queued} thư nhắc hạn mới, {Sent} thư đã gửi", queued, vs);
+        });
+        await Step("Gửi báo cáo định kỳ", async () =>
+        {
+            var rs = await ReportMailer.RunDueAsync(sp, DateTime.Now, log, stop);
+            if (rs > 0) log.LogInformation("Báo cáo định kỳ: đã gửi {Count} thư", rs);
+        });
     }
 }

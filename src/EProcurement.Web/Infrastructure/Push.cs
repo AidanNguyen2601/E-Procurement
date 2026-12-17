@@ -93,9 +93,18 @@ public class PushService
     private readonly ILogger<PushService> _log;
     public PushService(EProcDbContext db, IPushTransport transport, IOptions<PushSettings> s, ILogger<PushService> log) { _db = db; _transport = transport; _s = s.Value; _log = log; }
 
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+
     public async Task<int> SendPendingAsync(CancellationToken ct = default)
     {
         if (!_s.Enabled) return 0;
+        await OneAtATime.WaitAsync(ct);
+        try { return await SendCoreAsync(ct); }
+        finally { OneAtATime.Release(); }
+    }
+
+    private async Task<int> SendCoreAsync(CancellationToken ct)
+    {
         var now = DateTime.Now;
         var pending = await _db.Notifications.Where(n => n.PushedAt == null && n.ReadAt == null && n.CreatedAt > now - Window && n.User!.IsActive)
             .OrderBy(n => n.CreatedAt).Take(100).ToListAsync(ct);
@@ -122,5 +131,40 @@ public class PushService
         }
         await _db.SaveChangesAsync(ct);
         return sent;
+    }
+}
+
+/// <summary>Báo có thông báo mới cần đẩy ngay (gộp nhiều lần báo liên tiếp thành một lượt gửi)</summary>
+public class PushKick
+{
+    private readonly System.Threading.Channels.Channel<bool> _ch =
+        System.Threading.Channels.Channel.CreateBounded<bool>(new System.Threading.Channels.BoundedChannelOptions(1) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropWrite });
+    public void Request() => _ch.Writer.TryWrite(true);
+    public System.Threading.Channels.ChannelReader<bool> Reader => _ch.Reader;
+}
+
+/// <summary>
+/// Gửi thông báo đẩy ngay khi có thông báo mới, thay vì chờ vòng quét của <see cref="NotificationWorker"/> (mặc định 30 phút).
+/// Vòng quét vẫn gửi lại những tin lỗi tạm thời. Không làm chậm thao tác của người dùng: chạy ở tiến trình nền, phạm vi DI riêng.
+/// </summary>
+public class PushDispatcher : BackgroundService
+{
+    private readonly IServiceProvider _sp; private readonly PushKick _kick; private readonly ILogger<PushDispatcher> _log;
+    public PushDispatcher(IServiceProvider sp, PushKick kick, ILogger<PushDispatcher> log) { _sp = sp; _kick = kick; _log = log; }
+
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        while (await _kick.Reader.WaitToReadAsync(stop))
+        {
+            _kick.Reader.TryRead(out _);
+            await Task.Delay(TimeSpan.FromSeconds(1), stop);   // gom các thông báo của cùng một thao tác
+            try
+            {
+                using var scope = _sp.CreateScope();
+                var n = await scope.ServiceProvider.GetRequiredService<PushService>().SendPendingAsync(stop);
+                if (n > 0) _log.LogInformation("Thông báo đẩy: {Count} lượt gửi ngay", n);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Gửi thông báo đẩy ngay lỗi"); }
+        }
     }
 }
