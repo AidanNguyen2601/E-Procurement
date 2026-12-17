@@ -434,7 +434,7 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 
 - Ứng dụng tự đăng ký sau khi đăng nhập (xin quyền thông báo). Đăng xuất hoặc thu hồi thiết bị thì ngừng gửi.
 - Tin đẩy **chỉ chứa mã thông báo** (không tiêu đề, không nội dung). Ứng dụng nhận tin, kể cả khi đang đóng, rồi tự lấy thông báo từ máy chủ: hiện thông báo trên máy theo tùy chọn nhóm và giờ yên lặng, bấm vào mở đúng hồ sơ, không hiện trùng với lần kiểm tra định kỳ.
-- Gửi theo chu kỳ của tiến trình nền (`Notifications:IntervalMinutes`), chỉ thông báo tạo trong một giờ gần nhất.
+- Gửi **ngay** khi thông báo được tạo từ một thao tác (duyệt, trình, xuất kho…), khoảng 1 giây sau. Thông báo do tiến trình nền tạo (nhắc hạn, chuyển cấp) và tin gửi lỗi tạm thời được gửi ở vòng quét kế tiếp (`Notifications:IntervalMinutes`, mặc định 30 phút). Chỉ thông báo tạo trong một giờ gần nhất được đẩy.
 - **Giới hạn:** chưa thử với dự án Firebase và điện thoại thật; chỉ Android.
 
 ## 45. Yêu cầu cấp phát từ kho

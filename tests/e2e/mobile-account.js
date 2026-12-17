@@ -68,8 +68,10 @@ const nowStep = () => Math.floor(Date.now() / 30000);
   ok('loại hồ sơ lạ bị từ chối', (await call(adminT, 'GET', 'attachments?type=xyz&id=1')).status === 400);
   ok('quản trị xem được danh sách (có thể rỗng)', Array.isArray((await call(adminT, 'GET', 'attachments?type=tender-plan&id=1')).body));
   ok('tệp không tồn tại: 404', (await call(adminT, 'GET', 'attachments/999999999/download')).status === 404);
-  // tìm một tệp có thật của tờ trình chỉ định thầu (Id khác nhau giữa các cơ sở dữ liệu)
-  let real = null; for (let i = 1; i <= 400 && !real; i++) real = ((await call(adminT, 'GET', 'attachments?type=da&id=' + i)).body || [])[0];
+  // tìm một tệp có thật của tờ trình chỉ định thầu: lấy số hiệu từ danh sách trên web (số hiệu đổi sau khi gỡ / nạp lại dữ liệu mẫu, không đoán theo dải cố định)
+  await adm.goto(B + '/DirectAwards?pageSize=200');
+  const daIds = [...new Set((await adm.locator('a[href*="/DirectAwards/Details/"]').evaluateAll(as => as.map(a => a.getAttribute('href')))).map(h => +h.split('/').pop()).filter(Boolean))];
+  let real = null; for (const i of daIds) { if (real) break; real = ((await call(adminT, 'GET', 'attachments?type=da&id=' + i)).body || [])[0]; }
   ok('có tệp của tờ trình chỉ định để thử quyền', !!real, 'thiếu dữ liệu mẫu');
   ok('người đề nghị không tải được tệp của tờ trình', !!real && (await call(T, 'GET', `attachments/${real.id}/download`)).status === 403);
 

@@ -75,6 +75,7 @@ public abstract class ProcControllerBase : Controller
             // Thông báo lỗi không được làm hỏng nghiệp vụ đã lưu
             HttpContext.RequestServices.GetRequiredService<ILogger<ProcControllerBase>>().LogWarning(ex, "Không tạo được thông báo");
         }
+        HttpContext.RequestServices.GetService<PushKick>()?.Request();   // đẩy ngay, không chờ vòng quét 30 phút
     }
 
     /// <summary>
