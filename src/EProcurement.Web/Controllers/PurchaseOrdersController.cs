@@ -57,6 +57,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
         var po = await LoadPoAsync(id);
         if (po == null) return NotFound();
         ViewBag.History = await HistoryAsync(DocType.PO, id);
+        ViewBag.PoWarehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive || w.Id == po.WarehouseId).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
         ViewBag.Receipts = await Db.GoodsReceipts.Include(g => g.ReceivedBy).Include(g => g.Lines).Where(g => g.PurchaseOrderId == id).OrderBy(g => g.ReceiptDate).ToListAsync();
         ViewBag.Evaluation = await Db.VendorEvaluations.Include(e => e.Evaluator).FirstOrDefaultAsync(e => e.PurchaseOrderId == id);
         ViewBag.Shipments = await Db.PoShipments.Include(s => s.VendorUser).Where(s => s.PurchaseOrderId == id).OrderBy(s => s.CreatedAt).ToListAsync();
@@ -130,7 +131,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
         var vm = new PoFormViewModel
         {
             Id = po.Id, Number = po.Number, VendorId = po.VendorId, PurchaseRequestId = po.PurchaseRequestId, PackageId = po.PackageId, RfqId = po.RfqId,
-            OrderDate = po.OrderDate, DeliveryDate = po.DeliveryDate, DeliveryAddress = po.DeliveryAddress, PaymentTerms = po.PaymentTerms,
+            OrderDate = po.OrderDate, DeliveryDate = po.DeliveryDate, DeliveryAddress = po.DeliveryAddress, PaymentTerms = po.PaymentTerms, WarehouseId = po.WarehouseId,
             VatPercent = Math.Round(po.VatPercent, 0), Notes = po.Notes, ReferencePoId = po.ReferencePoId, PriceDeviationReason = po.PriceDeviationReason, StandardPriceReason = po.StandardPriceReason, OrderType = po.OrderType,
             Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new LineInput { ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity, Price = l.UnitPrice }).ToList()
         };
@@ -178,6 +179,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
                 ModelState.AddModelError(nameof(vm.StandardPriceReason), I18n.T("\"{0}\": {1} vượt giá trần {2} ({3}) – nhập lý do vượt giá trần.", o.Description, o.Price.ToMoney(), o.Std.Ceiling.ToMoney(), o.Std.ListNumber));
         }
 
+        if (vm.WarehouseId.HasValue && !await Db.Warehouses.AnyAsync(w => w.Id == vm.WarehouseId && w.IsActive)) ModelState.AddModelError(nameof(vm.WarehouseId), I18n.T("Chọn kho đang dùng."));
         if (!ModelState.IsValid)
         {
             if (vm.Lines.Count == 0) vm.Lines.Add(new LineInput());
@@ -203,7 +205,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
             Db.PurchaseOrderLines.RemoveRange(po.Lines);
             po.Lines.Clear();
         }
-        po.VendorId = vm.VendorId; po.OrderDate = vm.OrderDate; po.DeliveryDate = vm.DeliveryDate; po.DeliveryAddress = vm.DeliveryAddress;
+        po.VendorId = vm.VendorId; po.OrderDate = vm.OrderDate; po.DeliveryDate = vm.DeliveryDate; po.DeliveryAddress = vm.DeliveryAddress; po.WarehouseId = vm.WarehouseId;
         po.PaymentTerms = vm.PaymentTerms ?? vendor?.PaymentTerms; po.VatPercent = vm.VatPercent; po.Notes = vm.Notes;
         po.PriceDeviationReason = priceDeviation ? vm.PriceDeviationReason!.Trim() : null;
         po.StandardPriceReason = string.IsNullOrWhiteSpace(vm.StandardPriceReason) ? null : vm.StandardPriceReason.Trim();
@@ -468,8 +470,26 @@ public partial class PurchaseOrdersController : ProcControllerBase
         return po;
     }
 
+    /// <summary>Đổi kho nhận khi đơn chưa nhận đủ (đơn sinh từ hồ sơ lựa chọn NCC, hoặc đổi kế hoạch nhập kho)</summary>
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetWarehouse(int id, int? warehouseId)
+    {
+        var po = await Db.PurchaseOrders.FirstOrDefaultAsync(p => p.Id == id);
+        if (po == null) return NotFound();
+        if (po.Status is PoStatus.Received or PoStatus.Cancelled) { TempData["Error"] = I18n.T("Đơn đã nhận đủ hoặc đã đóng."); return RedirectToAction(nameof(Details), new { id }); }
+        var w = warehouseId.HasValue ? await Db.Warehouses.FirstOrDefaultAsync(x => x.Id == warehouseId && x.IsActive) : null;
+        if (warehouseId.HasValue && w == null) { TempData["Error"] = I18n.T("Chọn kho đang dùng."); return RedirectToAction(nameof(Details), new { id }); }
+        po.WarehouseId = w?.Id;
+        Log(DocType.PO, id, "Đổi kho nhận", w?.Name ?? "(chưa chỉ định)");
+        await Db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã lưu kho nhận.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     private async Task LoadFormAsync(PoFormViewModel vm)
     {
+        ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive || w.Id == vm.WarehouseId).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
         ViewBag.Vendors = new SelectList(await Db.Vendors.Where(v => v.Status == VendorStatus.Approved || v.Id == vm.VendorId).OrderBy(v => v.Name)
             .Select(v => new { v.Id, Name = v.Code + " - " + v.Name }).ToListAsync(), "Id", "Name", vm.VendorId);
         ViewBag.PurchaseRequest = vm.PurchaseRequestId.HasValue ? await Db.PurchaseRequests.FindAsync(vm.PurchaseRequestId) : null;

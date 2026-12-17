@@ -1,0 +1,22 @@
+@model List<WarehouseShort>
+@{ var items = (Dictionary<int, Item>)ViewBag.Items; var whs = (Dictionary<int, string>)ViewBag.Warehouses; bool buyer = User.IsPurchasing(); var inv = System.Globalization.CultureInfo.InvariantCulture; }
+<div class="toolbar"><a asp-action="Index" class="btn btn-light">@L["Tồn kho"]</a><a asp-controller="Warehouses" asp-action="Index" class="btn btn-light">@L["Kho"]</a></div>
+<p class="small text-muted">@L["Kho có tồn ≤ điểm đặt hàng lại riêng của kho. Trừ hàng đang về đúng kho, gợi ý chuyển từ kho đang dư, trừ hàng đang về chưa chỉ định kho; phần còn lại mới đề xuất mua."]</p>
+<form asp-action="CreateShortageRequest" method="post">
+<div class="card"><div class="card-body p-0"><table class="table mb-0 align-middle" data-grid="off" id="shortages">
+    <thead><tr>@if (buyer) { <th style="width:28px"></th> }<th>@L["Hàng hóa"]</th><th>@L["Kho"]</th><th class="money">@L["Tồn"]</th><th class="money">@L["Điểm đặt lại"]</th><th class="money">@L["Cần bù"]</th><th>@L["Chuyển từ kho khác"]</th><th class="money">@L["Đang về"]</th><th class="money">@L["Cần mua"]</th></tr></thead>
+    <tbody>@foreach (var r in Model)
+    {
+        var it = items[r.ItemId];
+        <tr>@if (buyer) { <td>@if (r.Buy > 0) { <input type="checkbox" name="ids" value="@r.ItemId" class="form-check-input" checked aria-label="@it.Name" /> }</td> }
+            <td><a asp-action="Item" asp-route-id="@r.ItemId">@it.Code – @it.Name</a></td><td>@whs.GetValueOrDefault(r.WarehouseId)</td><td class="money fw-semibold">@r.OnHand.ToQty()</td><td class="money">@r.Point.ToQty()</td><td class="money">@r.Need.ToQty() @it.Unit</td>
+            <td>@foreach (var t in r.Transfers)
+                {
+                    var text = $"{whs.GetValueOrDefault(t.FromWarehouseId)}: {t.Quantity.ToQty()}";
+                    <div>@if (buyer) { <a asp-controller="Warehouses" asp-action="CreateTransfer" asp-route-from="@t.FromWarehouseId" asp-route-to="@t.ToWarehouseId" asp-route-itemId="@r.ItemId" asp-route-qty="@t.Quantity.ToString(inv)">@text →</a> } else { @text }</div>
+                }</td>
+            <td class="money">@(r.Incoming > 0 ? r.Incoming.ToQty() : "")</td><td class="money fw-semibold">@(r.Buy > 0 ? r.Buy.ToQty() : "")</td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="9" class="text-center text-muted p-4">@L["Không có kho nào thiếu hàng theo mức riêng. Đặt mức ở trang từng mặt hàng → «Điểm đặt hàng lại theo kho»."]</td></tr> }</tbody></table></div></div>
+@if (buyer && Model.Any(r => r.Buy > 0)) { <button class="btn btn-primary mt-3">@L["Lập đề nghị mua cho phần cần mua"]</button> }
+</form>

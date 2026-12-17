@@ -132,6 +132,14 @@ IF EXISTS (SELECT 1 FROM @wh) BEGIN
   DELETE FROM StockMovements WHERE StocktakeId IN (SELECT Id FROM @st) OR WarehouseId IN (SELECT Id FROM @wh);
   DELETE FROM StocktakeLines WHERE StocktakeId IN (SELECT Id FROM @st);
   DELETE FROM Stocktakes WHERE Id IN (SELECT Id FROM @st);
+  DELETE FROM WarehouseStockLevels WHERE WarehouseId IN (SELECT Id FROM @wh);
+  DECLARE @wr TABLE (Id INT); INSERT @wr SELECT Id FROM StockRequests WHERE WarehouseId IN (SELECT Id FROM @wh);
+  DELETE FROM StockMovements WHERE StockRequestId IN (SELECT Id FROM @wr);
+  DELETE FROM Notifications WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @wr);
+  DELETE FROM ApprovalHistories WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @wr);
+  DELETE FROM DocumentSignatures WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @wr);
+  DELETE FROM StockRequestLines WHERE StockRequestId IN (SELECT Id FROM @wr);
+  DELETE FROM StockRequests WHERE Id IN (SELECT Id FROM @wr);
   DELETE FROM Warehouses WHERE Id IN (SELECT Id FROM @wh);
   PRINT 'đã dọn kho E2E';
 END
@@ -144,3 +152,9 @@ DELETE FROM ApprovalHistories WHERE DocumentType = 24 AND DocumentId IN (SELECT 
 DELETE FROM DocumentSignatures WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @sr);
 DELETE FROM StockRequestLines WHERE StockRequestId IN (SELECT Id FROM @sr);
 DELETE FROM StockRequests WHERE Id IN (SELECT Id FROM @sr);
+
+-- Khóa sổ kho của ops.js
+DELETE FROM InventoryCloseLines WHERE InventoryCloseId IN (SELECT Id FROM InventoryCloses WHERE Note = N'E2E');
+DELETE FROM InventoryCloses WHERE Note = N'E2E';
+
+DELETE FROM StockMovements WHERE Note = N'E2E khóa sổ';

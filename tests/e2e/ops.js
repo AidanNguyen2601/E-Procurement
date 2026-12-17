@@ -63,6 +63,12 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   if (open) {
     const order = (await call(token, 'GET', 'receiving/orders/' + open.id)).body;
     const line = order.lines.find(l => l.remaining > 0);
+    // kho nhận ghi trên đơn: phiếu nhận không chọn kho thì vào kho này
+    await buyer.goto(B + '/PurchaseOrders/Details/' + open.id);
+    await buyer.locator('#poWarehouse select').selectOption({ label: 'Kho E2E' });
+    await Promise.all([buyer.waitForNavigation(), buyer.locator('#poWarehouse button').click()]);
+    ok('đơn hàng: lưu được kho nhận', await buyer.locator('#poWarehouse select option:checked').innerText() === 'Kho E2E');
+    ok('điện thoại: đơn trả về kho nhận đã ghi', (await call(token, 'GET', 'receiving/orders/' + open.id)).body.warehouseId > 0);
     const got = await call(token, 'POST', 'receiving/orders/' + open.id, { lines: [{ lineId: line.id, accepted: 1, rejected: 0 }] });
     ok('lập phiếu nhận để hủy', got.status === 200, JSON.stringify(got.body));
     await buyer.goto(B + '/GoodsReceipts');
@@ -71,6 +77,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
     await buyer.fill('#cancelReceipt input[name=reason]', 'E2E nhập sai');
     await Promise.all([buyer.waitForNavigation(), buyer.locator('#cancelReceipt button').click()]);
     ok('hủy phiếu nhận: phiếu còn lại, đánh dấu đã hủy', (await buyer.locator('#cancelledNote').count()) === 1, buyer.url());
+    ok('phiếu nhận không chọn kho đã vào kho nhận của đơn', (await buyer.locator('body').innerText()).includes('Kho E2E'));
     const after = (await call(token, 'GET', 'receiving/orders/' + open.id)).body.lines.find(l => l.id === line.id);
     ok('số đã nhận của đơn trở lại như trước', after.received === line.received, after.received + ' / ' + line.received);
     await buyer.goto(B + '/GoodsReceipts');
@@ -130,6 +137,66 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   ok('mua hàng xuất kho theo phiếu', (await buyer.locator('#requestStatus').innerText()).includes('Đã xuất kho'), await buyer.locator('#requestStatus').innerText());
   await buyer.goto(B + '/Inventory/Expiry');
   ok('trang hàng sắp hết hạn mở được', (await buyer.locator('#expiryLots').count()) === 1);
+  // ----- điểm đặt theo kho, lô xuất, cấp phát trên điện thoại -----
+  await buyer.goto(B + '/Inventory/Item/' + found.body.id);
+  const lvRow = buyer.locator('#levelsForm tbody tr', { hasText: 'Kho E2E' });
+  await lvRow.locator('input[name$=".ReorderPoint"]').fill('50'); await lvRow.locator('input[name$=".TargetQty"]').fill('100000');
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('#levelsForm button.btn-primary').click()]);
+  await buyer.goto(B + '/Inventory/Shortages');
+  const sh = buyer.locator('#shortages tbody tr', { hasText: 'Kho E2E' });
+  ok('kho thiếu hàng: hiện kho dưới điểm đặt riêng, có phần cần mua', (await sh.count()) === 1 && (await sh.locator('input[name=ids]').count()) === 1, await buyer.locator('#shortages').innerText());
+
+  const staffT = (await call(null, 'POST', 'auth/login', { username: 'requester', password: 'Abc@123', device: 'e2e-ops' })).body.token;
+  const headT = (await call(null, 'POST', 'auth/login', { username: 'approver', password: 'Abc@123', device: 'e2e-ops' })).body.token;
+  const its = (await call(staffT, 'GET', 'stock-requests/items?warehouseId=' + wh.id)).body;
+  ok('điện thoại: nhân viên tra được hàng và tồn kho', its.some(i => i.id === found.body.id && i.onHand === 7), JSON.stringify(its).slice(0, 200));
+  ok('điện thoại: phiếu rỗng bị từ chối', (await call(staffT, 'POST', 'stock-requests', { warehouseId: wh.id, lines: [] })).status === 400);
+  const rq = await call(staffT, 'POST', 'stock-requests', { warehouseId: wh.id, purpose: 'E2E cấp phát', lines: [{ itemId: found.body.id, quantity: 3 }] });
+  ok('điện thoại: lập phiếu cấp phát', rq.status === 200 && !!rq.body.id, JSON.stringify(rq.body));
+  ok('điện thoại: người lập không tự duyệt được', (await call(staffT, 'GET', 'documents/stock-request/' + rq.body.id)).body.canDecide === false
+    && (await call(staffT, 'POST', `documents/stock-request/${rq.body.id}/decision`, { approve: true, password: 'Abc@123' })).status !== 200);
+  ok('điện thoại: trưởng phòng thấy phiếu ở Chờ duyệt', (await call(headT, 'GET', 'approvals')).body.items.some(i => i.type === 'stock-request' && i.id === rq.body.id));
+  await head.goto(B + '/Approvals');
+  ok('web: Chờ tôi duyệt có phiếu cấp phát', (await head.locator(`#stockRequestApprovals a[href$="/StockRequests/Details/${rq.body.id}"]`).count()) === 1);
+  ok('điện thoại: ký sai mật khẩu không duyệt được', (await call(headT, 'POST', `documents/stock-request/${rq.body.id}/decision`, { approve: true, password: 'sai' })).status === 400);
+  const dec = await call(headT, 'POST', `documents/stock-request/${rq.body.id}/decision`, { approve: true, password: 'Abc@123' });
+  ok('điện thoại: trưởng phòng duyệt', dec.status === 200, JSON.stringify(dec.body));
+  ok('điện thoại: phiếu chuyển sang chờ xuất kho', (await call(staffT, 'GET', 'stock-requests')).body.items.find(i => i.id === rq.body.id).status.includes('chờ xuất kho'));
+  // xuất kho theo phiếu trên điện thoại
+  const rq2 = (await call(staffT, 'POST', 'stock-requests', { warehouseId: wh.id, purpose: 'E2E cấp phát', lines: [{ itemId: found.body.id, quantity: 1 }] })).body;
+  await call(headT, 'POST', `documents/stock-request/${rq2.id}/decision`, { approve: true, password: 'Abc@123' });
+  ok('điện thoại: phiếu đã duyệt hiện ở Xuất kho theo phiếu', (await call(token, 'GET', 'stock-requests/to-issue')).body.some(r => r.id === rq2.id));
+  ok('điện thoại: nhân viên không xuất kho được', (await call(staffT, 'GET', `stock-requests/${rq2.id}/issue`)).status === 403);
+  const form = (await call(token, 'GET', `stock-requests/${rq2.id}/issue`)).body;
+  const iss = await call(token, 'POST', `stock-requests/${rq2.id}/issue`, { lines: [{ lineId: form.lines[0].id, quantity: 1, lot: form.auto }] });
+  ok('điện thoại: xuất kho theo phiếu', iss.status === 200 && (await call(staffT, 'GET', 'stock-requests')).body.items.find(i => i.id === rq2.id).status.includes('Đã xuất'), JSON.stringify(iss.body));
+  ok('điện thoại: hủy phải có lý do, rồi hủy được', (await call(staffT, 'POST', `stock-requests/${rq.body.id}/cancel`, {})).status === 400 && (await call(staffT, 'POST', `stock-requests/${rq.body.id}/cancel`, { reason: 'E2E' })).status === 200);
+
+  // ----- báo cáo tự dựng: nguồn dữ liệu tồn kho chạy được trên SQL Server
+  for (const ds of ['stock_movements', 'inventory_closes']) {
+    await buyer.goto(B + '/ReportBuilder/Designer?dataset=' + ds);
+    await Promise.all([buyer.waitForNavigation(), buyer.locator('button[formaction*="/Run"]').click()]);
+    ok('báo cáo tự dựng chạy được nguồn ' + ds, (await buyer.locator('.alert-danger').count()) === 0 && (await buyer.locator('table').count()) > 0, await buyer.locator('.alert-danger').allInnerTexts().then(x => x.join(' ')));
+  }
+
+  // ----- khóa sổ kho: chốt giá trị, chặn chứng từ vào kỳ đã khóa, mở lại
+  const acc = await login('ketoan.tt');
+  await acc.goto(B + '/Inventory/Periods');
+  await acc.fill('#note', 'E2E');
+  await Promise.all([acc.waitForNavigation(), acc.locator('#closeForm button').click()]);
+  ok('kế toán khóa sổ tháng trước, có bảng tồn đã chốt', /Inventory\/Period\/\d+/.test(acc.url()) && (await acc.locator('#closeLines tbody tr').count()) > 0, acc.url());
+  const monthEnd = new Date(new Date().getFullYear(), new Date().getMonth(), 0); const backDate = `${monthEnd.getFullYear()}-${String(monthEnd.getMonth() + 1).padStart(2, '0')}-${String(monthEnd.getDate()).padStart(2, '0')}`;
+  await buyer.goto(B + '/Inventory/Item/' + found.body.id);
+  await buyer.locator('form[action*="/Inventory/Move"] input[name=quantity]').fill('1');
+  await buyer.locator('form[action*="/Inventory/Move"] input[name=date]').fill(backDate);
+  await buyer.locator('form[action*="/Inventory/Move"] input[name=note]').fill('E2E khóa sổ');
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('form[action*="/Inventory/Move"] button').click()]);
+  ok('xuất kho có ngày trong kỳ đã khóa bị chặn', (await buyer.locator('body').innerText()).includes('khóa sổ'));
+  const dirP = await login('director'); await dirP.goto(B + '/Inventory/Periods');
+  await dirP.fill('#closes input[name=reason]', 'E2E mở lại');
+  await Promise.all([dirP.waitForNavigation(), dirP.locator('#closes form button').click()]);
+  ok('Giám đốc mở lại kỳ', (await dirP.locator('#lockState').innerText()).includes('chưa khóa sổ') || (await dirP.locator('#closes .badge.bg-secondary').count()) > 0);
+
   // ----- giá trị tồn kho và báo cáo tiêu hao theo phòng ban -----
   await buyer.goto(B + '/Inventory');
   ok('trang tồn kho có giá trị tồn bình quân', (await buyer.locator('#stockValue').count()) === 1 && /đ/.test(await buyer.locator('#stockValue').innerText()));

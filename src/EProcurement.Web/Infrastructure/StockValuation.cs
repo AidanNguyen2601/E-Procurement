@@ -22,7 +22,7 @@ public class ValuationResult
 
 /// <summary>
 /// Giá trị tồn kho theo phương pháp bình quân gia quyền di động, tính theo mặt hàng trong từng pháp nhân (không tách theo kho:
-/// chuyển kho không đổi giá trị). Nhập theo đơn giá PO (trước VAT, VND); tồn đầu kỳ theo đơn giá đầu kỳ, thiếu thì lấy giá tham khảo;
+/// chuyển kho không đổi giá trị). Nhập theo đơn giá lúc nhận (đơn giá PO trước VAT, VND); tồn đầu kỳ theo đơn giá đầu kỳ, thiếu thì lấy giá tham khảo;
 /// xuất, trả NCC và điều chỉnh kiểm kê tính theo đơn giá bình quân tại thời điểm phát sinh. Trong cùng ngày: nhập trước, xuất sau.
 /// </summary>
 public static class StockValuation
@@ -59,7 +59,8 @@ public static class StockValuation
     }
 
     /// <summary>Giá trị tồn của các mặt hàng đang theo dõi (pháp nhân đang xem)</summary>
-    public static async Task<ValuationResult> LoadAsync(EProcDbContext db)
+    /// <param name="asOf">Tính đến hết ngày này (khóa sổ); null = đến hiện tại</param>
+    public static async Task<ValuationResult> LoadAsync(EProcDbContext db, DateTime? asOf = null)
     {
         var pols = await db.ItemStockPolicies.AsNoTracking().Where(p => p.IsActive)
             .Select(p => new { p.CompanyId, p.ItemId, p.TrackFrom, p.Opening, p.OpeningUnitCost, Ref = p.Item!.ReferencePrice }).ToListAsync();
@@ -67,8 +68,8 @@ public static class StockValuation
         var flows = new List<ValFlow>();
         flows.AddRange(pols.Where(p => p.Opening > 0).Select(p => new ValFlow(p.CompanyId, p.ItemId, p.TrackFrom, ValKind.Opening, p.Opening, p.OpeningUnitCost ?? p.Ref)));
         var receipts = await db.GoodsReceiptLines.AsNoTracking().Where(l => l.QuantityAccepted > 0 && l.PurchaseOrderLine!.ItemId != null && ids.Contains(l.PurchaseOrderLine.ItemId.Value))
-            .Select(l => new { l.GoodsReceipt!.CompanyId, Item = l.PurchaseOrderLine!.ItemId!.Value, l.GoodsReceipt.ReceiptDate, l.QuantityAccepted, l.PurchaseOrderLine.UnitPrice }).ToListAsync();
-        flows.AddRange(receipts.Select(r => new ValFlow(r.CompanyId, r.Item, r.ReceiptDate, ValKind.Receipt, r.QuantityAccepted, r.UnitPrice)));
+            .Select(l => new { l.GoodsReceipt!.CompanyId, Item = l.PurchaseOrderLine!.ItemId!.Value, l.GoodsReceipt.ReceiptDate, l.QuantityAccepted, Price = l.UnitCost ?? l.PurchaseOrderLine.UnitPrice }).ToListAsync();
+        flows.AddRange(receipts.Select(r => new ValFlow(r.CompanyId, r.Item, r.ReceiptDate, ValKind.Receipt, r.QuantityAccepted, r.Price)));
         var returns = await db.VendorReturnLines.AsNoTracking().Where(l => l.VendorReturn!.Status == ReturnStatus.Confirmed && l.PurchaseOrderLine!.ItemId != null && ids.Contains(l.PurchaseOrderLine.ItemId.Value))
             .Select(l => new { l.VendorReturn!.CompanyId, Item = l.PurchaseOrderLine!.ItemId!.Value, At = l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate, l.Quantity }).ToListAsync();
         flows.AddRange(returns.Select(r => new ValFlow(r.CompanyId, r.Item, r.At, ValKind.Return, r.Quantity)));
@@ -77,6 +78,6 @@ public static class StockValuation
         flows.AddRange(moves.Select(m => new ValFlow(m.CompanyId, m.ItemId, m.Date, m.Type == StockMovementType.Issue ? ValKind.Issue : ValKind.Adjust, m.Quantity, 0, m.Id)));
         // chỉ tính từ ngày bắt đầu theo dõi của mặt hàng (giống số lượng tồn)
         var from = pols.GroupBy(p => (p.CompanyId, p.ItemId)).ToDictionary(g => g.Key, g => g.First().TrackFrom.Date);
-        return Compute(flows.Where(f => from.TryGetValue((f.CompanyId, f.ItemId), out var d) && f.Date.Date >= d));
+        return Compute(flows.Where(f => from.TryGetValue((f.CompanyId, f.ItemId), out var d) && f.Date.Date >= d && (asOf == null || f.Date.Date <= asOf.Value.Date)));
     }
 }

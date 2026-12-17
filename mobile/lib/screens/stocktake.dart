@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart' hide Text;
 
 import '../api.dart';
+import '../format.dart';
 import '../l10n.dart';
 import '../scanner.dart';
 import '../theme.dart';
@@ -310,7 +311,7 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${l['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                          Text('${l['itemCode']} · ${l['unit']}'),
+                          Text('${l['itemCode']} · ${l['unit']}${l['lotNo'] != null || l['lotExpiry'] != null ? ' · ${tr('Lô')} ${l['lotNo'] ?? ''} ${day(l['lotExpiry'] as String?)}' : ''}'),
                         ]),
                       ),
                       const SizedBox(width: 8),

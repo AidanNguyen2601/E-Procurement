@@ -54,12 +54,22 @@ public class StocktakesController : ProcControllerBase
         var ids = includeZero ? pols : pols.Where(i => stock.GetValueOrDefault((i, warehouseId)) != 0).ToList();
         if (ids.Count == 0) return Fail(I18n.T("Kho chưa có mặt hàng nào để kiểm kê. Tích \"Gồm cả hàng tồn bằng 0\" nếu muốn nhập hàng mới tìm thấy."));
         var s2 = new Stocktake { Number = await DocNumbers.NextAsync(Db.Stocktakes.Select(x => x.Number), "KK"), WarehouseId = warehouseId, Date = d, Note = Clip(note, 300), CreatedById = Me };
-        foreach (var id in ids) s2.Lines.Add(new StocktakeLine { ItemId = id, SystemQty = stock.GetValueOrDefault((id, warehouseId)) });
+        var lots = (await LotStock.LoadAsync(Db, ids)).Where(l => l.WarehouseId == warehouseId).ToList();
+        foreach (var id in ids) foreach (var line in LotLines(id, stock.GetValueOrDefault((id, warehouseId)), lots)) s2.Lines.Add(line);
         Db.Stocktakes.Add(s2);
         await Db.SaveChangesAsync();
         Log(DocType.Stocktake, s2.Id, "Mở đợt kiểm kê", $"{w.Name}: {ids.Count} mặt hàng");
         await Db.SaveChangesAsync();
         return RedirectToAction(nameof(Count), new { id = s2.Id });
+    }
+
+    /// <summary>Dòng đếm của một mặt hàng: mỗi lô còn trong kho một dòng; phần không ghi lô (hoặc cả mặt hàng nếu không có lô) một dòng</summary>
+    public static List<StocktakeLine> LotLines(int itemId, decimal onHand, IEnumerable<LotLeft> lots)
+    {
+        var mine = lots.Where(l => l.ItemId == itemId).GroupBy(l => l.Key).Select(g => new StocktakeLine { ItemId = itemId, LotNo = g.First().LotNo, LotExpiry = g.First().Expiry, SystemQty = g.Sum(l => l.Qty) }).ToList();
+        var rest = onHand - mine.Sum(l => l.SystemQty);
+        if (mine.Count == 0 || rest != 0) mine.Add(new StocktakeLine { ItemId = itemId, SystemQty = rest });
+        return mine.OrderBy(l => l.LotNo == null && l.LotExpiry == null).ThenBy(l => l.LotExpiry ?? DateTime.MaxValue).ToList();
     }
 
     private static string? Clip(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().Length > max ? s.Trim()[..max] : s.Trim();
@@ -137,9 +147,11 @@ public class StocktakesController : ProcControllerBase
         var s = await LoadAsync(id, track: true);
         if (s == null) return NotFound();
         if (s.Status != StocktakeStatus.Counting) return BadRequest();
-        if (s.Lines.Any(l => l.ItemId == itemId)) return RedirectToAction(nameof(Count), new { id });
+        if (s.Lines.Any(l => l.ItemId == itemId && l.LotNo == null && l.LotExpiry == null)) return RedirectToAction(nameof(Count), new { id });
         if (!await Db.ItemStockPolicies.AnyAsync(p => p.ItemId == itemId && p.IsActive)) { TempData["Error"] = I18n.T("Mặt hàng chưa được theo dõi tồn kho."); return RedirectToAction(nameof(Count), new { id }); }
-        s.Lines.Add(new StocktakeLine { ItemId = itemId, SystemQty = await WarehouseStock.OnHandAsync(Db, itemId, s.WarehouseId) });
+        // hàng tìm thấy ngoài sổ: dòng không ghi lô, tồn hệ thống = phần không thuộc lô nào đang đếm
+        var counted = s.Lines.Where(l => l.ItemId == itemId).Sum(l => l.SystemQty);
+        s.Lines.Add(new StocktakeLine { ItemId = itemId, SystemQty = await WarehouseStock.OnHandAsync(Db, itemId, s.WarehouseId) - counted });
         await Db.SaveChangesAsync();
         return RedirectToAction(nameof(Count), new { id });
     }
@@ -168,7 +180,7 @@ public class StocktakesController : ProcControllerBase
         var bad = WarehouseStock.WouldGoNegative(s.Lines, item => stock.GetValueOrDefault((item, s.WarehouseId)));
         if (bad.Count > 0) { TempData["Error"] = I18n.T("Điều chỉnh làm tồn âm: {0}. Trả lại để đếm lại.", string.Join(", ", bad.Select(l => l.Item?.Name))); return Back(); }
         foreach (var (line, diff) in WarehouseStock.Variances(s.Lines))
-            Db.StockMovements.Add(new StockMovement { ItemId = line.ItemId, Type = StockMovementType.Adjust, Quantity = diff, WarehouseId = s.WarehouseId, StocktakeId = s.Id, Date = DateTime.Today,
+            Db.StockMovements.Add(new StockMovement { ItemId = line.ItemId, Type = StockMovementType.Adjust, Quantity = diff, LotNo = line.LotNo, LotExpiry = line.LotExpiry, WarehouseId = s.WarehouseId, StocktakeId = s.Id, Date = DateTime.Today,
                 Note = $"Kiểm kê {s.Number}" + (string.IsNullOrEmpty(line.Note) ? "" : ": " + line.Note), UserId = Me });
         s.Status = StocktakeStatus.Approved; s.DecidedById = Me; s.DecidedAt = DateTime.Now; s.DecisionNote = Clip(comment, 500);
         Log(DocType.Stocktake, id, "Giám đốc duyệt kiểm kê", $"{WarehouseStock.Variances(s.Lines).Count} điều chỉnh đã ghi vào kho {s.Warehouse?.Name}" + (string.IsNullOrWhiteSpace(comment) ? "" : ". " + comment.Trim()));

@@ -39,6 +39,9 @@ Hệ thống mua sắm điện tử cơ bản, số hóa quy trình từ đề n
 | Kiểm kê & thông báo đẩy trên điện thoại | Đếm mù bằng quét mã; đẩy thông báo qua Firebase của đơn vị (mặc định tắt); email NCC tiếng Việt hoặc Anh |
 | Yêu cầu cấp phát, hàng sắp hết hạn | Phòng ban xin hàng trong kho, trưởng bộ phận duyệt, kho xuất theo phiếu; lô sắp hết hạn (ước tính FEFO) và nhắc tự động |
 | Giá trị tồn & tiêu hao | Giá trị tồn bình quân gia quyền; báo cáo xuất kho / tiêu hao theo phòng ban |
+| Điểm đặt theo kho, xuất theo lô | Kho thiếu hàng: gợi ý chuyển từ kho dư rồi mới mua; xuất và chuyển kho ghi đúng lô, bỏ qua lô hết hạn |
+| Chữ ký số hóa đơn XML | Phát hiện hóa đơn bị sửa sau khi ký; đối chiếu chứng thư với CA tin cậy và MST người bán |
+| Khóa sổ kho, kiểm kê theo lô | Khóa sổ theo tháng, chốt giá trị tồn; kiểm kê và trả hàng theo lô; đơn hàng ghi kho nhận; báo cáo tiếng Anh |
 | Email gửi nhà cung cấp | Thư mời báo giá, nhắc hạn, gia hạn / thu hồi / hủy, kết quả, đơn hàng mới / điều chỉnh / hủy; hàng đợi có nhật ký, thử lại, gửi lại (`docs/VAN-HANH.md` mục 36) |
 | Báo cáo gửi email | Đăng ký báo cáo chuẩn gửi theo ngày / tuần / tháng tới email, dựng theo quyền và pháp nhân của người đăng ký, kèm Excel (`docs/VAN-HANH.md` mục 37) |
 | Tìm kiếm toàn cục | Ô tìm ở menu: gợi ý chứng từ, NCC, hàng hóa theo số / tên / MST / mã vạch, đúng quyền xem; Enter mở thẳng chứng từ (`docs/VAN-HANH.md` mục 38) |

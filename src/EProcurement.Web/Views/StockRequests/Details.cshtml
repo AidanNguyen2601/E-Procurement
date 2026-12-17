@@ -1,7 +1,7 @@
 @model StockRequest
 @{
     ViewData["Title"] = $"Yêu cầu cấp phát {Model.Number}";
-    var onHand = (Dictionary<int, decimal>)ViewBag.OnHand; var firstLot = (Dictionary<int, LotLeft?>)ViewBag.FirstLot; bool mayDecide = ViewBag.MayDecide;
+    var onHand = (Dictionary<int, decimal>)ViewBag.OnHand; var lots = (ILookup<int, LotLeft>)ViewBag.Lots; var issued = (List<StockMovement>)ViewBag.Issued; bool mayDecide = ViewBag.MayDecide;
     var inv = System.Globalization.CultureInfo.InvariantCulture; var me = User.GetUserId();
 }
 <div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In phiếu"]</button><a asp-action="Index" class="btn btn-light">@L["← Danh sách"]</a></div>
@@ -23,11 +23,16 @@
     {
         <form asp-action="Issue" asp-route-id="@Model.Id" method="post" id="issueForm" data-confirm="@L["Xuất kho theo phiếu này? Tồn kho sẽ giảm ngay."]">
             <input type="hidden" name="Id" value="@Model.Id" /><partial name="_RowVersion" />
-            <table class="table table-bordered table-sm"><thead><tr><th>@L["Mặt hàng"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL xin"]</th><th class="money">@L["Tồn kho"]</th><th style="width:140px">@L["SL xuất"]</th><th>@L["Xuất lô trước"]</th><th>@L["Ghi chú"]</th></tr></thead>
+            <table class="table table-bordered table-sm"><thead><tr><th>@L["Mặt hàng"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL xin"]</th><th class="money">@L["Tồn kho"]</th><th style="width:140px">@L["SL xuất"]</th><th>@L["Lô xuất"]</th><th>@L["Ghi chú"]</th></tr></thead>
             <tbody>@{ var n = 0; }@foreach (var l in Model.Lines)
             {
                 <tr><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@onHand[l.Id].ToQty()</td>
-                    <td><input type="hidden" name="issue[@n].LineId" value="@l.Id" /><input name="issue[@n].Quantity" type="number" min="0" step="0.01" value="@Math.Min(l.Quantity, Math.Max(0, onHand[l.Id])).ToString(inv)" class="form-control form-control-sm" /></td><td class="small">@(firstLot[l.Id] is { } fl ? $"{fl.LotNo ?? fl.ReceiptNumber} – {L["HSD"]} {fl.Expiry:dd/MM/yyyy}" : "")</td><td>@l.Note</td></tr>
+                    <td><input type="hidden" name="issue[@n].LineId" value="@l.Id" /><input name="issue[@n].Quantity" type="number" min="0" step="0.01" value="@Math.Min(l.Quantity, Math.Max(0, onHand[l.Id])).ToString(inv)" class="form-control form-control-sm" /></td><td class="small">@if (lots[l.ItemId].Any())
+                    {
+                        <select name="issue[@n].Lot" class="form-select form-select-sm" aria-label="@L["Lô xuất"]"><option value="@LotStock.Auto">@L["Tự chọn theo hạn dùng"]</option>
+                            @foreach (var x in lots[l.ItemId].GroupBy(x => x.Key).Select(g => g.First() with { Qty = g.Sum(y => y.Qty) })) { <option value="@x.Key">@(x.LotNo ?? x.ReceiptNumber)@(x.Expiry != null ? $" – {L["HSD"]} {x.Expiry:dd/MM/yyyy}" : "") (@x.Qty.ToQty())</option> }
+                            <option value="@LotStock.None">@L["Không ghi lô"]</option></select>
+                    }</td><td>@l.Note</td></tr>
                 n++;
             }</tbody></table>
             <div class="d-flex gap-2 align-items-end no-print"><div><label class="form-label small mb-1" for="issueDate">@L["Ngày xuất"]</label><input id="issueDate" name="date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
@@ -37,7 +42,7 @@
     else
     {
         <table class="table table-bordered table-sm"><thead><tr><th>@L["Mặt hàng"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL xin"]</th><th class="money">@L["SL xuất"]</th><th>@L["Ghi chú"]</th></tr></thead>
-            <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@(l.IssuedQty?.ToQty())</td><td>@l.Note</td></tr> }</tbody></table>
+            <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@(l.IssuedQty?.ToQty())</td><td>@l.Note@foreach (var m in issued.Where(m => m.ItemId == l.ItemId && (m.LotNo != null || m.LotExpiry != null))) { <div class="small text-muted">@L["Lô"] @m.LotNo @(m.LotExpiry != null ? $"({L["HSD"]} {m.LotExpiry:dd/MM/yyyy})" : ""): @m.Quantity.ToQty()</div> }</td></tr> }</tbody></table>
     }
     @if (Model.DecidedBy != null) { <p class="small">@L["Người duyệt"]: @Model.DecidedBy.FullName – @Model.DecidedAt?.ToString("dd/MM/yyyy HH:mm") @(string.IsNullOrEmpty(Model.DecisionNote) ? "" : "· " + Model.DecisionNote)</p> }
     @if (Model.IssuedBy != null) { <p class="small">@L["Người xuất kho"]: @Model.IssuedBy.FullName – @Model.IssuedAt?.ToString("dd/MM/yyyy HH:mm")</p> }

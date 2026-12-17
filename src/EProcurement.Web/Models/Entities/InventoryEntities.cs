@@ -98,6 +98,9 @@ public class StocktakeLine
     /// <summary>Số đếm thực tế; null = chưa đếm (không điều chỉnh)</summary>
     [Column(TypeName = "decimal(18,2)")] public decimal? CountedQty { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Lô được đếm (mặt hàng có lô: mỗi lô một dòng, cộng một dòng hàng không ghi lô nếu có); cả hai null = hàng không ghi lô</summary>
+    [StringLength(50)] public string? LotNo { get; set; }
+    public DateTime? LotExpiry { get; set; }
     [NotMapped] public decimal? Diff => CountedQty - SystemQty;
 }
 
@@ -143,6 +146,9 @@ public class StockMovement : IEntityScoped
     public Warehouse? Warehouse { get; set; }
     public int? TransferId { get; set; }
     public int? StocktakeId { get; set; }
+    /// <summary>Lô đã xuất / chuyển (khớp số lô và hạn dùng trên phiếu nhận); cả hai null = không ghi lô</summary>
+    [StringLength(50)] public string? LotNo { get; set; }
+    public DateTime? LotExpiry { get; set; }
     /// <summary>Xuất theo phiếu yêu cầu cấp phát</summary>
     public int? StockRequestId { get; set; }
     [StringLength(100)] public string? Department { get; set; }
@@ -211,4 +217,48 @@ public class StockRequestLine
     /// <summary>Số thực xuất (có thể ít hơn số xin khi kho thiếu); null = chưa xuất</summary>
     [Column(TypeName = "decimal(18,2)")] public decimal? IssuedQty { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+}
+
+/// <summary>Điểm đặt hàng lại riêng của một mặt hàng tại một kho (bổ sung cho mức chung toàn công ty ở chính sách tồn kho)</summary>
+public class WarehouseStockLevel : IEntityScoped
+{
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    public int WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
+    public int ItemId { get; set; }
+    public Item? Item { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal ReorderPoint { get; set; }
+    /// <summary>Mức cần bù tới; null = 2 lần điểm đặt hàng lại</summary>
+    [Column(TypeName = "decimal(18,2)")] public decimal? TargetQty { get; set; }
+}
+
+/// <summary>Khóa sổ kho một tháng: chốt số lượng và giá trị từng mặt hàng tại ngày cuối kỳ; sau đó không ghi được chứng từ kho vào kỳ này</summary>
+public class InventoryClose : IEntityScoped
+{
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Khóa sổ đến ngày")] public DateTime PeriodEnd { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal TotalValue { get; set; }
+    public int ClosedById { get; set; }
+    public AppUser? ClosedBy { get; set; }
+    public DateTime ClosedAt { get; set; } = DateTime.Now;
+    [StringLength(300)] public string? Note { get; set; }
+    public DateTime? ReopenedAt { get; set; }
+    public int? ReopenedById { get; set; }
+    public AppUser? ReopenedBy { get; set; }
+    [StringLength(300)] public string? ReopenReason { get; set; }
+    public ICollection<InventoryCloseLine> Lines { get; set; } = new List<InventoryCloseLine>();
+}
+
+public class InventoryCloseLine
+{
+    public int Id { get; set; }
+    public int InventoryCloseId { get; set; }
+    public InventoryClose? InventoryClose { get; set; }
+    public int ItemId { get; set; }
+    public Item? Item { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Qty { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal AvgCost { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal Value { get; set; }
 }

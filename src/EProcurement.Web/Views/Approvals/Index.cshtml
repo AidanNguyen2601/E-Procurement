@@ -230,3 +230,9 @@
         </tbody>
     </table></div></div>
 }
+@if (ViewBag.StockRequests is List<StockRequest> stockRequests && stockRequests.Count > 0)
+{
+    <div class="card mb-4" id="stockRequestApprovals"><div class="card-header">@L["Yêu cầu cấp phát từ kho"] (@stockRequests.Count)</div>
+        <div class="card-body p-0"><table class="table mb-0"><thead><tr><th>@L["Số phiếu"]</th><th>@L["Người lập"]</th><th>@L["Kho"]</th><th>@L["Ngày cần"]</th><th class="money">@L["Mặt hàng"]</th></tr></thead>
+        <tbody>@foreach (var r in stockRequests) { <tr><td><a asp-controller="StockRequests" asp-action="Details" asp-route-id="@r.Id" class="fw-semibold">@r.Number</a><div class="small text-muted">@r.Purpose</div></td><td>@r.Requester?.FullName · @r.Department</td><td>@r.Warehouse?.Name</td><td>@r.NeededDate.ToDate()</td><td class="money">@r.Lines.Count</td></tr> }</tbody></table></div></div>
+}

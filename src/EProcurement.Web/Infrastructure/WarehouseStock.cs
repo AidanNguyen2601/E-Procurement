@@ -79,6 +79,7 @@ public static class WarehouseStock
         lines.Where(l => l.CountedQty.HasValue && l.CountedQty.Value != l.SystemQty).Select(l => (l, l.CountedQty!.Value - l.SystemQty)).ToList();
 
     /// <summary>Mặt hàng sẽ âm tồn nếu áp dụng điều chỉnh vào số tồn hiện tại của kho</summary>
+    /// (một mặt hàng có thể có nhiều dòng theo lô: cộng chênh lệch các dòng của mặt hàng)
     public static List<StocktakeLine> WouldGoNegative(IEnumerable<StocktakeLine> lines, Func<int, decimal> onHand) =>
-        Variances(lines).Where(v => onHand(v.Line.ItemId) + v.Diff < 0).Select(v => v.Line).ToList();
+        Variances(lines).GroupBy(v => v.Line.ItemId).Where(g => onHand(g.Key) + g.Sum(v => v.Diff) < 0).Select(g => g.First().Line).ToList();
 }

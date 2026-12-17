@@ -41,7 +41,8 @@ public partial class MobileApiController
         return Ok(new
         {
             s.Id, s.Number, warehouse = s.Warehouse?.Name, s.Date, status = s.Status.GetDisplayName(), counting = s.Status == StocktakeStatus.Counting,
-            lines = s.Lines.OrderBy(l => l.Item!.Code).Select(l => new { l.Id, itemCode = l.Item!.Code, barcode = l.Item.Barcode, name = l.Item.Name, unit = l.Item.Unit, counted = l.CountedQty, l.Note })
+            lines = s.Lines.OrderBy(l => l.Item!.Code).ThenBy(l => l.LotNo == null && l.LotExpiry == null).ThenBy(l => l.LotExpiry ?? DateTime.MaxValue)
+                .Select(l => new { l.Id, itemCode = l.Item!.Code, barcode = l.Item.Barcode, name = l.Item.Name, unit = l.Item.Unit, counted = l.CountedQty, l.Note, lotNo = l.LotNo, lotExpiry = l.LotExpiry })
         });
     }
 

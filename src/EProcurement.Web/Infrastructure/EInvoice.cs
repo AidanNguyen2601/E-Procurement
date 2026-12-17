@@ -33,7 +33,7 @@ public static class TaxCode
 
 public record EInvLine(string Name, string? Unit, decimal Quantity, decimal UnitPrice, decimal Amount, decimal? VatRate);
 
-/// <summary>Dữ liệu đọc từ file XML hóa đơn điện tử (chữ ký số chỉ được phát hiện có / không, KHÔNG được xác thực mật mã)</summary>
+/// <summary>Dữ liệu đọc từ file XML hóa đơn điện tử (chữ ký số được kiểm riêng ở EInvoiceSignature)</summary>
 public class EInvoiceData
 {
     public string? Series { get; set; }
@@ -74,7 +74,9 @@ public static class EInvoiceXml
         catch (XmlException ex) { throw new FormatException(I18n.T("File không phải XML hợp lệ: {0}", ex.Message)); }
         var root = doc.Root;
         if (root == null || Find(root, "DLHDon") == null && root.Name.LocalName != "HDon") throw new FormatException(I18n.T("Không phải file hóa đơn điện tử (thiếu HDon / DLHDon)."));
-        var tt = Find(root, "TTChung"); var seller = Find(root, "NBan"); var buyer = Find(root, "NMua"); var pay = Find(root, "TToan");
+        // chỉ đọc trong DLHDon (phần được ký số): số liệu chèn thêm ngoài phần này không được dùng
+        var body = root.Name.LocalName == "DLHDon" ? root : Find(root, "DLHDon") ?? root;
+        var tt = Find(body, "TTChung"); var seller = Find(body, "NBan"); var buyer = Find(body, "NMua"); var pay = Find(body, "TToan");
         var d = new EInvoiceData
         {
             Series = Txt(tt, "KHHDon"), FormCode = Txt(tt, "KHMSHDon"), No = Txt(tt, "SHDon") ?? "", Currency = Txt(tt, "DVTTe"),
@@ -83,7 +85,7 @@ public static class EInvoiceXml
             HasSignature = root.Descendants().Any(e => e.Name.LocalName == "Signature" || e.Name.LocalName == "DSCKS" && e.HasElements)
         };
         if (DateTime.TryParse(Txt(tt, "NLap"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)) d.Date = dt.Date;
-        foreach (var h in root.Descendants().Where(e => e.Name.LocalName == "HHDVu"))
+        foreach (var h in body.Descendants().Where(e => e.Name.LocalName == "HHDVu"))
         {
             var kind = Txt(h, "TChat");                       // 1 hàng hóa / dịch vụ, 2 khuyến mại, 3 chiết khấu thương mại, 4 ghi chú
             if (kind == "3") { d.HasDiscountLines = true; continue; }

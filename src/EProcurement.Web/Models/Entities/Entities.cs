@@ -611,6 +611,9 @@ public class PurchaseOrder : IVersioned, IEntityScoped
     [DataType(DataType.Date)][Display(Name = "Ngày đặt hàng")] public DateTime OrderDate { get; set; } = DateTime.Today;
     [DataType(DataType.Date)][Display(Name = "Ngày giao hàng")] public DateTime DeliveryDate { get; set; } = DateTime.Today.AddDays(7);
     [StringLength(300)][Display(Name = "Địa điểm giao hàng")] public string? DeliveryAddress { get; set; }
+    /// <summary>Kho sẽ nhận hàng (mặc định cho phiếu nhận, hàng đang về của kho); null = chưa chỉ định</summary>
+    [Display(Name = "Kho nhận")] public int? WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
     [StringLength(200)][Display(Name = "Điều khoản thanh toán")] public string? PaymentTerms { get; set; }
 
     [Column(TypeName = "decimal(5,2)")][Range(0, 100)][Display(Name = "VAT (%)")] public decimal VatPercent { get; set; } = 10;
@@ -813,6 +816,8 @@ public class GoodsReceiptLine
     public DateTime? ExpiryDate { get; set; }
     [StringLength(2000)] public string? SerialNumbers { get; set; }
     public int? WarrantyMonths { get; set; }
+    /// <summary>Đơn giá nhập kho (đơn giá PO lúc nhận, trước VAT) – giữ cố định để điều chỉnh giá đơn hàng về sau không đổi giá vốn đã ghi</summary>
+    [Column(TypeName = "decimal(18,2)")] public decimal? UnitCost { get; set; }
 }
 
 public class VendorEvaluation : IEntityScoped

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace EProcurement.Web.Controllers;
 
-public class ReturnLineInput { public int PurchaseOrderLineId { get; set; } public decimal Quantity { get; set; } public string? Note { get; set; } }
+public class ReturnLineInput { public int PurchaseOrderLineId { get; set; } public decimal Quantity { get; set; } public string? Note { get; set; } public string? Lot { get; set; } }
 
 public class ReturnForm
 {
@@ -69,11 +69,17 @@ public class VendorReturnsController : ProcControllerBase
         ViewBag.Po = po; ViewBag.Pending = await PendingAsync(poId);
         ViewBag.Receipts = await Db.GoodsReceipts.AsNoTracking().Where(g => g.PurchaseOrderId == poId).OrderByDescending(g => g.ReceiptDate).ToListAsync();
         ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
+        var itemIds = po.Lines.Where(l => l.ItemId.HasValue).Select(l => l.ItemId!.Value).Distinct().ToList();
+        ViewBag.Lots = itemIds.Count == 0 ? Enumerable.Empty<LotLeft>().ToLookup(l => l.ItemId) : (await LotStock.LoadAsync(Db, itemIds)).ToLookup(l => l.ItemId);
+        // trả theo phiếu nhận: chọn sẵn lô đã nhận ở dòng đó
+        var grnLots = grnId.HasValue ? await Db.GoodsReceiptLines.AsNoTracking().Where(l => l.GoodsReceiptId == grnId && (l.LotNo != null || l.ExpiryDate != null))
+            .Select(l => new { l.PurchaseOrderLineId, l.LotNo, l.ExpiryDate }).ToListAsync() : new();
         ViewData["Title"] = "Lập phiếu trả hàng – " + po.Number;
         var form = new ReturnForm
         {
             PurchaseOrderId = poId, GoodsReceiptId = grnId,
-            Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new ReturnLineInput { PurchaseOrderLineId = l.Id }).ToList()
+            Lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new ReturnLineInput { PurchaseOrderLineId = l.Id,
+                Lot = grnLots.Where(g => g.PurchaseOrderLineId == l.Id).Select(g => LotStock.KeyOf(g.LotNo, g.ExpiryDate?.Date)).FirstOrDefault() }).ToList()
         };
         if (inspectionId.HasValue) // điền sẵn từ kết quả kiểm tra chất lượng: số lỗi từng dòng, lý do lỗi
         {
@@ -110,6 +116,20 @@ public class VendorReturnsController : ProcControllerBase
         var warehouseId = await ReturnWarehouseAsync(po.Id, f.GoodsReceiptId, f.WarehouseId);
         if (warehouseId.Error != null) errors.Add(warehouseId.Error);
         if (f.Reason == ReturnReason.Other && string.IsNullOrWhiteSpace(f.Note)) errors.Add(I18n.T("Lý do khác: ghi rõ trong ghi chú."));
+        // lô đã chọn phải còn đủ trong kho xuất trả
+        var lotOf = new Dictionary<int, LotLeft>();
+        if (warehouseId.Id is int retWh && f.Lines.Any(l => l.Quantity > 0 && !string.IsNullOrEmpty(l.Lot) && l.Lot != LotStock.None))
+        {
+            var lots = (await LotStock.LoadAsync(Db, po.Lines.Where(l => l.ItemId.HasValue).Select(l => l.ItemId!.Value).Distinct().ToList())).Where(l => l.WarehouseId == retWh).ToList();
+            foreach (var l in f.Lines.Where(l => l.Quantity > 0 && !string.IsNullOrEmpty(l.Lot) && l.Lot != LotStock.None))
+            {
+                var pl = po.Lines.FirstOrDefault(x => x.Id == l.PurchaseOrderLineId);
+                var mine = lots.Where(x => x.ItemId == pl?.ItemId && x.Key == l.Lot).ToList();
+                if (mine.Count == 0) errors.Add(I18n.T("\"{0}\": lô đã chọn không còn trong kho xuất trả.", pl?.Description));
+                else if (mine.Sum(x => x.Qty) < l.Quantity) errors.Add(I18n.T("\"{0}\": lô {1} chỉ còn {2} trong kho xuất trả.", pl?.Description, mine[0].LotNo ?? mine[0].ReceiptNumber, mine.Sum(x => x.Qty).ToQty()));
+                else lotOf[l.PurchaseOrderLineId] = mine[0];
+            }
+        }
         if (errors.Count > 0) { TempData["Error"] = string.Join(" ", errors); return RedirectToAction(nameof(Create), new { poId = po.Id, grnId = f.GoodsReceiptId }); }
 
         var r = new VendorReturn
@@ -120,7 +140,8 @@ public class VendorReturnsController : ProcControllerBase
         foreach (var l in f.Lines.Where(l => l.Quantity > 0))
         {
             var pl = po.Lines.First(x => x.Id == l.PurchaseOrderLineId);
-            r.Lines.Add(new VendorReturnLine { PurchaseOrderLineId = pl.Id, Quantity = l.Quantity, UnitPrice = pl.UnitPrice, Note = string.IsNullOrWhiteSpace(l.Note) ? null : l.Note.Trim() });
+            var lot = lotOf.GetValueOrDefault(pl.Id);
+            r.Lines.Add(new VendorReturnLine { PurchaseOrderLineId = pl.Id, Quantity = l.Quantity, UnitPrice = pl.UnitPrice, LotNo = lot?.LotNo, LotExpiry = lot?.Expiry, Note = string.IsNullOrWhiteSpace(l.Note) ? null : l.Note.Trim() });
         }
         Db.VendorReturns.Add(r);
         await Db.SaveChangesAsync();

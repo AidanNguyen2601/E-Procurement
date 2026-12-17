@@ -281,7 +281,7 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
         _order = o;
         _lines = [for (final l in (o['lines'] as List).cast<Map<String, dynamic>>()) _LineState(l)];
         final whs = ((o['warehouses'] as List?) ?? const []).cast<Map<String, dynamic>>();
-        _warehouse = whs.length > 1 ? (whs.firstWhere((w) => w['isDefault'] == true, orElse: () => whs.first)['id'] as int) : null;
+        _warehouse = whs.length > 1 ? ((o['warehouseId'] as int?) ?? (whs.firstWhere((w) => w['isDefault'] == true, orElse: () => whs.first)['id'] as int)) : null;
       });
       final code = widget.initialCode;
       if (code != null) {

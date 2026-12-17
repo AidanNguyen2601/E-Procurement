@@ -1,0 +1,9 @@
+@model InventoryClose
+<div class="toolbar no-print"><a asp-action="Periods" class="btn btn-light">@L["← Danh sách"]</a><button class="btn btn-outline-secondary" onclick="window.print()">@L["In"]</button></div>
+<div class="card paper"><div class="card-body p-4">
+    <div class="text-center mb-3"><h4 class="mb-0">@L["BẢNG TỒN KHO KHI KHÓA SỔ"]</h4><div>@L["Đến hết ngày"] @Model.PeriodEnd.ToString("dd/MM/yyyy")</div></div>
+    <p class="small">@L["Người khóa"]: @Model.ClosedBy?.FullName – @Model.ClosedAt.ToString("dd/MM/yyyy HH:mm")@(Model.ReopenedAt != null ? $" · {L["Đã mở lại"]}: {Model.ReopenedBy?.FullName} – {Model.ReopenReason}" : "")</p>
+    <table class="table table-sm table-bordered" data-grid="off" id="closeLines"><thead><tr><th>@L["Mã"]</th><th>@L["Mặt hàng"]</th><th>@L["ĐVT"]</th><th class="money">@L["Số lượng"]</th><th class="money">@L["Đơn giá BQ"]</th><th class="money">@L["Giá trị"]</th></tr></thead>
+        <tbody>@foreach (var l in Model.Lines.OrderBy(l => l.Item?.Code)) { <tr><td>@l.Item?.Code</td><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.Qty.ToQty()</td><td class="money">@l.AvgCost.ToMoney()</td><td class="money">@l.Value.ToMoney()</td></tr> }</tbody>
+        <tfoot><tr class="fw-bold"><td colspan="5" class="text-end">@L["Tổng giá trị tồn"]</td><td class="money">@Model.TotalValue.ToMoney()</td></tr></tfoot></table>
+</div></div>

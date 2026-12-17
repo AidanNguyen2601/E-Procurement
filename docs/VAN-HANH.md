@@ -440,15 +440,16 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 ## 45. Yêu cầu cấp phát từ kho
 
 - Menu **Kế hoạch & yêu cầu → Yêu cầu cấp phát từ kho** (mọi người dùng): chọn kho, nhập số lượng cho các mặt hàng đang theo dõi tồn (thấy tồn hiện có), ngày cần, mục đích → **Gửi yêu cầu**.
-- **Trưởng bộ phận** (người duyệt cùng phòng ban), Giám đốc hoặc quản trị duyệt / từ chối, có ký mật khẩu; không tự duyệt phiếu của mình. Giám đốc / quản trị tự lập thì phiếu được duyệt luôn.
-- Bộ phận mua hàng / kho mở phiếu đã duyệt, sửa **SL xuất** nếu kho thiếu (được xuất ít hơn số xin) → **Xuất kho**: ghi xuất kho cho phòng ban, đúng kho, không cho âm tồn. Cột **Xuất lô trước** gợi ý lô hạn gần nhất (mục 46).
+- **Trưởng bộ phận** (người duyệt cùng phòng ban), Giám đốc hoặc quản trị duyệt / từ chối, có ký mật khẩu; không tự duyệt phiếu của mình. Phiếu chờ duyệt hiện ở **Chờ tôi duyệt**. Giám đốc / quản trị tự lập thì phiếu được duyệt luôn.
+- Bộ phận mua hàng / kho mở phiếu đã duyệt, sửa **SL xuất** nếu kho thiếu (được xuất ít hơn số xin) → **Xuất kho**: ghi xuất kho cho phòng ban, đúng kho, không cho âm tồn. Cột **Lô xuất** chọn lô (mục 46).
 - Người lập hoặc mua hàng hủy được khi phiếu chưa xuất. Người dùng thường chỉ thấy phiếu của mình; người duyệt thấy phiếu của phòng mình.
 - Xuất kho trực tiếp ở trang **Tồn kho** vẫn dùng được cho trường hợp không cần phiếu.
 
 ## 46. Hàng sắp hết hạn dùng (theo lô)
 
 - **Tồn kho → Hàng sắp hết hạn**: các lô còn trong từng kho có hạn dùng trong N ngày (mặc định 60) hoặc đã hết hạn.
-- Phiếu xuất không ghi lô, nên số còn của từng lô là **ước tính** theo nguyên tắc hết hạn trước xuất trước: hàng đã xuất được coi là lấy từ lô hạn gần nhất; hàng nhập không ghi hạn dùng coi như xuất sau cùng. Muốn số liệu đúng thì xuất theo gợi ý **Xuất lô trước**.
+- Xuất kho, cấp phát và chuyển kho **ghi lô**: mặc định hệ thống tự chia theo hạn dùng (hết hạn trước ra trước, bỏ qua lô đã hết hạn khi xuất dùng); có thể chọn đích danh một lô, hoặc **Không ghi lô**. Chuyển kho mang theo số lô và hạn dùng sang kho đến. Nếu lấy hàng khác lô hệ thống gợi ý thì phải chọn đúng lô đã lấy, nếu không số theo lô sẽ sai.
+- Phần ra không ghi lô (chứng từ trước khi có tính năng này, trả NCC, điều chỉnh kiểm kê, chọn «Không ghi lô») được **ước tính** là lấy từ lô hết hạn trước; hàng nhập không ghi lô lẫn hạn dùng coi như ra sau cùng.
 - Nhắc tự động cho bộ phận mua hàng: **Thiết lập → Cảnh báo → Lô hàng sắp hết hạn dùng** (mặc định 30 ngày trước hạn; nhắc một lần khi sắp hết và một lần khi đã hết).
 
 ## 47. Chuyển kho và lưu nháp kiểm kê trên điện thoại
@@ -465,3 +466,52 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Trang **Tồn kho** có ô tổng giá trị tồn và cột **Giá trị tồn** (rê chuột xem đơn giá bình quân); xuất Excel có thêm đơn giá bình quân và giá trị. Trang từng mặt hàng ghi giá trị và đơn giá bình quân.
 - **Báo cáo → Xuất kho & tiêu hao theo phòng ban**: giá trị xuất cho từng phòng ban trong kỳ (lọc phòng ban gồm đơn vị cấp dưới, lọc nhóm hàng), mặt hàng tiêu hao nhiều nhất, chi tiết phòng ban × mặt hàng, giá trị tồn hiện tại theo nhóm hàng. Đặt gửi email định kỳ được như các báo cáo khác.
 - **Giới hạn:** giá trị tính lại mỗi lần xem từ toàn bộ chứng từ (không lưu sổ giá vốn), không khóa sổ theo kỳ; sửa ngày hoặc hủy chứng từ cũ sẽ làm đổi giá vốn của các lần xuất sau đó. Xuất kho trước ngày bắt đầu theo dõi của mặt hàng không được tính. Báo cáo tự dựng chưa có nguồn dữ liệu tồn kho.
+
+## 49. Điểm đặt hàng lại theo từng kho
+
+- Trang mặt hàng → **Điểm đặt hàng lại theo kho** (khi có từ hai kho): đặt điểm và mức cần bù tới cho từng kho (để trống mức bù: 2 lần điểm đặt). Mức chung toàn công ty vẫn hoạt động như cũ.
+- **Tồn kho → Kho thiếu hàng**: kho có tồn ≤ điểm riêng. Hệ thống gợi ý chuyển từ kho đang dư (giữ lại đủ mức của kho đó), trừ hàng đang về, phần còn lại mới đề xuất mua. Bấm gợi ý để mở phiếu chuyển điền sẵn, hoặc lập đề nghị mua nháp.
+- Bộ phận mua hàng được nhắc mỗi tuần một lần cho mỗi kho thiếu (cùng công tắc với cảnh báo «đặt hàng bổ sung»).
+- **Giới hạn:** đơn hàng không ghi kho đến nên «đang về» tính chung toàn công ty. Một mặt hàng vừa thiếu theo mức chung vừa thiếu theo kho sẽ hiện ở cả hai trang; chỉ lập đề nghị mua ở một nơi.
+
+## 50. Yêu cầu cấp phát trên điện thoại
+
+- Menu tài khoản → **Yêu cầu cấp phát**: lập phiếu (tìm hàng, thấy tồn của kho), theo dõi, hủy khi chưa xuất. Trưởng bộ phận / Giám đốc duyệt ở thẻ **Chờ duyệt**, ký như các hồ sơ khác; bấm thông báo mở đúng phiếu. Xuất kho vẫn làm trên web.
+
+## 51. Kiểm tra chữ ký số của hóa đơn điện tử XML
+
+- Khi nhập hóa đơn từ XML, hệ thống kiểm tra chữ ký số của người bán:
+  - **Không hợp lệ** (tệp bị sửa sau khi ký, hoặc chữ ký không phủ phần dữ liệu hóa đơn): không cho nhập XML, yêu cầu NCC gửi lại tệp gốc;
+  - **Nguyên vẹn nhưng chưa xác nhận đủ chứng thư** (chưa cấu hình CA, CA lạ, MST trong chứng thư khác người bán, chứng thư ngoài hạn lúc ký): cảnh báo, vẫn nhập được;
+  - **Hợp lệ**: đúng chữ ký, đúng MST, chứng thư dẫn tới CA tin cậy;
+  - không có chữ ký hoặc không kiểm được: cảnh báo.
+- Kết quả ghi vào nhật ký của hóa đơn. CA tin cậy dùng chung với mục ký số CA; cần tải lên chứng thư gốc của các nhà cung cấp chữ ký số (Viettel-CA, VNPT-CA, …) thì mới ra kết quả «hợp lệ».
+- Số liệu chỉ được đọc trong phần `DLHDon`.
+- **Giới hạn:** không tra cứu chứng thư bị thu hồi (CRL / OCSP); thời điểm ký lấy theo lời khai trong tệp; không kiểm chữ ký của cơ quan thuế; chưa thử với hóa đơn thật của các nhà cung cấp dịch vụ. Không thay cho việc tra cứu hóa đơn trên cổng của cơ quan thuế. Hóa đơn nhập tay kèm tệp XML không được kiểm.
+
+## 52. Kho nhận trên đơn hàng
+
+- Đơn hàng có ô **Kho nhận** (khi có từ hai kho): chọn khi lập / sửa nháp, hoặc đổi ở trang chi tiết đơn khi chưa nhận đủ. Phiếu nhận (web và điện thoại) mặc định vào kho này.
+- **Kho thiếu hàng** tính hàng đang về theo kho: đơn ghi kho nào bù cho kho đó trước; đơn chưa chỉ định kho dùng chung như trước.
+
+## 53. Kiểm kê và trả hàng theo lô
+
+- Mở đợt kiểm kê: mặt hàng có lô được tách mỗi lô một dòng (kèm một dòng hàng không ghi lô nếu có). Chênh lệch được ghi điều chỉnh đúng lô; kiểm thừa ở lô nào thì lô đó tăng. Trên điện thoại, dòng hiển thị số lô và hạn dùng; quét mã vạch cộng vào dòng đầu tiên của mặt hàng, nên mặt hàng nhiều lô nên nhập số tay.
+- Phiếu trả NCC có cột **Lô** (trả theo phiếu nhận thì chọn sẵn lô đã nhận); khi NCC xác nhận, lô đó giảm ở kho xuất trả.
+
+## 54. Khóa sổ kho theo tháng
+
+- **Tồn kho → Khóa sổ kho** (Kế toán, Giám đốc, quản trị): chọn ngày cuối tháng đã kết thúc → **Khóa sổ**. Hệ thống chốt số lượng, đơn giá bình quân và giá trị từng mặt hàng tại ngày đó (xem / in bảng tồn khi khóa sổ).
+- Sau khi khóa, không ghi được xuất kho, nhập kho (phiếu nhận), chuyển kho, điều chỉnh kiểm kê, hủy phiếu nhận, xác nhận trả hàng hay sửa tồn đầu kỳ **có ngày trong kỳ đã khóa** – kể cả qua ứng dụng điện thoại (báo lỗi 409). Chứng từ ngày sau kỳ khóa vẫn bình thường.
+- Cần sửa: Giám đốc / quản trị **Mở lại** kỳ gần nhất (bắt buộc ghi lý do); số đã chốt vẫn giữ để đối chiếu, khóa lại sẽ chốt số mới.
+- Phiếu nhận lưu **đơn giá lúc nhận**; điều chỉnh giá đơn hàng về sau không đổi giá vốn đã ghi. Phiếu nhận cũ được điền theo đơn giá PO tại lúc nâng cấp.
+- Nạp / gỡ dữ liệu mẫu không bị khóa sổ chặn.
+
+## 55. Xuất kho theo phiếu trên điện thoại
+
+- Menu tài khoản → **Xuất kho theo phiếu** (mua hàng / quản trị): các phiếu cấp phát đã duyệt; mở phiếu, sửa số xuất (mặc định không quá tồn), chọn lô hoặc để tự chia theo hạn dùng → **Xuất kho**. Quy tắc giống web.
+
+## 56. Báo cáo: nguồn dữ liệu tồn kho và tiếng Anh
+
+- **Báo cáo tự dựng** có thêm hai nguồn: **Xuất kho, điều chỉnh, chuyển kho** (mỗi phát sinh kho, kèm kho, lô, phòng ban, chứng từ) và **Tồn kho khi khóa sổ** (số lượng, đơn giá bình quân, giá trị đã chốt từng kỳ). Giá vốn từng lần xuất không có trong nguồn tự dựng (tính bằng bình quân di động); dùng báo cáo «Xuất kho & tiêu hao theo phòng ban» để xem tiền.
+- Chọn **EN** thì báo cáo cố định (trang, Excel) hiện tiếng Anh: tiêu đề, chỉ số, cột, và các ô chữ có trong từ điển. Tên NCC, số chứng từ giữ nguyên; câu ghép có số (vd. «12 theo phiếu cấp phát») còn tiếng Việt. Báo cáo gửi email định kỳ vẫn bằng tiếng Việt.

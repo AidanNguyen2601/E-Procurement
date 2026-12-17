@@ -157,6 +157,7 @@ class DocumentKind {
     'bank-change': DocumentKind('Đổi tài khoản NCC', Icons.account_balance_outlined, Color(0xFFB91C1C)),
     'plan': DocumentKind('Kế hoạch năm', Icons.calendar_month_outlined, Color(0xFF4F46E5)),
     'budget-transfer': DocumentKind('Chuyển ngân sách', Icons.swap_horiz, Color(0xFF0F766E)),
+    'stock-request': DocumentKind('Cấp phát', Icons.inventory_2_outlined, Color(0xFF0F766E)),
     'contract-amendment': DocumentKind('Phụ lục HĐ', Icons.edit_document, Color(0xFF7C3AED)),
     'contract-settlement': DocumentKind('Quyết toán HĐ', Icons.fact_check_outlined, Color(0xFF9333EA)),
     'contract-price': DocumentKind('Điều chỉnh giá', Icons.price_change_outlined, Color(0xFFA21CAF)),
@@ -219,6 +220,7 @@ const kindGroups = <String, Set<String>>{
   'Hợp đồng': {'contract-amendment', 'contract-settlement', 'contract-price'},
   'Lựa chọn NCC': {'rfq', 'da', 'tender-plan', 'tender-result', 'selection-plan', 'prequalification', 'price-list'},
   'Kế hoạch': {'plan'},
+  'Kho': {'stock-request'},
 };
 
 /// Tên nhóm của một loại hồ sơ; thông báo không gắn hồ sơ thuộc nhóm [otherGroup].

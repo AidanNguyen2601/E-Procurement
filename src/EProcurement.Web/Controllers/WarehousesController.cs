@@ -139,10 +139,10 @@ public class WarehousesController : ProcControllerBase
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]
-    public async Task<IActionResult> CreateTransfer(int? from)
+    public async Task<IActionResult> CreateTransfer(int? from, int? to = null, int? itemId = null, decimal? qty = null)
     {
         await LoadTransferChoicesAsync();
-        return View(new TransferForm { FromWarehouseId = from ?? 0, Lines = { new TransferLineInput() } });
+        return View(new TransferForm { FromWarehouseId = from ?? 0, ToWarehouseId = to ?? 0, Lines = { new TransferLineInput { ItemId = itemId ?? 0, Quantity = qty ?? 0 } } });
     }
 
     [Authorize(Roles = AppRoles.Purchasing)]
@@ -178,10 +178,13 @@ public class WarehousesController : ProcControllerBase
         Db.StockTransfers.Add(t);
         await Db.SaveChangesAsync();
         var note = $"Chuyển kho {t.Number}: {from.Name} → {to.Name}";
+        // hàng có lô thì chuyển kèm lô (hết hạn trước đi trước), để kho đến biết đúng số lô và hạn dùng
+        var lots = await LotStock.LoadAsync(Db, f.Lines.Select(l => l.ItemId).ToList());
         foreach (var l in f.Lines)
+        foreach (var pick in LotStock.Allocate(l.Quantity, LotStock.Auto, lots.Where(x => x.ItemId == l.ItemId && x.WarehouseId == from.Id), l.Quantity, t.Date, skipExpired: false).Picks)
         {
-            Db.StockMovements.Add(new StockMovement { ItemId = l.ItemId, Type = StockMovementType.TransferOut, Quantity = l.Quantity, WarehouseId = from.Id, TransferId = t.Id, Date = t.Date, Note = note, UserId = Me });
-            Db.StockMovements.Add(new StockMovement { ItemId = l.ItemId, Type = StockMovementType.TransferIn, Quantity = l.Quantity, WarehouseId = to.Id, TransferId = t.Id, Date = t.Date, Note = note, UserId = Me });
+            Db.StockMovements.Add(new StockMovement { ItemId = l.ItemId, Type = StockMovementType.TransferOut, Quantity = pick.Qty, LotNo = pick.LotNo, LotExpiry = pick.Expiry, WarehouseId = from.Id, TransferId = t.Id, Date = t.Date, Note = note, UserId = Me });
+            Db.StockMovements.Add(new StockMovement { ItemId = l.ItemId, Type = StockMovementType.TransferIn, Quantity = pick.Qty, LotNo = pick.LotNo, LotExpiry = pick.Expiry, WarehouseId = to.Id, TransferId = t.Id, Date = t.Date, Note = note, UserId = Me });
         }
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0}: chuyển {1} mặt hàng từ {2} sang {3}.", t.Number, f.Lines.Count, from.Name, to.Name);

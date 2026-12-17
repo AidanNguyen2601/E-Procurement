@@ -3223,6 +3223,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<decimal?>("UnitCost")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int?>("WarrantyMonths")
                         .HasColumnType("int");
 
@@ -3233,6 +3236,87 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("PurchaseOrderLineId");
 
                     b.ToTable("GoodsReceiptLines");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InventoryClose", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ClosedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReopenReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ReopenedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReopenedById")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("ReopenedById");
+
+                    b.HasIndex("CompanyId", "PeriodEnd");
+
+                    b.ToTable("InventoryCloses");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InventoryCloseLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AvgCost")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("InventoryCloseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Qty")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("decimal(18,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("InventoryCloseId", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("InventoryCloseLines");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Invoice", b =>
@@ -5035,6 +5119,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int?>("WarehouseId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BuyerId");
@@ -5055,6 +5142,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.HasIndex("RfqId");
 
                     b.HasIndex("VendorId");
+
+                    b.HasIndex("WarehouseId");
 
                     b.HasIndex("Status", "DeliveryDate");
 
@@ -6635,6 +6724,13 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("ItemId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("LotExpiry")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LotNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -6939,6 +7035,13 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("ItemId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("LotExpiry")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LotNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -6953,7 +7056,7 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("ItemId");
 
-                    b.HasIndex("StocktakeId", "ItemId")
+                    b.HasIndex("StocktakeId", "ItemId", "LotNo", "LotExpiry")
                         .IsUnique();
 
                     b.ToTable("StocktakeLines");
@@ -8684,6 +8787,13 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("LotExpiry")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LotNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -8919,6 +9029,39 @@ namespace EProcurement.Web.Data.Migrations
                         .HasFilter("[IsDefault] = 1");
 
                     b.ToTable("Warehouses");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.WarehouseStockLevel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ReorderPoint")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("TargetQty")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("WarehouseId", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("WarehouseStockLevels");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.WebhookDelivery", b =>
@@ -9851,6 +9994,43 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("PurchaseOrderLine");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InventoryClose", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "ReopenedBy")
+                        .WithMany()
+                        .HasForeignKey("ReopenedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("ReopenedBy");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InventoryCloseLine", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.InventoryClose", "InventoryClose")
+                        .WithMany("Lines")
+                        .HasForeignKey("InventoryCloseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InventoryClose");
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Invoice", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.AccountingBatch", null)
@@ -10450,6 +10630,11 @@ namespace EProcurement.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EProcurement.Web.Models.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Buyer");
 
                     b.Navigation("Contract");
@@ -10465,6 +10650,8 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Rfq");
 
                     b.Navigation("Vendor");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseOrderChange", b =>
@@ -11927,6 +12114,25 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Vendor");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.WarehouseStockLevel", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EProcurement.Web.Models.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Warehouse");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.WebhookDelivery", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.WebhookSubscription", "Subscription")
@@ -12005,6 +12211,11 @@ namespace EProcurement.Web.Data.Migrations
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.GoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.InventoryClose", b =>
                 {
                     b.Navigation("Lines");
                 });

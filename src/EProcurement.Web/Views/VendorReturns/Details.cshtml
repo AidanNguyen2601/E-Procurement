@@ -16,7 +16,7 @@
         <table class="table table-sm small mb-0"><thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["SL trả"]</th><th class="text-end">@L["Đơn giá"]</th><th class="text-end">@L["Thành tiền"]</th><th>@L["Ghi chú"]</th></tr></thead><tbody>
         @foreach (var l in Model.Lines)
         {
-            <tr><td>@l.PurchaseOrderLine?.Description</td><td class="text-end">@l.Quantity.ToQty() @l.PurchaseOrderLine?.Unit</td><td class="text-end">@l.UnitPrice.ToMoney()</td><td class="text-end">@((l.Quantity * l.UnitPrice).ToMoney())</td><td>@l.Note</td></tr>
+            <tr><td>@l.PurchaseOrderLine?.Description</td><td class="text-end">@l.Quantity.ToQty() @l.PurchaseOrderLine?.Unit</td><td class="text-end">@l.UnitPrice.ToMoney()</td><td class="text-end">@((l.Quantity * l.UnitPrice).ToMoney())</td><td>@l.Note@if (l.LotNo != null || l.LotExpiry != null) { <div class="small text-muted">@L["Lô"] @l.LotNo @(l.LotExpiry?.ToString("dd/MM/yyyy"))</div> }</td></tr>
         }
         <tr class="fw-semibold"><td colspan="3" class="text-end">@L["Giá trị trả (chưa VAT)"]</td><td class="text-end">@Model.Value.ToMoney()</td><td></td></tr>
         </tbody></table>

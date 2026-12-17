@@ -47,7 +47,7 @@ public partial class MobileApiController
         var whs = await _db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).Select(w => new { w.Id, w.Name, w.IsDefault }).ToListAsync();
         return Ok(new
         {
-            po.Id, po.Number, vendor = po.Vendor?.Name, deliveryDate = po.DeliveryDate, address = po.DeliveryAddress, warehouses = whs,
+            po.Id, po.Number, vendor = po.Vendor?.Name, deliveryDate = po.DeliveryDate, address = po.DeliveryAddress, warehouses = whs, warehouseId = po.WarehouseId,
             status = po.Status.GetDisplayName(),
             lines = po.Lines.OrderBy(l => l.SortOrder).Select(l => new
             {

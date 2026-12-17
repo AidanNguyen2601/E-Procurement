@@ -243,6 +243,35 @@ public static class DynamicReports
         },
         new DatasetDef
         {
+            Key = "stock_movements", EntityColumn = "m.CompanyId", Label = "Xuất kho, điều chỉnh, chuyển kho",
+            Description = "Mỗi phát sinh kho (trừ nhập từ phiếu nhận): xuất cho phòng ban, điều chỉnh kiểm kê, chuyển đi / đến; kèm kho, lô, phiếu cấp phát. Số lượng có dấu: ra kho âm, vào kho dương.",
+            From = "StockMovements m JOIN Items i ON i.Id = m.ItemId LEFT JOIN Categories c ON c.Id = i.CategoryId LEFT JOIN Warehouses w ON w.Id = m.WarehouseId " +
+                   "LEFT JOIN StockRequests sr ON sr.Id = m.StockRequestId LEFT JOIN Stocktakes st ON st.Id = m.StocktakeId LEFT JOIN StockTransfers tr ON tr.Id = m.TransferId LEFT JOIN Users u ON u.Id = m.UserId",
+            Fields = new List<FieldDef>
+            {
+                D("date", "Ngày", "m.Date"),
+                T("type", "Loại", "CASE m.Type WHEN 1 THEN N'Xuất kho' WHEN 2 THEN N'Điều chỉnh kiểm kê' WHEN 3 THEN N'Chuyển đi' WHEN 4 THEN N'Chuyển đến' END"),
+                T("item_code", "Mã hàng", "i.Code"), T("item", "Mặt hàng", "i.Name"), T("unit", "ĐVT", "i.Unit"), T("category", "Nhóm hàng", "c.Name"), T("warehouse", "Kho", "w.Name"),
+                T("department", "Phòng ban nhận", "m.Department"), N("quantity", "Số lượng (có dấu)", "CASE WHEN m.Type IN (1, 3) THEN -m.Quantity ELSE m.Quantity END"),
+                N("quantity_abs", "Số lượng", "ABS(m.Quantity)"), T("lot", "Số lô", "m.LotNo"), D("lot_expiry", "Hạn dùng của lô", "m.LotExpiry"),
+                T("document", "Chứng từ", "COALESCE(sr.Number, st.Number, tr.Number)"), T("user", "Người ghi", "u.FullName"), T("note", "Ghi chú", "m.Note"),
+                N("reference_value", "Giá trị theo giá tham khảo", "ABS(m.Quantity) * i.ReferencePrice")
+            }.Concat(Period("move", "Ngày", "m.Date")).ToList()
+        },
+        new DatasetDef
+        {
+            Key = "inventory_closes", EntityColumn = "k.CompanyId", Label = "Tồn kho khi khóa sổ",
+            Description = "Số lượng, đơn giá bình quân và giá trị từng mặt hàng đã chốt ở mỗi lần khóa sổ kho. Dùng để so sánh tồn và giá trị giữa các kỳ.",
+            From = "InventoryCloseLines kl JOIN InventoryCloses k ON k.Id = kl.InventoryCloseId JOIN Items i ON i.Id = kl.ItemId LEFT JOIN Categories c ON c.Id = i.CategoryId",
+            Fields = new List<FieldDef>
+            {
+                D("period_end", "Khóa đến ngày", "k.PeriodEnd"), B("reopened", "Đã mở lại", "CASE WHEN k.ReopenedAt IS NULL THEN 0 ELSE 1 END"),
+                T("item_code", "Mã hàng", "i.Code"), T("item", "Mặt hàng", "i.Name"), T("unit", "ĐVT", "i.Unit"), T("category", "Nhóm hàng", "c.Name"),
+                N("quantity", "Số lượng", "kl.Qty"), M("avg_cost", "Đơn giá bình quân", "kl.AvgCost"), M("value", "Giá trị", "kl.Value")
+            }.Concat(Period("close", "Khóa đến", "k.PeriodEnd")).ToList()
+        },
+        new DatasetDef
+        {
             Key = "receipts", EntityColumn = "g.CompanyId", Label = "Nhận hàng", Description = "Mỗi dòng phiếu nhận hàng: số lượng đạt / không đạt, NCC, giao đúng hạn hay trễ.",
             From = "GoodsReceiptLines gl JOIN GoodsReceipts g ON g.Id = gl.GoodsReceiptId AND g.CancelledAt IS NULL JOIN PurchaseOrderLines pl ON pl.Id = gl.PurchaseOrderLineId " +
                    "JOIN PurchaseOrders po ON po.Id = g.PurchaseOrderId LEFT JOIN Vendors v ON v.Id = po.VendorId",

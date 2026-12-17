@@ -16,7 +16,7 @@ public class SampleDataController : Controller
     private readonly ILogger<SampleDataController> _log;
 
     public SampleDataController(EProcDbContext db, IPasswordHasher<AppUser> hasher, ILogger<SampleDataController> log)
-    { _db = db; _hasher = hasher; _log = log; }
+    { _db = db; _hasher = hasher; _log = log; _db.BypassInventoryLock = true; }   // dữ liệu mẫu có chứng từ các tháng trước: không bị khóa sổ chặn
 
     public async Task<IActionResult> Index()
     {

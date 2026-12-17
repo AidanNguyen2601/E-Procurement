@@ -24,7 +24,7 @@ public partial class MobileApiController
     {
         DocType.PR => "pr", DocType.PO => "po", DocType.RFQ => "rfq", DocType.DirectAward => "da", DocType.SelectionPlan => "selection-plan",
         DocType.Prequalification => "prequalification", DocType.StandardPriceList => "price-list", DocType.Payment => "payment", DocType.Invoice => "invoice",
-        DocType.Plan => "plan", DocType.BankChange => "bank-change", DocType.BudgetTransfer => "budget-transfer", _ => null
+        DocType.Plan => "plan", DocType.BankChange => "bank-change", DocType.BudgetTransfer => "budget-transfer", DocType.StockRequest => StockRequestKind, _ => null
     };
 
     private async Task<bool> MayDecideMoreAsync(string kind) =>

@@ -127,6 +127,9 @@ public class EProcDbContext : DbContext
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
     public DbSet<Stocktake> Stocktakes => Set<Stocktake>();
     public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
+    public DbSet<InventoryClose> InventoryCloses => Set<InventoryClose>();
+    public DbSet<InventoryCloseLine> InventoryCloseLines => Set<InventoryCloseLine>();
+    public DbSet<WarehouseStockLevel> WarehouseStockLevels => Set<WarehouseStockLevel>();
     public DbSet<StockRequest> StockRequests => Set<StockRequest>();
     public DbSet<StockRequestLine> StockRequestLines => Set<StockRequestLine>();
     public DbSet<ChannelLog> ChannelLogs => Set<ChannelLog>();
@@ -265,7 +268,11 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<StockTransfer>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.WarehouseId, x.Status });
-        modelBuilder.Entity<StocktakeLine>().HasIndex(x => new { x.StocktakeId, x.ItemId }).IsUnique();
+        // mỗi lô một dòng; HasFilter(null): dòng không ghi lô cũng chỉ được một lần
+        modelBuilder.Entity<StocktakeLine>().HasIndex(x => new { x.StocktakeId, x.ItemId, x.LotNo, x.LotExpiry }).IsUnique().HasFilter(null);
+        modelBuilder.Entity<InventoryClose>().HasIndex(x => new { x.CompanyId, x.PeriodEnd });
+        modelBuilder.Entity<InventoryCloseLine>().HasIndex(x => new { x.InventoryCloseId, x.ItemId }).IsUnique();
+        modelBuilder.Entity<WarehouseStockLevel>().HasIndex(x => new { x.WarehouseId, x.ItemId }).IsUnique();
         modelBuilder.Entity<StockRequest>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         modelBuilder.Entity<StockRequest>().HasIndex(x => new { x.Status, x.Department });
         modelBuilder.Entity<StockTransfer>().HasOne(x => x.FromWarehouse).WithMany().HasForeignKey(x => x.FromWarehouseId);
@@ -402,7 +409,12 @@ public class EProcDbContext : DbContext
         }
         foreach (var e in ChangeTracker.Entries<ApprovalLimit>())
             if (e.State == EntityState.Added && _entity is { All: false, Id: not null } && e.Entity.CompanyId == 0) e.Entity.CompanyId = _entity.Id.Value;
+        // sau khi gán pháp nhân: chứng từ mới mới biết thuộc kỳ khóa sổ của pháp nhân nào
+        if (!BypassInventoryLock) EProcurement.Web.Infrastructure.InventoryLock.Guard(this);
     }
+
+    /// <summary>Bỏ qua khóa sổ kho (chỉ cho nạp / gỡ dữ liệu mẫu)</summary>
+    public bool BypassInventoryLock { get; set; }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess) { StampAndGuardEntities(); return base.SaveChanges(acceptAllChangesOnSuccess); }
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default) { StampAndGuardEntities(); return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }

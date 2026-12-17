@@ -114,6 +114,15 @@
                 }
                 <dt class="col-sm-3">@L["Ngày đặt / giao"]</dt><dd class="col-sm-9">@Model.OrderDate.ToDate() → <b class="@(Model.IsLate ? "text-danger" : "")">@Model.DeliveryDate.ToDate()</b> @if (Model.IsLate) { <span class="text-danger">@L["(trễ hạn)"]</span> }</dd>
                 <dt class="col-sm-3">@L["Giao tại"]</dt><dd class="col-sm-9">@Model.DeliveryAddress</dd>
+                @if (ViewBag.PoWarehouses is List<Warehouse> poWhs && poWhs.Count > 1)
+                {
+                    <dt class="col-sm-3">@L["Kho nhận"]</dt><dd class="col-sm-9">
+                    @if (User.IsPurchasing() && Model.Status is not (PoStatus.Received or PoStatus.Cancelled))
+                    {
+                        <form asp-action="SetWarehouse" asp-route-id="@Model.Id" method="post" class="d-flex gap-2" id="poWarehouse"><select name="warehouseId" class="form-select form-select-sm" style="max-width:260px" aria-label="@L["Kho nhận"]"><option value="">@L["Chưa chỉ định (kho mặc định)"]</option>@foreach (var w in poWhs) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Name</option> }</select><button class="btn btn-sm btn-outline-secondary">@L["Lưu"]</button></form>
+                    }
+                    else { @(poWhs.FirstOrDefault(w => w.Id == Model.WarehouseId)?.Name ?? L["Chưa chỉ định"]) }</dd>
+                }
                 <dt class="col-sm-3">@L["Thanh toán"]</dt><dd class="col-sm-9">@Model.PaymentTerms</dd>
                 <dt class="col-sm-3">@L["Người lập"]</dt><dd class="col-sm-9">@Model.Buyer?.FullName</dd>
                 @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">@L["Ghi chú"]</dt><dd class="col-sm-9 pre">@Model.Notes</dd> }

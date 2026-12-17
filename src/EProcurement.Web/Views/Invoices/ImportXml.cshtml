@@ -5,6 +5,11 @@
 <div class="toolbar"><a asp-action="Create" asp-route-poId="@po.Id" class="btn btn-outline-secondary">← @L["Nhập tay"]</a></div>
 <h5>@L["Nhập hóa đơn từ XML"] – PO @po.Number <span class="text-muted small">@po.Vendor?.Name</span></h5>
 @if (Model.Errors.Any()) { <div class="alert alert-danger py-2 small"><b>@L["Không nhập được:"]</b><ul class="mb-0">@foreach (var e in Model.Errors) { <li>@e</li> }</ul></div> }
+@if (Model.Signature is { Status: EInvSignStatus.Trusted or EInvSignStatus.Unconfirmed } sig)
+{
+    <div class="alert @(sig.Status == EInvSignStatus.Trusted ? "alert-success" : "alert-info") py-2 small" id="xmlSignature"><b>@(sig.Status == EInvSignStatus.Trusted ? L["Chữ ký số người bán hợp lệ."] : L["Nội dung hóa đơn nguyên vẹn so với lúc ký, nhưng chưa xác nhận đủ chứng thư số."])</b>
+        @L["Người ký:"] @sig.Signer · @L["Nơi cấp:"] @sig.Issuer@(sig.SignedAt != null ? $" · {sig.SignedAt:dd/MM/yyyy HH:mm}" : ""). @L["Hệ thống không tra cứu chứng thư bị thu hồi."]</div>
+}
 @if (Model.Warnings.Any()) { <div class="alert alert-warning py-2 small"><b>@L["Lưu ý:"]</b><ul class="mb-0">@foreach (var w in Model.Warnings) { <li>@w</li> }</ul></div> }
 <div class="card mb-3"><div class="card-body small"><div class="row g-2">
     <div class="col-md-2">@L["Ký hiệu"]<div class="fw-semibold">@d.FormCode @d.Series</div></div><div class="col-md-2">@L["Số hóa đơn"]<div class="fw-semibold">@d.No</div></div>

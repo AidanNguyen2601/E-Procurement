@@ -16,7 +16,7 @@ public class StockRequestForm
     public string? Purpose { get; set; }
     public List<StockRequestLineInput> Lines { get; set; } = new();
 }
-public class IssueInput { public int LineId { get; set; } public decimal Quantity { get; set; } }
+public class IssueInput { public int LineId { get; set; } public decimal Quantity { get; set; } public string? Lot { get; set; } }
 
 /// <summary>Quy tắc của phiếu cấp phát (thuần, để kiểm thử)</summary>
 public static class StockRequestRules
@@ -137,7 +137,8 @@ public class StockRequestsController : ProcControllerBase
         var stock = await WarehouseStock.LoadAsync(Db, r.Lines.Select(l => l.ItemId).ToList());
         ViewBag.OnHand = r.Lines.ToDictionary(l => l.Id, l => stock.GetValueOrDefault((l.ItemId, r.WarehouseId)));
         var lots = await LotStock.LoadAsync(Db, r.Lines.Select(l => l.ItemId).ToList());
-        ViewBag.FirstLot = r.Lines.ToDictionary(l => l.Id, l => LotStock.First(lots, l.ItemId, r.WarehouseId));
+        ViewBag.Lots = lots.Where(l => l.WarehouseId == r.WarehouseId).ToLookup(l => l.ItemId);
+        ViewBag.Issued = await Db.StockMovements.AsNoTracking().Where(m => m.StockRequestId == id).OrderBy(m => m.Id).ToListAsync();
         ViewBag.MayDecide = r.Status == StockRequestStatus.Pending && StockRequestRules.MayDecide(r, Me, Role, User.GetDepartment());
         ViewBag.History = await HistoryAsync(DocType.StockRequest, id);
         ViewData["RowVersion"] = Concurrency.Token(r);
@@ -175,11 +176,21 @@ public class StockRequestsController : ProcControllerBase
         var qty = r.Lines.ToDictionary(l => l.Id, l => (issue ?? new()).FirstOrDefault(x => x.LineId == l.Id)?.Quantity ?? 0);
         var errors = StockRequestRules.IssueErrors(r.Lines.Select(l => (l.Item?.Name ?? "?", l.Quantity, qty[l.Id], stock.GetValueOrDefault((l.ItemId, r.WarehouseId)))));
         if (errors.Count > 0) { TempData["Error"] = string.Join(" ", errors); return Back(); }
+        // chia theo lô cho mọi dòng trước khi ghi, để lỗi ở một dòng không để lại dòng khác dở dang
+        var lots = await LotStock.LoadAsync(Db, r.Lines.Select(l => l.ItemId).ToList());
+        var picks = new Dictionary<int, List<LotPick>>();
+        foreach (var l in r.Lines.Where(l => qty[l.Id] > 0))
+        {
+            var (p, lotError) = LotStock.Allocate(qty[l.Id], issue?.FirstOrDefault(x => x.LineId == l.Id)?.Lot, lots.Where(x => x.ItemId == l.ItemId && x.WarehouseId == r.WarehouseId),
+                stock.GetValueOrDefault((l.ItemId, r.WarehouseId)), d, skipExpired: true);
+            if (lotError != null) { TempData["Error"] = l.Item?.Name + ": " + lotError; return Back(); }
+            picks[l.Id] = p;
+        }
         foreach (var l in r.Lines)
         {
             l.IssuedQty = qty[l.Id];
-            if (qty[l.Id] > 0)
-                Db.StockMovements.Add(new StockMovement { ItemId = l.ItemId, Type = StockMovementType.Issue, Quantity = qty[l.Id], Date = d, WarehouseId = r.WarehouseId, Department = r.Department,
+            foreach (var pick in picks.GetValueOrDefault(l.Id) ?? new())
+                Db.StockMovements.Add(new StockMovement { ItemId = l.ItemId, Type = StockMovementType.Issue, Quantity = pick.Qty, LotNo = pick.LotNo, LotExpiry = pick.Expiry, Date = d, WarehouseId = r.WarehouseId, Department = r.Department,
                     StockRequestId = r.Id, Note = $"Cấp phát {r.Number}", UserId = Me });
         }
         r.Status = StockRequestStatus.Issued; r.IssuedById = Me; r.IssuedAt = DateTime.Now;

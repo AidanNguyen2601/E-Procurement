@@ -13,6 +13,7 @@ public class XmlImportModel
     public int[] Map { get; set; } = Array.Empty<int>();
     public List<string> Errors { get; set; } = new();
     public List<string> Warnings { get; set; } = new();
+    public EInvSignResult? Signature { get; set; }
     public string XmlBase64 { get; set; } = "";
     public string FileName { get; set; } = "invoice.xml";
 }
@@ -37,8 +38,11 @@ public partial class InvoicesController
         if (string.IsNullOrWhiteSpace(d.SellerTax)) m.Errors.Add(I18n.T("Thiếu mã số thuế người bán."));
         else if (!TaxCode.Same(d.SellerTax, vendorTax)) m.Errors.Add(I18n.T("MST người bán {0} khác MST của nhà cung cấp trong PO ({1}) – có thể không đúng hóa đơn của NCC này.", d.SellerTax, vendorTax ?? "—"));
         else if (!TaxCode.ChecksumOk(d.SellerTax)) m.Warnings.Add(I18n.T("MST người bán {0} không đúng quy tắc kiểm tra chữ số – kiểm tra lại với cơ quan thuế.", d.SellerTax));
-        if (!d.HasSignature) m.Warnings.Add(I18n.T("File không có chữ ký số – hóa đơn điện tử hợp lệ phải có chữ ký số của người bán. Hệ thống không xác thực chữ ký số: kiểm tra trên cổng tra cứu của cơ quan thuế."));
-        else m.Warnings.Add(I18n.T("Có chữ ký số trong file nhưng hệ thống KHÔNG xác thực chữ ký – tra cứu hóa đơn trên cổng của cơ quan thuế / nhà cung cấp dịch vụ hóa đơn trước khi thanh toán."));
+        m.Signature = EInvoiceSignature.Verify(bytes, d.SellerTax, await HttpContext.RequestServices.GetRequiredService<CaSignatureService>().TrustedAsync(DateTime.Now), DateTime.Now);
+        if (m.Signature.Status == EInvSignStatus.Invalid) m.Errors.Add(I18n.T("Chữ ký số không hợp lệ: {0} Yêu cầu nhà cung cấp gửi lại tệp gốc.", string.Join(" ", m.Signature.Notes)));
+        else if (m.Signature.Status == EInvSignStatus.Missing) m.Warnings.Add(I18n.T("Tệp không có chữ ký số của người bán – hóa đơn điện tử hợp lệ phải có. Tra cứu hóa đơn trên cổng của cơ quan thuế trước khi thanh toán."));
+        else if (m.Signature.Status == EInvSignStatus.Unsupported) m.Warnings.Add(I18n.T("Có chữ ký số nhưng hệ thống không kiểm được: {0} Tra cứu hóa đơn trên cổng của cơ quan thuế.", string.Join(" ", m.Signature.Notes)));
+        else foreach (var n in m.Signature.Notes) m.Warnings.Add(n);
         if (d.HasDiscountLines) m.Warnings.Add(I18n.T("Hóa đơn có dòng chiết khấu – số tiền sau chiết khấu có thể lệch đơn giá; kiểm tra kết quả đối chiếu."));
         if (Math.Abs(d.SubTotal + d.Vat - d.Total) > 2) m.Warnings.Add(I18n.T("Tiền hàng {0} + thuế {1} ≠ tổng thanh toán {2}.", d.SubTotal.ToMoney(), d.Vat.ToMoney(), d.Total.ToMoney()));
         var sumLines = d.Lines.Sum(l => l.Amount);
@@ -91,6 +95,10 @@ public partial class InvoicesController
         if (err != null) { TempData["Error"] = err; return RedirectToAction(nameof(Create), new { poId }); }
         await Db.SaveChangesAsync();
         Log(DocType.Invoice, inv!.Id, $"Nhận hóa đơn điện tử XML {inv.Series} {inv.InvoiceNo} – {inv.Total.ToMoney()} đ");
+        Log(DocType.Invoice, inv.Id, "Kiểm tra chữ ký số người bán: " + model.Signature!.Status switch
+        {
+            EInvSignStatus.Trusted => "hợp lệ", EInvSignStatus.Unconfirmed => "nội dung nguyên vẹn, chưa xác nhận đủ chứng thư", EInvSignStatus.Missing => "tệp không có chữ ký", _ => "không kiểm được"
+        }, VendorMailText.Cut(string.Join(" ", new[] { model.Signature.Signer == null ? null : "Người ký: " + model.Signature.Signer + "." }.Concat(model.Signature.Notes).Where(x => x != null)), 500));
         Log(DocType.Invoice, inv.Id, match!.Ok ? "Đối chiếu 3 bên: khớp" : "Đối chiếu 3 bên: lệch", inv.MatchNote);
         Log(DocType.PO, po.Id, $"Nhận hóa đơn {inv.Number} ({inv.InvoiceNo}) từ XML");
         await Db.SaveChangesAsync();
