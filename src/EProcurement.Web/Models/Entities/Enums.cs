@@ -76,7 +76,8 @@ public enum DocType
     [Display(Name = "Khiếu nại nhà cung cấp")] Complaint = 20,
     [Display(Name = "Chuyển ngân sách")] BudgetTransfer = 21,
     [Display(Name = "Nghiệm thu dịch vụ")] ServiceEntry = 22,
-    [Display(Name = "Kiểm kê kho")] Stocktake = 23
+    [Display(Name = "Kiểm kê kho")] Stocktake = 23,
+    [Display(Name = "Yêu cầu cấp phát")] StockRequest = 24
 }
 
 /// <summary>Hình thức lựa chọn nhà cung cấp (xếp theo mức độ cạnh tranh tăng dần)</summary>

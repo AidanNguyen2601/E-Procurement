@@ -422,7 +422,7 @@ Mở rộng thứ tự ở mục 24: … → kỳ điều chỉnh giá → **ngh
 
 - Ứng dụng → menu tài khoản → **Kiểm kê kho** (người mua hàng / quản trị): mở đợt cho một kho, quét mã vạch / mã hàng (mỗi lần cộng 1) hoặc gõ số, **Lưu số đếm**, **Hoàn tất và gửi duyệt**. Quét hàng đang theo dõi mà chưa có trong danh sách sẽ thêm vào đợt.
 - Vẫn đếm mù (máy chủ không gửi tồn hệ thống). Giám đốc duyệt trên web, có ký mật khẩu.
-- Cần mạng khi mở và gửi; số đang gõ chưa lưu mất khi thoát màn hình.
+- Cần mạng khi mở và gửi. Số đang gõ được lưu ngay trên máy: thoát màn hình hay mất mạng rồi mở lại sẽ khôi phục (mục 47).
 
 ## 44. Thông báo đẩy cho ứng dụng điện thoại
 
@@ -433,6 +433,25 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 3. Đặt biến `EPROC_PUSH_PROJECT_ID`, `EPROC_PUSH_APP_ID`, `EPROC_PUSH_API_KEY`, `EPROC_PUSH_SENDER_ID`, `EPROC_PUSH_SERVICE_ACCOUNT` (đường dẫn trong container) rồi khởi động lại. Thiếu một trong năm thì tính năng tắt.
 
 - Ứng dụng tự đăng ký sau khi đăng nhập (xin quyền thông báo). Đăng xuất hoặc thu hồi thiết bị thì ngừng gửi.
-- Chỉ **tiêu đề** thông báo đi qua máy chủ Google; nội dung xem trong ứng dụng. Tiêu đề có thể chứa số chứng từ và tên nhà cung cấp.
+- Tin đẩy **chỉ chứa mã thông báo** (không tiêu đề, không nội dung). Ứng dụng nhận tin, kể cả khi đang đóng, rồi tự lấy thông báo từ máy chủ: hiện thông báo trên máy theo tùy chọn nhóm và giờ yên lặng, bấm vào mở đúng hồ sơ, không hiện trùng với lần kiểm tra định kỳ.
 - Gửi theo chu kỳ của tiến trình nền (`Notifications:IntervalMinutes`), chỉ thông báo tạo trong một giờ gần nhất.
 - **Giới hạn:** chưa thử với dự án Firebase và điện thoại thật; chỉ Android.
+
+## 45. Yêu cầu cấp phát từ kho
+
+- Menu **Kế hoạch & yêu cầu → Yêu cầu cấp phát từ kho** (mọi người dùng): chọn kho, nhập số lượng cho các mặt hàng đang theo dõi tồn (thấy tồn hiện có), ngày cần, mục đích → **Gửi yêu cầu**.
+- **Trưởng bộ phận** (người duyệt cùng phòng ban), Giám đốc hoặc quản trị duyệt / từ chối, có ký mật khẩu; không tự duyệt phiếu của mình. Giám đốc / quản trị tự lập thì phiếu được duyệt luôn.
+- Bộ phận mua hàng / kho mở phiếu đã duyệt, sửa **SL xuất** nếu kho thiếu (được xuất ít hơn số xin) → **Xuất kho**: ghi xuất kho cho phòng ban, đúng kho, không cho âm tồn. Cột **Xuất lô trước** gợi ý lô hạn gần nhất (mục 46).
+- Người lập hoặc mua hàng hủy được khi phiếu chưa xuất. Người dùng thường chỉ thấy phiếu của mình; người duyệt thấy phiếu của phòng mình.
+- Xuất kho trực tiếp ở trang **Tồn kho** vẫn dùng được cho trường hợp không cần phiếu.
+
+## 46. Hàng sắp hết hạn dùng (theo lô)
+
+- **Tồn kho → Hàng sắp hết hạn**: các lô còn trong từng kho có hạn dùng trong N ngày (mặc định 60) hoặc đã hết hạn.
+- Phiếu xuất không ghi lô, nên số còn của từng lô là **ước tính** theo nguyên tắc hết hạn trước xuất trước: hàng đã xuất được coi là lấy từ lô hạn gần nhất; hàng nhập không ghi hạn dùng coi như xuất sau cùng. Muốn số liệu đúng thì xuất theo gợi ý **Xuất lô trước**.
+- Nhắc tự động cho bộ phận mua hàng: **Thiết lập → Cảnh báo → Lô hàng sắp hết hạn dùng** (mặc định 30 ngày trước hạn; nhắc một lần khi sắp hết và một lần khi đã hết).
+
+## 47. Chuyển kho và lưu nháp kiểm kê trên điện thoại
+
+- Màn **Kiểm kê kho** có nút **Chuyển kho** (khi có từ hai kho): chọn kho đi / đến, quét mã hàng (mỗi lần cộng 1, camera đọc lại cùng mã trong 2 giây chỉ tính một lần), sửa số, **Lập phiếu chuyển kho**. Dùng cùng quy tắc với web (không vượt tồn kho đi).
+- Số đếm kiểm kê đang gõ được lưu trên máy sau mỗi thay đổi và tự khôi phục khi mở lại; lưu / gửi thành công thì xóa bản nháp.

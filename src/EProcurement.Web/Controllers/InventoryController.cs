@@ -126,6 +126,18 @@ public class InventoryController : ProcControllerBase
     private static string TrimTo(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
 
     // ------------------------------------------------------------------ dự báo nhu cầu
+    /// <summary>Lô còn trong kho có hạn dùng (ước tính hết hạn trước xuất trước), lọc theo số ngày tới hạn</summary>
+    public async Task<IActionResult> Expiry(int days = 60)
+    {
+        days = Math.Clamp(days, 0, 3650);
+        var lots = (await LotStock.LoadAsync(Db)).Where(l => l.Expiry <= DateTime.Today.AddDays(days)).ToList();
+        var ids = lots.Select(l => l.ItemId).Distinct().ToList();
+        ViewBag.Items = await Db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id);
+        ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().ToDictionaryAsync(w => w.Id, w => w.Name);
+        ViewBag.Days = days; ViewData["Title"] = "Hàng sắp hết hạn dùng";
+        return View(lots);
+    }
+
     public async Task<IActionResult> Forecast(int? itemId)
     {
         var today = DateTime.Today; var since = new DateTime(today.Year, today.Month, 1).AddMonths(-12);

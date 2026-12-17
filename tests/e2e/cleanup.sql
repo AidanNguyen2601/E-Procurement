@@ -125,9 +125,22 @@ IF EXISTS (SELECT 1 FROM @wh) BEGIN
   DELETE FROM Notifications WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
   DELETE FROM ApprovalHistories WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
   DELETE FROM DocumentSignatures WHERE DocumentType = 23 AND DocumentId IN (SELECT Id FROM @st);
+  DECLARE @tr TABLE (Id INT); INSERT @tr SELECT Id FROM StockTransfers WHERE FromWarehouseId IN (SELECT Id FROM @wh) OR ToWarehouseId IN (SELECT Id FROM @wh);
+  DELETE FROM StockMovements WHERE TransferId IN (SELECT Id FROM @tr);
+  DELETE FROM StockTransferLines WHERE StockTransferId IN (SELECT Id FROM @tr);
+  DELETE FROM StockTransfers WHERE Id IN (SELECT Id FROM @tr);
   DELETE FROM StockMovements WHERE StocktakeId IN (SELECT Id FROM @st) OR WarehouseId IN (SELECT Id FROM @wh);
   DELETE FROM StocktakeLines WHERE StocktakeId IN (SELECT Id FROM @st);
   DELETE FROM Stocktakes WHERE Id IN (SELECT Id FROM @st);
   DELETE FROM Warehouses WHERE Id IN (SELECT Id FROM @wh);
   PRINT 'đã dọn kho E2E';
 END
+
+-- Phiếu cấp phát và chuyển kho của ops.js
+DECLARE @sr TABLE (Id INT); INSERT @sr SELECT Id FROM StockRequests WHERE Purpose = N'E2E cấp phát';
+DELETE FROM StockMovements WHERE StockRequestId IN (SELECT Id FROM @sr);
+DELETE FROM Notifications WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @sr);
+DELETE FROM ApprovalHistories WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @sr);
+DELETE FROM DocumentSignatures WHERE DocumentType = 24 AND DocumentId IN (SELECT Id FROM @sr);
+DELETE FROM StockRequestLines WHERE StockRequestId IN (SELECT Id FROM @sr);
+DELETE FROM StockRequests WHERE Id IN (SELECT Id FROM @sr);

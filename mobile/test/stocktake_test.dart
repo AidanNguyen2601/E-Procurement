@@ -72,6 +72,26 @@ void main() {
     ]);
   });
 
+  testWidgets('số gõ dở được giữ trên máy và khôi phục khi mở lại; lưu xong thì xóa nháp', (tester) async {
+    final (api, posts) = await setup();
+    await tester.pumpWidget(MaterialApp(home: StocktakeCountScreen(api: api, id: 3)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('count30')), '7');
+    await tester.pumpAndSettle();
+    expect(await api.store.read('stocktakeDraft:3'), contains('"30":"7"'));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MaterialApp(home: StocktakeCountScreen(api: api, id: 3)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('count30'))).controller!.text, '7');
+    expect(find.text('Đã khôi phục số đếm chưa lưu từ lần trước.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('saveCount')));
+    await tester.pumpAndSettle();
+    expect(posts.single['counts'][0]['counted'], 7.0);
+    expect(await api.store.read('stocktakeDraft:3'), isNull);
+  });
+
   testWidgets('gửi duyệt phải xác nhận', (tester) async {
     final (api, posts) = await setup();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) => TextButton(

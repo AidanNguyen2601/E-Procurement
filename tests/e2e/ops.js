@@ -94,6 +94,42 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   const wins = (await Promise.all(two.map(async d => (await d.locator('body').innerText()).includes('đã ghi các điều chỉnh') || (await d.locator('body').innerText()).includes('Đã duyệt KK')))).filter(Boolean).length;
   await buyer.goto(B + '/Stocktakes/Details/' + made.body.id);
   ok('hai Giám đốc duyệt cùng lúc: đợt được duyệt, chỉ một lượt thắng', (await buyer.locator('button[name=approve]').count()) === 0 && wins <= 1, 'wins=' + wins);
+  // ----- chuyển kho trên điện thoại -----
+  const other = list.warehouses.find(w => w.id !== wh.id);
+  const code = detail.lines[0].itemCode;
+  const found = await call(token, 'GET', `stock/item?code=${encodeURIComponent(code)}&warehouseId=${wh.id}`);
+  ok('điện thoại: tra mã hàng kèm tồn của kho đi', found.status === 200 && found.body.onHand === 9, JSON.stringify(found.body));
+  ok('điện thoại: chuyển vượt tồn bị từ chối', (await call(token, 'POST', 'transfers', { fromWarehouseId: wh.id, toWarehouseId: other.id, lines: [{ itemId: found.body.id, quantity: 50 }] })).status === 400);
+  const moved = await call(token, 'POST', 'transfers', { fromWarehouseId: wh.id, toWarehouseId: other.id, note: 'E2E chuyển', lines: [{ itemId: found.body.id, quantity: 2 }] });
+  ok('điện thoại: lập phiếu chuyển kho', moved.status === 200 && /CK/.test(moved.body.number), JSON.stringify(moved.body));
+  ok('điện thoại: tồn kho đi giảm', (await call(token, 'GET', `stock/item?code=${encodeURIComponent(code)}&warehouseId=${wh.id}`)).body.onHand === 7);
+
+  // ----- yêu cầu cấp phát: nhân viên → trưởng phòng → mua hàng xuất kho -----
+  const staff = await login('requester');
+  await staff.goto(B + '/StockRequests/Create');
+  const rows = staff.locator('#requestForm tbody tr');
+  let picked = -1;
+  for (let i = 0; i < await rows.count(); i++) {
+    const have = parseFloat(((await rows.nth(i).locator('td').nth(3).innerText()) || '0').replace(/\./g, '').replace(',', '.'));
+    if (have >= 1) { picked = i; break; }
+  }
+  ok('nhân viên mở được phiếu cấp phát, thấy tồn', picked >= 0);
+  await staff.fill('#Purpose', 'E2E cấp phát');
+  await rows.nth(picked).locator('input[name$=".Quantity"]').fill('1');
+  await Promise.all([staff.waitForNavigation(), staff.locator('#requestForm button.btn-primary').click()]);
+  const reqUrl = staff.url();
+  ok('lập phiếu cấp phát: chờ trưởng bộ phận', /StockRequests\/Details\/\d+/.test(reqUrl) && (await staff.locator('#requestStatus').innerText()).includes('trưởng bộ phận'), reqUrl);
+  const other2 = await login('approver2'); await other2.goto(reqUrl);
+  ok('trưởng phòng khác không xem / duyệt được', (await other2.locator('#decideForm').count()) === 0);
+  const head = await login('approver'); await head.goto(reqUrl);
+  if (await head.locator('.sign-password').count()) await head.fill('#decideForm .sign-password', 'Abc@123');
+  await Promise.all([head.waitForNavigation(), head.locator('#decideForm button[name=approve][value=true]').click()]);
+  ok('trưởng phòng duyệt', (await head.locator('#requestStatus').innerText()).includes('chờ xuất kho'), await head.locator('#requestStatus').innerText());
+  await buyer.goto(reqUrl);
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('#issueForm button.btn-primary').click()]);
+  ok('mua hàng xuất kho theo phiếu', (await buyer.locator('#requestStatus').innerText()).includes('Đã xuất kho'), await buyer.locator('#requestStatus').innerText());
+  await buyer.goto(B + '/Inventory/Expiry');
+  ok('trang hàng sắp hết hạn mở được', (await buyer.locator('#expiryLots').count()) === 1);
   console.log('STOCKTAKE_ID=' + made.body.id);
   await api.dispose();
 

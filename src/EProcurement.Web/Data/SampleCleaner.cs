@@ -20,7 +20,7 @@ public static class SampleCleaner
         [typeof(Contract)] = DocType.Contract, [typeof(Invoice)] = DocType.Invoice, [typeof(Payment)] = DocType.Payment, [typeof(ProcurementPlan)] = DocType.Plan, [typeof(ProcurementPackage)] = DocType.Package,
         [typeof(SelectionPlan)] = DocType.SelectionPlan, [typeof(Prequalification)] = DocType.Prequalification, [typeof(StandardPriceList)] = DocType.StandardPriceList, [typeof(SourcingEvent)] = DocType.Sourcing,
         [typeof(Auction)] = DocType.Auction, [typeof(VendorBankChange)] = DocType.BankChange, [typeof(VendorReturn)] = DocType.VendorReturn, [typeof(VendorCreditNote)] = DocType.CreditNote,
-        [typeof(Stocktake)] = DocType.Stocktake, [typeof(QualityInspection)] = DocType.Inspection, [typeof(VendorComplaint)] = DocType.Complaint, [typeof(BudgetTransfer)] = DocType.BudgetTransfer, [typeof(ServiceEntry)] = DocType.ServiceEntry
+        [typeof(Stocktake)] = DocType.Stocktake, [typeof(StockRequest)] = DocType.StockRequest, [typeof(QualityInspection)] = DocType.Inspection, [typeof(VendorComplaint)] = DocType.Complaint, [typeof(BudgetTransfer)] = DocType.BudgetTransfer, [typeof(ServiceEntry)] = DocType.ServiceEntry
     };
 
     /// <summary>Dữ liệu riêng của NCC, được xóa cùng NCC mẫu</summary>

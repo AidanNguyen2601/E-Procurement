@@ -115,6 +115,7 @@ public class NotificationService
         DocType.BudgetTransfer => $"/Budgets/Transfers",
         DocType.ServiceEntry => $"/ServiceEntries/Details/{id}",
         DocType.Stocktake => $"/Stocktakes/Details/{id}",
+        DocType.StockRequest => $"/StockRequests/Details/{id}",
         _ => "/"
     };
 
@@ -168,6 +169,18 @@ public class NotificationService
                     Add(new[] { po.PurchaseRequest.RequesterId }, po.ClosedShortAt != null ? NotificationKind.Warning : NotificationKind.Info,
                         (po.ClosedShortAt != null ? "Đơn hàng đóng khi giao thiếu: " : "Hàng đã về đủ: ") + po.Number,
                         $"Theo đề nghị {po.PurchaseRequest.Number} – {po.PurchaseRequest.Title}", e, $"info:PO:{po.Id}:received", UrlOf(DocType.PR, po.PurchaseRequest.Id));
+                break;
+            }
+            case DocType.StockRequest:
+            {
+                var q = await _db.StockRequests.AsNoTracking().Include(x => x.Warehouse).FirstOrDefaultAsync(x => x.Id == e.Id);
+                if (q == null) return;
+                if (q.Status == StockRequestStatus.Pending)
+                    Add(await UsersAsync(u => u.Role == AppRoles.Approver && u.Department == q.Department && u.Id != q.RequesterId), NotificationKind.Action, $"Yêu cầu cấp phát chờ duyệt: {q.Number}",
+                        $"{q.Department} · kho {q.Warehouse?.Name}", e, $"act:XK:{q.Id}:pending");
+                else if (q.Status == StockRequestStatus.Approved)
+                    Add(await UsersAsync(u => u.Role == AppRoles.Buyer), NotificationKind.Action, $"Yêu cầu cấp phát đã duyệt, chờ xuất kho: {q.Number}", $"{q.Department} · kho {q.Warehouse?.Name}", e, $"act:XK:{q.Id}:approved");
+                Owner(q.RequesterId, e, $"{q.Number}: {e.Action}");
                 break;
             }
             case DocType.Stocktake:
@@ -511,6 +524,20 @@ public class NotificationService
                 if (end.Date >= today && end.Date <= today.AddDays(a.Val("warranty-expiring")))
                     R(new[] { l.GoodsReceipt.ReceivedById }, NotificationKind.Reminder, $"Bảo hành {l.PurchaseOrderLine?.Description} ({l.GoodsReceipt.Number}) hết hạn {end.ToDate()}",
                         "Kiểm tra hàng và lập yêu cầu bảo hành nếu cần trước khi hết hạn.", DocType.PO, l.GoodsReceipt.PurchaseOrderId, $"rem:WR:{l.Id}:expiring");
+            }
+        }
+
+        // Lô còn trong kho sắp / đã hết hạn dùng: nhắc một lần cho mỗi lô và mốc (sắp hết / đã hết)
+        if (a.On("lot-expiry"))
+        {
+            var buyers = await UsersAsync(u => u.Role == AppRoles.Buyer);
+            var names = await _db.Items.AsNoTracking().Select(i => new { i.Id, i.Name }).ToDictionaryAsync(i => i.Id, i => i.Name);
+            var whNames = await _db.Warehouses.AsNoTracking().Select(w => new { w.Id, w.Name }).ToDictionaryAsync(w => w.Id, w => w.Name);
+            foreach (var l in (await LotStock.LoadAsync(_db)).Where(l => l.Expiry <= today.AddDays(a.Val("lot-expiry"))))
+            {
+                var past = l.Expiry < today;
+                created += Add(buyers, NotificationKind.Reminder, $"{names.GetValueOrDefault(l.ItemId)}: lô {l.LotNo ?? l.ReceiptNumber} {(past ? "đã hết" : "sắp hết")} hạn dùng {l.Expiry:dd/MM/yyyy}",
+                    $"Còn khoảng {l.Qty.ToQty()} tại {whNames.GetValueOrDefault(l.WarehouseId)}", null, $"rem:LOT:{l.ItemId}:{l.WarehouseId}:{l.LotNo}:{l.Expiry:yyyyMMdd}:{(past ? "past" : "soon")}", "/Inventory/Expiry");
             }
         }
 

@@ -87,6 +87,8 @@ public class SignatureService
             DocType.StandardPriceList => await _db.StandardPriceLists.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.EffectiveFrom, x.EffectiveTo,
                 Lines = x.Lines.OrderBy(l => l.ItemId).Select(l => new { l.ItemId, l.StandardPrice, l.CeilingPrice }) }).FirstOrDefaultAsync(),
             DocType.BankChange => await _db.VendorBankChanges.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.VendorId, x.OldBankAccount, x.NewBankName, x.NewBankAccount, x.RequestedById, x.VerifiedById }).FirstOrDefaultAsync(),
+            DocType.StockRequest => await _db.StockRequests.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.Department, x.WarehouseId, x.RequesterId,
+                Lines = x.Lines.OrderBy(l => l.ItemId).Select(l => new { l.ItemId, l.Quantity }) }).FirstOrDefaultAsync(),
             DocType.Stocktake => await _db.Stocktakes.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Number, x.WarehouseId, x.Date,
                 Lines = x.Lines.OrderBy(l => l.ItemId).Select(l => new { l.ItemId, l.SystemQty, l.CountedQty }) }).FirstOrDefaultAsync(),
             _ => null

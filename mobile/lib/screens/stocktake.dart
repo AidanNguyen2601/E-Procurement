@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart' hide Text;
 
 import '../api.dart';
@@ -6,6 +8,7 @@ import '../scanner.dart';
 import '../theme.dart';
 import '../ui_text.dart';
 import '../widgets.dart';
+import 'transfer.dart';
 
 String _plain(double v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
 
@@ -75,7 +78,15 @@ class _StocktakeListScreenState extends State<StocktakeListScreen> {
     final warehouses = (data?['warehouses'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final chosen = _warehouse ?? (warehouses.isEmpty ? null : warehouses.first['id'] as int);
     return Scaffold(
-      appBar: AppBar(title: const Text('Kiểm kê kho')),
+      appBar: AppBar(title: const Text('Kiểm kê kho'), actions: [
+        if (data?['canCount'] == true && warehouses.length > 1)
+          IconButton(
+            key: const Key('openTransfer'),
+            tooltip: tr('Chuyển kho'),
+            icon: const Icon(Icons.swap_horiz),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TransferScreen(api: widget.api, warehouses: warehouses, cameraBuilder: widget.cameraBuilder))),
+          ),
+      ]),
       body: data == null
           ? (_error == null ? const Center(child: CircularProgressIndicator()) : ErrorState(message: _error!, retry: _load))
           : data['canCount'] != true
@@ -135,6 +146,7 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
   final Map<int, TextEditingController> _counts = {};
   String? _error;
   String? _notice;
+  bool _restored = false;
   bool _busy = false;
 
   @override
@@ -151,6 +163,14 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
     super.dispose();
   }
 
+  String get _draftKey => 'stocktakeDraft:${widget.id}';
+
+  /// Lưu số đang gõ trên máy sau mỗi thay đổi, để thoát màn hình hay mất mạng giữa chừng không mất số đếm
+  Future<void> _saveDraft() async {
+    if (_data?['counting'] != true) return;
+    await widget.api.store.write(_draftKey, jsonEncode({for (final e in _counts.entries) '${e.key}': e.value.text}));
+  }
+
   List<Map<String, dynamic>> get _lines => (_data?['lines'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
 
   /// Nạp lại danh sách nhưng giữ số đang gõ dở
@@ -160,7 +180,20 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
       if (!mounted) return;
       for (final l in (data['lines'] as List).cast<Map<String, dynamic>>()) {
         final counted = (l['counted'] as num?)?.toDouble();
-        _counts.putIfAbsent(l['id'] as int, () => TextEditingController(text: counted == null ? '' : _plain(counted)));
+        _counts.putIfAbsent(l['id'] as int, () => TextEditingController(text: counted == null ? '' : _plain(counted))..addListener(_saveDraft));
+      }
+      final draft = _restored ? null : await widget.api.store.read(_draftKey);
+      _restored = true;
+      if (draft != null && data['counting'] == true) {
+        var changed = false;
+        (jsonDecode(draft) as Map<String, dynamic>).forEach((k, v) {
+          final c = _counts[int.tryParse(k)];
+          if (c != null && c.text != v) {
+            c.text = v as String;
+            changed = true;
+          }
+        });
+        if (changed) _notice = tr('Đã khôi phục số đếm chưa lưu từ lần trước.');
       }
       setState(() {
         _data = data;
@@ -240,6 +273,7 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
     });
     try {
       final r = await widget.api.post('stocktakes/${widget.id}/count', body: {'counts': counts, 'submit': submit}) as Map<String, dynamic>;
+      await widget.api.store.write(_draftKey, null);
       if (!mounted) return;
       if (submit) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message']}')));

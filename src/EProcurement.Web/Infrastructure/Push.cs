@@ -25,7 +25,7 @@ public enum PushResult { Sent, InvalidToken, Failed }
 
 public interface IPushTransport
 {
-    Task<PushResult> SendAsync(string token, string title, IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
+    Task<PushResult> SendAsync(string token, IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
 }
 
 /// <summary>Firebase Cloud Messaging HTTP v1: ký JWT bằng khóa tài khoản dịch vụ để lấy mã truy cập</summary>
@@ -67,11 +67,11 @@ public class FcmTransport : IPushTransport
         finally { Gate.Release(); }
     }
 
-    public async Task<PushResult> SendAsync(string token, string title, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    public async Task<PushResult> SendAsync(string token, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, $"https://fcm.googleapis.com/v1/projects/{Uri.EscapeDataString(_s.ProjectId!)}/messages:send")
         {
-            Content = new StringContent(JsonSerializer.Serialize(new { message = new { token, notification = new { title }, data, android = new { priority = "high" } } }), Encoding.UTF8, "application/json")
+            Content = new StringContent(JsonSerializer.Serialize(new { message = new { token, data, android = new { priority = "high" } } }), Encoding.UTF8, "application/json")
         };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await AccessTokenAsync(ct));
         using var res = await Http.SendAsync(req, ct);
@@ -81,8 +81,8 @@ public class FcmTransport : IPushTransport
 }
 
 /// <summary>
-/// Đẩy thông báo trong hệ thống tới điện thoại đang đăng nhập. Chỉ gửi tiêu đề (nội dung đi qua máy chủ của Google);
-/// mở ứng dụng để xem chi tiết. Chỉ thông báo mới trong một giờ, mỗi thông báo một lần.
+/// Báo điện thoại đang đăng nhập có thông báo mới. Tin đẩy chỉ chứa mã thông báo (không tiêu đề, không nội dung);
+/// ứng dụng nhận tin rồi tự lấy thông báo từ máy chủ như khi kiểm tra định kỳ. Chỉ thông báo mới trong một giờ, mỗi thông báo một lần.
 /// </summary>
 public class PushService
 {
@@ -111,7 +111,7 @@ public class PushService
                 try
                 {
                     var data = new Dictionary<string, string> { ["notificationId"] = n.Id.ToString() };
-                    var r = await _transport.SendAsync(session.PushToken!, n.Title, data, ct);
+                    var r = await _transport.SendAsync(session.PushToken!, data, ct);
                     if (r == PushResult.Sent) sent++;
                     else if (r == PushResult.InvalidToken) session.PushToken = null;
                     else failed = true;
