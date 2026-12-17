@@ -21,15 +21,19 @@ public class InventoryController : ProcControllerBase
     {
         var all = await Stock.LoadAsync(Db, DateTime.Today);
         var rows = state.HasValue ? all.Where(r => r.State == state).ToList() : all;
+        var val = await StockValuation.LoadAsync(Db);
+        ItemValue? V(StockRow r) => val.Items.TryGetValue((r.Policy.CompanyId, r.Item.Id), out var v) ? v : null;
         if (xlsx)
         {
             var t = new ReportTable
             {
-                Title = "Tồn kho", Columns = { new("Mã"), new("Hàng hóa"), new("ĐVT"), new("Tồn", ColumnKind.Number), new("Đang về", ColumnKind.Number), new("Điểm đặt lại", ColumnKind.Number), new("Tồn an toàn", ColumnKind.Number), new("Trạng thái"), new("Đề xuất đặt", ColumnKind.Number) },
-                Rows = rows.Select(r => new object?[] { r.Item.Code, r.Item.Name, r.Item.Unit, r.OnHand, r.OnOrder, r.Policy.ReorderPoint, r.Policy.SafetyStock, r.State.GetDisplayName(), r.Suggested }).ToList()
+                Title = "Tồn kho", Columns = { new("Mã"), new("Hàng hóa"), new("ĐVT"), new("Tồn", ColumnKind.Number), new("Đơn giá BQ", ColumnKind.Money), new("Giá trị tồn", ColumnKind.Money), new("Đang về", ColumnKind.Number), new("Điểm đặt lại", ColumnKind.Number), new("Tồn an toàn", ColumnKind.Number), new("Trạng thái"), new("Đề xuất đặt", ColumnKind.Number) },
+                Rows = rows.Select(r => new object?[] { r.Item.Code, r.Item.Name, r.Item.Unit, r.OnHand, V(r)?.AvgCost, V(r)?.Value, r.OnOrder, r.Policy.ReorderPoint, r.Policy.SafetyStock, r.State.GetDisplayName(), r.Suggested }).ToList()
             };
             return File(XlsxWriter.Write("Tồn kho " + DateTime.Today.ToString("yyyyMMdd"), null, new[] { t }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"ton-kho-{DateTime.Today:yyyyMMdd}.xlsx");
         }
+        ViewBag.Values = val.Items.GroupBy(k => k.Key.Item).ToDictionary(g => g.Key, g => { var q = g.Sum(x => x.Value.Qty); var v = g.Sum(x => x.Value.Value); return new ItemValue(q, v, q > 0 ? Math.Round(v / q, 2) : 0); });   // xem mọi pháp nhân: cộng các pháp nhân
+        ViewBag.TotalValue = val.TotalValue;
         ViewBag.Counts = all.GroupBy(r => r.State).ToDictionary(g => g.Key, g => g.Count()); ViewBag.State = state;
         var tracked = all.Select(r => r.Item.Id).ToList();
         ViewBag.Untracked = await Db.Items.AsNoTracking().Where(i => !tracked.Contains(i.Id)).OrderBy(i => i.Name).Take(500).ToListAsync();
@@ -43,6 +47,9 @@ public class InventoryController : ProcControllerBase
         var row = (await Stock.LoadAsync(Db, DateTime.Today, id)).FirstOrDefault();
         var p = row?.Policy ?? await Db.ItemStockPolicies.AsNoTracking().FirstOrDefaultAsync(x => x.ItemId == id) ?? new ItemStockPolicy { ItemId = id, TrackFrom = DateTime.Today };
         ViewBag.Item = item; ViewBag.Row = row; ViewBag.Policy = p;
+        var val = await StockValuation.LoadAsync(Db);
+        ViewBag.Value = val.Items.Where(k => k.Key.Item == id).Select(k => k.Value).ToList() is { Count: > 0 } vs ? new ItemValue(vs.Sum(v => v.Qty), vs.Sum(v => v.Value), vs.Sum(v => v.Qty) > 0 ? Math.Round(vs.Sum(v => v.Value) / vs.Sum(v => v.Qty), 2) : 0) : null;
+        ViewBag.MoveCost = val.MovementCost;
         await WarehouseStock.EnsureDefaultAsync(Db, Work);
         ViewBag.Warehouses = await Db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Code).ToListAsync();
         ViewBag.WhQty = (await WarehouseStock.LoadAsync(Db, new[] { id })).Where(s => s.Key.Item == id).ToDictionary(s => s.Key.Warehouse, s => s.Value);
@@ -57,16 +64,17 @@ public class InventoryController : ProcControllerBase
 
     [Authorize(Roles = AppRoles.Purchasing)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SavePolicy(int itemId, DateTime? trackFrom, decimal opening, decimal reorderPoint, decimal safetyStock, decimal reorderQty, int leadTimeDays, bool isActive = true, string? note = null)
+    public async Task<IActionResult> SavePolicy(int itemId, DateTime? trackFrom, decimal opening, decimal? openingUnitCost, decimal reorderPoint, decimal safetyStock, decimal reorderQty, int leadTimeDays, bool isActive = true, string? note = null)
     {
         IActionResult Back(string? err = null) { if (err != null) TempData["Error"] = err; return RedirectToAction(nameof(Item), new { id = itemId }); }
         if (!await Db.Items.AnyAsync(i => i.Id == itemId)) return NotFound();
         if (opening < 0 || reorderPoint < 0 || safetyStock < 0 || reorderQty < 0) return Back(I18n.T("Các số lượng không được âm."));
+        if (openingUnitCost < 0) return Back(I18n.T("Đơn giá không được âm."));
         if (leadTimeDays < 0 || leadTimeDays > 365) return Back(I18n.T("Thời gian giao hàng từ 0 đến 365 ngày."));
         if (reorderPoint > 0 && safetyStock > reorderPoint) return Back(I18n.T("Tồn an toàn không được lớn hơn điểm đặt hàng lại."));
         var p = await Db.ItemStockPolicies.FirstOrDefaultAsync(x => x.ItemId == itemId);
         var isNew = p == null; if (p == null) { p = new ItemStockPolicy { ItemId = itemId }; Db.ItemStockPolicies.Add(p); }
-        p.TrackFrom = (trackFrom ?? DateTime.Today).Date; p.Opening = opening; p.ReorderPoint = reorderPoint; p.SafetyStock = safetyStock; p.ReorderQty = reorderQty; p.LeadTimeDays = leadTimeDays;
+        p.TrackFrom = (trackFrom ?? DateTime.Today).Date; p.Opening = opening; p.OpeningUnitCost = openingUnitCost; p.ReorderPoint = reorderPoint; p.SafetyStock = safetyStock; p.ReorderQty = reorderQty; p.LeadTimeDays = leadTimeDays;
         p.IsActive = isActive; p.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(); p.UpdatedAt = DateTime.Now;
         await Db.SaveChangesAsync();
         TempData["Success"] = isNew ? I18n.T("Đã bắt đầu theo dõi tồn kho mặt hàng này.") : I18n.T("Đã lưu chính sách tồn kho.");

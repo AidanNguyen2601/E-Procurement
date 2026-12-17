@@ -455,3 +455,13 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 
 - Màn **Kiểm kê kho** có nút **Chuyển kho** (khi có từ hai kho): chọn kho đi / đến, quét mã hàng (mỗi lần cộng 1, camera đọc lại cùng mã trong 2 giây chỉ tính một lần), sửa số, **Lập phiếu chuyển kho**. Dùng cùng quy tắc với web (không vượt tồn kho đi).
 - Số đếm kiểm kê đang gõ được lưu trên máy sau mỗi thay đổi và tự khôi phục khi mở lại; lưu / gửi thành công thì xóa bản nháp.
+
+## 48. Giá trị tồn kho và báo cáo tiêu hao theo phòng ban
+
+- **Giá trị tồn** tính theo **bình quân gia quyền di động** cho từng mặt hàng trong mỗi pháp nhân (không tách theo kho; chuyển kho không đổi giá trị):
+  - nhập kho theo đơn giá trên PO (trước VAT, VND);
+  - tồn đầu kỳ theo **Đơn giá tồn đầu kỳ** nhập ở chính sách tồn kho của mặt hàng; để trống thì lấy giá tham khảo;
+  - xuất kho, trả nhà cung cấp và điều chỉnh kiểm kê tính theo đơn giá bình quân tại thời điểm phát sinh; trong cùng ngày, nhập được tính trước xuất.
+- Trang **Tồn kho** có ô tổng giá trị tồn và cột **Giá trị tồn** (rê chuột xem đơn giá bình quân); xuất Excel có thêm đơn giá bình quân và giá trị. Trang từng mặt hàng ghi giá trị và đơn giá bình quân.
+- **Báo cáo → Xuất kho & tiêu hao theo phòng ban**: giá trị xuất cho từng phòng ban trong kỳ (lọc phòng ban gồm đơn vị cấp dưới, lọc nhóm hàng), mặt hàng tiêu hao nhiều nhất, chi tiết phòng ban × mặt hàng, giá trị tồn hiện tại theo nhóm hàng. Đặt gửi email định kỳ được như các báo cáo khác.
+- **Giới hạn:** giá trị tính lại mỗi lần xem từ toàn bộ chứng từ (không lưu sổ giá vốn), không khóa sổ theo kỳ; sửa ngày hoặc hủy chứng từ cũ sẽ làm đổi giá vốn của các lần xuất sau đó. Xuất kho trước ngày bắt đầu theo dõi của mặt hàng không được tính. Báo cáo tự dựng chưa có nguồn dữ liệu tồn kho.
