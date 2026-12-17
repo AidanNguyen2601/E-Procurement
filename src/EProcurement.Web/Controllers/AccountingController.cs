@@ -46,7 +46,7 @@ public class AccountingController : Controller
     public async Task<IActionResult> Settings(AccountingSettings model, DateTime? from, DateTime? to, bool reset)
     {
         if (reset) model = new AccountingSettings();
-        foreach (var p in typeof(AccountingSettings).GetProperties().Where(p => p.PropertyType == typeof(string) && p.Name != nameof(AccountingSettings.CategoryAccounts)))
+        foreach (var p in typeof(AccountingSettings).GetProperties().Where(p => p.PropertyType == typeof(string) && p.Name != nameof(AccountingSettings.CategoryAccounts) && p.Name != nameof(AccountingSettings.DepartmentAccounts)))
             p.SetValue(model, ((string?)p.GetValue(model) ?? "").Trim());
         var errs = model.Validate();
         if (errs.Count > 0) TempData["Error"] = string.Join(" ", errs.Select(e => I18n.T(e)));

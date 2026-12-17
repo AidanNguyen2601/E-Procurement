@@ -52,10 +52,10 @@ public class ReportFilter
 
     public string Describe(IDictionary<int, string> categories, IDictionary<int, string> vendors)
     {
-        var parts = new List<string> { $"Từ {From.ToDate()} đến {To.ToDate()}" };
-        if (!string.IsNullOrEmpty(Department)) parts.Add("Phòng ban: " + Department + (Departments is { Count: > 1 } ? $" (gồm {Departments.Count - 1} đơn vị cấp dưới)" : ""));
-        if (CategoryId.HasValue && categories.TryGetValue(CategoryId.Value, out var c)) parts.Add("Nhóm hàng: " + c);
-        if (VendorId.HasValue && vendors.TryGetValue(VendorId.Value, out var v)) parts.Add("NCC: " + v);
+        var parts = new List<string> { I18n.T("Từ {0} đến {1}", From.ToString("dd/MM/yyyy"), To.ToString("dd/MM/yyyy")) };
+        if (!string.IsNullOrEmpty(Department)) parts.Add(I18n.T("Phòng ban:") + " " + Department + (Departments is { Count: > 1 } ? " " + I18n.T("(gồm {0} đơn vị cấp dưới)", Departments.Count - 1) : ""));
+        if (CategoryId.HasValue && categories.TryGetValue(CategoryId.Value, out var c)) parts.Add(I18n.T("Nhóm hàng:") + " " + c);
+        if (VendorId.HasValue && vendors.TryGetValue(VendorId.Value, out var v)) parts.Add(I18n.T("NCC:") + " " + v);
         return string.Join(" · ", parts);
     }
 }

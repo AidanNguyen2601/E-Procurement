@@ -5,6 +5,10 @@
     var inv = System.Globalization.CultureInfo.InvariantCulture; var me = User.GetUserId();
 }
 <div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In phiếu"]</button><a asp-action="Index" class="btn btn-light">@L["← Danh sách"]</a></div>
+@if (ViewBag.Budget is string budgetProblem)
+{
+    <div class="alert alert-warning small no-print" id="budgetWarning"><b>@L["Ngân sách"]:</b> @budgetProblem</div>
+}
 @if (mayDecide)
 {
     <div class="card mb-3 border-warning no-print"><div class="card-body">

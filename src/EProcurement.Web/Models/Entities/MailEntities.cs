@@ -85,6 +85,8 @@ public class ReportSubscription
     public ReportPeriod Period { get; set; } = ReportPeriod.PreviousWeek;
     [StringLength(150)] public string? Department { get; set; }
     public bool AttachExcel { get; set; } = true;
+    /// <summary>Ngôn ngữ thư: null = tiếng Việt, "en" = tiếng Anh</summary>
+    [StringLength(2)] public string? Language { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? LastSentAt { get; set; }

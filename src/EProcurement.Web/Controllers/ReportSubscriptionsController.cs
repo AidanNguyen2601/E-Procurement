@@ -68,7 +68,7 @@ public class ReportSubscriptionsController : ProcControllerBase
         if (!ModelState.IsValid) { await LoadAsync(); return View("Form", m); }
 
         s.ReportKey = m.ReportKey; s.Frequency = m.Frequency; s.DayOfWeek = m.DayOfWeek; s.DayOfMonth = m.DayOfMonth; s.Hour = m.Hour; s.Period = m.Period;
-        s.Department = string.IsNullOrWhiteSpace(m.Department) ? null : m.Department.Trim(); s.AttachExcel = m.AttachExcel; s.IsActive = m.IsActive;
+        s.Department = string.IsNullOrWhiteSpace(m.Department) ? null : m.Department.Trim(); s.AttachExcel = m.AttachExcel; s.IsActive = m.IsActive; s.Language = m.Language == I18n.EnCode ? I18n.EnCode : null;
         if (create) Db.ReportSubscriptions.Add(s); else { s.FailedRuns = 0; s.LastError = null; }
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lưu. Báo cáo gửi {0}.", ReportSchedule.Describe(s));

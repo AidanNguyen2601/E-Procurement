@@ -22,6 +22,21 @@ public class AccountingSettings
     public string Pit { get; set; } = "3335";
     /// <summary>Mỗi dòng "MÃ NHÓM HÀNG=TÀI KHOẢN", ví dụ VPP=6422</summary>
     public string CategoryAccounts { get; set; } = "";
+    /// <summary>Chi phí khi xuất kho cho phòng ban (mặc định chi phí quản lý doanh nghiệp)</summary>
+    public string IssueExpense { get; set; } = "642";
+    /// <summary>Mỗi dòng "TÊN PHÒNG BAN=TÀI KHOẢN", ví dụ Phân xưởng 1=6272</summary>
+    public string DepartmentAccounts { get; set; } = "";
+    /// <summary>Kiểm kê thiếu chờ xử lý / thừa chờ giải quyết</summary>
+    public string StockShortage { get; set; } = "1381";
+    public string StockSurplus { get; set; } = "3381";
+
+    private static Dictionary<string, string> Map(string? text) =>
+        (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.Split('=', 2, StringSplitOptions.TrimEntries)).Where(p => p.Length == 2 && p[0].Length > 0 && p[1].Length > 0)
+            .GroupBy(p => p[0], StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First()[1], StringComparer.OrdinalIgnoreCase);
+
+    public Dictionary<string, string> DepartmentMap() => Map(DepartmentAccounts);
+    public string IssueExpenseFor(string? department) => department != null && DepartmentMap().TryGetValue(department, out var a) ? a : IssueExpense;
 
     public Dictionary<string, string> CategoryMap() =>
         (CategoryAccounts ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -35,9 +50,11 @@ public class AccountingSettings
     {
         var errs = new List<string>();
         foreach (var (name, v) in new[] { ("Phải trả NCC", Payable), ("Thuế GTGT đầu vào", VatInput), ("Hàng / chi phí mặc định", Expense), ("Tiền gửi ngân hàng", Bank),
-                     ("Thu nhập tài chính (chiết khấu)", FinIncome), ("Thu nhập khác (phạt)", OtherIncome), ("Thuế GTGT nhà thầu", FctVat), ("Thuế TNDN nhà thầu", FctCit), ("Thuế TNCN", Pit) })
+                     ("Thu nhập tài chính (chiết khấu)", FinIncome), ("Thu nhập khác (phạt)", OtherIncome), ("Thuế GTGT nhà thầu", FctVat), ("Thuế TNDN nhà thầu", FctCit), ("Thuế TNCN", Pit),
+                     ("Chi phí xuất kho cho phòng ban", IssueExpense), ("Kiểm kê thiếu", StockShortage), ("Kiểm kê thừa", StockSurplus) })
             if (!ValidAccount(v)) errs.Add($"Tài khoản «{name}» không hợp lệ (chỉ chữ số, tối đa 12 ký tự).");
         foreach (var kv in CategoryMap()) if (!ValidAccount(kv.Value)) errs.Add($"Tài khoản của nhóm {kv.Key} không hợp lệ.");
+        foreach (var kv in DepartmentMap()) if (!ValidAccount(kv.Value)) errs.Add($"Tài khoản của phòng ban {kv.Key} không hợp lệ.");
         return errs;
     }
     public static bool ValidAccount(string? a) => !string.IsNullOrWhiteSpace(a) && a.Trim().Length <= 12 && a.Trim().All(char.IsDigit);
@@ -47,7 +64,7 @@ public class AccountingSettings
 public record JournalLine(DateTime Date, string DocType, string DocNumber, string Description, string Debit, string Credit, decimal Amount,
     string VendorCode, string VendorName, string TaxCode, string? Reference);
 
-/// <summary>Lập bút toán từ hóa đơn, thanh toán, hóa đơn ghi có. Các hàm thuần (không đọc dữ liệu) để kiểm thử.</summary>
+/// <summary>Lập bút toán từ hóa đơn, thanh toán, hóa đơn ghi có, xuất kho và kiểm kê. Các hàm thuần (không đọc dữ liệu) để kiểm thử.</summary>
 public static class AccountingRules
 {
     public static readonly InvoiceStatus[] ExportableInvoice = { InvoiceStatus.Matched, InvoiceStatus.PaymentRequested, InvoiceStatus.Paid };
@@ -110,6 +127,33 @@ public static class AccountingRules
         return res.Count == 0 ? Fail("Chứng từ không có giá trị") : new Result(res, null);
     }
 
+    /// <summary>Một lần hàng ra / vào kho đã tính giá vốn (xuất kho, điều chỉnh kiểm kê)</summary>
+    public record StockMove(int Id, DateTime Date, StockMovementType Type, decimal Quantity, decimal Cost, string? Department, string? Category, string Document, string Warehouse);
+
+    /// <summary>
+    /// Kho: xuất cho phòng ban Nợ chi phí (theo phòng ban) / Có tài khoản hàng (theo nhóm hàng); kiểm kê thiếu Nợ 1381 / Có hàng; kiểm kê thừa Nợ hàng / Có 3381.
+    /// Hàng vào kho đã ghi qua hóa đơn (Nợ hàng / Có 331) nên không lập lại từ phiếu nhận; chuyển kho không đổi tài khoản nên không có bút toán.
+    /// Gộp theo ngày, chứng từ, phòng ban và cặp tài khoản.
+    /// </summary>
+    public static Result ForStock(IReadOnlyList<StockMove> moves, AccountingSettings s)
+    {
+        if (moves.Any(m => m.Cost < 0)) return Fail("Giá vốn âm");
+        var res = new List<JournalLine>();
+        foreach (var g in moves.Where(m => m.Cost > 0).GroupBy(m =>
+                 {
+                     var stock = s.ExpenseFor(m.Category);
+                     return m.Type == StockMovementType.Issue ? (m.Date.Date, m.Document, Dept: m.Department ?? "", Dr: s.IssueExpenseFor(m.Department), Cr: stock, Kind: "Xuất kho")
+                         : m.Quantity < 0 ? (m.Date.Date, m.Document, Dept: "", Dr: s.StockShortage, Cr: stock, Kind: "Kiểm kê thiếu")
+                         : (m.Date.Date, m.Document, Dept: "", Dr: stock, Cr: s.StockSurplus, Kind: "Kiểm kê thừa");
+                 }))
+        {
+            var k = g.Key;
+            var desc = k.Kind == "Xuất kho" ? $"Xuất kho cho {(k.Dept == "" ? "(không ghi phòng ban)" : k.Dept)} – {g.First().Warehouse}" : $"{k.Kind} – {g.First().Warehouse}";
+            res.Add(new JournalLine(k.Date, k.Kind, k.Document, desc, k.Dr, k.Cr, g.Sum(m => m.Cost), "", k.Dept, "", null));
+        }
+        return new Result(res, null);
+    }
+
     private static Result Fail(string why) => new(new List<JournalLine>(), why);
     private static JournalLine Line(DateTime d, string type, string no, string desc, string dr, string cr, decimal amount, Vendor v, string? reference) =>
         new(d.Date, type, no, desc, dr, cr, amount, v.Code, v.Name, v.TaxCode, reference);
@@ -159,7 +203,11 @@ public class AccountingExportService
         public List<int> InvoiceIds { get; } = new();
         public List<int> PaymentIds { get; } = new();
         public List<int> CreditIds { get; } = new();
-        public int Documents => InvoiceIds.Count + PaymentIds.Count + CreditIds.Count;
+        public List<int> MovementIds { get; } = new();
+        /// <summary>Phát sinh kho trong kỳ nhưng chưa khóa sổ (giá vốn chưa chốt) – chưa xuất</summary>
+        public int MovementsNotClosed { get; set; }
+        public DateTime? LockedThrough { get; set; }
+        public int Documents => InvoiceIds.Count + PaymentIds.Count + CreditIds.Count + MovementIds.Count;
         public decimal Total => Lines.Sum(l => l.Amount);
     }
 
@@ -194,7 +242,30 @@ public class AccountingExportService
             var r = AccountingRules.ForCreditNote(x, x.Vendor!, s);
             if (r.Ok) { p.Lines.AddRange(r.Lines); p.CreditIds.Add(x.Id); } else p.Problems.Add(("Ghi có", x.Number, r.Problem!));
         }
+        await AddStockAsync(p, s, f, t, onlyBatch);
         return p;
+    }
+
+    /// <summary>Xuất kho và điều chỉnh kiểm kê đã nằm trong kỳ khóa sổ (giá vốn đã chốt)</summary>
+    private async Task AddStockAsync(Preview p, AccountingSettings s, DateTime f, DateTime t, int? onlyBatch)
+    {
+        var locks = InventoryLock.Active(await _db.InventoryCloses.AsNoTracking().Where(c => c.ReopenedAt == null).ToListAsync());
+        p.LockedThrough = locks.Count == 0 ? null : locks.Values.Min();
+        var q = _db.StockMovements.AsNoTracking().Where(m => m.Type == StockMovementType.Issue || m.Type == StockMovementType.Adjust);
+        q = onlyBatch != null ? q.Where(m => m.AccountingBatchId == onlyBatch) : q.Where(m => m.AccountingBatchId == null && m.Date >= f && m.Date < t);
+        var rows = await q.Select(m => new { m.Id, m.CompanyId, m.Date, m.Type, m.Quantity, m.Department, Cat = m.Item!.Category!.Code, Req = _db.StockRequests.Where(r => r.Id == m.StockRequestId).Select(r => r.Number).FirstOrDefault(),
+                Kk = _db.Stocktakes.Where(k => k.Id == m.StocktakeId).Select(k => k.Number).FirstOrDefault(), Wh = _db.Warehouses.Where(w => w.Id == m.WarehouseId).Select(w => w.Name).FirstOrDefault() })
+            .OrderBy(m => m.Date).ThenBy(m => m.Id).ToListAsync();
+        if (rows.Count == 0) return;
+        var closed = rows.Where(m => onlyBatch != null || (locks.TryGetValue(m.CompanyId, out var l) && m.Date.Date <= l)).ToList();
+        p.MovementsNotClosed = rows.Count - closed.Count;
+        if (closed.Count == 0) return;
+        var cost = (await StockValuation.LoadAsync(_db)).MovementCost;
+        var moves = closed.Select(m => new AccountingRules.StockMove(m.Id, m.Date, m.Type, m.Quantity, cost.GetValueOrDefault(m.Id), m.Department, m.Cat,
+            m.Req ?? m.Kk ?? $"XK-{m.Id}", m.Wh ?? "")).ToList();
+        var r = AccountingRules.ForStock(moves, s);
+        if (!r.Ok) { p.Problems.Add(("Kho", "", r.Problem!)); return; }
+        p.Lines.AddRange(r.Lines); p.MovementIds.AddRange(moves.Select(m => m.Id));
     }
 
     /// <summary>Chốt đợt: ghi đợt xuất và đánh dấu từng chứng từ (không xuất trùng lần sau)</summary>
@@ -203,13 +274,14 @@ public class AccountingExportService
         var b = new AccountingBatch
         {
             Number = await DocNumbers.NextAsync(_db.AccountingBatches.Select(x => x.Number), "KT"), CreatedById = userId, FromDate = from.Date, ToDate = to.Date,
-            InvoiceCount = p.InvoiceIds.Count, PaymentCount = p.PaymentIds.Count, CreditNoteCount = p.CreditIds.Count, LineCount = p.Lines.Count, TotalAmount = p.Total, Note = note
+            InvoiceCount = p.InvoiceIds.Count, PaymentCount = p.PaymentIds.Count, CreditNoteCount = p.CreditIds.Count, StockMovementCount = p.MovementIds.Count, LineCount = p.Lines.Count, TotalAmount = p.Total, Note = note
         };
         _db.AccountingBatches.Add(b);
         await _db.SaveChangesAsync();
         foreach (var i in await _db.Invoices.Where(x => p.InvoiceIds.Contains(x.Id)).ToListAsync()) i.AccountingBatchId = b.Id;
         foreach (var x in await _db.Payments.Where(x => p.PaymentIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
         foreach (var x in await _db.VendorCreditNotes.Where(x => p.CreditIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
+        foreach (var x in await _db.StockMovements.Where(x => p.MovementIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
         await _db.SaveChangesAsync();
         return b;
     }

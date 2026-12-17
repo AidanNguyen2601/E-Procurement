@@ -86,9 +86,9 @@ class _TransferScreenState extends State<TransferScreen> {
       _error = null;
     });
     try {
-      final r = await widget.api.post('transfers', body: {'fromWarehouseId': _from, 'toWarehouseId': _to, 'lines': lines}) as Map<String, dynamic>;
+      final r = await widget.api.submit('transfers', {'fromWarehouseId': _from, 'toWarehouseId': _to, 'lines': lines}, label: tr('Chuyển kho'));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? r['number']}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r == null ? tr('Mất mạng: đã lưu, sẽ tự gửi khi có mạng (xem ở «Chờ gửi»).') : '${r['message'] ?? r['number']}')));
       Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

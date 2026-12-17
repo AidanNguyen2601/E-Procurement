@@ -104,10 +104,10 @@ public static class ReportSchedule
                 sb.Append("</tr>");
             }
             sb.Append("</table>");
-            if (t.Rows.Count > topRows) sb.Append("<p style=\"color:#888;font-size:12px\">").Append(enc($"Hiển thị {topRows}/{t.Rows.Count} dòng đầu.")).Append(attached ? " Xem đầy đủ trong tệp Excel đính kèm." : "").Append("</p>");
+            if (t.Rows.Count > topRows) sb.Append("<p style=\"color:#888;font-size:12px\">").Append(enc(I18n.T("Hiển thị {0}/{1} dòng đầu.", topRows, t.Rows.Count))).Append(attached ? " " + I18n.T("Xem đầy đủ trong tệp Excel đính kèm.") : "").Append("</p>");
         }
-        sb.Append("<p style=\"margin:16px 0\"><a href=\"").Append(enc(link)).Append("\" style=\"background:#4f46e5;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none\">Mở báo cáo trên hệ thống</a></p>");
-        sb.Append("<p style=\"color:#888;font-size:12px\">Email gửi theo đăng ký báo cáo định kỳ; thay đổi hoặc hủy ở Báo cáo → Báo cáo gửi email.</p></div>");
+        sb.Append("<p style=\"margin:16px 0\"><a href=\"").Append(enc(link)).Append("\" style=\"background:#4f46e5;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none\">").Append(enc(I18n.T("Mở báo cáo trên hệ thống"))).Append("</a></p>");
+        sb.Append("<p style=\"color:#888;font-size:12px\">").Append(enc(I18n.T("Email gửi theo đăng ký báo cáo định kỳ; thay đổi hoặc hủy ở Báo cáo → Báo cáo gửi email."))).Append("</p></div>");
         return sb.ToString();
     }
 }
@@ -150,6 +150,15 @@ public static class ReportMailer
     /// <summary>Dựng báo cáo theo quyền của người đăng ký và gửi cho họ. Trả về thông báo lỗi, null nếu đã gửi.</summary>
     public static async Task<string?> SendAsync(IServiceProvider sp, ReportSubscription s, DateTime now, CancellationToken ct = default)
     {
+        // thư theo ngôn ngữ người đăng ký chọn: dựng báo cáo, tiêu đề, nội dung và tệp Excel trong văn hóa đó
+        var (ui, cul) = (System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CultureInfo.CurrentCulture);
+        if (s.Language == I18n.EnCode) System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(I18n.EnCode);
+        try { return await BuildAndSendAsync(sp, s, now, ct); }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = ui; System.Globalization.CultureInfo.CurrentCulture = cul; }
+    }
+
+    private static async Task<string?> BuildAndSendAsync(IServiceProvider sp, ReportSubscription s, DateTime now, CancellationToken ct)
+    {
         var db = sp.GetRequiredService<EProcDbContext>();
         var user = s.User ?? await db.Users.FirstOrDefaultAsync(u => u.Id == s.UserId, ct);
         if (user is not { IsActive: true }) return "Người đăng ký đã ngừng hoạt động";
@@ -187,12 +196,12 @@ public static class ReportMailer
         var link = $"{cfg.BaseUrl.TrimEnd('/')}/Reports/Show/{s.ReportKey}?From={from:yyyy-MM-dd}&To={to:yyyy-MM-dd}" + (f.Department == null ? "" : "&Department=" + Uri.EscapeDataString(f.Department));
         using var msg = new MailMessage(new MailAddress(cfg.From, cfg.FromName), new MailAddress(user.Email!, user.FullName))
         {
-            Subject = $"[{company}] {result.Title} – {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}", IsBodyHtml = true,
+            Subject = $"[{company}] {result.Title} – " + I18n.T("{0} đến {1}", from.ToString("dd/MM/yyyy"), to.ToString("dd/MM/yyyy")), IsBodyHtml = true,
             Body = ReportSchedule.Html(company, result, filterText, link, s.AttachExcel)
         };
         if (s.AttachExcel)
         {
-            var kpis = new ReportTable { Title = "Chỉ tiêu", Columns = { new("Chỉ tiêu"), new("Giá trị"), new("Ghi chú") }, Rows = result.Kpis.Select(k => new object?[] { k.Label, k.Value, k.Hint }).ToList() };
+            var kpis = new ReportTable { Title = I18n.T("Chỉ tiêu"), Columns = { new(I18n.T("Chỉ tiêu")), new(I18n.T("Giá trị")), new(I18n.T("Ghi chú")) }, Rows = result.Kpis.Select(k => new object?[] { k.Label, k.Value, k.Hint }).ToList() };
             var bytes = XlsxWriter.Write(result.Title, filterText, new[] { kpis }.Concat(result.Tables));
             msg.Attachments.Add(new System.Net.Mail.Attachment(new MemoryStream(bytes), $"bao-cao-{s.ReportKey}-{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
         }

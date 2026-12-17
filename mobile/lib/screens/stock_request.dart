@@ -33,8 +33,8 @@ class StockRequestListScreen extends StatelessWidget {
     String message;
     var done = false;
     try {
-      final r = await api.post('stock-requests/${item['id']}/cancel', body: {'reason': text}) as Map<String, dynamic>;
-      message = '${r['message']}';
+      final r = await api.submit('stock-requests/${item['id']}/cancel', {'reason': text}, label: '${tr('Hủy yêu cầu')} ${item['number']}');
+      message = r == null ? tr('Mất mạng: đã lưu, sẽ tự gửi khi có mạng (xem ở «Chờ gửi»).') : '${r['message']}';
       done = true;
     } on ApiException catch (e) {
       message = e.message;
@@ -164,9 +164,10 @@ class _StockRequestFormScreenState extends State<StockRequestFormScreen> {
       _error = null;
     });
     try {
-      final r = await widget.api.post('stock-requests', body: {'warehouseId': _warehouse, 'neededDate': _iso(_needed), 'purpose': _purpose.text.trim(), 'lines': lines}) as Map<String, dynamic>;
+      final r = await widget.api.submit('stock-requests', {'warehouseId': _warehouse, 'neededDate': _iso(_needed), 'purpose': _purpose.text.trim(), 'lines': lines},
+          label: '${tr('Yêu cầu cấp phát')} ${_purpose.text.trim()}');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message']}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r == null ? tr('Mất mạng: đã lưu, sẽ tự gửi khi có mạng (xem ở «Chờ gửi»).') : '${r['message']}')));
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

@@ -32,3 +32,15 @@ public class MobileErrorReport
     [StringLength(4000)] public string? Stack { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
+
+/// <summary>Kết quả của một thao tác điện thoại đã xử lý, theo mã định danh ứng dụng gửi kèm (gửi lại sau khi mất mạng không tạo trùng)</summary>
+public class MobileRequestLog
+{
+    public long Id { get; set; }
+    public int UserId { get; set; }
+    [Required, StringLength(64)] public string Key { get; set; } = string.Empty;
+    [Required, StringLength(200)] public string Path { get; set; } = string.Empty;
+    public int Status { get; set; }
+    public string? Response { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}

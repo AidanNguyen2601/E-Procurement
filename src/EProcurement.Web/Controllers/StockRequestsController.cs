@@ -140,6 +140,8 @@ public class StockRequestsController : ProcControllerBase
         ViewBag.Lots = lots.Where(l => l.WarehouseId == r.WarehouseId).ToLookup(l => l.ItemId);
         ViewBag.Issued = await Db.StockMovements.AsNoTracking().Where(m => m.StockRequestId == id).OrderBy(m => m.Id).ToListAsync();
         ViewBag.MayDecide = r.Status == StockRequestStatus.Pending && StockRequestRules.MayDecide(r, Me, Role, User.GetDepartment());
+        if (r.Status == StockRequestStatus.Pending && !string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase)
+            && await HttpContext.RequestServices.GetRequiredService<BudgetService>().CheckAsync(r) is { } check) ViewBag.Budget = BudgetService.Problem(check);
         ViewBag.History = await HistoryAsync(DocType.StockRequest, id);
         ViewData["RowVersion"] = Concurrency.Token(r);
         return View(r);
@@ -155,6 +157,13 @@ public class StockRequestsController : ProcControllerBase
         if (r.Status != StockRequestStatus.Pending) { TempData["Error"] = I18n.T("Phiếu không còn chờ duyệt."); return Back(); }
         if (!StockRequestRules.MayDecide(r, Me, Role, User.GetDepartment())) return Forbid();
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do từ chối."); return Back(); }
+        if (approve && !string.Equals(Settings.BudgetControl, "Off", StringComparison.OrdinalIgnoreCase)
+            && await HttpContext.RequestServices.GetRequiredService<BudgetService>().CheckAsync(r) is { } check && BudgetService.Problem(check) is string budget)
+        {
+            if (string.Equals(Settings.BudgetControl, "Block", StringComparison.OrdinalIgnoreCase)) { TempData["Error"] = I18n.T("Không duyệt được – vượt / chưa có ngân sách: ") + budget; return Back(); }
+            if (string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Phiếu vượt / chưa có ngân sách – nhập ý kiến (lý do chấp thuận) khi duyệt. ") + budget; return Back(); }
+            comment = $"{comment.Trim()} [Duyệt vượt ngân sách: {BudgetService.Problem(check, localize: false)}]";
+        }
         r.Status = approve ? StockRequestStatus.Approved : StockRequestStatus.Rejected; r.DecidedById = Me; r.DecidedAt = DateTime.Now; r.DecisionNote = Clip(comment, 500);
         Log(DocType.StockRequest, id, approve ? "Trưởng bộ phận duyệt yêu cầu cấp phát" : "Từ chối yêu cầu cấp phát", r.DecisionNote);
         await Db.SaveChangesAsync();

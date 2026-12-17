@@ -2,7 +2,7 @@
 @{
     var e = Model.Editing;
     var total = Model.Rows.Sum(r => r.Budget.Amount); var used = Model.Rows.Sum(r => r.Used);
-    var ordered = Model.Rows.Sum(r => r.Ordered); var reserved = Model.Rows.Sum(r => r.Reserved); var pending = Model.Rows.Sum(r => r.Pending);
+    var ordered = Model.Rows.Sum(r => r.Ordered); var reserved = Model.Rows.Sum(r => r.Reserved); var pending = Model.Rows.Sum(r => r.Pending); var issued = Model.Rows.Sum(r => r.Issued);
 }
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
     <a asp-action="Transfers" asp-route-year="@Model.Year" class="btn btn-sm btn-outline-primary">@L["Chuyển ngân sách"]</a>
@@ -44,7 +44,7 @@
 }
 
 <div class="card mb-3"><div class="card-body p-0"><table class="table mb-0 align-middle">
-    <thead><tr><th>@L["Phòng ban"]</th><th>@L["Nhóm hàng"]</th><th class="money">@L["Ngân sách"]</th><th class="money">@L["Đã đặt hàng"]</th><th class="money">@L["Giữ chỗ"]</th><th class="money">@L["Cam kết HĐ (dự báo)"]</th><th class="money">@L["Còn lại"]</th><th style="width:180px">@L["Đã dùng"]</th><th class="money">@L["Chờ duyệt"]</th><th></th></tr></thead>
+    <thead><tr><th>@L["Phòng ban"]</th><th>@L["Nhóm hàng"]</th><th class="money">@L["Ngân sách"]</th><th class="money">@L["Đã đặt hàng"]</th><th class="money">@L["Giữ chỗ"]</th>@if (issued > 0) { <th class="money">@L["Đã xuất kho"]</th> }<th class="money">@L["Cam kết HĐ (dự báo)"]</th><th class="money">@L["Còn lại"]</th><th style="width:180px">@L["Đã dùng"]</th><th class="money">@L["Chờ duyệt"]</th><th></th></tr></thead>
     <tbody>
     @foreach (var r in Model.Rows)
     {
@@ -55,7 +55,7 @@
             <td>@(r.Budget.Category?.Name ?? L["Tất cả nhóm hàng"]) @if (!string.IsNullOrEmpty(r.Budget.Note)) { <div class="small text-muted">@r.Budget.Note</div> }</td>
             <td class="money">@r.Budget.Amount.ToMoney()</td>
             <td class="money">@r.Ordered.ToMoney()</td>
-            <td class="money">@r.Reserved.ToMoney()</td>
+            <td class="money">@r.Reserved.ToMoney()</td>@if (issued > 0) { <td class="money">@r.Issued.ToMoney()</td> }
             <td class="money text-muted">@(r.Committed == 0 ? "—" : r.Committed.ToMoney())@if (r.Committed > 0) { <div class="small" title="@L["Ngân sách trừ max(đã dùng, đã đặt hàng + cam kết)"]">@L["còn"] @r.AvailableAfterCommitments.ToMoney()</div> }</td>
             <td class="money @(r.Available < 0 ? "text-danger fw-semibold" : "")">@r.Available.ToMoney()</td>
             <td><div class="d-flex align-items-center gap-2" title="@L["{0}% đã dùng", pct]">

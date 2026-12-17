@@ -16,12 +16,13 @@ public partial class MobileApiController
     {
         if (!await MayStocktakeAsync()) return Forbid(MobileAuthHandler.SchemeName);
         var k = (code ?? "").Trim();
-        var item = k.Length == 0 ? null : await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => (i.Barcode == k || i.Code == k) && _db.ItemStockPolicies.Any(p => p.IsActive && p.ItemId == i.Id));
+        var codes = Gs1.LookupCodes(k);
+        var item = k.Length == 0 ? null : await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => (codes.Contains(i.Barcode!) || i.Code == k) && _db.ItemStockPolicies.Any(p => p.IsActive && p.ItemId == i.Id));
         if (item == null) return NotFound(new { error = I18n.T("Không tìm thấy mặt hàng đang theo dõi tồn kho có mã này.") });
         return Ok(new { item.Id, item.Code, item.Name, item.Unit, onHand = await WarehouseStock.OnHandAsync(_db, item.Id, warehouseId) });
     }
 
-    [HttpPost("transfers")]
+    [HttpPost("transfers"), Idempotent]
     public async Task<IActionResult> Transfer(MobileTransfer m)
     {
         if (!await MayStocktakeAsync()) return Forbid(MobileAuthHandler.SchemeName);

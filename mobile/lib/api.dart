@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -172,6 +173,14 @@ class Api {
 
   /// Xóa phiên trên máy.
   Future<void> forget() async {
+    // thao tác chờ gửi thuộc người vừa đăng xuất: không gửi dưới tài khoản khác, chuyển sang danh sách bị từ chối để người dùng biết
+    final pending = await _readList(outboxKey);
+    if (pending.isNotEmpty) {
+      final failed = await _readList(outboxFailedKey);
+      failed.addAll(pending.map((i) => {...i, 'error': 'Đã đăng xuất trước khi gửi – thao tác chưa được gửi.', 'failedAt': DateTime.now().toIso8601String()}));
+      await _writeList(outboxFailedKey, failed);
+      await _writeList(outboxKey, []);
+    }
     _token = null;
     entity = null;
     staleSince.value = null;
@@ -267,6 +276,84 @@ class Api {
   /// POST tùy ý; trả về phần thân JSON.
   Future<dynamic> post(String path, {Map<String, dynamic>? body}) => _send('POST', path, body: body ?? {});
 
+  // ---- hàng chờ gửi khi mất mạng
+  static const outboxKey = 'outbox', outboxFailedKey = 'outboxFailed';
+
+  /// Số thao tác đang chờ gửi; số thao tác máy chủ đã từ chối khi gửi lại (cần người dùng xem)
+  final outboxCount = ValueNotifier<int>(0);
+  final outboxFailed = ValueNotifier<int>(0);
+
+  static String _newKey() {
+    final r = Random.secure();
+    return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  Future<List<Map<String, dynamic>>> _readList(String key) async =>
+      ((jsonDecode(await store.read(key) ?? '[]') as List).cast<Map<String, dynamic>>());
+
+  Future<void> _writeList(String key, List<Map<String, dynamic>> list) async {
+    await store.write(key, list.isEmpty ? null : jsonEncode(list));
+    if (key == outboxKey) outboxCount.value = list.length;
+    if (key == outboxFailedKey) outboxFailed.value = list.length;
+  }
+
+  /// Gửi một thao tác ghi kèm mã định danh (máy chủ không tạo trùng khi gửi lại). Mất mạng: giữ vào hàng chờ, trả về null.
+  /// [label] là mô tả ngắn để hiện trong danh sách chờ gửi.
+  Future<Map<String, dynamic>?> submit(String path, Map<String, dynamic> body, {required String label}) async {
+    final key = _newKey();
+    try {
+      return await _send('POST', path, body: body, idempotencyKey: key) as Map<String, dynamic>;
+    } on ApiException catch (e) {
+      if (e.status != 0) rethrow;
+      final list = await _readList(outboxKey);
+      list.add({'key': key, 'path': path, 'body': body, 'label': label, 'at': DateTime.now().toIso8601String()});
+      await _writeList(outboxKey, list);
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> outbox() => _readList(outboxKey);
+  Future<List<Map<String, dynamic>>> failedOutbox() => _readList(outboxFailedKey);
+
+  Future<void> loadOutboxCounts() async {
+    outboxCount.value = (await _readList(outboxKey)).length;
+    outboxFailed.value = (await _readList(outboxFailedKey)).length;
+  }
+
+  Future<void> clearFailedOutbox() => _writeList(outboxFailedKey, []);
+
+  bool _flushing = false;
+
+  /// Gửi lần lượt các thao tác đang chờ (đúng thứ tự). Còn mất mạng thì dừng, giữ nguyên phần còn lại.
+  /// Máy chủ từ chối (đã có người xử lý, hết hàng…) thì chuyển sang danh sách lỗi kèm lý do. Trả về số thao tác đã gửi được.
+  Future<int> flushOutbox() async {
+    if (_flushing || !signedIn) return 0;
+    _flushing = true;
+    var sent = 0;
+    try {
+      while (true) {
+        final list = await _readList(outboxKey);
+        if (list.isEmpty) break;
+        final item = list.first;
+        try {
+          await _send('POST', item['path'] as String, body: (item['body'] as Map).cast<String, dynamic>(), idempotencyKey: item['key'] as String);
+          sent++;
+        } on ApiException catch (e) {
+          if (e.status == 0 || e.status == 401 || e.status == 429 || e.status >= 500) break;   // thử lại lần sau
+          final failed = await _readList(outboxFailedKey);
+          failed.add({...item, 'error': e.message, 'failedAt': DateTime.now().toIso8601String()});
+          await _writeList(outboxFailedKey, failed);
+        }
+        final rest = await _readList(outboxKey);
+        if (rest.isNotEmpty && rest.first['key'] == item['key']) rest.removeAt(0);
+        await _writeList(outboxKey, rest);
+      }
+    } finally {
+      _flushing = false;
+    }
+    return sent;
+  }
+
   /// Hỏi máy chủ phiên bản tối thiểu / mới nhất; null nếu không liên lạc được (không chặn người dùng).
   Future<VersionStatus?> checkVersion() async {
     try {
@@ -326,13 +413,14 @@ class Api {
     throw ApiException(response.statusCode, (data is Map ? data['error'] as String? : null) ?? 'Lỗi máy chủ (${response.statusCode}).');
   }
 
-  Future<dynamic> _send(String method, String path, {Map<String, dynamic>? body, bool anonymous = false}) async {
+  Future<dynamic> _send(String method, String path, {Map<String, dynamic>? body, bool anonymous = false, String? idempotencyKey}) async {
     final http.Response response;
     try {
       final request = http.Request(method, Uri.parse('$server/api/mobile/$path'));
       request.headers['Accept'] = 'application/json';
       request.headers['Accept-Language'] = language.value;
       if (!anonymous && _token != null) request.headers['Authorization'] = 'Bearer $_token';
+      if (idempotencyKey != null) request.headers['Idempotency-Key'] = idempotencyKey;
       if (entity != null) request.headers['X-Entity'] = entity!;
       if (body != null) {
         request.headers['Content-Type'] = 'application/json; charset=utf-8';

@@ -107,9 +107,16 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   const found = await call(token, 'GET', `stock/item?code=${encodeURIComponent(code)}&warehouseId=${wh.id}`);
   ok('điện thoại: tra mã hàng kèm tồn của kho đi', found.status === 200 && found.body.onHand === 9, JSON.stringify(found.body));
   ok('điện thoại: chuyển vượt tồn bị từ chối', (await call(token, 'POST', 'transfers', { fromWarehouseId: wh.id, toWarehouseId: other.id, lines: [{ itemId: found.body.id, quantity: 50 }] })).status === 400);
-  const moved = await call(token, 'POST', 'transfers', { fromWarehouseId: wh.id, toWarehouseId: other.id, note: 'E2E chuyển', lines: [{ itemId: found.body.id, quantity: 2 }] });
+  // gửi kèm mã định danh như ứng dụng khi gửi lại sau mất mạng: lần hai trả đúng kết quả lần một, không lập phiếu thứ hai
+  const key = 'e2e-' + Date.now().toString(36) + process.pid;
+  const req1 = await api.fetch('/api/mobile/transfers', { method: 'POST', maxRedirects: 0, headers: { Authorization: 'Bearer ' + token, 'Idempotency-Key': key },
+    data: { fromWarehouseId: wh.id, toWarehouseId: other.id, note: 'E2E chuyển', lines: [{ itemId: found.body.id, quantity: 2 }] } });
+  const moved = { status: req1.status(), body: await req1.json() };
   ok('điện thoại: lập phiếu chuyển kho', moved.status === 200 && /CK/.test(moved.body.number), JSON.stringify(moved.body));
-  ok('điện thoại: tồn kho đi giảm', (await call(token, 'GET', `stock/item?code=${encodeURIComponent(code)}&warehouseId=${wh.id}`)).body.onHand === 7);
+  const again = await api.fetch('/api/mobile/transfers', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Idempotency-Key': key },
+    data: { fromWarehouseId: wh.id, toWarehouseId: other.id, note: 'E2E chuyển', lines: [{ itemId: found.body.id, quantity: 2 }] } });
+  ok('điện thoại: gửi lại cùng mã không lập phiếu thứ hai', again.status() === 200 && (await again.json()).number === moved.body.number && again.headers()['idempotent-replay'] === 'true');
+  ok('điện thoại: tồn kho đi giảm đúng một lần', (await call(token, 'GET', `stock/item?code=${encodeURIComponent(code)}&warehouseId=${wh.id}`)).body.onHand === 7);
 
   // ----- yêu cầu cấp phát: nhân viên → trưởng phòng → mua hàng xuất kho -----
   const staff = await login('requester');
@@ -195,7 +202,21 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   const dirP = await login('director'); await dirP.goto(B + '/Inventory/Periods');
   await dirP.fill('#closes input[name=reason]', 'E2E mở lại');
   await Promise.all([dirP.waitForNavigation(), dirP.locator('#closes form button').click()]);
+  await acc.goto(B + '/Accounting');
+  ok('xuất bút toán có mục xuất kho / kiểm kê', (await acc.locator('#stockMoves').count()) === 1);
   ok('Giám đốc mở lại kỳ', (await dirP.locator('#lockState').innerText()).includes('chưa khóa sổ') || (await dirP.locator('#closes .badge.bg-secondary').count()) > 0);
+
+  // ----- báo cáo định kỳ theo ngôn ngữ; cổng NCC theo ngôn ngữ của NCC
+  await buyer.goto(B + '/ReportSubscriptions/Create?key=consumption');
+  ok('đăng ký báo cáo có chọn ngôn ngữ thư', (await buyer.locator('select[name=Language] option[value=en]').count()) === 1);
+  await buyer.goto(B + '/Vendors/Edit/4'); await buyer.selectOption('#MailLanguage', 'en');
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('form button.btn-primary').first().click()]);
+  const portal = await (await br.newContext()).newPage();
+  await portal.goto(B + '/PortalAccount/Login'); await portal.fill('[name=Email]', 'ncc4@ncc-mau.vn'); await portal.fill('[name=Password]', 'Abc@123');
+  await Promise.all([portal.waitForURL(x => !x.pathname.includes('Login')), portal.press('[name=Password]', 'Enter')]);
+  ok('NCC đặt tiếng Anh: cổng hiển thị tiếng Anh', ((await portal.context().cookies()).find(c => c.name === 'eproc.lang') || {}).value === 'en', JSON.stringify(await portal.context().cookies()));
+  await buyer.goto(B + '/Vendors/Edit/4'); await buyer.selectOption('#MailLanguage', '');
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('form button.btn-primary').first().click()]);
 
   // ----- giá trị tồn kho và báo cáo tiêu hao theo phòng ban -----
   await buyer.goto(B + '/Inventory');

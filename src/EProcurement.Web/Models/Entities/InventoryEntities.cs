@@ -149,6 +149,8 @@ public class StockMovement : IEntityScoped
     /// <summary>Lô đã xuất / chuyển (khớp số lô và hạn dùng trên phiếu nhận); cả hai null = không ghi lô</summary>
     [StringLength(50)] public string? LotNo { get; set; }
     public DateTime? LotExpiry { get; set; }
+    /// <summary>Đợt xuất bút toán kế toán đã gồm phát sinh này (không xuất lại)</summary>
+    public int? AccountingBatchId { get; set; }
     /// <summary>Xuất theo phiếu yêu cầu cấp phát</summary>
     public int? StockRequestId { get; set; }
     [StringLength(100)] public string? Department { get; set; }

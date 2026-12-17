@@ -142,11 +142,23 @@ public class StocktakesController : ProcControllerBase
     /// <summary>Thêm mặt hàng đang theo dõi nhưng chưa có trong danh sách (tìm thấy hàng ngoài sổ)</summary>
     [Authorize(Roles = AppRoles.Purchasing)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddLine(int id, int itemId)
+    public async Task<IActionResult> AddLine(int id, int itemId, string? lotNo = null, DateTime? lotExpiry = null)
     {
         var s = await LoadAsync(id, track: true);
         if (s == null) return NotFound();
         if (s.Status != StocktakeStatus.Counting) return BadRequest();
+        lotNo = string.IsNullOrWhiteSpace(lotNo) ? null : lotNo.Trim()[..Math.Min(50, lotNo.Trim().Length)]; lotExpiry = lotExpiry?.Date;
+        if (lotNo != null || lotExpiry != null)
+        {
+            // lô quét được (mã GS1) chưa có dòng: thêm dòng của lô đó, tồn hệ thống theo sổ lô của kho
+            var key = LotStock.KeyOf(lotNo, lotExpiry);
+            if (s.Lines.Any(l => l.ItemId == itemId && LotStock.KeyOf(l.LotNo, l.LotExpiry) == key)) return RedirectToAction(nameof(Count), new { id });
+            if (!await Db.ItemStockPolicies.AnyAsync(p => p.ItemId == itemId && p.IsActive)) { TempData["Error"] = I18n.T("Mặt hàng chưa được theo dõi tồn kho."); return RedirectToAction(nameof(Count), new { id }); }
+            var have = (await LotStock.LoadAsync(Db, new[] { itemId })).Where(l => l.WarehouseId == s.WarehouseId && l.Key == key).Sum(l => l.Qty);
+            s.Lines.Add(new StocktakeLine { ItemId = itemId, LotNo = lotNo, LotExpiry = lotExpiry, SystemQty = have });
+            await Db.SaveChangesAsync();
+            return RedirectToAction(nameof(Count), new { id });
+        }
         if (s.Lines.Any(l => l.ItemId == itemId && l.LotNo == null && l.LotExpiry == null)) return RedirectToAction(nameof(Count), new { id });
         if (!await Db.ItemStockPolicies.AnyAsync(p => p.ItemId == itemId && p.IsActive)) { TempData["Error"] = I18n.T("Mặt hàng chưa được theo dõi tồn kho."); return RedirectToAction(nameof(Count), new { id }); }
         // hàng tìm thấy ngoài sổ: dòng không ghi lô, tồn hệ thống = phần không thuộc lô nào đang đếm

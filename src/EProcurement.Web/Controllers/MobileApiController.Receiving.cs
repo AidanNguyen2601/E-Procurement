@@ -81,7 +81,8 @@ public partial class MobileApiController
             }
         }
 
-        var item = await _db.Items.AsNoTracking().Where(i => i.Barcode == value || i.Code == value).Select(i => new { i.Id, i.Code, i.Name, i.Unit }).FirstOrDefaultAsync();
+        var codes = Gs1.LookupCodes(value);
+        var item = await _db.Items.AsNoTracking().Where(i => codes.Contains(i.Barcode!) || i.Code == value).Select(i => new { i.Id, i.Code, i.Name, i.Unit }).FirstOrDefaultAsync();
         if (item == null) return Fail(404, "Không nhận ra mã này.");
         var lines = open.Where(p => !orderId.HasValue || p.Id == orderId)
             .SelectMany(p => p.Lines.Where(l => l.ItemId == item.Id && l.Quantity > l.ReceivedQuantity).Select(l => new { orderId = p.Id, orderNumber = p.Number, lineId = l.Id, remaining = l.Quantity - l.ReceivedQuantity }))
@@ -89,7 +90,7 @@ public partial class MobileApiController
         return Ok(new { kind = "item", item.Id, item.Code, item.Name, item.Unit, lines = await lines.Take(20).ToListAsync() });
     }
 
-    [HttpPost("receiving/orders/{id:int}")]
+    [HttpPost("receiving/orders/{id:int}"), Idempotent]
     public async Task<IActionResult> Receive(int id, MobileReceipt m)
     {
         if (!await MayReceiveAsync()) return Forbid(MobileAuthHandler.SchemeName);

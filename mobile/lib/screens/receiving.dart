@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Text;
 
 import '../api.dart';
 import '../format.dart';
+import '../gs1.dart';
 import '../l10n.dart';
 import '../photos.dart';
 import '../scanner.dart';
@@ -177,10 +178,7 @@ class _LineState {
   bool get touched => acceptedQty > 0 || rejectedQty > 0;
   bool get tooMany => acceptedQty > remaining + 1e-9;
 
-  bool matches(String code) {
-    final c = code.trim().toLowerCase();
-    return (barcode != null && barcode!.toLowerCase() == c) || (itemCode != null && itemCode!.toLowerCase() == c);
-  }
+  bool matches(String code) => codeMatches(code, barcode: barcode, itemCode: itemCode);
 
   void dispose() {
     for (final c in [accepted, rejected, lot, serials, note]) {
@@ -301,11 +299,20 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
       return best.acceptedQty >= best.remaining && l.acceptedQty < l.remaining ? l : best;
     });
     if (line == null) return null;
+    // mã GS1 có số lô / hạn dùng: điền vào dòng; một dòng phiếu nhận chỉ ghi được một lô
+    final g = Gs1.parse(code);
+    if (g?.lot != null && line.lot.text.trim().isNotEmpty && line.lot.text.trim().toUpperCase() != g!.lot!.toUpperCase()) {
+      return ScanFeedback('"${line.description}": ${tr('lô khác lô đã ghi trên dòng')} (${line.lot.text.trim()}). ${tr('Lập phiếu nhận riêng cho lô này.')}', ok: false);
+    }
     if (line.acceptedQty + 1 > line.remaining + 1e-9) {
       return ScanFeedback('"${line.description}": ${tr('đã đủ số lượng còn lại')} (${quantity(line.remaining)})', ok: false);
     }
     final next = line.acceptedQty + 1;
-    setState(() => line.accepted.text = _plain(next));
+    setState(() {
+      line.accepted.text = _plain(next);
+      if (g?.lot != null && line.lot.text.trim().isEmpty) line.lot.text = g!.lot!;
+      if (g?.expiry != null && line.expiry == null) line.expiry = g!.expiry;
+    });
     return ScanFeedback('+1 ${line.description} → ${quantity(next)}/${quantity(line.remaining)}');
   }
 
@@ -368,7 +375,7 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
       _error = null;
     });
     try {
-      final res = await widget.api.post('receiving/orders/${widget.orderId}', body: {
+      final res = await widget.api.submit('receiving/orders/${widget.orderId}', label: '${tr('Nhận hàng')} ${_order?['number'] ?? ''}', {
         'deliveryNoteNo': _deliveryNote.text.trim(),
         'note': _note.text.trim(),
         if (_warehouse != null) 'warehouseId': _warehouse,
@@ -384,8 +391,12 @@ class _ReceivingOrderScreenState extends State<ReceivingOrderScreen> {
               'note': l.note.text.trim(),
             }
         ],
-      }) as Map<String, dynamic>;
+      });
       if (!mounted) return;
+      if (res == null) {
+        Navigator.of(context).pop(tr('Mất mạng: đã lưu, sẽ tự gửi khi có mạng (xem ở «Chờ gửi»).') + (_photos.isEmpty ? '' : ' ${tr('Ảnh chưa gửi: đính kèm lại ở đơn hàng trên web khi có mạng.')}'));
+        return;
+      }
       final info = res['info'] as String?;
       var photoNote = '';
       if (_photos.isNotEmpty) {
