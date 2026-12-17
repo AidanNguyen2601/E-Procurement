@@ -127,6 +127,7 @@ public class EProcDbContext : DbContext
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
     public DbSet<Stocktake> Stocktakes => Set<Stocktake>();
     public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
+    public DbSet<MobileRequestLog> MobileRequestLogs => Set<MobileRequestLog>();
     public DbSet<InventoryClose> InventoryCloses => Set<InventoryClose>();
     public DbSet<InventoryCloseLine> InventoryCloseLines => Set<InventoryCloseLine>();
     public DbSet<WarehouseStockLevel> WarehouseStockLevels => Set<WarehouseStockLevel>();
@@ -270,6 +271,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.WarehouseId, x.Status });
         // mỗi lô một dòng; HasFilter(null): dòng không ghi lô cũng chỉ được một lần
         modelBuilder.Entity<StocktakeLine>().HasIndex(x => new { x.StocktakeId, x.ItemId, x.LotNo, x.LotExpiry }).IsUnique().HasFilter(null);
+        modelBuilder.Entity<MobileRequestLog>().HasIndex(x => new { x.UserId, x.Key }).IsUnique();
+        modelBuilder.Entity<MobileRequestLog>().HasIndex(x => x.CreatedAt);
         modelBuilder.Entity<InventoryClose>().HasIndex(x => new { x.CompanyId, x.PeriodEnd });
         modelBuilder.Entity<InventoryCloseLine>().HasIndex(x => new { x.InventoryCloseId, x.ItemId }).IsUnique();
         modelBuilder.Entity<WarehouseStockLevel>().HasIndex(x => new { x.WarehouseId, x.ItemId }).IsUnique();

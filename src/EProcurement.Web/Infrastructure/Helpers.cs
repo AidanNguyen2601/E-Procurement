@@ -15,6 +15,12 @@ public class ProcurementSettings
     public decimal PoApprovalThreshold { get; set; } = 100_000_000;
     /// <summary>Kiểm soát ngân sách khi gửi / duyệt PR: Off = tắt, Warn = cảnh báo (người duyệt phải ghi ý kiến khi duyệt vượt), Block = chặn</summary>
     public string BudgetControl { get; set; } = "Warn";
+    /// <summary>
+    /// true: hàng xuất kho cho phòng ban (theo giá vốn) và phiếu cấp phát đã duyệt chưa xuất được tính vào ngân sách của phòng ban nhận, và duyệt phiếu cấp phát
+    /// được kiểm tra ngân sách như duyệt đề nghị. Bật khi việc mua bổ sung tồn kho do bộ phận mua hàng / kho lập đề nghị (không trừ ngân sách phòng ban dùng hàng),
+    /// nếu không chi phí sẽ bị tính hai lần.
+    /// </summary>
+    public bool StockIssuesUseBudget { get; set; }
     /// <summary>Sau khi đổi tài khoản ngân hàng NCC, tạm giữ chi (file chi ngân hàng) trong N ngày để kịp phát hiện giả mạo; 0 = không giữ</summary>
     public int BankChangeHoldDays { get; set; } = 3;
     /// <summary>Dung sai đối chiếu 3 bên: % số lượng hóa đơn vượt số đã nhận đạt (0 = không dung sai)</summary>

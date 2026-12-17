@@ -158,3 +158,6 @@ DELETE FROM InventoryCloseLines WHERE InventoryCloseId IN (SELECT Id FROM Invent
 DELETE FROM InventoryCloses WHERE Note = N'E2E';
 
 DELETE FROM StockMovements WHERE Note = N'E2E khóa sổ';
+
+-- ngôn ngữ email của NCC mẫu mà ops.js đổi thử
+UPDATE Vendors SET MailLanguage = NULL WHERE Id = 4 AND MailLanguage = 'en';

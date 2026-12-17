@@ -91,5 +91,7 @@ Máy chủ phải dùng **HTTPS** khi phát hành; nhập địa chỉ máy ch�
 - Chuyển kho: nút **Chuyển kho** trong màn Kiểm kê (`GET stock/item`, `POST transfers`).
 - Yêu cầu cấp phát: menu tài khoản → **Yêu cầu cấp phát** (`GET/POST stock-requests`, `GET stock-requests/items`, `POST stock-requests/{id}/cancel`); duyệt qua `documents/stock-request/{id}`.
 - Xuất kho theo phiếu: menu tài khoản → **Xuất kho theo phiếu** (`GET stock-requests/to-issue`, `GET/POST stock-requests/{id}/issue`), chọn lô từng dòng.
+- Mã GS1: `lib/gs1.dart` (GTIN, lô, hạn dùng), dùng khi nhận hàng và kiểm kê.
+- Mất mạng: `Api.submit` giữ thao tác ghi vào hàng chờ (`outbox`) kèm header `Idempotency-Key`; `flushOutbox` gửi lại; màn **Chờ gửi** (`screens/outbox.dart`).
 - Thông báo đẩy: `lib/push.dart` lấy thông số Firebase từ `GET push/config` (không cần `google-services.json`) và gửi mã thiết bị lên `POST push/token`; tin đẩy chỉ chứa mã thông báo và đánh thức `NotificationPoller` (cả khi ứng dụng đóng) nên bấm vào mở đúng hồ sơ; máy chủ chưa cấu hình thì không làm gì (xem docs/VAN-HANH.md mục 44).
 - Vận hành: kiểm tra phiên bản bắt buộc / khuyến nghị (`Mobile:MinVersion`, `LatestVersion`, `UpdateUrl` ở máy chủ), tự gửi báo lỗi về máy chủ. Khi phát hành nhớ tăng `version` trong `pubspec.yaml` và `appVersion` trong `lib/version.dart`.

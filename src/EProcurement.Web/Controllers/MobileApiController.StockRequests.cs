@@ -69,13 +69,13 @@ public partial class MobileApiController
     {
         if (!await MayRequestStockAsync()) return Forbid(MobileAuthHandler.SchemeName);
         var query = _db.ItemStockPolicies.AsNoTracking().Where(p => p.IsActive).Select(p => p.Item!);
-        if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(i => i.Code.Contains(k) || i.Name.Contains(k) || i.Barcode == k); }
+        if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); var codes = Gs1.LookupCodes(k); query = query.Where(i => i.Code.Contains(k) || i.Name.Contains(k) || codes.Contains(i.Barcode!)); }
         var items = await query.Distinct().OrderBy(i => i.Code).Take(50).Select(i => new { i.Id, i.Code, i.Name, i.Unit }).ToListAsync();
         var stock = await WarehouseStock.LoadAsync(_db, items.Select(i => i.Id).ToList());
         return Ok(items.Select(i => new { i.Id, i.Code, i.Name, i.Unit, onHand = stock.GetValueOrDefault((i.Id, warehouseId)) }));
     }
 
-    [HttpPost("stock-requests")]
+    [HttpPost("stock-requests"), Idempotent]
     public async Task<IActionResult> CreateStockRequest(MobileStockRequest m)
     {
         if (!await MayRequestStockAsync()) return Forbid(MobileAuthHandler.SchemeName);
@@ -86,7 +86,7 @@ public partial class MobileApiController
         return Ok(new { id = (result as RedirectToActionResult)?.RouteValues?["id"], message = web.TempData["Success"] as string });
     }
 
-    [HttpPost("stock-requests/{id:int}/cancel")]
+    [HttpPost("stock-requests/{id:int}/cancel"), Idempotent]
     public async Task<IActionResult> CancelStockRequest(int id, MobileReason m)
     {
         if (!await MayRequestStockAsync()) return Forbid(MobileAuthHandler.SchemeName);
@@ -137,7 +137,7 @@ public partial class MobileApiController
         });
     }
 
-    [HttpPost("stock-requests/{id:int}/issue")]
+    [HttpPost("stock-requests/{id:int}/issue"), Idempotent]
     public async Task<IActionResult> IssueStockRequest(int id, MobileIssue m)
     {
         if (!await MayIssueStockAsync()) return Forbid(MobileAuthHandler.SchemeName);

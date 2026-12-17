@@ -515,3 +515,38 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 
 - **Báo cáo tự dựng** có thêm hai nguồn: **Xuất kho, điều chỉnh, chuyển kho** (mỗi phát sinh kho, kèm kho, lô, phòng ban, chứng từ) và **Tồn kho khi khóa sổ** (số lượng, đơn giá bình quân, giá trị đã chốt từng kỳ). Giá vốn từng lần xuất không có trong nguồn tự dựng (tính bằng bình quân di động); dùng báo cáo «Xuất kho & tiêu hao theo phòng ban» để xem tiền.
 - Chọn **EN** thì báo cáo cố định (trang, Excel) hiện tiếng Anh: tiêu đề, chỉ số, cột, và các ô chữ có trong từ điển. Tên NCC, số chứng từ giữ nguyên; câu ghép có số (vd. «12 theo phiếu cấp phát») còn tiếng Việt. Báo cáo gửi email định kỳ vẫn bằng tiếng Việt.
+
+## 57. Bút toán kho cho kế toán
+
+- **Tài chính → Xuất bút toán kế toán** có thêm phát sinh kho, theo giá vốn bình quân:
+  - xuất cho phòng ban: Nợ chi phí (mặc định 642; đặt riêng từng phòng ban «TÊN PHÒNG BAN=TÀI KHOẢN», ví dụ Phân xưởng 1=6272) / Có tài khoản hàng (theo nhóm hàng như hóa đơn);
+  - kiểm kê thiếu: Nợ 1381 / Có hàng; kiểm kê thừa: Nợ hàng / Có 3381.
+  Gộp theo ngày, chứng từ (số phiếu cấp phát / kiểm kê), phòng ban và cặp tài khoản.
+- Hàng nhập kho đã được ghi qua hóa đơn (Nợ hàng / Có 331) nên không lập lại từ phiếu nhận; chuyển kho không có bút toán (cùng tài khoản).
+- **Chỉ xuất phát sinh đã nằm trong kỳ khóa sổ** (giá vốn đã chốt); phần chưa khóa được báo số lượng để khóa sổ rồi xuất đợt sau. Mỗi phát sinh chỉ xuất một lần; đánh dấu đã xuất không bị khóa sổ chặn.
+- **Giới hạn:** chưa có bút toán giá vốn hàng trả NCC (đã nằm trong hóa đơn ghi có); kế toán trưởng cần xác nhận tài khoản trước khi dùng.
+
+## 58. Phiếu cấp phát tính vào ngân sách phòng ban
+
+- Bật bằng `Procurement__StockIssuesUseBudget=true` (mặc định tắt). Khi bật:
+  - hàng đã xuất cho phòng ban (giá vốn) cộng vào **đã dùng** của ngân sách phòng ban × nhóm hàng; phiếu cấp phát đã duyệt chưa xuất vào **giữ chỗ**, phiếu chờ duyệt vào **chờ duyệt** (theo đơn giá bình quân hiện tại);
+  - duyệt phiếu cấp phát kiểm tra ngân sách theo chế độ `BudgetControl` như duyệt đề nghị (Warn: phải ghi ý kiến; Block: không duyệt được); trang phiếu hiện cảnh báo.
+- Chỉ bật khi việc mua bổ sung tồn kho do bộ phận mua hàng / kho lập đề nghị bằng ngân sách riêng; nếu phòng ban vừa mua bằng ngân sách của mình vừa xin cấp phát, chi phí bị tính hai lần.
+
+## 59. Mã vạch GS1 có số lô và hạn dùng
+
+- Ứng dụng đọc mã GS1-128 / GS1 DataMatrix (GTIN 01, số lô 10, hạn dùng 17, serial 21; cả dạng có ngoặc in trên nhãn). GTIN-14 khớp mã vạch EAN-13 của mặt hàng.
+- **Nhận hàng**: quét là cộng số và tự điền số lô, hạn dùng của dòng; quét lô khác lô đã ghi trên dòng thì báo lập phiếu nhận riêng. **Kiểm kê**: cộng vào đúng dòng lô; lô chưa có trong đợt được thêm. Tra mã khi chuyển kho, cấp phát cũng nhận mã GS1.
+- **Giới hạn:** chưa đọc các mục khác (số lượng 30/37, khối lượng…); hạn dùng ghi ngày 00 được hiểu là cuối tháng.
+
+## 60. Báo cáo định kỳ và cổng nhà cung cấp theo ngôn ngữ
+
+- Đăng ký **Báo cáo gửi email** có ô **Ngôn ngữ thư** (Tiếng Việt / English): tiêu đề, nội dung, tệp Excel theo ngôn ngữ đã chọn (phần dịch giống báo cáo trên web).
+- Cổng nhà cung cấp: NCC đặt **Ngôn ngữ email = English** thì lần đăng nhập đầu trên một máy hiển thị tiếng Anh (người dùng vẫn đổi được bằng nút VI / EN; lựa chọn đó được giữ).
+
+## 61. Ứng dụng điện thoại khi mất mạng
+
+- Lập phiếu nhận, lưu / gửi kiểm kê, chuyển kho, lập / hủy phiếu cấp phát, xuất kho theo phiếu khi mất mạng: thao tác được **giữ trên máy** và tự gửi khi có mạng (khi mở lại ứng dụng, mỗi lần kiểm tra thông báo, khi hết ngoại tuyến). Dải **Chờ gửi** cho biết số thao tác đang chờ / bị từ chối; bấm để xem, **Gửi ngay**.
+- Mỗi thao tác mang một mã định danh; máy chủ nhớ kết quả 30 ngày nên gửi lại nhiều lần cũng chỉ tạo một chứng từ.
+- Máy chủ từ chối khi gửi lại (đã có người xử lý, hết hàng…): thao tác chuyển sang **Bị từ chối** kèm lý do để người dùng làm lại. Đăng xuất khi còn thao tác chờ: các thao tác đó chuyển sang bị từ chối (không gửi dưới tài khoản khác).
+- **Giới hạn:** ảnh hàng nhận không được giữ khi mất mạng; duyệt hồ sơ (cần ký) vẫn phải có mạng; danh sách và chi tiết khi mất mạng là dữ liệu đã tải gần nhất.

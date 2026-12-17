@@ -19,6 +19,7 @@
             <select name="Period" id="Period" class="form-select">@foreach (var p in Enum.GetValues<ReportPeriod>()) { <option value="@((int)p)" selected="@(p == Model.Period)">@p.GetDisplayName()</option> }</select></div>
         <div class="col-md-6"><label class="form-label" for="Department">@L["Phòng ban"]</label>
             <select name="Department" id="Department" class="form-select" asp-items="ViewBag.Departments"><option value="">@L["Tất cả"]</option></select></div>
+        <div class="col-md-3"><label class="form-label" for="Language">@L["Ngôn ngữ thư"]</label><select name="Language" id="Language" class="form-select"><option value="">Tiếng Việt</option><option value="en" selected="@(Model.Language == "en")">English</option></select></div>
         <div class="col-12 d-flex gap-4">
             <div class="form-check"><input type="checkbox" class="form-check-input" name="AttachExcel" value="true" id="att" checked="@Model.AttachExcel" /><input type="hidden" name="AttachExcel" value="false" /><label class="form-check-label" for="att">@L["Đính kèm tệp Excel đầy đủ"]</label></div>
             <div class="form-check"><input type="checkbox" class="form-check-input" name="IsActive" value="true" id="act" checked="@Model.IsActive" /><input type="hidden" name="IsActive" value="false" /><label class="form-check-label" for="act">@L["Đang bật"]</label></div></div>

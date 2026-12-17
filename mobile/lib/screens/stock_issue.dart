@@ -116,9 +116,9 @@ class _StockIssueScreenState extends State<StockIssueScreen> {
       _error = null;
     });
     try {
-      final r = await widget.api.post('stock-requests/${widget.id}/issue', body: {'lines': lines}) as Map<String, dynamic>;
+      final r = await widget.api.submit('stock-requests/${widget.id}/issue', {'lines': lines}, label: '${tr('Xuất kho theo phiếu')} ${_data?['number'] ?? ''}');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message']}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r == null ? tr('Mất mạng: đã lưu, sẽ tự gửi khi có mạng (xem ở «Chờ gửi»).') : '${r['message']}')));
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

@@ -43,6 +43,7 @@ public static class TestServices
         s.AddSingleton<ICurrentEntity>(sp => sp.GetRequiredService<CurrentEntity>());
         s.AddMemoryCache();
         s.AddSingleton<SettingsStore>();
+        s.AddSingleton<BudgetService>();
         return s.BuildServiceProvider();
     }
 }

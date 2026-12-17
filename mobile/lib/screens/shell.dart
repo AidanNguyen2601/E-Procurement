@@ -16,6 +16,7 @@ import 'devices.dart';
 import 'receiving.dart';
 import 'stock_request.dart';
 import 'stock_issue.dart';
+import 'outbox.dart';
 import 'stocktake.dart';
 import 'settings.dart';
 import 'password.dart';
@@ -51,6 +52,7 @@ class _ShellState extends State<Shell> {
     super.initState();
     widget.api.staleSince.addListener(_onStaleChanged);
     _taps = widget.alerts.taps.listen(_openPayload);
+    widget.api.loadOutboxCounts().then((_) => widget.api.flushOutbox());
     _loadProfile().then((_) async {
       final launched = await widget.alerts.launchPayload();
       if (launched != null) _openPayload(launched);
@@ -77,7 +79,10 @@ class _ShellState extends State<Shell> {
   /// Có lại mạng (không còn dữ liệu cũ): tải lại thẻ đang xem để khỏi hiểu nhầm là dữ liệu mới.
   void _onStaleChanged() {
     final now = widget.api.staleSince.value;
-    if (_wasStale != null && now == null && mounted) setState(() => _version++);
+    if (_wasStale != null && now == null && mounted) {
+      setState(() => _version++);
+      unawaited(widget.api.flushOutbox());   // có mạng lại: gửi các thao tác làm lúc mất mạng
+    }
     _wasStale = now;
   }
 
@@ -92,6 +97,7 @@ class _ShellState extends State<Shell> {
   }
 
   Future<void> _poll() async {
+    unawaited(widget.api.flushOutbox());
     try {
       if (await NotificationPoller(widget.api, widget.alerts).poll() > 0 && mounted) await _loadProfile();
     } catch (_) {
@@ -301,6 +307,7 @@ class _ShellState extends State<Shell> {
               Expanded(
                 child: Column(children: [
                   StaleBanner(api: widget.api, onRetry: () => setState(() => _version++)),
+                  OutboxBanner(api: widget.api),
                   Expanded(child: KeyedSubtree(key: ValueKey('${tabs[index].$1}-$_version'), child: tabs[index].$3)),
                 ]),
               ),

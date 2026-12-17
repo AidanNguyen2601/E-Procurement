@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart' hide Text;
 
 import '../api.dart';
 import '../format.dart';
+import '../gs1.dart';
 import '../l10n.dart';
 import '../scanner.dart';
 import '../theme.dart';
@@ -207,9 +208,14 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
 
   static double? _number(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
 
+  /// Dòng của mặt hàng được quét; mã GS1 có số lô thì chọn đúng dòng lô đó (null nếu lô chưa có trong đợt)
   Map<String, dynamic>? _match(String code) {
-    for (final l in _lines) {
-      if (l['barcode'] == code || (l['itemCode'] as String).toLowerCase() == code.toLowerCase()) return l;
+    final hits = _lines.where((l) => codeMatches(code, barcode: l['barcode'] as String?, itemCode: l['itemCode'] as String?)).toList();
+    if (hits.isEmpty) return null;
+    final g = Gs1.parse(code);
+    if (g?.lot == null) return hits.first;
+    for (final l in hits) {
+      if ((l['lotNo'] as String?)?.toUpperCase() == g!.lot!.toUpperCase()) return l;
     }
     return null;
   }
@@ -225,7 +231,8 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
           var line = _match(code);
           if (line == null) {
             try {
-              await widget.api.post('stocktakes/${widget.id}/lines', body: {'code': code});
+              final g = Gs1.parse(code);
+              await widget.api.post('stocktakes/${widget.id}/lines', body: {'code': code, if (g?.lot != null) 'lotNo': g!.lot, if (g?.expiry != null) 'lotExpiry': g!.expiry!.toIso8601String()});
             } on ApiException catch (e) {
               return ScanFeedback(e.message, ok: false);
             }
@@ -273,9 +280,15 @@ class _StocktakeCountScreenState extends State<StocktakeCountScreen> {
       _notice = null;
     });
     try {
-      final r = await widget.api.post('stocktakes/${widget.id}/count', body: {'counts': counts, 'submit': submit}) as Map<String, dynamic>;
+      final r = await widget.api.submit('stocktakes/${widget.id}/count', {'counts': counts, 'submit': submit},
+          label: '${tr(submit ? 'Gửi kết quả kiểm kê' : 'Lưu số đếm')} ${_data?['number'] ?? ''}');
       await widget.api.store.write(_draftKey, null);
       if (!mounted) return;
+      if (r == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Mất mạng: đã lưu, sẽ tự gửi khi có mạng (xem ở «Chờ gửi»).'))));
+        if (submit) Navigator.of(context).pop();
+        return;
+      }
       if (submit) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message']}')));
         Navigator.of(context).pop();

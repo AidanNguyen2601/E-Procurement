@@ -7,7 +7,7 @@ namespace EProcurement.Web.Controllers;
 
 public record MobileStocktakeOpen(int WarehouseId, string? Note = null, bool IncludeZero = false);
 public record MobileCount(List<CountInput>? Counts, bool Submit = false);
-public record MobileFoundItem(string? Code);
+public record MobileFoundItem(string? Code, string? LotNo = null, DateTime? LotExpiry = null);
 
 /// <summary>
 /// Kiểm kê trên điện thoại: mở đợt, quét mã / nhập số đếm, gửi duyệt. Dùng chính các action của web nên quy tắc giống hệt.
@@ -57,7 +57,7 @@ public partial class MobileApiController
         return Ok(new { id = (result as RedirectToActionResult)?.RouteValues?["id"] });
     }
 
-    [HttpPost("stocktakes/{id:int}/count")]
+    [HttpPost("stocktakes/{id:int}/count"), Idempotent]
     public async Task<IActionResult> CountStocktake(int id, MobileCount m)
     {
         if (!await MayStocktakeAsync()) return Forbid(MobileAuthHandler.SchemeName);
@@ -72,15 +72,18 @@ public partial class MobileApiController
     }
 
     /// <summary>Hàng tìm thấy ngoài danh sách: quét mã vạch / mã hàng để thêm vào đợt đếm</summary>
-    [HttpPost("stocktakes/{id:int}/lines")]
+    [HttpPost("stocktakes/{id:int}/lines"), Idempotent]
     public async Task<IActionResult> AddStocktakeLine(int id, MobileFoundItem m)
     {
         if (!await MayStocktakeAsync()) return Forbid(MobileAuthHandler.SchemeName);
         var code = (m.Code ?? "").Trim();
-        var item = code.Length == 0 ? null : await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Barcode == code || i.Code == code);
+        var codes = Gs1.LookupCodes(code);
+        var item = code.Length == 0 ? null : await _db.Items.AsNoTracking().FirstOrDefaultAsync(i => codes.Contains(i.Barcode!) || i.Code == code);
         if (item == null) return NotFound(new { error = I18n.T("Không tìm thấy mặt hàng có mã này.") });
         var web = Web<StocktakesController>();
-        var result = await web.AddLine(id, item.Id);
+        // mã GS1 mang sẵn số lô / hạn dùng: dùng khi ứng dụng không gửi riêng
+        var g = Gs1.Parse(code);
+        var result = await web.AddLine(id, item.Id, m.LotNo ?? g?.Lot, m.LotExpiry ?? g?.Expiry);
         if (result is NotFoundResult) return NotFound(new { error = I18n.T("Không tìm thấy đợt kiểm kê.") });
         if (result is BadRequestResult) return Fail(409, "Đợt kiểm kê không còn ở bước đếm.");
         if (web.TempData["Error"] is string error) return Fail(400, error);

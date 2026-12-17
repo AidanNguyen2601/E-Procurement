@@ -728,6 +728,12 @@ public class NotificationWorker : BackgroundService
             var vs = await vm.SendPendingAsync(stop);
             if (queued + vs > 0) log.LogInformation("Email NCC: {Queued} thư nhắc hạn mới, {Sent} thư đã gửi", queued, vs);
         });
+        await Step("Dọn nhật ký thao tác điện thoại", async () =>
+        {
+            var db = s.GetRequiredService<EProcDbContext>(); var before = DateTime.Now - IdempotentAttribute.Keep;
+            var old = await db.MobileRequestLogs.Where(x => x.CreatedAt < before).OrderBy(x => x.Id).Take(2000).ToListAsync(stop);
+            if (old.Count > 0) { db.MobileRequestLogs.RemoveRange(old); await db.SaveChangesAsync(stop); }
+        });
         await Step("Gửi báo cáo định kỳ", async () =>
         {
             var rs = await ReportMailer.RunDueAsync(sp, DateTime.Now, log, stop);

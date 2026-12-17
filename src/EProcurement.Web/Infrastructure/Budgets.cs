@@ -17,7 +17,9 @@ public class BudgetStatus
     /// <summary>Cam kết: nghĩa vụ thanh toán chưa chi trong năm của hợp đồng đang hiệu lực thuộc phòng ban (trước VAT) – dự báo, chưa trừ vào Used</summary>
     public decimal Committed { get; set; }
     public decimal AvailableAfterCommitments => BudgetTransferRules.AvailableAfterCommitments(Budget.Amount, Ordered, Reserved, Committed);
-    public decimal Used => Ordered + Reserved;
+    /// <summary>Hàng xuất kho cho phòng ban trong năm, theo giá vốn (khi bật StockIssuesUseBudget)</summary>
+    public decimal Issued { get; set; }
+    public decimal Used => Ordered + Reserved + Issued;
     public decimal Available => Budget.Amount - Used;
     public decimal UsedPercent => Budget.Amount == 0 ? (Used > 0 ? 100 : 0) : Math.Round(Used * 100 / Budget.Amount, 1);
     public string Pool => Budget.Department + " · " + (Budget.Category?.Name ?? "Tất cả nhóm hàng");
@@ -56,12 +58,13 @@ public class BudgetCheck
 public class BudgetService
 {
     private readonly EProcDbContext _db;
-    public BudgetService(EProcDbContext db) => _db = db;
+    private readonly bool _stock;
+    public BudgetService(EProcDbContext db, Microsoft.Extensions.Options.IOptions<ProcurementSettings>? settings = null) { _db = db; _stock = settings?.Value.StockIssuesUseBudget == true; }
 
     private static readonly PrStatus[] Reserving = { PrStatus.Approved, PrStatus.Processing };
     private static readonly PrStatus[] Waiting = { PrStatus.Submitted, PrStatus.PendingDirector, PrStatus.InApproval };
 
-    public async Task<List<BudgetStatus>> StatusAsync(int year, int? excludePrId = null)
+    public async Task<List<BudgetStatus>> StatusAsync(int year, int? excludePrId = null, int? excludeStockRequestId = null)
     {
         var budgets = await _db.Budgets.AsNoTracking().Include(b => b.Category).Where(b => b.Year == year).ToListAsync();
         var result = budgets.Select(b => new BudgetStatus { Budget = b }).ToList();
@@ -109,7 +112,42 @@ public class BudgetService
         var msIds = ms.Select(m => m.Id).ToList();
         var paidMs = (await _db.Payments.AsNoTracking().Where(p => p.MilestoneId != null && msIds.Contains(p.MilestoneId.Value) && p.Status != PaymentStatus.Rejected).Select(p => p.MilestoneId!.Value).ToListAsync()).ToHashSet();
         foreach (var m in ms) { var p = PoolOf(m.Dept, null); if (p != null) p.Committed += BudgetTransferRules.OpenCommitment(m.Amount, m.VatPercent, paidMs.Contains(m.Id)); }
+        if (_stock) await AddStockAsync(result, year, PoolOf, excludeStockRequestId);
         return result.OrderBy(s => s.Budget.Department).ThenBy(s => s.Budget.CategoryId == null ? 0 : 1).ThenBy(s => s.Budget.Category?.Name).ToList();
+    }
+
+    /// <summary>Hàng đã xuất cho phòng ban (giá vốn) vào «đã dùng»; phiếu cấp phát đã duyệt chưa xuất vào «giữ chỗ», phiếu chờ duyệt vào «chờ duyệt» (theo đơn giá bình quân hiện tại)</summary>
+    private async Task AddStockAsync(List<BudgetStatus> result, int year, Func<string, int?, BudgetStatus?> poolOf, int? excludeRequest)
+    {
+        var from = new DateTime(year, 1, 1); var to = from.AddYears(1);
+        var issues = await _db.StockMovements.AsNoTracking().Where(m => m.Type == StockMovementType.Issue && m.Department != null && m.Date >= from && m.Date < to)
+            .Select(m => new { m.Id, Dept = m.Department!, m.Item!.CategoryId }).ToListAsync();
+        var open = await _db.StockRequestLines.AsNoTracking()
+            .Where(l => l.StockRequestId != excludeRequest && (l.StockRequest!.Status == StockRequestStatus.Approved || l.StockRequest.Status == StockRequestStatus.Pending) && l.StockRequest.NeededDate >= from && l.StockRequest.NeededDate < to)
+            .Select(l => new { l.StockRequest!.CompanyId, l.StockRequest.Department, l.StockRequest.Status, l.ItemId, l.Item!.CategoryId, l.Quantity }).ToListAsync();
+        if (issues.Count == 0 && open.Count == 0) return;
+        var val = await StockValuation.LoadAsync(_db);
+        foreach (var m in issues) if (poolOf(m.Dept, m.CategoryId) is { } p) p.Issued += val.MovementCost.GetValueOrDefault(m.Id);
+        foreach (var l in open)
+            if (poolOf(l.Department, l.CategoryId) is { } p)
+            {
+                var est = Math.Round(l.Quantity * (val.Items.GetValueOrDefault((l.CompanyId, l.ItemId))?.AvgCost ?? 0), 0);
+                if (l.Status == StockRequestStatus.Approved) p.Reserved += est; else p.Pending += est;
+            }
+    }
+
+    /// <summary>Kiểm tra một phiếu cấp phát với ngân sách của phòng ban nhận (null = tắt / không áp dụng)</summary>
+    public async Task<BudgetCheck?> CheckAsync(StockRequest r)
+    {
+        if (!_stock) return null;
+        var val = await StockValuation.LoadAsync(_db);
+        var pr = new PurchaseRequest { RequestDate = r.NeededDate, Department = r.Department };
+        foreach (var l in r.Lines)
+        {
+            var price = val.Items.GetValueOrDefault((r.CompanyId, l.ItemId))?.AvgCost ?? 0;
+            pr.Lines.Add(new PurchaseRequestLine { ItemId = l.ItemId, Quantity = l.Quantity, EstimatedPrice = Math.Round(price, 0), Amount = Math.Round(l.Quantity * price, 0) });
+        }
+        return await CheckAsync(pr, r.Id);
     }
 
     /// <summary>
@@ -145,10 +183,12 @@ public class BudgetService
     }
 
     /// <summary>Kiểm tra PR (đã nạp Lines) với ngân sách năm của ngày đề nghị; PR không tự giữ chỗ cho chính nó</summary>
-    public async Task<BudgetCheck> CheckAsync(PurchaseRequest pr)
+    public async Task<BudgetCheck> CheckAsync(PurchaseRequest pr) => await CheckAsync(pr, null);
+
+    private async Task<BudgetCheck> CheckAsync(PurchaseRequest pr, int? stockRequestId)
     {
         var year = pr.RequestDate.Year;
-        var status = await StatusAsync(year, pr.Id == 0 ? null : pr.Id);
+        var status = await StatusAsync(year, pr.Id == 0 ? null : pr.Id, stockRequestId);
         var itemIds = pr.Lines.Where(l => l.ItemId.HasValue).Select(l => l.ItemId!.Value).ToList();
         var cats = await _db.Items.Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.CategoryId);
         var catNames = await _db.Categories.ToDictionaryAsync(c => c.Id, c => c.Name);

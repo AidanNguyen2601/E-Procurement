@@ -42,7 +42,9 @@ public static class InventoryLock
     {
         var touches = new List<Touch>();
         static DateTime? Orig(EntityEntry e, string p) => e.State == EntityState.Added ? null : (DateTime?)e.OriginalValues[p];
-        foreach (var e in db.ChangeTracker.Entries<StockMovement>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        // đánh dấu đã xuất bút toán không làm đổi số lượng / giá trị
+        static bool OnlyBookkeeping(EntityEntry e) => e.State == EntityState.Modified && e.Properties.Where(p => p.IsModified).All(p => p.Metadata.Name == nameof(StockMovement.AccountingBatchId));
+        foreach (var e in db.ChangeTracker.Entries<StockMovement>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && !OnlyBookkeeping(e)))
         {
             touches.Add(new(e.Entity.CompanyId, e.Entity.Date));
             if (Orig(e, nameof(StockMovement.Date)) is DateTime o) touches.Add(new(e.Entity.CompanyId, o));

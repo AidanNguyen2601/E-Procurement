@@ -72,6 +72,9 @@ public class PortalAccountController : Controller
         u.FailedLogins = 0; u.LockoutEnd = null; u.LastLoginAt = DateTime.Now;
         await _db.SaveChangesAsync();
         await SignInAsync(u);
+        // chưa tự chọn ngôn ngữ trên máy này: hiển thị cổng theo ngôn ngữ email của NCC
+        if (!Request.Cookies.ContainsKey(I18n.CookieName) && u.Vendor.MailLanguage == I18n.EnCode)
+            Response.Cookies.Append(I18n.CookieName, I18n.EnCode, new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps });
         return !string.IsNullOrEmpty(vm.ReturnUrl) && Url.IsLocalUrl(vm.ReturnUrl) && vm.ReturnUrl.StartsWith("/Portal") ? LocalRedirect(vm.ReturnUrl) : RedirectToAction("Index", "Portal");
     }
 
