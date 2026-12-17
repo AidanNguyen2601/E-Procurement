@@ -1,0 +1,52 @@
+@model StockRequest
+@{
+    ViewData["Title"] = $"Yêu cầu cấp phát {Model.Number}";
+    var onHand = (Dictionary<int, decimal>)ViewBag.OnHand; var firstLot = (Dictionary<int, LotLeft?>)ViewBag.FirstLot; bool mayDecide = ViewBag.MayDecide;
+    var inv = System.Globalization.CultureInfo.InvariantCulture; var me = User.GetUserId();
+}
+<div class="toolbar no-print"><button class="btn btn-outline-secondary" onclick="window.print()">@L["In phiếu"]</button><a asp-action="Index" class="btn btn-light">@L["← Danh sách"]</a></div>
+@if (mayDecide)
+{
+    <div class="card mb-3 border-warning no-print"><div class="card-body">
+        <form asp-action="Decide" asp-route-id="@Model.Id" method="post" class="d-flex gap-2" id="decideForm">
+            <input type="hidden" name="Id" value="@Model.Id" /><partial name="_RowVersion" />
+            <input name="comment" class="form-control" placeholder="@L["Ý kiến (bắt buộc khi từ chối)"]" />
+            <button name="approve" value="true" class="btn btn-success text-nowrap">@L["Duyệt"]</button><button name="approve" value="false" class="btn btn-outline-danger text-nowrap">@L["Từ chối"]</button>
+        </form></div></div>
+}
+<div class="card paper"><div class="card-body p-4">
+    <div class="text-center mb-3"><h4 class="mb-0">@L["PHIẾU YÊU CẦU CẤP PHÁT"]</h4><div>@L["Số:"] @Model.Number · @Model.CreatedAt.ToString("dd/MM/yyyy")</div></div>
+    <div class="small mb-3">@L["Phòng ban"]: <b>@Model.Department</b> · @L["Người lập"]: <b>@Model.Requester?.FullName</b> · @L["Kho"]: <b>@Model.Warehouse?.Name</b> · @L["Ngày cần"]: <b>@Model.NeededDate.ToDate()</b>
+        · @L["Trạng thái"]: <b id="requestStatus">@Model.Status.GetDisplayName()</b></div>
+    @if (!string.IsNullOrEmpty(Model.Purpose)) { <p class="small">@L["Mục đích sử dụng"]: @Model.Purpose</p> }
+    @if (Model.Status == StockRequestStatus.Approved && User.IsPurchasing())
+    {
+        <form asp-action="Issue" asp-route-id="@Model.Id" method="post" id="issueForm" data-confirm="@L["Xuất kho theo phiếu này? Tồn kho sẽ giảm ngay."]">
+            <input type="hidden" name="Id" value="@Model.Id" /><partial name="_RowVersion" />
+            <table class="table table-bordered table-sm"><thead><tr><th>@L["Mặt hàng"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL xin"]</th><th class="money">@L["Tồn kho"]</th><th style="width:140px">@L["SL xuất"]</th><th>@L["Xuất lô trước"]</th><th>@L["Ghi chú"]</th></tr></thead>
+            <tbody>@{ var n = 0; }@foreach (var l in Model.Lines)
+            {
+                <tr><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@onHand[l.Id].ToQty()</td>
+                    <td><input type="hidden" name="issue[@n].LineId" value="@l.Id" /><input name="issue[@n].Quantity" type="number" min="0" step="0.01" value="@Math.Min(l.Quantity, Math.Max(0, onHand[l.Id])).ToString(inv)" class="form-control form-control-sm" /></td><td class="small">@(firstLot[l.Id] is { } fl ? $"{fl.LotNo ?? fl.ReceiptNumber} – {L["HSD"]} {fl.Expiry:dd/MM/yyyy}" : "")</td><td>@l.Note</td></tr>
+                n++;
+            }</tbody></table>
+            <div class="d-flex gap-2 align-items-end no-print"><div><label class="form-label small mb-1" for="issueDate">@L["Ngày xuất"]</label><input id="issueDate" name="date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                <button class="btn btn-primary">@L["Xuất kho"]</button></div>
+        </form>
+    }
+    else
+    {
+        <table class="table table-bordered table-sm"><thead><tr><th>@L["Mặt hàng"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL xin"]</th><th class="money">@L["SL xuất"]</th><th>@L["Ghi chú"]</th></tr></thead>
+            <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.Item?.Name</td><td>@l.Item?.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@(l.IssuedQty?.ToQty())</td><td>@l.Note</td></tr> }</tbody></table>
+    }
+    @if (Model.DecidedBy != null) { <p class="small">@L["Người duyệt"]: @Model.DecidedBy.FullName – @Model.DecidedAt?.ToString("dd/MM/yyyy HH:mm") @(string.IsNullOrEmpty(Model.DecisionNote) ? "" : "· " + Model.DecisionNote)</p> }
+    @if (Model.IssuedBy != null) { <p class="small">@L["Người xuất kho"]: @Model.IssuedBy.FullName – @Model.IssuedAt?.ToString("dd/MM/yyyy HH:mm")</p> }
+    @await Component.InvokeAsync("Signatures", new { type = DocType.StockRequest, id = Model.Id })
+</div></div>
+@if (Model.Status is StockRequestStatus.Pending or StockRequestStatus.Approved && (Model.RequesterId == me || User.IsPurchasing()))
+{
+    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3 no-print" data-confirm="@L["Hủy yêu cầu cấp phát này?"]">
+        <input name="reason" class="form-control form-control-sm" style="max-width:320px" placeholder="@L["Lý do hủy"]" /><button class="btn btn-sm btn-outline-danger">@L["Hủy yêu cầu"]</button>
+    </form>
+}
+<div class="card mt-3 no-print"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" /></div></div>

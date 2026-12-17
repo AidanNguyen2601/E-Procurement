@@ -127,6 +127,8 @@ public class EProcDbContext : DbContext
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
     public DbSet<Stocktake> Stocktakes => Set<Stocktake>();
     public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
+    public DbSet<StockRequest> StockRequests => Set<StockRequest>();
+    public DbSet<StockRequestLine> StockRequestLines => Set<StockRequestLine>();
     public DbSet<ChannelLog> ChannelLogs => Set<ChannelLog>();
     public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
     public DbSet<LegalProvision> LegalProvisions => Set<LegalProvision>();
@@ -264,6 +266,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         modelBuilder.Entity<Stocktake>().HasIndex(x => new { x.WarehouseId, x.Status });
         modelBuilder.Entity<StocktakeLine>().HasIndex(x => new { x.StocktakeId, x.ItemId }).IsUnique();
+        modelBuilder.Entity<StockRequest>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        modelBuilder.Entity<StockRequest>().HasIndex(x => new { x.Status, x.Department });
         modelBuilder.Entity<StockTransfer>().HasOne(x => x.FromWarehouse).WithMany().HasForeignKey(x => x.FromWarehouseId);
         modelBuilder.Entity<StockTransfer>().HasOne(x => x.ToWarehouse).WithMany().HasForeignKey(x => x.ToWarehouseId);
         modelBuilder.Entity<ChannelLog>().HasIndex(x => x.At);

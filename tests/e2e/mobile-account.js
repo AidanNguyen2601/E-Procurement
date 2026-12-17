@@ -40,14 +40,18 @@ const nowStep = () => Math.floor(Date.now() / 30000);
   ok('bắt đầu: có khóa và địa chỉ otpauth', start.status === 200 && /^[A-Z2-7]{16,}$/.test(start.body.secret) && start.body.uri.startsWith('otpauth://totp/'), JSON.stringify(start.body));
   ok('bắt đầu lần nữa: vẫn cùng khóa (cài dở)', (await call(T, 'POST', 'auth/2fa/start')).body.secret === start.body.secret);
   ok('xác nhận sai mã bị từ chối', (await call(T, 'POST', 'auth/2fa/confirm', { code: '000000' })).status === 400);
-  const confirm = await call(T, 'POST', 'auth/2fa/confirm', { code: totp(start.body.secret, nowStep()) });
+  // dùng một bước thời gian cố định cho cả bật, thử phát lại và bước kế tiếp; đang ở cuối bước 30 giây thì chờ sang bước mới
+  // (trước đây gọi nowStep() mỗi lần nên khi vượt ranh giới, mã "phát lại" thành mã chưa dùng và bài thử hỏng ngẫu nhiên)
+  if (30000 - Date.now() % 30000 < 10000) await new Promise(r => setTimeout(r, 30000 - Date.now() % 30000 + 200));
+  const step = nowStep();
+  const confirm = await call(T, 'POST', 'auth/2fa/confirm', { code: totp(start.body.secret, step) });
   ok('xác nhận đúng mã: nhận 10 mã khôi phục', confirm.status === 200 && confirm.body.recoveryCodes.length === 10, JSON.stringify(confirm.body).slice(0, 150));
   ok('phiên đang dùng không phải đăng nhập lại', (await call(T, 'GET', 'me')).status === 200);
   const st = await call(T, 'GET', 'auth/2fa'); ok('trạng thái: đang bật, còn 10 mã', st.body.enabled === true && st.body.recoveryLeft === 10, JSON.stringify(st.body));
   const noCode = await login(); ok('đăng nhập thiếu mã bị từ chối và đòi mã', noCode.status === 401 && noCode.body.needCode === true, JSON.stringify(noCode.body));
   ok('đăng nhập sai mã bị từ chối', (await login('000000')).status === 401);
-  ok('mã vừa dùng để bật không dùng lại được (chống phát lại)', (await login(totp(start.body.secret, nowStep()))).status === 401);
-  const withNext = await login(totp(start.body.secret, nowStep() + 1)); ok('mã bước kế tiếp đăng nhập được', withNext.status === 200, withNext.status + ' ' + JSON.stringify(withNext.body));
+  ok('mã vừa dùng để bật không dùng lại được (chống phát lại)', (await login(totp(start.body.secret, step))).status === 401);
+  const withNext = await login(totp(start.body.secret, step + 1)); ok('mã bước kế tiếp đăng nhập được', withNext.status === 200, withNext.status + ' ' + JSON.stringify(withNext.body));
   const rc = confirm.body.recoveryCodes[0];
   const withRc = await login(rc); ok('mã khôi phục đăng nhập được', withRc.status === 200, withRc.status);
   ok('mã khôi phục chỉ dùng một lần', (await login(rc)).status === 401);

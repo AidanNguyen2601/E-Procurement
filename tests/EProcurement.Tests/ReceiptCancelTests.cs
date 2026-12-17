@@ -140,10 +140,10 @@ public class ReceiptCancelTests
 
     private class FakePush : IPushTransport
     {
-        public List<(string Token, string Title)> Sent { get; } = new();
+        public List<string> Sent { get; } = new();
         public PushResult Result = PushResult.Sent;
-        public Task<PushResult> SendAsync(string token, string title, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
-        { if (Result == PushResult.Sent) Sent.Add((token, title)); return Task.FromResult(Result); }
+        public Task<PushResult> SendAsync(string token, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+        { if (Result == PushResult.Sent) Sent.Add(token + "|" + string.Join(",", data.Select(d => d.Key + "=" + d.Value))); return Task.FromResult(Result); }
     }
 
     [Fact]
@@ -161,7 +161,8 @@ public class ReceiptCancelTests
         Assert.Equal(0, await push.SendPendingAsync());
         fake.Result = PushResult.Sent;
         Assert.Equal(1, await push.SendPendingAsync());
-        Assert.Equal(("may-1", "Chờ duyệt PR-1"), Assert.Single(fake.Sent));
+        var id = db.Notifications.Single(n => n.Title == "Chờ duyệt PR-1").Id;
+        Assert.Equal("may-1|notificationId=" + id, Assert.Single(fake.Sent));   // không có tiêu đề hay nội dung
         Assert.Equal(0, await push.SendPendingAsync());
 
         db.Add(new Notification { UserId = user.Id, Title = "Mới" }); db.SaveChanges();

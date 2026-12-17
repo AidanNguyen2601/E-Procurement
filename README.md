@@ -37,6 +37,7 @@ Hệ thống mua sắm điện tử cơ bản, số hóa quy trình từ đề n
 | Kho nhiều điểm & kiểm kê | Nhiều kho mỗi pháp nhân, tồn theo kho (tổng luôn bằng tồn toàn công ty), chuyển kho, kiểm kê kiểm mù có quét mã vạch và Giám đốc duyệt chênh lệch rồi tự ghi điều chỉnh (`docs/VAN-HANH.md` mục 40) |
 | Hủy phiếu nhận, trả đúng kho | Hủy phiếu nhập sai (giữ lại để tra cứu), phiếu trả hàng ghi kho xuất |
 | Kiểm kê & thông báo đẩy trên điện thoại | Đếm mù bằng quét mã; đẩy thông báo qua Firebase của đơn vị (mặc định tắt); email NCC tiếng Việt hoặc Anh |
+| Yêu cầu cấp phát, hàng sắp hết hạn | Phòng ban xin hàng trong kho, trưởng bộ phận duyệt, kho xuất theo phiếu; lô sắp hết hạn (ước tính FEFO) và nhắc tự động |
 | Email gửi nhà cung cấp | Thư mời báo giá, nhắc hạn, gia hạn / thu hồi / hủy, kết quả, đơn hàng mới / điều chỉnh / hủy; hàng đợi có nhật ký, thử lại, gửi lại (`docs/VAN-HANH.md` mục 36) |
 | Báo cáo gửi email | Đăng ký báo cáo chuẩn gửi theo ngày / tuần / tháng tới email, dựng theo quyền và pháp nhân của người đăng ký, kèm Excel (`docs/VAN-HANH.md` mục 37) |
 | Tìm kiếm toàn cục | Ô tìm ở menu: gợi ý chứng từ, NCC, hàng hóa theo số / tên / MST / mã vạch, đúng quyền xem; Enter mở thẳng chứng từ (`docs/VAN-HANH.md` mục 38) |

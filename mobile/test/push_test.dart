@@ -24,8 +24,9 @@ void main() {
 
   test('máy chủ bật thông báo đẩy: gửi mã thiết bị lên', () async {
     final (api, calls) = await setup({'enabled': true, 'apiKey': 'k', 'appId': 'a', 'senderId': 's', 'projectId': 'p'});
-    await registerPush(api, (_) async => 'ma-thiet-bi');
-    expect(calls.last, 'POST push/token {"token":"ma-thiet-bi"}');
+    expect(await registerPush(api, (_) async => "ma-thiet-bi"), isTrue);
+    expect(calls.last, "POST push/token {\"token\":\"ma-thiet-bi\"}");
+    expect(await api.store.read(pushConfigKey), contains("\"projectId\":\"p\""));
   });
 
   test('máy chủ tắt: không khởi tạo gì', () async {

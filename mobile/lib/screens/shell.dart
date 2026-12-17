@@ -54,16 +54,21 @@ class _ShellState extends State<Shell> {
       if (launched != null) _openPayload(launched);
     });
     _startAlerts();
-    registerPush(widget.api);
+    registerPush(widget.api).then((on) {
+      if (on && mounted) _pushes = pushArrivals().listen((_) => _poll());
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _pushes?.cancel();
     _taps?.cancel();
     widget.api.staleSince.removeListener(_onStaleChanged);
     super.dispose();
   }
+
+  StreamSubscription<void>? _pushes;
 
   DateTime? _wasStale;
 

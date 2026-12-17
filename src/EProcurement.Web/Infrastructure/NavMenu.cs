@@ -89,6 +89,7 @@ public static class NavMenu
                 L("Plans", "Kế hoạch mua sắm năm", "clipboard", "Plans"),
                 purchasing || approver ? L("Budgets", "Ngân sách", "wallet", "Budgets") : null,
                 L("PurchaseRequests", "Yêu cầu mua sắm", "file-text", "PurchaseRequests"),
+                L("StockRequests", "Yêu cầu cấp phát từ kho", "package", "StockRequests"),
                 pd ? L("Packages", "Gói mua sắm", "package", "Packages") : null,
                 pd ? L("pkg-progress", "Tiến độ gói", "clock", "Packages", "Progress") : null,
                 pd ? L("pkg-actual", "Dự toán – thực tế", "bar-chart", "Packages", "ActualsSummary") : null,

@@ -141,6 +141,8 @@ public class StockMovement : IEntityScoped
     public Warehouse? Warehouse { get; set; }
     public int? TransferId { get; set; }
     public int? StocktakeId { get; set; }
+    /// <summary>Xuất theo phiếu yêu cầu cấp phát</summary>
+    public int? StockRequestId { get; set; }
     [StringLength(100)] public string? Department { get; set; }
     [StringLength(300)] public string? Note { get; set; }
     public int? UserId { get; set; }
@@ -159,4 +161,52 @@ public class ChannelLog
     [StringLength(500)] public string? Error { get; set; }
     public int? NotificationId { get; set; }
     public DateTime At { get; set; } = DateTime.Now;
+}
+
+public enum StockRequestStatus
+{
+    [Display(Name = "Chờ trưởng bộ phận duyệt")] Pending = 1,
+    [Display(Name = "Đã duyệt – chờ xuất kho")] Approved = 2,
+    [Display(Name = "Đã xuất kho")] Issued = 3,
+    [Display(Name = "Bị từ chối")] Rejected = 4,
+    [Display(Name = "Đã hủy")] Cancelled = 5
+}
+
+/// <summary>Phiếu yêu cầu cấp phát: phòng ban xin hàng có sẵn trong kho; trưởng bộ phận duyệt, kho xuất theo phiếu</summary>
+public class StockRequest : IEntityScoped, IVersioned
+{
+    public int CompanyId { get; set; }
+    public int Id { get; set; }
+    [Timestamp] public byte[]? RowVersion { get; set; }
+    [Required, StringLength(30)][Display(Name = "Số phiếu")] public string Number { get; set; } = string.Empty;
+    public int RequesterId { get; set; }
+    public AppUser? Requester { get; set; }
+    [Required, StringLength(100)][Display(Name = "Phòng ban")] public string Department { get; set; } = string.Empty;
+    [Display(Name = "Kho")] public int WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Ngày cần")] public DateTime NeededDate { get; set; } = DateTime.Today;
+    [StringLength(500)][Display(Name = "Mục đích sử dụng")] public string? Purpose { get; set; }
+    [Display(Name = "Trạng thái")] public StockRequestStatus Status { get; set; } = StockRequestStatus.Pending;
+    public int? DecidedById { get; set; }
+    public AppUser? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    [StringLength(500)] public string? DecisionNote { get; set; }
+    public int? IssuedById { get; set; }
+    public AppUser? IssuedBy { get; set; }
+    public DateTime? IssuedAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public ICollection<StockRequestLine> Lines { get; set; } = new List<StockRequestLine>();
+}
+
+public class StockRequestLine
+{
+    public int Id { get; set; }
+    public int StockRequestId { get; set; }
+    public StockRequest? StockRequest { get; set; }
+    public int ItemId { get; set; }
+    public Item? Item { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal Quantity { get; set; }
+    /// <summary>Số thực xuất (có thể ít hơn số xin khi kho thiếu); null = chưa xuất</summary>
+    [Column(TypeName = "decimal(18,2)")] public decimal? IssuedQty { get; set; }
+    [StringLength(300)] public string? Note { get; set; }
 }

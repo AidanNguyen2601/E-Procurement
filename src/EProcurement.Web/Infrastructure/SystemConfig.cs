@@ -42,6 +42,7 @@ public class AlertSettings
         new("package-due-soon", "Gói sắp đến hạn giai đoạn", "Nhắc người phụ trách gói trước hạn của giai đoạn hiện tại (theo hạn mức & thời gian gói)", "ngày trước hạn", 2, 0, 30),
         new("package-overdue", "Gói quá hạn giai đoạn", "Cảnh báo người phụ trách gói và Giám đốc khi gói quá thời gian của giai đoạn hiện tại (nhắc lại mỗi tuần)", "ngày ân hạn", 0, 0, 60),
         new("rfq-vendor-reminder", "Nhắc NCC nộp báo giá", "Gửi email nhắc các nhà cung cấp được mời mà chưa nộp báo giá khi RFQ sắp hết hạn", "ngày trước hạn", 2, 1, 30),
+        new("lot-expiry", "Lô hàng sắp hết hạn dùng", "Nhắc bộ phận mua hàng các lô còn trong kho sắp hết hạn dùng (ước tính hết hạn trước xuất trước)", "ngày trước hạn", 30, 1, 365),
         new("rfq-open", "Đủ điều kiện mở báo giá", "Báo người mua khi RFQ đã đủ điều kiện mở báo giá", "", 0, 0, 0),
         new("tender-open", "Đến giờ mở thầu", "Báo bên mời thầu khi đã đến giờ đóng thầu để mở thầu", "", 0, 0, 0),
     };
