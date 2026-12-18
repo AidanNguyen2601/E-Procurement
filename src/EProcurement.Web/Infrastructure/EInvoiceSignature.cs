@@ -35,7 +35,7 @@ public static class EInvoiceSignature
         SignedXml.XmlDsigExcC14NTransformUrl, SignedXml.XmlDsigExcC14NWithCommentsTransformUrl
     };
 
-    public static EInvSignResult Verify(byte[] xml, string? sellerTax, IEnumerable<X509Certificate2> trustedCas, DateTime now)
+    public static EInvSignResult Verify(byte[] xml, string? sellerTax, IEnumerable<X509Certificate2> trustedCas, DateTime now, bool checkRevocation = false)
     {
         var doc = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
         try
@@ -87,10 +87,15 @@ public static class EInvoiceSignature
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             foreach (var c in anchors) chain.ChainPolicy.CustomTrustStore.Add(c);
             foreach (var c in signed.KeyInfo.OfType<KeyInfoX509Data>().SelectMany(k => k.Certificates?.Cast<X509Certificate2>() ?? Enumerable.Empty<X509Certificate2>())) chain.ChainPolicy.ExtraStore.Add(c);
-            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-            chain.ChainPolicy.DisableCertificateDownloads = true;
+            Revocation.Apply(chain.ChainPolicy, checkRevocation);
             chain.ChainPolicy.VerificationTime = when;
-            if (!chain.Build(cert)) notes.Add(I18n.T("Chứng thư không dẫn tới CA tin cậy đã cấu hình ({0}).", issuer));
+            var built = chain.Build(cert);
+            switch (Revocation.Of(chain, checkRevocation))
+            {
+                case Revocation.Result.Revoked: return new(EInvSignStatus.Invalid, signer, issuer, at, new() { I18n.T("Chứng thư số của người bán đã bị thu hồi.") });
+                case Revocation.Result.Unknown: notes.Add(I18n.T("Không tra cứu được tình trạng thu hồi của chứng thư.")); break;
+            }
+            if (!built && !Revocation.TrustedIgnoringRevocation(chain)) notes.Add(I18n.T("Chứng thư không dẫn tới CA tin cậy đã cấu hình ({0}).", issuer));
         }
         return new(notes.Count == 0 ? EInvSignStatus.Trusted : EInvSignStatus.Unconfirmed, signer, issuer, at, notes);
 

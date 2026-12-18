@@ -35,6 +35,7 @@ public static class Dashboards
     private static readonly string[] Approvers = { AppRoles.Admin, AppRoles.Director, AppRoles.Approver };
     private static readonly string[] Money = { AppRoles.Admin, AppRoles.Accountant };
     private static readonly string[] Reporters = { AppRoles.Admin, AppRoles.Buyer, AppRoles.Director, AppRoles.Accountant };
+    private static readonly string[] Stock = Reporters;
 
     private static WidgetParam Rows(string def, params int[] options) => new("rows", "Số dòng", options.Select(n => (n.ToString(), n.ToString())).ToArray(), def);
 
@@ -49,6 +50,10 @@ public static class Dashboards
         new WidgetType("kpi-spend-month", "Giá trị mua tháng này (trước VAT)", "Tổng PO đã duyệt trở lên trong tháng.", "wallet", 4, Big, Array.Empty<WidgetParam>()),
         new WidgetType("kpi-spend-ytd", "Giá trị mua từ đầu năm", "Tổng PO đã duyệt trở lên từ đầu năm.", "wallet", 4, Big, Array.Empty<WidgetParam>()),
         new WidgetType("kpi-savings", "Tiết kiệm so với dự toán PR", "Dự toán PR trừ giá trị PO tương ứng.", "coins", 4, Big, Array.Empty<WidgetParam>()),
+        new WidgetType("kpi-stock-value", "Giá trị tồn kho", "Giá trị tồn kho hiện tại theo giá vốn bình quân.", "package", 3, Stock, Array.Empty<WidgetParam>()),
+        new WidgetType("kpi-stock-shortage", "Kho thiếu hàng", "Số kho × mặt hàng đang dưới điểm đặt hàng lại riêng của kho.", "package", 3, Stock, Array.Empty<WidgetParam>()),
+        new WidgetType("kpi-lot-expiry", "Lô sắp hết hạn (30 ngày)", "Số lô còn trong kho hết hạn dùng trong 30 ngày tới hoặc đã hết hạn.", "clock", 3, Stock, Array.Empty<WidgetParam>()),
+        new WidgetType("kpi-stock-requests", "Phiếu cấp phát chờ xuất", "Phiếu yêu cầu cấp phát đã duyệt, chưa xuất kho.", "inbox", 3, Stock, Array.Empty<WidgetParam>()),
         new WidgetType("spend-trend", "Giá trị mua theo tháng", "Biểu đồ cột giá trị mua các tháng gần nhất.", "layout", 5, Big,
             new[] { new WidgetParam("months", "Số tháng", new[] { ("3", "3"), ("6", "6"), ("12", "12") }, "6") }),
         new WidgetType("spend-category", "Theo nhóm hàng (năm nay)", "Giá trị mua theo nhóm hàng từ đầu năm.", "package", 3, Big, new[] { Rows("8", 5, 8, 12) }),

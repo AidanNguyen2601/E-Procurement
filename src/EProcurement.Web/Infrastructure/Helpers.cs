@@ -21,6 +21,8 @@ public class ProcurementSettings
     /// nếu không chi phí sẽ bị tính hai lần.
     /// </summary>
     public bool StockIssuesUseBudget { get; set; }
+    /// <summary>Tra cứu chứng thư số bị thu hồi (CRL / OCSP) khi kiểm chữ ký số; cần máy chủ ra được Internet tới các CA</summary>
+    public bool CheckCertificateRevocation { get; set; }
     /// <summary>Sau khi đổi tài khoản ngân hàng NCC, tạm giữ chi (file chi ngân hàng) trong N ngày để kịp phát hiện giả mạo; 0 = không giữ</summary>
     public int BankChangeHoldDays { get; set; } = 3;
     /// <summary>Dung sai đối chiếu 3 bên: % số lượng hóa đơn vượt số đã nhận đạt (0 = không dung sai)</summary>

@@ -120,6 +120,10 @@ public class DashboardService
                 "kpi-open-rfq" => new StatData((await _db.Rfqs.CountAsync(r => r.Status == RfqStatus.Open)).ToString("N0"), null, "Xem RFQ →", "/Rfqs?status=Open"),
                 "kpi-late-po" => await LatePoStatAsync(),
                 "kpi-invoice-overdue" => await OverdueInvoiceAsync(),
+                "kpi-stock-value" => new StatData((await StockValuation.LoadAsync(_db)).TotalValue.ToShortMoney(), null, "Xem tồn kho →", "/Inventory"),
+                "kpi-stock-shortage" => await CountStat((await WarehouseReorders.LoadAsync(_db)).Count, "Xem kho thiếu →", "/Inventory/Shortages"),
+                "kpi-lot-expiry" => await CountStat((await LotStock.LoadAsync(_db)).Count(l => l.Expiry != null && l.Expiry <= DateTime.Today.AddDays(30)), "Xem lô sắp hết hạn →", "/Inventory/Expiry?days=30"),
+                "kpi-stock-requests" => await CountStat(await _db.StockRequests.CountAsync(r => r.Status == StockRequestStatus.Approved), "Xem phiếu chờ xuất →", "/StockRequests?status=Approved"),
                 "kpi-spend-month" => new StatData((await Spent.Where(p => p.OrderDate >= MonthStart).SumAsync(p => (decimal?)p.SubTotal) ?? 0).ToShortMoney()),
                 "kpi-spend-ytd" => new StatData((await Spent.Where(p => p.OrderDate >= YearStart).SumAsync(p => (decimal?)p.SubTotal) ?? 0).ToShortMoney()),
                 "kpi-savings" => await SavingsAsync(),
@@ -188,6 +192,8 @@ public class DashboardService
 
     private Task<int> LatePoCountAsync() => _db.PurchaseOrders.CountAsync(p => (p.Status == PoStatus.Issued || p.Status == PoStatus.PartiallyReceived) && p.DeliveryDate < DateTime.Today);
     private async Task<StatData> LatePoStatAsync() { var n = await LatePoCountAsync(); return new StatData(n.ToString("N0"), n > 0 ? "text-danger" : null, "Xem PO trễ →", "/PurchaseOrders?late=true"); }
+
+    private static Task<StatData> CountStat(int n, string link, string url) => Task.FromResult(new StatData(n.ToString("N0"), n > 0 ? "text-danger" : null, link, url));
 
     private async Task<StatData> OverdueInvoiceAsync()
     {

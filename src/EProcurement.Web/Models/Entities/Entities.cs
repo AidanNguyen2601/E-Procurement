@@ -1086,6 +1086,9 @@ public class Invoice : IVersioned, IEntityScoped
     [StringLength(2000)][Display(Name = "Kết quả đối chiếu")] public string? MatchNote { get; set; }
     [StringLength(1000)][Display(Name = "Lý do chấp nhận / từ chối")] public string? DecisionNote { get; set; }
     [Display(Name = "NCC gửi qua cổng")] public bool FromPortal { get; set; }
+    /// <summary>Kết quả kiểm chữ ký số người bán khi tệp đính kèm là XML (EInvSignStatus); null = không có tệp XML</summary>
+    [StringLength(20)] public string? SignatureStatus { get; set; }
+    [StringLength(500)] public string? SignatureNote { get; set; }
     /// <summary>Hóa đơn điều chỉnh tăng do đổi giá sau khi đã có hóa đơn: các dòng có số lượng 0, chỉ mang số tiền chênh lệch</summary>
     [Display(Name = "Hóa đơn điều chỉnh tăng")] public bool IsPriceAdjustment { get; set; }
     [StringLength(260)] public string? FileName { get; set; }

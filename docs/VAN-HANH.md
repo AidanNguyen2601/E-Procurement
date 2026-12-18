@@ -550,3 +550,29 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Mỗi thao tác mang một mã định danh; máy chủ nhớ kết quả 30 ngày nên gửi lại nhiều lần cũng chỉ tạo một chứng từ.
 - Máy chủ từ chối khi gửi lại (đã có người xử lý, hết hàng…): thao tác chuyển sang **Bị từ chối** kèm lý do để người dùng làm lại. Đăng xuất khi còn thao tác chờ: các thao tác đó chuyển sang bị từ chối (không gửi dưới tài khoản khác).
 - **Giới hạn:** ảnh hàng nhận không được giữ khi mất mạng; duyệt hồ sơ (cần ký) vẫn phải có mạng; danh sách và chi tiết khi mất mạng là dữ liệu đã tải gần nhất.
+
+## 62. Hóa đơn XML gửi trên cổng và khi nhập tay
+
+- Trên **cổng nhà cung cấp** (Đơn hàng → Gửi hóa đơn), NCC đính kèm tệp **XML hóa đơn điện tử** và **để trống số hóa đơn**: hệ thống đọc số, ký hiệu, ngày, thuế và ghép dòng hàng với đơn. Tệp không ghép được dòng nào thì báo NCC nhập tay.
+- Khi đã nhập số liệu (NCC trên cổng hoặc kế toán ở **Hóa đơn → Tạo**) mà vẫn đính kèm XML: số, ký hiệu, ngày, tiền hàng (lệch tối đa 2 đ mỗi dòng) và thuế GTGT phải khớp tệp, không khớp thì không lưu và nêu chỗ lệch. Bỏ trống thuế thì lấy thuế trong tệp.
+- Trước khi nhận, hệ thống kiểm **chữ ký số**: tệp bị sửa sau khi ký, MST người bán khác MST nhà cung cấp, hoặc hóa đơn ngoại tệ → từ chối. Tệp không có chữ ký hoặc chứng thư chưa nằm trong danh sách CA tin cậy vẫn nhận, nhưng trang hóa đơn ghi rõ tình trạng (**Chữ ký số**: Hợp lệ / Nguyên vẹn, chưa xác nhận đủ chứng thư / Không có chữ ký) để kế toán xem trước khi duyệt.
+- **Giới hạn:** chỉ đọc định dạng XML theo Thông tư 78 (gốc `HDon`/`DLHDon`); không tra cứu hóa đơn trên cổng cơ quan thuế; hóa đơn điều chỉnh giá vẫn phải nhập số liệu tay.
+
+## 63. Tra cứu thu hồi chứng thư số (CRL / OCSP)
+
+- Mặc định tắt. Bật bằng biến môi trường `Procurement__CheckCertificateRevocation=true` (cần máy chủ ra được Internet tới máy chủ CRL/OCSP của CA, mỗi lần chờ tối đa 10 giây).
+- Khi bật: chứng thư người bán **đã bị thu hồi** → hóa đơn XML bị từ chối; **không tra cứu được** (mất mạng, CA không trả lời) → chữ ký chỉ ở mức "chưa xác nhận đủ chứng thư" kèm ghi chú, không chặn. Áp dụng cho hóa đơn XML và chữ ký CA trên hồ sơ duyệt.
+- **Giới hạn:** chỉ tra chứng thư trung gian và người ký (không tra CA gốc); kết quả phụ thuộc bộ nhớ đệm CRL của hệ điều hành.
+
+## 64. Báo cáo tồn kho: ABC và hàng chậm luân chuyển
+
+- **Báo cáo → Tồn kho: ABC và hàng chậm luân chuyển**: giá trị tồn hiện tại, tồn quá 90 ngày không xuất, tồn chết (trên 365 ngày hoặc chưa từng xuất), vòng quay tồn kho năm hóa.
+- Nhóm **A/B/C** theo giá trị tiêu hao (xuất kho theo giá vốn) trong kỳ lọc: A chiếm 80% đầu, B 15% tiếp theo, C còn lại (kể cả hàng không tiêu hao). Danh sách hàng chậm (tối đa 200 dòng) kèm số ngày không xuất và số ngày đủ dùng.
+- Mặt hàng mới bắt đầu theo dõi tồn chưa đủ 90 ngày được xếp **Mới theo dõi**, không tính là hàng chậm.
+- **Giới hạn:** tính trên toàn công ty (chưa tách từng kho); tiêu hao chỉ gồm phiếu xuất, không gồm trả NCC hay điều chỉnh kiểm kê.
+
+## 65. Ô tồn kho trên bảng điều khiển
+
+- **Tùy chỉnh bảng điều khiển → Thêm ô** có thêm: **Giá trị tồn kho**, **Kho thiếu hàng** (kho × mặt hàng dưới điểm đặt hàng lại), **Lô sắp hết hạn (30 ngày)**, **Phiếu cấp phát chờ xuất**. Mỗi ô bấm vào mở trang tương ứng.
+- Chỉ người có quyền xem báo cáo (kế toán, người mua, giám đốc, quản trị) thêm được; không tự thêm vào bố cục mặc định.
+- Trang tổng quan của ứng dụng điện thoại hiện luôn bốn số này cho các vai trò trên (cùng cách tính).
