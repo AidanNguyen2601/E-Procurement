@@ -77,7 +77,9 @@ public enum DocType
     [Display(Name = "Chuyển ngân sách")] BudgetTransfer = 21,
     [Display(Name = "Nghiệm thu dịch vụ")] ServiceEntry = 22,
     [Display(Name = "Kiểm kê kho")] Stocktake = 23,
-    [Display(Name = "Yêu cầu cấp phát")] StockRequest = 24
+    [Display(Name = "Yêu cầu cấp phát")] StockRequest = 24,
+    [Display(Name = "Chi phí mua hàng")] LandedCost = 25,
+    [Display(Name = "Tài sản")] FixedAsset = 26
 }
 
 /// <summary>Hình thức lựa chọn nhà cung cấp (xếp theo mức độ cạnh tranh tăng dần)</summary>

@@ -1,17 +1,32 @@
 @model EProcurement.Web.Controllers.InvoiceForm
-@{ var po = (PurchaseOrder)ViewBag.Po; var invoiced = (Dictionary<int, decimal>)ViewBag.Invoiced; var lines = po.Lines.OrderBy(l => l.SortOrder).ToList(); }
+@{
+    var po = (PurchaseOrder)ViewBag.Po; var invoiced = (Dictionary<int, decimal>)ViewBag.Invoiced; var lines = po.Lines.OrderBy(l => l.SortOrder).ToList();
+    var readNotes = ViewBag.ReadNotes as List<string>; var docName = ViewBag.DocName as string;
+}
+@if (docName != null)
+{
+    <div class="alert alert-warning small" id="readResult"><b>@L["Số liệu dưới đây được đọc tự động từ tệp {0} – kiểm tra kỹ với hóa đơn trước khi lưu.", docName]</b>
+        @if (readNotes is { Count: > 0 }) { <ul class="mb-0 mt-1">@foreach (var n in readNotes) { <li>@n</li> }</ul> }</div>
+}
+else if (ViewBag.ReaderEnabled is true)
+{
+    <form asp-action="ReadDocument" method="post" enctype="multipart/form-data" class="card mb-3" id="readDocForm"><div class="card-body py-2 d-flex flex-wrap align-items-center gap-2 small">
+        <b>@L["Đọc hóa đơn PDF / ảnh"]</b><input type="hidden" name="poId" value="@po.Id" /><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" class="form-control form-control-sm" style="max-width:320px" required />
+        <button class="btn btn-sm btn-outline-primary">@L["Đọc tự động"]</button><span class="text-muted">@L["Dùng cho hóa đơn không có tệp XML. Tệp được gửi tới dịch vụ AI (Anthropic) để đọc; số liệu chỉ điền sẵn, người dùng kiểm tra rồi mới lưu."]</span></div></form>
+}
 <form asp-action="ImportXml" method="post" enctype="multipart/form-data" class="card mb-3"><div class="card-body py-2 d-flex flex-wrap align-items-center gap-2 small">
     <b>@L["Nhập từ file XML hóa đơn điện tử"]</b><input type="hidden" name="poId" value="@po.Id" /><input type="file" name="file" accept=".xml" class="form-control form-control-sm" style="max-width:320px" required />
     <button class="btn btn-sm btn-outline-primary">@L["Đọc & xem trước"]</button><span class="text-muted">@L["Tự điền ký hiệu, số, ngày, dòng hàng, thuế; kiểm tra MST người bán và trùng hóa đơn."]</span></div></form>
 <form asp-action="Create" method="post" enctype="multipart/form-data">
     <input type="hidden" name="PurchaseOrderId" value="@po.Id" />
+    @if (docName != null) { <input type="hidden" name="docData" value="@ViewBag.DocData" /><input type="hidden" name="docName" value="@docName" /> }
     <div class="card mb-3"><div class="card-body">
         <div class="small mb-2"><b>@po.Vendor?.Name</b> · PO <a asp-controller="PurchaseOrders" asp-action="Details" asp-route-id="@po.Id">@po.Number</a> @L["ngày [date]"] @po.OrderDate.ToDate() · VAT @po.VatPercent.ToString("0.#")% · @po.PaymentTerms</div>
         <div class="row g-2">
-            <div class="col-md-2"><label class="form-label small mb-0">@L["Ký hiệu"]</label><input name="Series" maxlength="20" class="form-control form-control-sm" placeholder="1C26TAA" /></div>
-            <div class="col-md-3"><label class="form-label small mb-0">@L["Số hóa đơn"]</label><input name="InvoiceNo" maxlength="30" class="form-control form-control-sm" required /></div>
-            <div class="col-md-3"><label class="form-label small mb-0">@L["Ngày hóa đơn"]</label><input name="InvoiceDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
-            <div class="col-md-4"><label class="form-label small mb-0">@L["File hóa đơn điện tử (pdf / xml)"]</label><input name="file" type="file" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Ký hiệu"]</label><input name="Series" maxlength="20" value="@Model.Series" class="form-control form-control-sm" placeholder="1C26TAA" /></div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Số hóa đơn"]</label><input name="InvoiceNo" maxlength="30" value="@Model.InvoiceNo" class="form-control form-control-sm" required /></div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Ngày hóa đơn"]</label><input name="InvoiceDate" type="date" value="@Model.InvoiceDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+            <div class="col-md-4"><label class="form-label small mb-0">@L["File hóa đơn điện tử (pdf / xml)"]</label><input name="file" type="file" class="form-control form-control-sm" />@if (docName != null) { <div class="small text-muted">@L["Đính kèm sẵn: {0}", docName]</div> }</div>
         </div>
     </div></div>
     <div class="card mb-3"><div class="card-body p-0"><table class="table table-sm mb-0 align-middle">
@@ -26,7 +41,7 @@
         }
         </tbody></table></div></div>
     <div class="card mb-3"><div class="card-body row g-2 align-items-end">
-        <div class="col-md-4"><label class="form-label small mb-0">@L["Thuế GTGT trên hóa đơn (để trống ="] @po.VatPercent.ToString("0.#")@L["% tiền hàng)"]</label><input name="VatAmount" type="number" min="0" step="1" class="form-control form-control-sm" /></div>
+        <div class="col-md-4"><label class="form-label small mb-0">@L["Thuế GTGT trên hóa đơn (để trống ="] @po.VatPercent.ToString("0.#")@L["% tiền hàng)"]</label><input name="VatAmount" type="number" min="0" step="1" value="@(Model.VatAmount?.ToString("0"))" class="form-control form-control-sm" /></div>
         <div class="col-md-8 small text-muted">@L["Hệ thống đối chiếu 3 bên: số lượng lũy kế trên hóa đơn ≤ số lượng đã nhận đạt, đơn giá ≤ giá PO, thuế GTGT đúng tỷ lệ (sai số làm tròn ≤ 1.000 đ), không trùng số hóa đơn."]</div>
     </div></div>
     <button class="btn btn-primary">@L["Ghi nhận & đối chiếu"]</button> <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a>

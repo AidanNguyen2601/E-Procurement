@@ -1,0 +1,82 @@
+@model FixedAsset
+@using EProcurement.Web.Infrastructure
+@{
+    var departments = (List<string>)ViewBag.Departments; var users = (List<KeyValuePair<int, string>>)ViewBag.Users; var today = DateTime.Today;
+    var canEdit = (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Accountant) || User.IsInRole(AppRoles.Buyer)) && Model.Status != AssetStatus.Disposed;
+}
+<div class="toolbar no-print"><a class="btn btn-outline-secondary btn-sm" asp-action="Index">@L["Danh sách"]</a>
+    @if (Model.GoodsReceiptLine?.GoodsReceipt is { } gr) { <a class="btn btn-outline-primary btn-sm" asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@gr.Id">@L["Phiếu nhận"] @gr.Number</a> }
+    <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">@L["In"]</button></div>
+<div class="row g-3">
+<div class="col-lg-7">
+<div class="card mb-3"><div class="card-body small">
+    <div class="row g-2">
+        <div class="col-md-4">@L["Mã tài sản"]: <b id="assetCode">@Model.Code</b></div>
+        <div class="col-md-8">@L["Tên tài sản"]: <b>@Model.Name</b></div>
+        <div class="col-md-4">@L["Loại"]: <b>@Model.Kind.GetDisplayName()</b></div>
+        <div class="col-md-4">@L["Tình trạng"]: <b id="assetStatus">@Model.Status.GetDisplayName()</b></div>
+        <div class="col-md-4">@L["Số serial"]: <b>@Model.SerialNo</b></div>
+        <div class="col-md-4">@L["Phòng ban sử dụng"]: <b>@Model.Department</b></div>
+        <div class="col-md-4">@L["Người giữ"]: <b id="assetHolder">@Model.Holder?.FullName</b></div>
+        <div class="col-md-4">@L["Vị trí"]: <b>@Model.Location</b></div>
+        <div class="col-md-4">@L["Ngày ghi tăng"]: <b>@Model.AcquiredDate.ToString("dd/MM/yyyy")</b></div>
+        <div class="col-md-4">@L["Bắt đầu khấu hao"]: <b>@Model.DepreciationStart.ToString("dd/MM/yyyy")</b></div>
+        <div class="col-md-4">@L["Thời gian sử dụng (tháng)"]: <b>@Model.UsefulLifeMonths</b></div>
+        @if (Model.Status == AssetStatus.Disposed) { <div class="col-12 text-danger">@L["Đã thanh lý"] @Model.DisposedDate?.ToString("dd/MM/yyyy") · @L["Giá trị thu hồi"]: @(Model.DisposalValue?.ToMoney())</div> }
+        @if (!string.IsNullOrEmpty(Model.Note)) { <div class="col-12">@L["Ghi chú"]: @Model.Note</div> }
+    </div>
+</div></div>
+<div class="card mb-3"><div class="card-header">@L["Khấu hao"]</div><div class="card-body small" id="depreciation">
+    <div class="row g-2">
+        <div class="col-md-3">@L["Nguyên giá"]<div class="fs-6 fw-semibold">@Model.Cost.ToMoney()</div></div>
+        <div class="col-md-3">@L["Mỗi tháng"]<div class="fs-6 fw-semibold">@AssetDepreciation.Monthly(Model).ToMoney()</div></div>
+        <div class="col-md-3">@L["Hao mòn lũy kế"]<div class="fs-6 fw-semibold">@AssetDepreciation.Accumulated(Model, today).ToMoney()</div></div>
+        <div class="col-md-3">@L["Giá trị còn lại"]<div class="fs-6 fw-semibold" id="assetRemaining">@AssetDepreciation.Remaining(Model, today).ToMoney()</div></div>
+    </div>
+    <div class="text-muted mt-1">@L["Đã khấu hao {0}/{1} tháng (tính đến hết tháng này).", AssetDepreciation.Months(Model, today), Model.UsefulLifeMonths]</div>
+</div></div>
+<div class="card mb-3"><div class="card-header">@L["Lịch sử"]</div><div class="table-responsive"><table class="table table-sm mb-0 small" id="assetEvents">
+    <thead><tr><th>@L["Ngày"]</th><th>@L["Thao tác"]</th><th>@L["Người giữ"]</th><th>@L["Phòng ban"]</th><th>@L["Vị trí"]</th><th>@L["Ghi chú"]</th><th>@L["Người ghi"]</th></tr></thead><tbody>
+    @foreach (var e in Model.Events) { <tr><td>@e.Date.ToString("dd/MM/yyyy")</td><td>@e.Kind.GetDisplayName()</td><td>@e.Holder?.FullName</td><td>@e.Department</td><td>@e.Location</td><td>@e.Note</td><td>@e.User?.FullName</td></tr> }
+    </tbody></table></div></div>
+</div>
+<div class="col-lg-5 no-print">
+@if (canEdit)
+{
+    <div class="card mb-3"><div class="card-header">@L["Bàn giao / thu hồi"]</div><div class="card-body">
+        <form asp-action="Move" asp-route-id="@Model.Id" method="post" class="row g-2" id="handoverForm">
+            <input type="hidden" name="kind" value="@AssetEventKind.Handover" />
+            <div class="col-6"><label class="form-label small mb-0">@L["Người nhận"]</label><select name="holderId" class="form-select form-select-sm"><option value="">—</option>@foreach (var u in users) { <option value="@u.Key">@u.Value</option> }</select></div>
+            <div class="col-6"><label class="form-label small mb-0">@L["Phòng ban"]</label><input name="department" list="deptList2" value="@Model.Department" class="form-control form-control-sm" /><datalist id="deptList2">@foreach (var d in departments) { <option value="@d"></option> }</datalist></div>
+            <div class="col-6"><label class="form-label small mb-0">@L["Vị trí"]</label><input name="location" value="@Model.Location" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small mb-0">@L["Ngày"]</label><input name="date" type="date" value="@today.ToString("yyyy-MM-dd")" max="@today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+            <div class="col-12"><input name="note" class="form-control form-control-sm" maxlength="500" placeholder="@L["Ghi chú (biên bản bàn giao số…)"]" /></div>
+            <div class="col-12"><button class="btn btn-sm btn-primary">@L["Bàn giao"]</button></div>
+        </form>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            @if (Model.Status != AssetStatus.InStorage) { <form asp-action="Move" asp-route-id="@Model.Id" method="post" id="returnForm"><input type="hidden" name="kind" value="@AssetEventKind.Return" /><button class="btn btn-sm btn-outline-secondary">@L["Thu hồi về kho"]</button></form> }
+            @if (Model.Status != AssetStatus.Broken) { <form asp-action="Move" asp-route-id="@Model.Id" method="post"><input type="hidden" name="kind" value="@AssetEventKind.Broken" /><button class="btn btn-sm btn-outline-warning">@L["Báo hỏng"]</button></form> }
+            else { <form asp-action="Move" asp-route-id="@Model.Id" method="post"><input type="hidden" name="kind" value="@AssetEventKind.Repaired" /><button class="btn btn-sm btn-outline-success">@L["Sửa xong"]</button></form> }
+        </div>
+    </div></div>
+    <div class="card mb-3"><div class="card-header">@L["Sửa thông tin"]</div><div class="card-body">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="row g-2">
+            <div class="col-12"><input name="name" value="@Model.Name" maxlength="300" class="form-control form-control-sm" required /></div>
+            <div class="col-6"><label class="form-label small mb-0">@L["Thời gian sử dụng (tháng)"]</label><input name="usefulLifeMonths" type="number" min="1" max="600" value="@Model.UsefulLifeMonths" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small mb-0">@L["Bắt đầu khấu hao"]</label><input name="depreciationStart" type="date" value="@Model.DepreciationStart.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+            <div class="col-12"><textarea name="note" rows="2" maxlength="1000" class="form-control form-control-sm">@Model.Note</textarea></div>
+            <div class="col-12"><button class="btn btn-sm btn-outline-primary">@L["Lưu"]</button></div>
+        </form>
+    </div></div>
+    <div class="card mb-3 border-danger"><div class="card-header">@L["Thanh lý"]</div><div class="card-body">
+        <form asp-action="Move" asp-route-id="@Model.Id" method="post" class="row g-2" id="disposeForm" data-confirm="@L["Thanh lý tài sản này? Không hoàn tác được."]">
+            <input type="hidden" name="kind" value="@AssetEventKind.Dispose" />
+            <div class="col-6"><label class="form-label small mb-0">@L["Ngày thanh lý"]</label><input name="date" type="date" value="@today.ToString("yyyy-MM-dd")" max="@today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+            <div class="col-6"><label class="form-label small mb-0">@L["Giá trị thu hồi"]</label><input name="disposalValue" type="number" min="0" step="1" class="form-control form-control-sm text-end" /></div>
+            <div class="col-12"><input name="note" class="form-control form-control-sm" maxlength="500" required placeholder="@L["Lý do / quyết định thanh lý"]" /></div>
+            <div class="col-12"><button class="btn btn-sm btn-outline-danger">@L["Thanh lý"]</button></div>
+        </form>
+    </div></div>
+}
+</div>
+</div>

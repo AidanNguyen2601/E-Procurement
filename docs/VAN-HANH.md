@@ -576,3 +576,39 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - **Tùy chỉnh bảng điều khiển → Thêm ô** có thêm: **Giá trị tồn kho**, **Kho thiếu hàng** (kho × mặt hàng dưới điểm đặt hàng lại), **Lô sắp hết hạn (30 ngày)**, **Phiếu cấp phát chờ xuất**. Mỗi ô bấm vào mở trang tương ứng.
 - Chỉ người có quyền xem báo cáo (kế toán, người mua, giám đốc, quản trị) thêm được; không tự thêm vào bố cục mặc định.
 - Trang tổng quan của ứng dụng điện thoại hiện luôn bốn số này cho các vai trò trên (cùng cách tính).
+
+## 66. Hóa đơn XML thay thế và điều chỉnh
+
+- Hệ thống đọc phần **thông tin hóa đơn liên quan** (`TTHDLQuan`) trong tệp XML theo Thông tư 78: tính chất 1 = thay thế, 2 = điều chỉnh, kèm ký hiệu / số / ngày hóa đơn gốc. Hóa đơn gốc được tìm theo cùng nhà cung cấp, cùng số (bỏ số 0 đầu), ký hiệu trùng hoặc có / không có số mẫu.
+- **Thay thế**: hóa đơn mới được ghi nhận, hóa đơn gốc chuyển sang **Từ chối** kèm ghi chú "Bị thay thế bởi…", số đã xuất hóa đơn không bị tính hai lần. Nếu hóa đơn gốc đã đề nghị thanh toán hoặc đã thanh toán thì không tự thay thế (báo lỗi để xử lý tay). Không thấy hóa đơn gốc thì ghi nhận như hóa đơn thường kèm cảnh báo.
+- **Điều chỉnh tăng**: thành hóa đơn điều chỉnh tăng (chỉ mang số tiền chênh lệch), theo quy tắc chênh lệch giá của đơn hàng như nhập tay.
+- **Điều chỉnh giảm** (nhận biết qua số tiền âm): ở **Hóa đơn → Nhập từ file XML**, xác nhận sẽ mở phiếu **hóa đơn ghi có** đã điền số, ngày, tiền hàng, thuế và hóa đơn gốc để kế toán lưu. Trên cổng nhà cung cấp, tệp điều chỉnh giảm bị từ chối kèm hướng dẫn gửi cho kế toán.
+- **Giới hạn:** điều chỉnh tăng / giảm được nhận biết theo dấu số tiền; nhà cung cấp hóa đơn điện tử ghi điều chỉnh giảm bằng số dương kèm ghi chú thì phải nhập tay ở Hóa đơn ghi có.
+
+## 67. Đọc hóa đơn PDF / ảnh bằng AI (tùy chọn)
+
+- Mặc định **tắt**. Bật bằng `Procurement__InvoiceReaderEnabled=true` và khóa API Anthropic: `Procurement__InvoiceReaderApiKey=...` hoặc biến `ANTHROPIC_API_KEY`. Mô hình mặc định `claude-opus-5-5` (đổi bằng `Procurement__InvoiceReaderModel`).
+- Khi bật, trang **Hóa đơn → Nhận hóa đơn** có ô **Đọc hóa đơn PDF / ảnh**: chọn tệp PDF / JPG / PNG (tối đa 20 MB) → hệ thống điền sẵn ký hiệu, số, ngày, thuế và số lượng / đơn giá từng dòng (ghép theo tên hàng), liệt kê điểm cần xem lại (dòng không ghép được, MST người bán khác, tổng lệch). Người dùng kiểm tra rồi bấm **Ghi nhận & đối chiếu**; tệp được đính kèm vào hóa đơn.
+- **Dữ liệu:** tệp hóa đơn được gửi ra dịch vụ của Anthropic để đọc. Chỉ bật khi công ty chấp nhận việc này; mỗi lần đọc có phí theo bảng giá API. Mỗi lần đọc được ghi vào nhật ký của đơn hàng.
+- **Giới hạn:** kết quả có thể sai (ảnh mờ, hóa đơn nhiều trang, chữ viết tay) – luôn đối chiếu với bản gốc; không có kiểm tra chữ ký số như tệp XML; mở lại trang sau khi lưu lỗi thì phải đọc lại tệp.
+
+## 68. Chi phí mua hàng (phân bổ vào giá vốn)
+
+- Mở phiếu nhận → **Chi phí mua hàng**: chọn loại (vận chuyển, bảo hiểm, thuế nhập khẩu, phí hải quan / bốc xếp, khác), nhà cung cấp dịch vụ (trong danh mục hoặc ghi tên), số hóa đơn chi phí, ngày, số tiền trước VAT, thuế GTGT và cách phân bổ (**theo giá trị hàng** hoặc **theo số lượng**). Phần lẻ làm tròn dồn vào dòng lớn nhất.
+- Số tiền trước VAT cộng vào giá trị tồn kho tại ngày chứng từ, nên **giá vốn bình quân** tăng cho các lần xuất sau. Hàng đã xuất hết trước ngày đó thì khoản này không vào tồn (kế toán đưa vào chi phí).
+- **Xuất bút toán**: Nợ tài khoản hàng theo nhóm hàng của dòng / Có 331; thuế GTGT Nợ 1331 / Có 331. Ngày chứng từ nằm trong kỳ kho đã khóa sổ thì không lưu / hủy được.
+- Hủy được khi chưa xuất bút toán. Phiếu nhận đã có chi phí mua hàng thì phải hủy chi phí trước khi hủy phiếu nhận. Danh sách ở **Hợp đồng & thanh toán → Chi phí mua hàng**.
+- **Giới hạn:** chỉ phân bổ trong một phiếu nhận (chưa chia một hóa đơn vận chuyển cho nhiều phiếu nhận); mặt hàng không theo dõi tồn kho chỉ có bút toán, không có giá vốn.
+
+## 69. Sổ tài sản cố định / công cụ dụng cụ
+
+- Trên phiếu nhận, mỗi dòng hàng có nút **Ghi tăng tài sản**: tạo một tài sản cho mỗi đơn vị (tối đa 100 mỗi lần), nguyên giá = đơn giá nhập + chi phí mua hàng đã phân bổ, số serial lấy lần lượt từ phiếu nhận, phòng ban theo đề nghị mua hàng. Gợi ý loại: từ 30 triệu đồng là tài sản cố định (36 tháng), dưới mức đó là công cụ dụng cụ (12 tháng) – sửa được trước khi lưu. Cũng ghi tăng tay được ở **Tài sản & công cụ dụng cụ**.
+- Trang tài sản: **Bàn giao** (người nhận / phòng ban / vị trí), **Thu hồi về kho**, **Báo hỏng**, **Sửa xong**, **Thanh lý** (ngày, giá trị thu hồi, lý do); mọi thao tác có lịch sử. Tài sản đang hỏng phải ghi sửa xong trước khi bàn giao.
+- **Khấu hao / phân bổ đường thẳng theo tháng**: tính đủ tháng từ tháng bắt đầu khấu hao, tháng cuối lấy phần còn lại để tổng bằng nguyên giá; dừng trước tháng thanh lý. Báo cáo **Tài sản & khấu hao**: khấu hao trong kỳ, hao mòn lũy kế, giá trị còn lại theo phòng ban và theo loại.
+- **Giới hạn:** chưa tạo bút toán khấu hao trong đợt xuất bút toán (kế toán lấy số từ báo cáo); khấu hao tính theo tháng, chưa theo ngày; chưa in nhãn / quét mã tài sản trên điện thoại.
+
+## 70. Báo cáo tồn kho ABC theo từng kho
+
+- Báo cáo **Tồn kho: ABC và hàng chậm luân chuyển** có thêm ô **Kho**: tồn theo kho đó × giá vốn bình quân của pháp nhân; xuất tính theo phiếu ghi kho đó (không ghi kho = kho mặc định).
+- Ô **Tính cả kiểm kê thiếu và trả NCC**: hai loại này được tính là xuất (cả cho tiêu hao lẫn ngày xuất gần nhất); trả NCC tính theo giá vốn bình quân hiện tại.
+- **Giới hạn:** giá vốn bình quân dùng chung cho cả pháp nhân, chưa tính riêng từng kho.

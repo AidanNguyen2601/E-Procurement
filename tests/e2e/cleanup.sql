@@ -1,5 +1,15 @@
 -- Dọn dữ liệu do kiểm thử trình duyệt tạo ra (tiền tố E2E)
 SET NOCOUNT ON;
+-- chi phí mua hàng, tài sản, hóa đơn XML gửi qua cổng (ops.js)
+DELETE FROM ApprovalHistories WHERE DocumentType = 25 AND DocumentId IN (SELECT Id FROM LandedCosts WHERE Note = 'E2E');
+DELETE FROM LandedCostLines WHERE LandedCostId IN (SELECT Id FROM LandedCosts WHERE Note = 'E2E');
+DELETE FROM LandedCosts WHERE Note = 'E2E';
+DELETE FROM ApprovalHistories WHERE DocumentType = 26 AND DocumentId IN (SELECT Id FROM FixedAssets WHERE Name LIKE 'E2E%');
+DELETE FROM FixedAssetEvents WHERE FixedAssetId IN (SELECT Id FROM FixedAssets WHERE Name LIKE 'E2E%');
+DELETE FROM FixedAssets WHERE Name LIKE 'E2E%';
+DELETE FROM ApprovalHistories WHERE DocumentType = 7 AND DocumentId IN (SELECT Id FROM Invoices WHERE InvoiceNo LIKE 'E2EX%');
+DELETE FROM InvoiceLines WHERE InvoiceId IN (SELECT Id FROM Invoices WHERE InvoiceNo LIKE 'E2EX%');
+DELETE FROM Invoices WHERE InvoiceNo LIKE 'E2EX%';
 DECLARE @pr TABLE (Id INT);
 INSERT @pr SELECT Id FROM PurchaseRequests WHERE Title LIKE N'E2E %';
 DELETE FROM PrSchedules WHERE SourceRequestId IN (SELECT Id FROM @pr);

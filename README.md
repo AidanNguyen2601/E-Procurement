@@ -43,6 +43,7 @@ Hệ thống mua sắm điện tử cơ bản, số hóa quy trình từ đề n
 | Chữ ký số hóa đơn XML | Phát hiện hóa đơn bị sửa sau khi ký; đối chiếu chứng thư với CA tin cậy và MST người bán |
 | Khóa sổ kho, kiểm kê theo lô | Khóa sổ theo tháng, chốt giá trị tồn; kiểm kê và trả hàng theo lô; đơn hàng ghi kho nhận; báo cáo tiếng Anh |
 | Bút toán kho, GS1, ngoại tuyến | Bút toán xuất kho / kiểm kê theo giá vốn; cấp phát tính ngân sách (tùy chọn); quét GS1 lô / hạn dùng; báo cáo email và cổng NCC theo ngôn ngữ; điện thoại gửi lại khi có mạng |
+| Chi phí mua hàng, tài sản, đọc hóa đơn | Phân bổ vận chuyển / bảo hiểm / thuế nhập khẩu vào giá vốn; sổ tài sản cố định và công cụ dụng cụ (ghi tăng từ phiếu nhận, bàn giao, khấu hao); hóa đơn XML thay thế / điều chỉnh; đọc hóa đơn PDF / ảnh bằng AI (tùy chọn) |
 | Hóa đơn XML trên cổng, tồn kho chậm | NCC gửi tệp XML trên cổng (tự điền, kiểm chữ ký); kiểm tệp XML khi nhập tay; tra cứu thu hồi chứng thư (tùy chọn); báo cáo ABC / hàng chậm luân chuyển; ô kho trên bảng điều khiển |
 | Email gửi nhà cung cấp | Thư mời báo giá, nhắc hạn, gia hạn / thu hồi / hủy, kết quả, đơn hàng mới / điều chỉnh / hủy; hàng đợi có nhật ký, thử lại, gửi lại (`docs/VAN-HANH.md` mục 36) |
 | Báo cáo gửi email | Đăng ký báo cáo chuẩn gửi theo ngày / tuần / tháng tới email, dựng theo quyền và pháp nhân của người đăng ký, kèm Excel (`docs/VAN-HANH.md` mục 37) |

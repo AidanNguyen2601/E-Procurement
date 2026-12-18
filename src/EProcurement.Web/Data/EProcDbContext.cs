@@ -129,6 +129,10 @@ public class EProcDbContext : DbContext
     public DbSet<StocktakeLine> StocktakeLines => Set<StocktakeLine>();
     public DbSet<MobileRequestLog> MobileRequestLogs => Set<MobileRequestLog>();
     public DbSet<InventoryClose> InventoryCloses => Set<InventoryClose>();
+    public DbSet<LandedCost> LandedCosts => Set<LandedCost>();
+    public DbSet<LandedCostLine> LandedCostLines => Set<LandedCostLine>();
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+    public DbSet<FixedAssetEvent> FixedAssetEvents => Set<FixedAssetEvent>();
     public DbSet<InventoryCloseLine> InventoryCloseLines => Set<InventoryCloseLine>();
     public DbSet<WarehouseStockLevel> WarehouseStockLevels => Set<WarehouseStockLevel>();
     public DbSet<StockRequest> StockRequests => Set<StockRequest>();
@@ -189,6 +193,15 @@ public class EProcDbContext : DbContext
         // phiếu nhận đã hủy không xuất hiện ở bất kỳ truy vấn nào (trừ khi IgnoreQueryFilters)
         modelBuilder.Entity<GoodsReceipt>().HasQueryFilter(e => (FilterAll || e.CompanyId == FilterCompanyId) && e.CancelledAt == null);
         modelBuilder.Entity<GoodsReceiptLine>().HasQueryFilter(l => l.GoodsReceipt!.CancelledAt == null);
+        modelBuilder.Entity<LandedCost>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
+        modelBuilder.Entity<LandedCost>().HasOne(x => x.CancelledBy).WithMany().HasForeignKey(x => x.CancelledById);
+        modelBuilder.Entity<LandedCost>().HasIndex(x => x.GoodsReceiptId);
+        modelBuilder.Entity<FixedAsset>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
+        modelBuilder.Entity<FixedAsset>().HasOne(x => x.Holder).WithMany().HasForeignKey(x => x.HolderId);
+        modelBuilder.Entity<FixedAsset>().HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        modelBuilder.Entity<FixedAsset>().HasIndex(x => x.GoodsReceiptLineId);
+        modelBuilder.Entity<FixedAssetEvent>().HasOne(x => x.Holder).WithMany().HasForeignKey(x => x.HolderId);
+        modelBuilder.Entity<FixedAssetEvent>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
         modelBuilder.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
         modelBuilder.Entity<UserEntity>().HasIndex(x => new { x.UserId, x.CompanyId }).IsUnique();
         modelBuilder.Entity<LegalEntity>().HasIndex(x => x.Code).IsUnique();
