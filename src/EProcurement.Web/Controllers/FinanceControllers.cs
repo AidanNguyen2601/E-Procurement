@@ -28,8 +28,20 @@ public class InvoiceForm
 public static class InvoiceFactory
 {
     public static async Task<(Invoice? Invoice, MatchResult? Match, string? Error)> CreateAsync(EProcDbContext db, FinanceService fin, PurchaseOrder po, InvoiceForm f,
-        IFormFile? file, int maxBytes, int? userId, int? vendorUserId)
+        IFormFile? file, int maxBytes, int? userId, int? vendorUserId, bool checkRevocation = false, bool amountsFromXml = false)
     {
+        // tệp XML: kiểm chữ ký số, đối chiếu (hoặc điền) số liệu trước khi xét các ô đã nhập
+        byte[]? fileBytes = null; InvoiceXmlCheck.Outcome? xml = null;
+        if (file != null && file.Length > 0 && file.Length <= maxBytes)
+        {
+            using (var ms0 = new MemoryStream()) { await file.CopyToAsync(ms0); fileBytes = ms0.ToArray(); }
+            if (Path.GetExtension(file.FileName).Equals(".xml", StringComparison.OrdinalIgnoreCase))
+            {
+                var vendorTax = await db.Vendors.Where(v => v.Id == po.VendorId).Select(v => v.TaxCode).FirstOrDefaultAsync();
+                xml = InvoiceXmlCheck.Check(fileBytes, f, po, vendorTax, await CaSignatureService.TrustedAsync(db, DateTime.Now), DateTime.Now, checkRevocation, amountsFromXml);
+                if (xml.Error != null) return (null, null, xml.Error);
+            }
+        }
         f.InvoiceNo = (f.InvoiceNo ?? "").Trim(); f.Series = string.IsNullOrWhiteSpace(f.Series) ? null : f.Series.Trim().ToUpperInvariant();
         if (f.InvoiceNo.Length == 0 || f.InvoiceNo.Length > 30) return (null, null, "Nhập số hóa đơn (tối đa 30 ký tự).");
         if (f.InvoiceDate.Date > DateTime.Today) return (null, null, "Ngày hóa đơn không được ở tương lai.");
@@ -65,10 +77,14 @@ public static class InvoiceFactory
         inv.SubTotal = inv.Lines.Sum(l => l.Amount);
         inv.VatAmount = f.VatAmount.HasValue ? Math.Round(f.VatAmount.Value, 0) : Math.Round(inv.SubTotal * po.VatPercent / 100m, 0);
         inv.Total = inv.SubTotal + inv.VatAmount;
-        if (file != null && file.Length > 0)
+        if (xml?.Signature is { } sig)
         {
-            using var ms = new MemoryStream(); await file.CopyToAsync(ms);
-            inv.Attachment = new InvoiceFile { FileData = ms.ToArray() }; inv.FileName = Path.GetFileName(file.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
+            inv.SignatureStatus = sig.Status.ToString();
+            inv.SignatureNote = VendorMailText.Cut(string.Join(" ", new[] { sig.Signer == null ? null : "Người ký: " + sig.Signer + (sig.Issuer == null ? "" : " (" + sig.Issuer + ")") + "." }.Concat(sig.Notes).Where(x => x != null)), 500);
+        }
+        if (fileBytes != null)
+        {
+            inv.Attachment = new InvoiceFile { FileData = fileBytes }; inv.FileName = Path.GetFileName(file.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
         }
         var match = await fin.MatchAsync(inv, po);
         inv.Status = match.Ok ? InvoiceStatus.Matched : InvoiceStatus.Exception;
@@ -150,7 +166,7 @@ public partial class InvoicesController : ProcControllerBase
     {
         var po = await LoadPoAsync(f.PurchaseOrderId);
         if (po == null) return NotFound();
-        var (inv, match, err) = await InvoiceFactory.CreateAsync(Db, _fin, po, f, file, Settings.MaxAttachmentMb * 1024 * 1024, Me, null);
+        var (inv, match, err) = await InvoiceFactory.CreateAsync(Db, _fin, po, f, file, Settings.MaxAttachmentMb * 1024 * 1024, Me, null, Settings.CheckCertificateRevocation);
         if (err != null) { TempData["Error"] = I18n.T(err); return RedirectToAction(f.PriceAdjustment ? nameof(Adjustment) : nameof(Create), new { poId = po.Id }); }
         await Db.SaveChangesAsync();
         Log(DocType.Invoice, inv!.Id, $"Nhận hóa đơn {inv.Series} {inv.InvoiceNo} – {inv.Total.ToMoney()} đ");

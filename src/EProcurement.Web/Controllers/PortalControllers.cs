@@ -817,7 +817,8 @@ public class PortalOrdersController : PortalControllerBase
         if (file == null || file.Length == 0) return Back(I18n.T("Đính kèm file hóa đơn điện tử (pdf / xml)."));
         f.PurchaseOrderId = id;
         var fin = HttpContext.RequestServices.GetRequiredService<FinanceService>();
-        var (inv, match, err) = await InvoiceFactory.CreateAsync(Db, fin, po, f, file, MaxFileBytes, null, Me.Id);
+        var (inv, match, err) = await InvoiceFactory.CreateAsync(Db, fin, po, f, file, MaxFileBytes, null, Me.Id,
+            HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<ProcurementSettings>>().Value.CheckCertificateRevocation);
         if (err != null) return Back(err);
         await Db.SaveChangesAsync();
         Db.ApprovalHistories.Add(new ApprovalHistory { DocumentType = DocType.Invoice, DocumentId = inv!.Id, UserId = po.BuyerId, CreatedAt = DateTime.Now,

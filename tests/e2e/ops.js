@@ -224,6 +224,24 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   await buyer.goto(B + '/Reports/Show/consumption');
   const repText = await buyer.locator('body').innerText();
   ok('báo cáo xuất kho & tiêu hao theo phòng ban mở được, có phòng ban vừa cấp phát', repText.includes('Tiêu hao theo phòng ban') && repText.includes('Phòng CNTT'), repText.slice(0, 200));
+
+  // ----- tồn kho ABC / chậm luân chuyển, ô kho trên bảng điều khiển, hóa đơn XML trên cổng -----
+  await buyer.goto(B + '/Reports/Show/inventory-health');
+  const ih = await buyer.locator('body').innerText();
+  ok('báo cáo tồn kho ABC / chậm luân chuyển mở được', ih.includes('Phân loại ABC theo giá trị tiêu hao') && ih.includes('Vòng quay tồn kho'), ih.slice(0, 200));
+  await buyer.goto(B + '/?edit=true');
+  ok('bảng điều khiển cho thêm ô tồn kho', (await buyer.content()).includes('kpi-stock-value') && (await buyer.content()).includes('kpi-lot-expiry'));
+  const req = await login('requester'); await req.goto(B + '/?edit=true');
+  ok('người đề nghị không thấy ô tồn kho', !(await req.content()).includes('kpi-stock-value'));
+  const mob = await buyer.request.get(B + '/Reports/Export/inventory-health');
+  ok('báo cáo tồn kho ABC xuất được Excel', mob.status() === 200, String(mob.status()));
+  let hinted = null;
+  await portal.goto(B + '/PortalOrders');
+  for (const href of (await portal.locator('a[href*="/PortalOrders/Details/"]').evaluateAll(a => a.map(x => x.getAttribute('href')))).slice(0, 15)) {
+    await portal.goto(B + href); if (await portal.locator('#xmlHint').count()) { hinted = (await portal.locator('input[name=InvoiceNo]').getAttribute('required')) === null; break; }
+  }
+  if (hinted === null) console.log('  (cổng NCC: không có đơn nào đang chờ hóa đơn – bỏ qua bước kiểm ô số hóa đơn)');
+  else ok('cổng NCC: gửi hóa đơn kèm XML không bắt buộc số hóa đơn', hinted);
   console.log('STOCKTAKE_ID=' + made.body.id);
   await api.dispose();
 

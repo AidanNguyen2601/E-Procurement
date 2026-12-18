@@ -18,7 +18,7 @@ public enum CaStatus { Valid, ContentChanged, Untrusted, Invalid }
 /// <summary>Xác minh chữ ký số CA dạng CMS / PKCS#7 tách rời. Khóa riêng không bao giờ vào hệ thống: người ký dùng USB token / HSM / phần mềm của CA ở ngoài rồi tải tệp chữ ký (.p7s) lên.</summary>
 public static class CaRules
 {
-    public static CaVerifyResult Verify(byte[] content, byte[] cms, IEnumerable<X509Certificate2> trustedCas, DateTime now)
+    public static CaVerifyResult Verify(byte[] content, byte[] cms, IEnumerable<X509Certificate2> trustedCas, DateTime now, bool checkRevocation = false)
     {
         var problems = new List<string>();
         SignedCms doc = new(new ContentInfo(content), detached: true);
@@ -49,9 +49,14 @@ public static class CaRules
                 chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
                 foreach (var c in anchors) chain.ChainPolicy.CustomTrustStore.Add(c);
                 foreach (var c in doc.Certificates) chain.ChainPolicy.ExtraStore.Add(c);
-                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // không tra cứu thu hồi (CRL / OCSP) – xem ghi chú giới hạn
+                Revocation.Apply(chain.ChainPolicy, checkRevocation);
                 chain.ChainPolicy.VerificationTime = now;
-                trusted = chain.Build(cert);
+                trusted = chain.Build(cert) || Revocation.TrustedIgnoringRevocation(chain);
+                switch (Revocation.Of(chain, checkRevocation))
+                {
+                    case Revocation.Result.Revoked: trusted = false; problems.Add("Chứng thư số của người ký đã bị thu hồi."); break;
+                    case Revocation.Result.Unknown: problems.Add("Không tra cứu được tình trạng thu hồi của chứng thư."); trusted = false; break;
+                }
                 if (!trusted) problems.Add("Chứng thư không dẫn tới CA tin cậy đã cấu hình: " + string.Join("; ", chain.ChainStatus.Select(s => s.StatusInformation.Trim()).Where(s => s.Length > 0).Distinct()));
             }
         }
@@ -105,11 +110,16 @@ public class CaSignatureService
 {
     private readonly EProcDbContext _db;
     private readonly SignatureService _sig;
-    public CaSignatureService(EProcDbContext db, SignatureService sig) { _db = db; _sig = sig; }
+    private readonly bool _revocation;
+    public CaSignatureService(EProcDbContext db, SignatureService sig, Microsoft.Extensions.Options.IOptions<ProcurementSettings>? settings = null)
+    { _db = db; _sig = sig; _revocation = settings?.Value.CheckCertificateRevocation == true; }
 
-    public async Task<List<X509Certificate2>> TrustedAsync(DateTime now)
+    public Task<List<X509Certificate2>> TrustedAsync(DateTime now) => TrustedAsync(_db, now);
+
+    /// <summary>Chứng thư CA tin cậy đang hiệu lực (dùng chung cho ký số chứng từ và hóa đơn điện tử XML)</summary>
+    public static async Task<List<X509Certificate2>> TrustedAsync(EProcDbContext db, DateTime now)
     {
-        var rows = await _db.TrustedCas.AsNoTracking().Where(c => c.IsActive && c.NotAfter >= now).ToListAsync();
+        var rows = await db.TrustedCas.AsNoTracking().Where(c => c.IsActive && c.NotAfter >= now).ToListAsync();
         var list = new List<X509Certificate2>();
         foreach (var r in rows) { var c = CaRules.ParseCertificate(r.CertificateData); if (c != null) list.Add(c); }
         return list;
@@ -120,7 +130,7 @@ public class CaSignatureService
     {
         var content = await _sig.ContentBytesAsync(type, id);
         if (content == null) return (null, "Không tìm thấy chứng từ hoặc loại chứng từ chưa hỗ trợ ký số.");
-        var r = CaRules.Verify(content, cms, await TrustedAsync(now), now);
+        var r = CaRules.Verify(content, cms, await TrustedAsync(now), now, _revocation);
         if (!r.SignatureValid) return (null, string.Join(" ", r.Problems));
         var s = new CaSignature
         {
@@ -146,7 +156,7 @@ public class CaSignatureService
         {
             if (content != null && s.SignatureValid)
             {
-                var re = CaRules.Verify(content, s.SignatureData, anchors, now);
+                var re = CaRules.Verify(content, s.SignatureData, anchors, now, _revocation);
                 s.Trusted = re.Trusted; // hiển thị theo trạng thái tin cậy hiện tại (CA có thể đã bị gỡ)
             }
             res.Add((s, CaRules.Status(s, hash)));

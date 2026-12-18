@@ -94,10 +94,11 @@
             <div class="fw-semibold mb-1">@L["Gửi hóa đơn điện tử"]</div>
             <div class="row g-2 mb-2">
                 <div class="col-md-2"><input name="Series" maxlength="20" placeholder="@L["Ký hiệu"]" class="form-control form-control-sm" /></div>
-                <div class="col-md-3"><input name="InvoiceNo" maxlength="30" placeholder="@L["Số hóa đơn"]" class="form-control form-control-sm" required /></div>
+                <div class="col-md-3"><input name="InvoiceNo" maxlength="30" placeholder="@L["Số hóa đơn (để trống nếu gửi tệp XML)"]" class="form-control form-control-sm" /></div>
                 <div class="col-md-3"><input name="InvoiceDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
-                <div class="col-md-4"><input name="file" type="file" class="form-control form-control-sm" required /></div>
+                <div class="col-md-4"><input name="file" type="file" accept=".xml,.pdf,.zip,.jpg,.jpeg,.png" class="form-control form-control-sm" required /></div>
             </div>
+            <div class="small text-muted mb-2" id="xmlHint">@L["Gửi tệp XML hóa đơn điện tử: hệ thống kiểm chữ ký số, đọc số liệu và ghép với đơn hàng – để trống số hóa đơn để lấy toàn bộ từ tệp. Số liệu nhập tay phải khớp với tệp."]</div>
             <table class="table table-sm"><thead><tr><th>@L["Hàng hóa"]</th><th class="money">@L["Đã giao (bên mua nhận đạt)"]</th><th class="money">@L["Đã xuất HĐ"]</th><th style="width:120px">@L["SL xuất HĐ"]</th><th style="width:150px">@L["Đơn giá"]</th></tr></thead><tbody>
             @{ var k = 0; }
             @foreach (var l in Model.Lines)
