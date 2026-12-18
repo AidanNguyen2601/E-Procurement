@@ -54,6 +54,12 @@ public static class InventoryLock
             touches.Add(new(e.Entity.CompanyId, e.Entity.ReceiptDate));
             if (Orig(e, nameof(GoodsReceipt.ReceiptDate)) is DateTime o) touches.Add(new(e.Entity.CompanyId, o));
         }
+        foreach (var e in db.ChangeTracker.Entries<LandedCost>().Where(e => e.State is EntityState.Added or EntityState.Deleted
+                     || e.State == EntityState.Modified && (e.Property(nameof(LandedCost.CancelledAt)).IsModified || e.Property(nameof(LandedCost.Date)).IsModified || e.Property(nameof(LandedCost.Amount)).IsModified)))
+        {
+            touches.Add(new(e.Entity.CompanyId, e.Entity.Date));
+            if (Orig(e, nameof(LandedCost.Date)) is DateTime o) touches.Add(new(e.Entity.CompanyId, o));
+        }
         foreach (var e in db.ChangeTracker.Entries<VendorReturn>().Where(e => e.State == EntityState.Modified && e.Property(nameof(VendorReturn.Status)).IsModified && e.Entity.Status == ReturnStatus.Confirmed))
             touches.Add(new(e.Entity.CompanyId, e.Entity.ConfirmedAt ?? e.Entity.ReturnDate));
         foreach (var e in db.ChangeTracker.Entries<ItemStockPolicy>().Where(e => e.State == EntityState.Modified

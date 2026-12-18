@@ -1,0 +1,19 @@
+@model List<LandedCost>
+@{
+    ViewData["Title"] = L["Chi phí mua hàng"];
+    var cancelled = (bool)ViewBag.Cancelled;
+}
+<div class="alert alert-info small py-2">@L["Chi phí vận chuyển, bảo hiểm, thuế nhập khẩu… của một lô hàng được phân bổ vào giá vốn các dòng của phiếu nhận (theo giá trị hoặc số lượng). Lập từ nút \"Chi phí mua hàng\" ở chi tiết phiếu nhận."]</div>
+<div class="toolbar"><a asp-action="Index" class="btn btn-sm @(cancelled ? "btn-outline-secondary" : "btn-secondary")">@L["Đang hiệu lực"]</a>
+    <a asp-action="Index" asp-route-cancelled="true" class="btn btn-sm @(cancelled ? "btn-secondary" : "btn-outline-secondary")">@L["Đã hủy"]</a></div>
+<div class="card"><div class="table-responsive"><table data-paging="off" class="table table-sm table-hover mb-0 small align-middle" id="landedCostList">
+    <thead><tr><th>@L["Số chứng từ"]</th><th>@L["Ngày"]</th><th>@L["Loại chi phí"]</th><th>@L["Phiếu nhận"]</th><th>@L["PO"]</th><th>@L["Đơn vị cung cấp dịch vụ"]</th><th class="text-end">@L["Số tiền (trước VAT)"]</th><th>@L["Kế toán"]</th><th></th></tr></thead><tbody>
+    @foreach (var c in Model)
+    {
+        <tr><td class="fw-semibold">@c.Number</td><td>@c.Date.ToString("dd/MM/yyyy")</td><td>@c.Kind.GetDisplayName()</td><td>@c.GoodsReceipt?.Number</td><td>@c.GoodsReceipt?.PurchaseOrder?.Number</td>
+            <td>@(c.Vendor?.Name ?? c.ProviderName)</td><td class="text-end">@c.Amount.ToMoney()</td><td>@(c.AccountingBatchId != null ? L["Đã xuất"] : "")</td>
+            <td><a asp-action="Details" asp-route-id="@c.Id">@L["Xem"]</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="9" class="text-center text-muted p-4">@L["Chưa có chi phí mua hàng."]</td></tr> }
+</tbody></table></div></div>
+<partial name="_PagerQs" />

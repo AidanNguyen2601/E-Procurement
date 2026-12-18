@@ -35,6 +35,30 @@ else if (User.IsPurchasing())
         }
         </tbody></table>
     }
+    @if (Model.CancelledAt == null)
+    {
+        var costs = (List<LandedCost>)ViewBag.LandedCosts; var assetCounts = (Dictionary<int, int>)ViewBag.AssetCounts;
+        var canCost = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Accountant) || User.IsInRole(AppRoles.Buyer);
+        <div class="no-print mb-3" id="receiptCosts">
+            <div class="small fw-semibold mb-1">@L["Chi phí mua hàng & tài sản"]</div>
+            @if (costs.Count > 0)
+            {
+                <ul class="small mb-2">@foreach (var c in costs) { <li><a asp-controller="LandedCosts" asp-action="Details" asp-route-id="@c.Id">@c.Number</a> – @c.Kind.GetDisplayName() @c.Amount.ToMoney() đ (@c.Method.GetDisplayName())</li> }</ul>
+            }
+            @if (canCost)
+            {
+                <div class="d-flex flex-wrap gap-2 small">
+                    <a class="btn btn-sm btn-outline-primary" id="addLandedCost" asp-controller="LandedCosts" asp-action="Create" asp-route-grId="@Model.Id">@L["Chi phí mua hàng"]</a>
+                    @foreach (var l in Model.Lines.Where(l => l.QuantityAccepted >= 1))
+                    {
+                        var made = assetCounts.GetValueOrDefault(l.Id);
+                        if (made < (int)Math.Floor(l.QuantityAccepted)) { <a class="btn btn-sm btn-outline-secondary asset-from-line" asp-controller="FixedAssets" asp-action="Create" asp-route-lineId="@l.Id">@L["Ghi tăng tài sản"]: @l.PurchaseOrderLine?.Description (@made/@Math.Floor(l.QuantityAccepted))</a> }
+                        else if (made > 0) { <a class="btn btn-sm btn-link" asp-controller="FixedAssets" asp-action="Index" asp-route-keyword="@l.PurchaseOrderLine?.Description">@L["Đã ghi tăng"] @made @L["tài sản"]: @l.PurchaseOrderLine?.Description</a> }
+                    }
+                </div>
+            }
+        </div>
+    }
     @if (ViewBag.Inspection is QualityInspection qi)
     {
         <p class="small no-print">@L["Kiểm tra chất lượng:"] <a asp-controller="QualityInspections" asp-action="Details" asp-route-id="@qi.Id">@qi.Number</a> – <b>@qi.Status.GetDisplayName()</b></p>

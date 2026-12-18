@@ -44,7 +44,8 @@ public class FinanceService
     }
 
     /// <summary>Đối chiếu hóa đơn với PO (đơn giá, VAT) và phiếu nhận (số lượng lũy kế ≤ đã nhận đạt)</summary>
-    public async Task<MatchResult> MatchAsync(Invoice inv, PurchaseOrder po)
+    /// <param name="ignoreInvoiceId">Hóa đơn sắp bị thay thế (chưa lưu trạng thái từ chối): không tính vào số đã xuất hóa đơn</param>
+    public async Task<MatchResult> MatchAsync(Invoice inv, PurchaseOrder po, int? ignoreInvoiceId = null)
     {
         var r = new MatchResult();
         if (inv.VendorId != po.VendorId) r.Issues.Add("Hóa đơn không cùng nhà cung cấp với PO");
@@ -58,7 +59,7 @@ public class FinanceService
             return r;
         }
         var others = await _db.InvoiceLines.AsNoTracking()
-            .Where(l => l.Invoice!.PurchaseOrderId == po.Id && l.InvoiceId != inv.Id && l.Invoice.Status != InvoiceStatus.Rejected)
+            .Where(l => l.Invoice!.PurchaseOrderId == po.Id && l.InvoiceId != inv.Id && l.InvoiceId != ignoreInvoiceId && l.Invoice.Status != InvoiceStatus.Rejected)
             .GroupBy(l => l.PurchaseOrderLineId).Select(g => new { g.Key, Q = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Q);
         foreach (var l in inv.Lines)
         {

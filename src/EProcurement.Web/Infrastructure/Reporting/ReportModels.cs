@@ -47,6 +47,10 @@ public class ReportFilter
     public List<string> Depts => Departments ?? (string.IsNullOrEmpty(Department) ? new() : new() { Department });
     public int? CategoryId { get; set; }
     public int? VendorId { get; set; }
+    /// <summary>Kho (báo cáo tồn kho ABC / chậm luân chuyển); null = cả pháp nhân</summary>
+    public int? WarehouseId { get; set; }
+    /// <summary>Tính kiểm kê thiếu và trả nhà cung cấp là xuất (báo cáo tồn kho ABC / chậm luân chuyển)</summary>
+    public bool IncludeOutflows { get; set; }
     /// <summary>Ngày kết thúc dạng [To, To+1) để so sánh DateTime có giờ</summary>
     public DateTime ToExclusive => To.Date.AddDays(1);
 

@@ -242,6 +242,51 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   }
   if (hinted === null) console.log('  (cổng NCC: không có đơn nào đang chờ hóa đơn – bỏ qua bước kiểm ô số hóa đơn)');
   else ok('cổng NCC: gửi hóa đơn kèm XML không bắt buộc số hóa đơn', hinted);
+
+  // ----- cổng NCC gửi tệp XML thật (không chữ ký): để trống số hóa đơn, hệ thống tự điền và ghép dòng -----
+  if (hinted !== null) {
+    await buyer.goto(B + '/Vendors/Edit/4'); const tax = await buyer.locator('#TaxCode').inputValue();
+    const row = portal.locator('table').first().locator('tbody tr').first();
+    const cells = await row.locator('td').allInnerTexts();
+    const name = cells[1].trim(); const price = cells[5].replace(/\D/g, '');
+    const no = 'E2EX' + String(Date.now()).slice(-8); const today = new Date().toISOString().slice(0, 10);
+    const xml = `<HDon><DLHDon Id="data"><TTChung><KHHDon>C26EEE</KHHDon><SHDon>${no}</SHDon><NLap>${today}</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>NCC</Ten><MST>${tax}</MST></NBan>` +
+      `<DSHHDVu><HHDVu><TChat>1</TChat><THHDVu>${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</THHDVu><SLuong>1</SLuong><DGia>${price}</DGia><ThTien>${price}</ThTien></HHDVu></DSHHDVu>` +
+      `<TToan><TgTCThue>${price}</TgTCThue><TgTThue>0</TgTThue><TgTTTBSo>${price}</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>`;
+    const form = portal.locator('form[action*="SubmitInvoice"]').filter({ has: portal.locator('#xmlHint') });
+    await form.locator('input[name=file]').setInputFiles({ name: 'hd.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+    await Promise.all([portal.waitForNavigation(), form.locator('button').first().click()]);
+    const after = await portal.locator('body').innerText();
+    ok('cổng NCC: gửi tệp XML không ghi số – hóa đơn tạo với số đọc từ tệp', after.includes(no), after.slice(0, 300));
+  }
+
+  // ----- chi phí mua hàng phân bổ vào phiếu nhận, rồi hủy -----
+  await buyer.goto(B + '/GoodsReceipts');
+  const grHref = await buyer.locator('a[href*="/GoodsReceipts/Details/"]').first().getAttribute('href');
+  await buyer.goto(B + grHref);
+  if (await buyer.locator('#addLandedCost').count()) {
+    await buyer.click('#addLandedCost');
+    await buyer.fill('#ProviderName', 'E2E vận tải'); await buyer.fill('#Amount', '120000'); await buyer.fill('#VatAmount', '9600'); await buyer.fill('#Note', 'E2E');
+    await Promise.all([buyer.waitForNavigation(), buyer.locator('#landedCostForm button.btn-primary').click()]);
+    ok('ghi nhận chi phí mua hàng và phân bổ vào các dòng', /LandedCosts\/Details\/\d+/.test(buyer.url()) && (await buyer.locator('#allocationTable tbody tr').count()) > 0, buyer.url());
+    await buyer.fill('#cancelLandedCost input[name=reason]', 'E2E');
+    await Promise.all([buyer.waitForNavigation(), buyer.locator('#cancelLandedCost button').click()]);
+    ok('hủy chi phí mua hàng', (await buyer.locator('#landedCostCancelled').count()) === 1);
+  } else ok('phiếu nhận có nút chi phí mua hàng', false, grHref);
+
+  // ----- sổ tài sản: ghi tăng tay, bàn giao -----
+  await buyer.goto(B + '/FixedAssets/Create');
+  await buyer.fill('#Name', 'E2E tài sản'); await buyer.fill('#Cost', '5000000'); await buyer.fill('#Department', 'Phòng CNTT');
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('#assetForm button.btn-primary').click()]);
+  ok('ghi tăng tài sản', /FixedAssets\/Details\/\d+/.test(buyer.url()) && (await buyer.locator('#assetCode').innerText()).length > 0, buyer.url());
+  const holder = await buyer.locator('#handoverForm select[name=holderId] option').nth(1).getAttribute('value');
+  await buyer.selectOption('#handoverForm select[name=holderId]', holder);
+  await Promise.all([buyer.waitForNavigation(), buyer.locator('#handoverForm button').click()]);
+  ok('bàn giao tài sản cho người dùng', (await buyer.locator('#assetEvents tbody tr').count()) === 2 && (await buyer.locator('#assetHolder').innerText()).trim().length > 0);
+  await buyer.goto(B + '/Reports/Show/fixed-assets');
+  ok('báo cáo tài sản & khấu hao mở được', (await buyer.locator('body').innerText()).includes('Khấu hao theo phòng ban'));
+  await buyer.goto(B + '/Reports/Show/inventory-health');
+  ok('báo cáo tồn kho có chọn kho', (await buyer.locator('#healthWarehouse').count()) === 1 && (await buyer.locator('#includeOutflows').count()) === 1);
   console.log('STOCKTAKE_ID=' + made.body.id);
   await api.dispose();
 

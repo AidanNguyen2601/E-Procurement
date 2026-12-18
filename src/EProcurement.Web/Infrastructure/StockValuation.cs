@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EProcurement.Web.Infrastructure;
 
-public enum ValKind { Opening = 0, Receipt = 1, Adjust = 2, Return = 3, Issue = 4 }
+/// <summary>Cost: chi phí mua hàng phân bổ (chỉ cộng giá trị, không đổi số lượng; UnitCost = số tiền)</summary>
+public enum ValKind { Opening = 0, Receipt = 1, Adjust = 2, Return = 3, Issue = 4, Cost = 5 }
 
 /// <summary>Một biến động có giá trị: nhập có đơn giá; các loại khác xuất / điều chỉnh theo giá bình quân tại thời điểm đó</summary>
 public record ValFlow(int CompanyId, int ItemId, DateTime Date, ValKind Kind, decimal Qty, decimal UnitCost = 0, int? MovementId = null);
@@ -33,8 +34,15 @@ public static class StockValuation
         foreach (var g in flows.GroupBy(f => (f.CompanyId, f.ItemId)))
         {
             decimal qty = 0, value = 0, avg = 0;
-            foreach (var f in g.OrderBy(f => f.Date.Date).ThenBy(f => f.Kind).ThenBy(f => f.MovementId ?? 0))
+            // trong ngày: nhập, chi phí mua hàng, điều chỉnh, trả, xuất
+            foreach (var f in g.OrderBy(f => f.Date.Date).ThenBy(f => f.Kind == ValKind.Cost ? 1.5m : (decimal)f.Kind).ThenBy(f => f.MovementId ?? 0))
             {
+                if (f.Kind == ValKind.Cost)
+                {
+                    // hàng còn trong kho thì chi phí vào giá trị tồn; đã xuất hết thì không còn gì để phân bổ (kế toán đưa vào chi phí)
+                    if (qty > 0) { value += f.UnitCost; avg = value / qty; }
+                    continue;
+                }
                 if (f.Kind is ValKind.Opening or ValKind.Receipt || (f.Kind == ValKind.Adjust && f.Qty > 0 && qty <= 0))
                 {
                     var cost = f.Kind == ValKind.Adjust ? avg : f.UnitCost;
@@ -73,6 +81,10 @@ public static class StockValuation
         var returns = await db.VendorReturnLines.AsNoTracking().Where(l => l.VendorReturn!.Status == ReturnStatus.Confirmed && l.PurchaseOrderLine!.ItemId != null && ids.Contains(l.PurchaseOrderLine.ItemId.Value))
             .Select(l => new { l.VendorReturn!.CompanyId, Item = l.PurchaseOrderLine!.ItemId!.Value, At = l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate, l.Quantity }).ToListAsync();
         flows.AddRange(returns.Select(r => new ValFlow(r.CompanyId, r.Item, r.At, ValKind.Return, r.Quantity)));
+        var costs = await db.LandedCostLines.AsNoTracking().Where(l => l.LandedCost!.CancelledAt == null && l.GoodsReceiptLine!.GoodsReceipt!.CancelledAt == null
+                && l.GoodsReceiptLine.PurchaseOrderLine!.ItemId != null && ids.Contains(l.GoodsReceiptLine.PurchaseOrderLine.ItemId.Value))
+            .Select(l => new { l.LandedCost!.CompanyId, Item = l.GoodsReceiptLine!.PurchaseOrderLine!.ItemId!.Value, l.LandedCost.Date, l.Amount }).ToListAsync();
+        flows.AddRange(costs.Select(c => new ValFlow(c.CompanyId, c.Item, c.Date, ValKind.Cost, 0, c.Amount)));
         var moves = await db.StockMovements.AsNoTracking().Where(m => ids.Contains(m.ItemId) && (m.Type == StockMovementType.Issue || m.Type == StockMovementType.Adjust))
             .Select(m => new { m.Id, m.CompanyId, m.ItemId, m.Date, m.Type, m.Quantity }).ToListAsync();
         flows.AddRange(moves.Select(m => new ValFlow(m.CompanyId, m.ItemId, m.Date, m.Type == StockMovementType.Issue ? ValKind.Issue : ValKind.Adjust, m.Quantity, 0, m.Id)));

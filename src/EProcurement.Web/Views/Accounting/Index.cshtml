@@ -16,6 +16,7 @@
     <div class="col-md-3"><div class="card stat"><div class="label">@L["Chi tiền"]</div><div class="value">@p.PaymentIds.Count</div></div></div>
     <div class="col-md-3"><div class="card stat"><div class="label">@L["Hóa đơn ghi có"]</div><div class="value">@p.CreditIds.Count</div></div></div>
     <div class="col-md-3"><div class="card stat" id="stockMoves"><div class="label">@L["Xuất kho / kiểm kê"]</div><div class="value">@p.MovementIds.Count</div></div></div>
+    <div class="col-md-3"><div class="card stat" id="landedCosts"><div class="label">@L["Chi phí mua hàng"]</div><div class="value">@p.LandedCostIds.Count</div></div></div>
     <div class="col-md-3"><div class="card stat"><div class="label">@L["Tổng số tiền các dòng"]</div><div class="value">@p.Total.ToMoney()</div></div></div>
 </div>
 @if (p.MovementsNotClosed > 0)
@@ -52,7 +53,7 @@
     @foreach (var b in Model.Batches)
     {
         <tr><td><b>@b.Number</b><div class="small text-muted">@b.CreatedAt.ToString("dd/MM/yyyy HH:mm") · @b.CreatedBy?.FullName</div></td>
-            <td class="small">@b.FromDate.ToString("dd/MM") – @b.ToDate.ToString("dd/MM/yyyy")</td><td>@(b.InvoiceCount + b.PaymentCount + b.CreditNoteCount + b.StockMovementCount)</td><td>@b.LineCount</td>
+            <td class="small">@b.FromDate.ToString("dd/MM") – @b.ToDate.ToString("dd/MM/yyyy")</td><td>@(b.InvoiceCount + b.PaymentCount + b.CreditNoteCount + b.StockMovementCount + b.LandedCostCount)</td><td>@b.LineCount</td>
             <td class="text-end"><a asp-action="Batch" asp-route-id="@b.Id" asp-route-format="xlsx" class="btn btn-sm btn-outline-secondary">Excel</a> <a asp-action="Batch" asp-route-id="@b.Id" asp-route-format="csv" class="btn btn-sm btn-outline-secondary">CSV</a></td></tr>
     }
     @if (Model.Batches.Count == 0) { <tr><td colspan="5" class="text-center text-muted p-3">@L["Chưa có đợt nào."]</td></tr> }

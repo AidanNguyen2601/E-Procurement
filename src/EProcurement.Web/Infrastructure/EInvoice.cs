@@ -50,6 +50,13 @@ public class EInvoiceData
     public bool HasSignature { get; set; }
     public List<EInvLine> Lines { get; set; } = new();
     public bool HasDiscountLines { get; set; }
+    /// <summary>Tính chất theo thông tin hóa đơn liên quan (TTHDLQuan / TCHDon): 1 thay thế, 2 điều chỉnh; null = hóa đơn thường</summary>
+    public int? RelatedKind { get; set; }
+    public string? RelatedSeries { get; set; }
+    public string? RelatedNo { get; set; }
+    public DateTime? RelatedDate { get; set; }
+    /// <summary>Điều chỉnh giảm: nhận biết qua số tiền âm (tiền hàng / tổng, hoặc mọi dòng ≤ 0)</summary>
+    public bool IsDecrease => SubTotal < 0 || Total < 0 || Lines.Count > 0 && Lines.All(l => l.Amount <= 0) && Lines.Any(l => l.Amount < 0);
 }
 
 public static class EInvoiceXml
@@ -85,6 +92,11 @@ public static class EInvoiceXml
             HasSignature = root.Descendants().Any(e => e.Name.LocalName == "Signature" || e.Name.LocalName == "DSCKS" && e.HasElements)
         };
         if (DateTime.TryParse(Txt(tt, "NLap"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)) d.Date = dt.Date;
+        if (Find(tt, "TTHDLQuan") is { } rel && int.TryParse(Txt(rel, "TCHDon"), out var relKind) && relKind is 1 or 2)
+        {
+            d.RelatedKind = relKind; d.RelatedSeries = Txt(rel, "KHHDCLQuan"); d.RelatedNo = Txt(rel, "SHDCLQuan");
+            if (DateTime.TryParse(Txt(rel, "NLHDCLQuan"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var rd)) d.RelatedDate = rd.Date;
+        }
         foreach (var h in body.Descendants().Where(e => e.Name.LocalName == "HHDVu"))
         {
             var kind = Txt(h, "TChat");                       // 1 hàng hóa / dịch vụ, 2 khuyến mại, 3 chiết khấu thương mại, 4 ghi chú

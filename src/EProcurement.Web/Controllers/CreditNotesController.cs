@@ -65,7 +65,8 @@ public class CreditNotesController : ProcControllerBase
 
     [Authorize(Roles = AppRoles.Finance)]
     /// <param name="priceGap">Điền sẵn chênh lệch do đơn hàng giảm giá sau khi đã có hóa đơn</param>
-    public async Task<IActionResult> Create(int poId, int? invoiceId, int? returnId, bool priceGap = false)
+    /// <param name="no">Điền sẵn từ tệp XML hóa đơn điều chỉnh giảm (cùng date, sub, vat)</param>
+    public async Task<IActionResult> Create(int poId, int? invoiceId, int? returnId, bool priceGap = false, string? no = null, DateTime? date = null, decimal? sub = null, decimal? vat = null)
     {
         var po = await Db.PurchaseOrders.Include(p => p.Vendor).FirstOrDefaultAsync(p => p.Id == poId);
         if (po == null) return NotFound();
@@ -79,6 +80,11 @@ public class CreditNotesController : ProcControllerBase
         {
             f.Kind = CreditNoteKind.PriceAdjustment; f.SubTotal = -gap.Net; f.VatAmount = Math.Round(f.SubTotal * po.VatPercent / 100m, 0); f.Note = "Điều chỉnh giảm giá đơn hàng " + po.Number;
             if (gap.InvoiceIds.Count == 1) f.InvoiceId = gap.InvoiceIds[0];
+        }
+        if (!string.IsNullOrWhiteSpace(no))
+        {
+            f.Kind = CreditNoteKind.PriceAdjustment; f.CreditNoteNo = no.Trim(); f.NoteDate = date ?? DateTime.Today;
+            f.SubTotal = Math.Abs(sub ?? 0); f.VatAmount = Math.Abs(vat ?? 0); f.Note = I18n.T("Hóa đơn điều chỉnh giảm (đọc từ XML)");
         }
         ViewBag.Po = po;
         ViewBag.Invoices = await Db.Invoices.AsNoTracking().Where(i => i.PurchaseOrderId == poId && i.Status != InvoiceStatus.Rejected).OrderBy(i => i.InvoiceDate).ToListAsync();

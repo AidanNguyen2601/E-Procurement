@@ -116,6 +116,8 @@ public class NotificationService
         DocType.ServiceEntry => $"/ServiceEntries/Details/{id}",
         DocType.Stocktake => $"/Stocktakes/Details/{id}",
         DocType.StockRequest => $"/StockRequests/Details/{id}",
+        DocType.LandedCost => $"/LandedCosts/Details/{id}",
+        DocType.FixedAsset => $"/FixedAssets/Details/{id}",
         _ => "/"
     };
 

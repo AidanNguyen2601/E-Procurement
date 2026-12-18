@@ -25,6 +25,7 @@ public partial class StandardReports
         new("prequal", "Kết quả sơ tuyển nhà cung cấp", "Các đợt sơ tuyển, tỷ lệ đạt, danh sách NCC đạt còn hiệu lực theo nhóm hàng.", "shield-check"),
         new("consumption", "Xuất kho & tiêu hao theo phòng ban", "Giá trị hàng xuất kho cho từng phòng ban theo giá vốn bình quân, mặt hàng tiêu hao nhiều, giá trị tồn kho hiện tại.", "package"),
         new("inventory-health", "Tồn kho: ABC và hàng chậm luân chuyển", "Phân loại ABC theo giá trị tiêu hao, hàng lâu không xuất / tồn chết, vòng quay tồn kho.", "package"),
+        new("fixed-assets", "Tài sản & khấu hao", "Nguyên giá, khấu hao trong kỳ, hao mòn lũy kế và giá trị còn lại của tài sản cố định / công cụ dụng cụ theo phòng ban.", "package"),
         new("risk", "Cảnh báo rủi ro mua sắm", "Nghi chia nhỏ gói, NCC chi phối nhóm hàng, trúng liên tục, báo giá sát nhau, gói thầu một hồ sơ, mua không cạnh tranh.", "alert"),
         new("bidding", "Tình hình thực hiện công tác lựa chọn nhà thầu", "Báo cáo kỳ / năm: số gói, giá gói, giá trúng thầu, tiết kiệm theo hình thức và lĩnh vực; đấu thầu: số HSDT, liên danh, kiến nghị, tuân thủ mốc thời gian theo luật; gói hủy.", "gavel"),
         new("green", "Mua sắm xanh – ESG", "Tỷ trọng chi tiêu với nhà cung cấp có chứng nhận môi trường / xã hội, chứng nhận sắp hết hạn, bộ tiêu chí có tiêu chí xanh.", "shield-check"),
@@ -57,6 +58,7 @@ public partial class StandardReports
         "prequal" => PrequalAsync(f),
         "consumption" => ConsumptionAsync(f),
         "inventory-health" => InventoryHealthAsync(f),
+        "fixed-assets" => FixedAssetsAsync(f),
         _ => throw new KeyNotFoundException(key)
         }));
     }

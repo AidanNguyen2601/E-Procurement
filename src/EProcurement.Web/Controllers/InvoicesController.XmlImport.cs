@@ -16,6 +16,12 @@ public class XmlImportModel
     public EInvSignResult? Signature { get; set; }
     public string XmlBase64 { get; set; } = "";
     public string FileName { get; set; } = "invoice.xml";
+    /// <summary>Hóa đơn gốc khi tệp là hóa đơn thay thế / điều chỉnh</summary>
+    public Invoice? Original { get; set; }
+    /// <summary>Điều chỉnh giảm: xác nhận chuyển sang ghi nhận hóa đơn ghi có</summary>
+    public bool IsCreditNote => Data.RelatedKind == 2 && Data.IsDecrease;
+    /// <summary>Điều chỉnh tăng: lập hóa đơn điều chỉnh tăng theo chênh lệch giá</summary>
+    public bool IsIncrease => Data.RelatedKind == 2 && !Data.IsDecrease;
 }
 
 /// <summary>Nhập hóa đơn điện tử từ file XML: đọc, kiểm tra (MST người bán, tiền, trùng), xem trước ghép dòng với PO rồi tạo hóa đơn qua luồng đối chiếu 3 bên sẵn có</summary>
@@ -32,7 +38,20 @@ public partial class InvoicesController
         m.Map = map != null && map.Length == d.Lines.Count ? map : EInvoiceMatcher.Match(d.Lines, po.Lines.ToList());
         if (string.IsNullOrWhiteSpace(d.No)) m.Errors.Add(I18n.T("Thiếu số hóa đơn (SHDon)."));
         if (d.Date == null) m.Errors.Add(I18n.T("Thiếu ngày lập hóa đơn (NLap)."));
-        if (d.Lines.Count == 0) m.Errors.Add(I18n.T("Hóa đơn không có dòng hàng hóa / dịch vụ."));
+        if (d.RelatedKind is int rk)
+        {
+            m.Original = await InvoiceXmlCheck.FindOriginalAsync(Db, po.VendorId!.Value, d);
+            var label = rk == 1 ? I18n.T("thay thế") : d.IsDecrease ? I18n.T("điều chỉnh giảm") : I18n.T("điều chỉnh tăng");
+            if (m.Original == null && rk == 2) m.Errors.Add(I18n.T("Hóa đơn {0} cho hóa đơn {1} {2} – không tìm thấy hóa đơn gốc của nhà cung cấp; ghi nhận hóa đơn gốc trước.", label, d.RelatedSeries, d.RelatedNo));
+            else if (m.Original != null && m.Original.PurchaseOrderId != po.Id) m.Errors.Add(I18n.T("Hóa đơn gốc {0} {1} thuộc đơn hàng khác.", m.Original.Series, m.Original.InvoiceNo));
+            else if (m.Original == null) m.Warnings.Add(I18n.T("Hóa đơn thay thế cho {0} {1} – không thấy hóa đơn gốc trong hệ thống, ghi nhận như hóa đơn thường.", d.RelatedSeries, d.RelatedNo));
+            else if (rk == 1 && m.Original.Status is InvoiceStatus.PaymentRequested or InvoiceStatus.Paid)
+                m.Errors.Add(I18n.T("Hóa đơn gốc {0} {1} đã đề nghị thanh toán – không tự thay thế được; hủy đề nghị thanh toán hoặc xử lý tay.", m.Original.Series, m.Original.InvoiceNo));
+            else m.Warnings.Add(rk == 1 ? I18n.T("Hóa đơn thay thế {0} ({1} {2}): xác nhận sẽ chuyển hóa đơn cũ sang Từ chối.", m.Original.Number, m.Original.Series, m.Original.InvoiceNo)
+                : d.IsDecrease ? I18n.T("Hóa đơn điều chỉnh giảm cho {0}: xác nhận sẽ mở phiếu ghi nhận hóa đơn ghi có đã điền sẵn.", m.Original.Number)
+                : I18n.T("Hóa đơn điều chỉnh tăng cho {0}: lập hóa đơn điều chỉnh tăng theo chênh lệch giá của đơn hàng.", m.Original.Number));
+        }
+        if (d.Lines.Count == 0 && d.RelatedKind != 2) m.Errors.Add(I18n.T("Hóa đơn không có dòng hàng hóa / dịch vụ."));
         if (!string.IsNullOrEmpty(d.Currency) && !d.Currency.Equals("VND", StringComparison.OrdinalIgnoreCase)) m.Errors.Add(I18n.T("Hóa đơn bằng {0} – chỉ nhập được hóa đơn VND.", d.Currency));
         var vendorTax = po.Vendor?.TaxCode;
         if (string.IsNullOrWhiteSpace(d.SellerTax)) m.Errors.Add(I18n.T("Thiếu mã số thuế người bán."));
@@ -48,9 +67,16 @@ public partial class InvoicesController
         var sumLines = d.Lines.Sum(l => l.Amount);
         if (d.Lines.Count > 0 && Math.Abs(sumLines - d.SubTotal) > Math.Max(2, d.Lines.Count)) m.Warnings.Add(I18n.T("Tổng các dòng {0} ≠ tiền hàng {1}.", sumLines.ToMoney(), d.SubTotal.ToMoney()));
         var series = (d.Series ?? "").Trim().ToUpperInvariant();
-        if (!string.IsNullOrEmpty(d.No) && await Db.Invoices.AnyAsync(i => i.VendorId == po.VendorId && i.InvoiceNo == d.No.Trim() && i.Series == (series == "" ? null : series) && i.Status != InvoiceStatus.Rejected))
+        if (m.IsCreditNote)
+        {
+            if (await Db.VendorCreditNotes.AnyAsync(c => c.VendorId == po.VendorId && c.CreditNoteNo == d.No.Trim() && c.Status != CreditNoteStatus.Rejected))
+                m.Errors.Add(I18n.T("Hóa đơn điều chỉnh {0} của NCC này đã được ghi nhận.", d.No));
+            return m;
+        }
+        if (m.IsIncrease) m.Map = new int[d.Lines.Count];
+        else if (!string.IsNullOrEmpty(d.No) && await Db.Invoices.AnyAsync(i => i.VendorId == po.VendorId && i.InvoiceNo == d.No.Trim() && i.Series == (series == "" ? null : series) && i.Status != InvoiceStatus.Rejected))
             m.Errors.Add(I18n.T("Hóa đơn {0} {1} của NCC đã được ghi nhận – không nhận trùng.", series, d.No));
-        for (var i = 0; i < d.Lines.Count; i++) if (m.Map[i] == 0) m.Warnings.Add(I18n.T("Dòng {0} \"{1}\" chưa ghép được với dòng PO – chọn dòng PO tương ứng hoặc bỏ qua.", i + 1, d.Lines[i].Name));
+        if (!m.IsIncrease) for (var i = 0; i < d.Lines.Count; i++) if (m.Map[i] == 0) m.Warnings.Add(I18n.T("Dòng {0} \"{1}\" chưa ghép được với dòng PO – chọn dòng PO tương ứng hoặc bỏ qua.", i + 1, d.Lines[i].Name));
         var dup = m.Map.Where(x => x != 0).GroupBy(x => x).FirstOrDefault(g => g.Count() > 1);
         if (dup != null) m.Errors.Add(I18n.T("Hai dòng hóa đơn cùng ghép vào một dòng PO."));
         return m;
@@ -86,7 +112,11 @@ public partial class InvoicesController
         if (model.Map.Any(x => x != 0 && !poIds.Contains(x))) return BadRequest();
         if (model.Errors.Count > 0) { ViewData["Title"] = I18n.T("Nhập hóa đơn từ XML – {0}", po.Number); return View("ImportXml", model); }
         var d = model.Data;
-        var f = new InvoiceForm { PurchaseOrderId = po.Id, InvoiceNo = d.No.Trim(), Series = d.Series, InvoiceDate = d.Date!.Value, VatAmount = d.Vat };
+        if (model.IsCreditNote)
+            return RedirectToAction(nameof(CreditNotesController.Create), "CreditNotes", new { poId, invoiceId = model.Original!.Id, no = d.No.Trim(), date = d.Date!.Value.ToString("yyyy-MM-dd"), sub = Math.Abs(d.SubTotal), vat = Math.Abs(d.Vat) });
+        // điều chỉnh tăng: để trống số để bước kiểm tệp tự lập hóa đơn điều chỉnh
+        var f = model.IsIncrease ? new InvoiceForm { PurchaseOrderId = po.Id }
+            : new InvoiceForm { PurchaseOrderId = po.Id, InvoiceNo = d.No.Trim(), Series = d.Series, InvoiceDate = d.Date!.Value, VatAmount = d.Vat };
         for (var i = 0; i < d.Lines.Count; i++)
             if (model.Map[i] != 0) f.Lines.Add(new InvoiceLineInput { PurchaseOrderLineId = model.Map[i], Quantity = d.Lines[i].Quantity, UnitPrice = d.Lines[i].UnitPrice });
         using var ms = new MemoryStream(bytes);

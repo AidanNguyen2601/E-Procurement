@@ -1,0 +1,29 @@
+@model EProcurement.Web.Controllers.LandedCostForm
+@{
+    var g = (GoodsReceipt)ViewBag.Receipt; var lines = (List<GoodsReceiptLine>)ViewBag.Lines;
+    var vendors = (List<KeyValuePair<int, string>>)ViewBag.Vendors;
+}
+<div class="small mb-2">@L["Phiếu nhận:"] <a asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@g.Id"><b>@g.Number</b></a> · @L["Ngày nhận:"] @g.ReceiptDate.ToString("dd/MM/yyyy") · @L["Đơn hàng:"] <b>@g.PurchaseOrder?.Number</b> – @g.PurchaseOrder?.Vendor?.Name</div>
+<form asp-action="Create" method="post" class="card" id="landedCostForm"><div class="card-body">
+    <input type="hidden" asp-for="GoodsReceiptId" />
+    <div class="row g-2">
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Loại chi phí"]</label><select asp-for="Kind" asp-items="Html.GetEnumSelectList<LandedCostKind>()" class="form-select form-select-sm"></select></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Cách phân bổ"]</label><select asp-for="Method" asp-items="Html.GetEnumSelectList<AllocationMethod>()" class="form-select form-select-sm"></select></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Ngày chứng từ"]</label><input asp-for="Date" type="date" class="form-control form-control-sm" min="@g.ReceiptDate.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Số hóa đơn chi phí"]</label><input asp-for="InvoiceRef" maxlength="50" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Nhà cung cấp dịch vụ (trong danh mục)"]</label><select asp-for="VendorId" class="form-select form-select-sm"><option value="">— @L["Không có trong danh mục, ghi tên bên cạnh"] —</option>@foreach (var v in vendors) { <option value="@v.Key">@v.Value</option> }</select></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Đơn vị cung cấp dịch vụ"]</label><input asp-for="ProviderName" maxlength="200" class="form-control form-control-sm" placeholder="@L["Ví dụ: Công ty vận tải ABC"]" /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Số tiền (trước VAT)"]</label><input asp-for="Amount" type="number" min="1" step="1" class="form-control form-control-sm text-end" required /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Thuế GTGT"]</label><input asp-for="VatAmount" type="number" min="0" step="1" class="form-control form-control-sm text-end" /></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Ghi chú"]</label><input asp-for="Note" maxlength="500" class="form-control form-control-sm" /></div>
+    </div>
+    <table class="table table-sm table-bordered small mt-3"><thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["SL đạt"]</th><th class="text-end">@L["Đơn giá nhập"]</th><th class="text-end">@L["Giá trị hàng"]</th></tr></thead><tbody>
+    @foreach (var l in lines)
+    {
+        var unit = l.UnitCost ?? l.PurchaseOrderLine?.UnitPrice ?? 0;
+        <tr><td>@l.PurchaseOrderLine?.Description</td><td class="text-end">@l.QuantityAccepted.ToQty()</td><td class="text-end">@unit.ToMoney()</td><td class="text-end">@((l.QuantityAccepted * unit).ToMoney())</td></tr>
+    }
+    </tbody></table>
+    <p class="small text-muted">@L["Số tiền trước VAT được chia cho các dòng trên và cộng vào giá trị tồn kho tại ngày chứng từ (giá vốn bình quân tăng). Hàng đã xuất hết trước ngày đó thì phần chi phí không vào tồn – kế toán đưa vào chi phí."]</p>
+    <button class="btn btn-primary">@L["Ghi nhận & phân bổ"]</button>
+</div></form>

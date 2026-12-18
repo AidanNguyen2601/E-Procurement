@@ -18,6 +18,7 @@ public class AccountingBatch : IEntityScoped
     public int PaymentCount { get; set; }
     public int CreditNoteCount { get; set; }
     public int StockMovementCount { get; set; }
+    public int LandedCostCount { get; set; }
     /// <summary>Số dòng bút toán (mỗi dòng = một cặp Nợ / Có)</summary>
     public int LineCount { get; set; }
     [Column(TypeName = "decimal(18,0)")] public decimal TotalAmount { get; set; }
