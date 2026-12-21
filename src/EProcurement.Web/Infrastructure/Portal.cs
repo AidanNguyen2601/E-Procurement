@@ -93,6 +93,26 @@ public class SealingService
         return (JsonSerializer.Deserialize<T>(json, Json)!, Hash(json, s.SubmittedAt) == s.Sha256);
     }
 
+    /// <summary>Mở giá chào cuối (BAFO): áp bản chào cuối mới nhất của từng NCC được mời. Trả về ghi chú kiểm tra toàn vẹn.</summary>
+    public async Task<List<string>> UnsealFinalOffersAsync(Rfq r)
+    {
+        var notes = new List<string>();
+        var ids = r.Vendors.Where(v => v.BafoInvited).Select(v => v.Id).ToList();
+        var subs = await _db.VendorSubmissions.Where(s => s.Kind == SubmissionKind.FinalOffer && s.RfqVendorId != null && ids.Contains(s.RfqVendorId.Value) && s.IsLatest && !s.IsWithdrawn && s.UnsealedAt == null).ToListAsync();
+        var qty = r.Lines.ToDictionary(l => l.Id, l => l.Quantity);
+        foreach (var s in subs)
+        {
+            var rv = r.Vendors.First(v => v.Id == s.RfqVendorId);
+            var (p, ok) = Open<FinalOfferPayload>(s);
+            var prices = p.Lines.ToDictionary(l => l.RfqLineId, l => l.UnitPrice);
+            if (Bafo.PriceProblem(rv, prices) is string err) { notes.Add($"{rv.Vendor?.Name}: giá chào cuối không hợp lệ ({err}) – giữ giá lần đầu"); rv.BafoResponded = false; }
+            else Bafo.Apply(rv, prices, qty, s.SubmittedAt);
+            s.UnsealedAt = DateTime.Now;
+            notes.Add($"{rv.Vendor?.Name}: giá chào cuối lần {s.Revision} nộp {s.SubmittedAt:dd/MM/yyyy HH:mm:ss}, mã băm {s.Sha256[..12]}… {(ok ? "khớp" : "KHÔNG KHỚP")}");
+        }
+        return notes;
+    }
+
     /// <summary>Mở báo giá: đưa nội dung báo giá online (bản cuối) vào RfqVendor. Trả về ghi chú kiểm tra toàn vẹn.</summary>
     public async Task<List<string>> UnsealQuotesAsync(Rfq r, int actorId)
     {

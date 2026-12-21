@@ -201,6 +201,9 @@ public class ComparisonViewModel
     /// <summary>Báo giá có tổng thấp bất thường</summary>
     public HashSet<int> TotalTooLow { get; set; } = new();
     public int ValidityReminderDays { get; set; } = 3;
+    /// <summary>Rủi ro, xếp loại, tỷ lệ giao đúng hạn của từng NCC; lý do cần lưu ý theo thiết lập</summary>
+    public Dictionary<int, EProcurement.Web.Infrastructure.VendorStanding> Standing { get; set; } = new();
+    public Dictionary<int, string> Concerns { get; set; } = new();
 }
 
 /// <summary>Đánh giá kỹ thuật các báo giá sau khi mở</summary>

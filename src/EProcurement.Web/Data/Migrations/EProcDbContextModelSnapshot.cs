@@ -6056,6 +6056,16 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int?>("AwardedVendorId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("BafoDeadline")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("BafoNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("BafoOpenedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("BuyerId")
                         .HasColumnType("int");
 
@@ -6303,6 +6313,25 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("BafoAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("BafoInvited")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("BafoResponded")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ExtensionNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ExtensionRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExtensionRequestedUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ExtraCostNote")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -6319,6 +6348,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<decimal?>("OriginalTotalAmount")
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<int?>("PaymentDays")
                         .HasColumnType("int");
@@ -9007,6 +9039,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal?>("OriginalUnitPrice")
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("RfqLineId")
                         .HasColumnType("int");

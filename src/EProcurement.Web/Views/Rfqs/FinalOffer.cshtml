@@ -1,0 +1,19 @@
+@model RfqVendor
+@{ var r = Model.Rfq!; }
+<div class="small mb-2">@L["Hồ sơ"] <a asp-action="Compare" asp-route-id="@r.Id"><b>@r.Number</b></a> – @r.Title · @L["Nhà cung cấp:"] <b>@Model.Vendor?.Name</b></div>
+<div class="alert alert-info small py-2">@L["Dùng khi NCC gửi giá chào cuối qua email / văn bản, không qua cổng. Giá chào cuối không được cao hơn giá lần đầu; ghi căn cứ để lưu nhật ký."]</div>
+<form asp-action="FinalOffer" method="post" class="card" id="finalOfferForm"><div class="card-body">
+    <input type="hidden" name="rfqVendorId" value="@Model.Id" />
+    <table class="table table-sm small"><thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th class="text-end">SL</th><th class="text-end">@L["Giá lần đầu"]</th><th style="width:180px">@L["Giá chào cuối"]</th></tr></thead><tbody>
+    @foreach (var l in r.Lines.OrderBy(l => l.SortOrder))
+    {
+        var q = Model.QuoteLines.FirstOrDefault(x => x.RfqLineId == l.Id);
+        var orig = q?.OriginalUnitPrice ?? q?.UnitPrice ?? 0;
+        if (orig <= 0) { continue; }
+        <tr><td>@l.Description</td><td class="text-end">@l.Quantity.ToQty()</td><td class="text-end">@orig.ToMoney()</td>
+            <td><input type="hidden" name="lineIds" value="@l.Id" /><input name="prices" type="number" min="1" max="@orig.ToString("0")" step="1" value="@orig.ToString("0")" class="form-control form-control-sm text-end" required /></td></tr>
+    }
+    </tbody></table>
+    <label class="form-label small mb-0">@L["Căn cứ (email / văn bản chào giá cuối của NCC)"]</label><input name="note" maxlength="500" class="form-control form-control-sm mb-2" required />
+    <button class="btn btn-primary">@L["Ghi nhận"]</button> <a asp-action="Compare" asp-route-id="@r.Id" class="btn btn-light">@L["Hủy"]</a>
+</div></form>

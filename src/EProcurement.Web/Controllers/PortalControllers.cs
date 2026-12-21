@@ -434,6 +434,58 @@ public class PortalRfqsController : PortalControllerBase
         TempData["Success"] = I18n.T("Đã rút báo giá.");
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    /// <summary>Gửi giá chào cuối khi được mời (niêm phong đến khi người mua mở; không cao hơn giá đã chào)</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitFinalOffer(int id, List<int> lineIds, List<decimal> prices, string? note)
+    {
+        var rv = await LoadAsync(id);
+        if (rv == null) return NotFound();
+        var r = rv.Rfq!;
+        IActionResult Back(string err) { TempData["Error"] = err; return RedirectToAction(nameof(Details), new { id }); }
+        if (!CanQuote) return Back(I18n.T("Tài khoản / NCC chưa được phê duyệt để báo giá."));
+        if (!rv.BafoInvited || !Bafo.Running(r) || r.Status != RfqStatus.Opened) return Back(I18n.T("Quý công ty không có lời mời chào giá cuối đang mở."));
+        if (DateTime.Now >= r.BafoDeadline!.Value) return Back(I18n.T("Đã hết hạn chào giá cuối."));
+        if (lineIds.Count != prices.Count) return Back(I18n.T("Đơn giá không hợp lệ."));
+        var map = lineIds.Zip(prices).ToDictionary(x => x.First, x => Math.Round(x.Second, 0));
+        if (Bafo.PriceProblem(rv, map) is string pe) return Back(pe);
+        var payload = new FinalOfferPayload(rv.Id, map.Select(kv => new QuoteLinePayload(kv.Key, kv.Value, null)).ToList(), string.IsNullOrWhiteSpace(note) ? null : note.Trim());
+        var prev = await Db.VendorSubmissions.Where(s => s.RfqVendorId == rv.Id && s.Kind == SubmissionKind.FinalOffer).ToListAsync();
+        foreach (var p in prev) p.IsLatest = false;
+        var sub = _seal.Seal(payload, SubmissionKind.FinalOffer, Me.Id, rv.Id, null, prev.Count + 1, null, 0);
+        Db.VendorSubmissions.Add(sub);
+        rv.BafoResponded = true; rv.BafoAt = sub.SubmittedAt;
+        await Db.SaveChangesAsync();
+        await NotifyBuyersAsync(new[] { r.BuyerId }, $"{MyVendor.Name} đã gửi giá chào cuối cho {r.Number}", "Giá chào cuối được niêm phong đến khi mở.", $"/Rfqs/Compare/{r.Id}");
+        TempData["Success"] = I18n.T("Đã gửi giá chào cuối lúc {0:dd/MM/yyyy HH:mm:ss}. Mã biên nhận: {1}.", sub.SubmittedAt, sub.Sha256);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>Trả lời đề nghị gia hạn hiệu lực báo giá của bên mua</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RespondExtension(int id, bool accept, DateTime? validUntil, string? note)
+    {
+        var rv = await LoadAsync(id);
+        if (rv == null) return NotFound();
+        var r = rv.Rfq!;
+        IActionResult Back(string err) { TempData["Error"] = err; return RedirectToAction(nameof(Details), new { id }); }
+        if (rv.ExtensionRequestedAt == null || r.Status is not (RfqStatus.Opened or RfqStatus.PendingApproval)) return Back(I18n.T("Không có đề nghị gia hạn đang chờ trả lời."));
+        string action, comment;
+        if (accept)
+        {
+            if (validUntil is not DateTime d || d.Date <= DateTime.Today || (rv.ValidUntil is DateTime old && d.Date <= old.Date)) return Back(I18n.T("Ngày hiệu lực mới phải sau hôm nay và sau ngày hiệu lực hiện tại."));
+            comment = $"{MyVendor.Name}: {rv.ValidUntil?.ToString("dd/MM/yyyy") ?? "—"} → {d:dd/MM/yyyy}";
+            rv.ValidUntil = d.Date; action = "NCC gia hạn hiệu lực báo giá";
+        }
+        else { action = "NCC không gia hạn báo giá"; comment = MyVendor.Name; }
+        if (!string.IsNullOrWhiteSpace(note)) comment += ". " + note.Trim();
+        rv.ExtensionRequestedAt = null; rv.ExtensionRequestedUntil = null; rv.ExtensionNote = null;
+        Db.ApprovalHistories.Add(new ApprovalHistory { DocumentType = DocType.RFQ, DocumentId = r.Id, UserId = r.BuyerId, Action = action, Comment = VendorMailText.Cut(comment, 1000), CreatedAt = DateTime.Now });
+        await Db.SaveChangesAsync();
+        await NotifyBuyersAsync(new[] { r.BuyerId }, $"{MyVendor.Name} {(accept ? "đã gia hạn" : "không gia hạn")} báo giá {r.Number}", comment, $"/Rfqs/Compare/{r.Id}");
+        TempData["Success"] = accept ? I18n.T("Đã gia hạn hiệu lực báo giá đến {0}.", rv.ValidUntil!.Value.ToString("dd/MM/yyyy")) : I18n.T("Đã báo bên mua: không gia hạn.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
 }
 
 /// <summary>

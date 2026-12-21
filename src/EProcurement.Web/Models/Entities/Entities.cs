@@ -418,6 +418,10 @@ public class Rfq : IVersioned, IEntityScoped
     [Column(TypeName = "decimal(5,2)")][Range(0, 20)][Display(Name = "Quy đổi mỗi tháng bảo hành thiếu (% giá)")] public decimal WarrantyPenaltyPercent { get; set; }
     /// <summary>Báo giá phải còn hiệu lực ít nhất số ngày này sau hạn nộp</summary>
     [Range(0, 365)][Display(Name = "Hiệu lực báo giá tối thiểu (ngày sau hạn nộp)")] public int? MinValidityDays { get; set; }
+    /// <summary>Chào giá cuối (BAFO) sau khi mở báo giá: hạn nộp (null = chưa mời), thời điểm mở giá chào cuối</summary>
+    [Display(Name = "Hạn chào giá cuối")] public DateTime? BafoDeadline { get; set; }
+    public DateTime? BafoOpenedAt { get; set; }
+    [StringLength(1000)][Display(Name = "Nội dung mời chào giá cuối")] public string? BafoNote { get; set; }
     /// <summary>Kết quả (đề xuất hoặc đã duyệt) chia cho nhiều NCC theo <see cref="Awards"/>; ProposedVendorId / AwardedVendorId khi đó là NCC nhận phần lớn nhất</summary>
     public bool IsSplitAward { get; set; }
     public ICollection<RfqAward> Awards { get; set; } = new List<RfqAward>();
@@ -552,6 +556,15 @@ public class RfqVendor
     [Column(TypeName = "decimal(18,0)")][Display(Name = "Chi phí kèm theo (trước VAT)")] public decimal ExtraCosts { get; set; }
     [StringLength(300)][Display(Name = "Diễn giải chi phí kèm theo")] public string? ExtraCostNote { get; set; }
     [DataType(DataType.Date)][Display(Name = "Báo giá có hiệu lực đến")] public DateTime? ValidUntil { get; set; }
+    /// <summary>Được mời chào giá cuối; tổng giá lần đầu giữ lại để so sánh</summary>
+    public bool BafoInvited { get; set; }
+    [Column(TypeName = "decimal(18,0)")] public decimal? OriginalTotalAmount { get; set; }
+    public bool BafoResponded { get; set; }
+    public DateTime? BafoAt { get; set; }
+    /// <summary>Người mua đề nghị NCC gia hạn hiệu lực báo giá (chờ NCC trả lời trên cổng)</summary>
+    public DateTime? ExtensionRequestedAt { get; set; }
+    [DataType(DataType.Date)] public DateTime? ExtensionRequestedUntil { get; set; }
+    [StringLength(300)] public string? ExtensionNote { get; set; }
 
     [NotMapped] public decimal GrandTotal => Math.Round(TotalAmount * (1 + VatPercent / 100m), 0);
 
@@ -568,6 +581,8 @@ public class VendorQuoteLine
     [Column(TypeName = "decimal(18,0)")] public decimal UnitPrice { get; set; }
     [Column(TypeName = "decimal(18,0)")] public decimal Amount { get; set; }
     [StringLength(300)] public string? Note { get; set; }
+    /// <summary>Đơn giá chào lần đầu khi NCC được mời chào giá cuối (null = không chào lại)</summary>
+    [Column(TypeName = "decimal(18,0)")] public decimal? OriginalUnitPrice { get; set; }
     /// <summary>Giá khi giao ít hơn số lượng của RFQ; trống = đơn giá không đổi theo số lượng</summary>
     public ICollection<VendorQuoteTier> Tiers { get; set; } = new List<VendorQuoteTier>();
 }

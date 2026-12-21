@@ -43,6 +43,7 @@ Hệ thống mua sắm điện tử cơ bản, số hóa quy trình từ đề n
 | Chữ ký số hóa đơn XML | Phát hiện hóa đơn bị sửa sau khi ký; đối chiếu chứng thư với CA tin cậy và MST người bán |
 | Khóa sổ kho, kiểm kê theo lô | Khóa sổ theo tháng, chốt giá trị tồn; kiểm kê và trả hàng theo lô; đơn hàng ghi kho nhận; báo cáo tiếng Anh |
 | Bút toán kho, GS1, ngoại tuyến | Bút toán xuất kho / kiểm kê theo giá vốn; cấp phát tính ngân sách (tùy chọn); quét GS1 lô / hạn dùng; báo cáo email và cổng NCC theo ngôn ngữ; điện thoại gửi lại khi có mạng |
+| Chào giá cuối, rủi ro NCC khi chọn | Mời chào giá cuối (BAFO) niêm phong trên cổng, ghi nhận tiết kiệm; rủi ro / xếp loại / giao đúng hạn trên bảng so sánh, NCC cần lưu ý trình Giám đốc; NCC tự gia hạn báo giá trên cổng |
 | Giá đánh giá báo giá, hiệu lực báo giá | So sánh theo tổng chi phí (chi phí kèm theo, trả chậm, bảo hành thiếu); giá mua gần nhất và cảnh báo giá thấp / cao bất thường trên bảng so sánh; hiệu lực báo giá, chặn chọn báo giá hết hạn, gia hạn và nhắc việc |
 | Kiểm tra trước khi mua, chi tiêu lẻ | Cảnh báo đề nghị trùng / PO chưa giao / tồn kho / hợp đồng khung khi lập và duyệt PR; giá mua gần nhất và cảnh báo PO cao giá; báo cáo chi tiêu lẻ và nhóm hàng nên gom |
 | Chi phí mua hàng, tài sản, đọc hóa đơn | Phân bổ vận chuyển / bảo hiểm / thuế nhập khẩu vào giá vốn; sổ tài sản cố định và công cụ dụng cụ (ghi tăng từ phiếu nhận, bàn giao, khấu hao); hóa đơn XML thay thế / điều chỉnh; đọc hóa đơn PDF / ảnh bằng AI (tùy chọn) |

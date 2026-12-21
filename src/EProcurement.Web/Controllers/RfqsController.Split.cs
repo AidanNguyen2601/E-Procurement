@@ -53,6 +53,7 @@ public partial class RfqsController
 
         var shares = SplitAwards.Shares(r, alloc);
         var approval = SplitAwards.ApprovalReasons(r, alloc, Settings.MinValidQuotes);
+        approval.AddRange(await RiskReasonsAsync(alloc.Select(p => p.VendorId)));
         var why = reason!.Trim();
         var described = SplitAwards.Describe(r, alloc);
         if (first)
@@ -157,6 +158,7 @@ public partial class RfqsController
             return SplitAwards.Need(r).Count == 0 ? I18n.T("RFQ không còn phần nào chưa có nhà cung cấp.")
                 : SplitAwards.Candidates(r).Count == 0 ? I18n.T("Không còn báo giá nào nhận được phần này. Mời báo giá bổ sung.") : null;
         if (r.Status != RfqStatus.Opened) return I18n.T("Chỉ chia kết quả sau khi mở báo giá và trước khi đề xuất kết quả.");
+        if (Bafo.Running(r)) return I18n.T("Đang chờ chào giá cuối – mở giá chào cuối trước khi đề xuất kết quả.");
         if (!RfqEvaluation.AllTechnicallyEvaluated(r)) return I18n.T("Đánh giá kỹ thuật tất cả báo giá trước khi đề xuất kết quả.");
         if (SplitAwards.Candidates(r).Count == 0) return I18n.T("Không có nhà cung cấp nào đạt kỹ thuật và nhận giao từng phần để chia kết quả.");
         return null;

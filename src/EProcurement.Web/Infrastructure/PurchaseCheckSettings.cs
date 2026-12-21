@@ -34,6 +34,11 @@ public class PurchaseCheckSettings
     public decimal AbnormalHighPercent { get; set; } = 30;
     /// <summary>Chọn báo giá có tổng thấp bất thường phải trình Giám đốc duyệt kết quả</summary>
     public bool AbnormalLowNeedsDirector { get; set; } = true;
+    /// <summary>Chọn NCC rủi ro từ mức này trở lên, hoặc thuộc xếp loại cần lưu ý, phải trình Giám đốc duyệt kết quả</summary>
+    public bool RiskyVendorNeedsDirector { get; set; } = true;
+    public EProcurement.Web.Models.Entities.RiskLevel RiskLevelThreshold { get; set; } = EProcurement.Web.Models.Entities.RiskLevel.High;
+    /// <summary>Ký hiệu xếp loại NCC cần lưu ý, cách nhau dấu phẩy</summary>
+    public string? ConcernGrades { get; set; } = "D";
     /// <summary>Mặc định cho RFQ mới: quy đổi mỗi tháng bảo hành thiếu (% giá)</summary>
     public decimal WarrantyPenaltyPercent { get; set; } = 1;
 

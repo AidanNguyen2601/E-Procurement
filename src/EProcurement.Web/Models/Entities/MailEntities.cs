@@ -13,7 +13,9 @@ public enum VendorMailKind
     [Display(Name = "Đơn hàng mới")] OrderIssued = 7,
     [Display(Name = "Điều chỉnh đơn hàng")] OrderChanged = 8,
     [Display(Name = "Hủy đơn hàng")] OrderCancelled = 9,
-    [Display(Name = "Yêu cầu báo giá chỉ định")] QuoteRequest = 10
+    [Display(Name = "Yêu cầu báo giá chỉ định")] QuoteRequest = 10,
+    [Display(Name = "Mời chào giá cuối")] BafoInvitation = 11,
+    [Display(Name = "Đề nghị gia hạn báo giá")] QuoteExtensionRequest = 12
 }
 
 public enum MailStatus

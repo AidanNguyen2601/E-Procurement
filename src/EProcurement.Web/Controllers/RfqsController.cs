@@ -393,6 +393,8 @@ public partial class RfqsController : ProcControllerBase
                     if (QuoteChecks.LineFlag(q.UnitPrice, others, last, checks) is { } flag) vm.Flags[(s.Quote.Id, line.Id)] = flag;
                 }
         }
+        vm.Standing = await VendorStanding.LoadAsync(Db, vm.Scores.Select(s => s.Quote.VendorId).ToList());
+        foreach (var (vid, st) in vm.Standing) if (st.Concern(checks) is string concern) vm.Concerns[vid] = concern;
         foreach (var s in vm.Scores.Where(s => s.Valid))
             if (QuoteChecks.TotalTooLow(s.Quote.TotalAmount, vm.Scores.Where(o => o != s && o.Valid).Select(o => o.Quote.TotalAmount).ToList(), checks)) vm.TotalTooLow.Add(s.Quote.Id);
         return View(vm);
@@ -413,6 +415,7 @@ public partial class RfqsController : ProcControllerBase
         if (await ConflictBlockAsync(vendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Compare), new { id }); }
         IActionResult Fail(string msg) { TempData["Error"] = msg; return RedirectToAction(nameof(Compare), new { id }); }
         if (string.IsNullOrWhiteSpace(reason)) return Fail(I18n.T("Nhập lý do chọn nhà cung cấp."));
+        if (Bafo.Running(r)) return Fail(I18n.T("Đang chờ chào giá cuối – mở giá chào cuối trước khi đề xuất kết quả."));
         if (!RfqEvaluation.AllTechnicallyEvaluated(r)) return Fail(I18n.T("Đánh giá kỹ thuật tất cả báo giá trước khi đề xuất kết quả."));
         var scores = RfqEvaluation.Evaluate(r);
         var chosen = scores.FirstOrDefault(s => s.Quote.VendorId == vendorId);
@@ -427,6 +430,7 @@ public partial class RfqsController : ProcControllerBase
         var checksA = await HttpContext.RequestServices.GetRequiredService<SettingsStore>().PurchaseChecksAsync();
         if (checksA.AbnormalLowNeedsDirector && QuoteChecks.TotalTooLow(chosen.Quote.TotalAmount, scores.Where(o => o != chosen && o.Valid).Select(o => o.Quote.TotalAmount).ToList(), checksA))
             approvalReasons.Add("Giá chào thấp bất thường so với các báo giá khác");
+        approvalReasons.AddRange(await RiskReasonsAsync(new[] { vendorId }));
 
         r.ProposedVendorId = vendorId;
         r.AwardReason = reason.Trim();
@@ -446,6 +450,17 @@ public partial class RfqsController : ProcControllerBase
         var po = (await FinalizeAwardAsync(r))[0];
         TempData["Success"] = I18n.T("Đã chọn {0} và tạo đơn mua hàng nháp {1}. Kiểm tra rồi trình duyệt / gửi NCC.", chosen.Quote.Vendor.Name, po.Number);
         return RedirectToAction("Details", "PurchaseOrders", new { id = po.Id });
+    }
+
+    /// <summary>NCC rủi ro cao / xếp loại cần lưu ý trong số NCC được chọn → lý do phải trình Giám đốc (theo thiết lập)</summary>
+    private async Task<List<string>> RiskReasonsAsync(IEnumerable<int> vendorIds)
+    {
+        var s = await HttpContext.RequestServices.GetRequiredService<SettingsStore>().PurchaseChecksAsync();
+        if (!s.RiskyVendorNeedsDirector) return new();
+        var ids = vendorIds.Distinct().ToList();
+        var standing = await VendorStanding.LoadAsync(Db, ids);
+        var names = await Db.Vendors.Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.Name);
+        return ids.Select(id => standing[id].Concern(s) is string c ? $"Chọn NCC cần lưu ý: {names.GetValueOrDefault(id)} ({c})" : null).Where(x => x != null).Select(x => x!).ToList();
     }
 
     /// <summary>Báo giá đã hết hiệu lực trong số NCC được chọn → câu lỗi</summary>
