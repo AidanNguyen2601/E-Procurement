@@ -63,6 +63,37 @@ window.eprocT = (function () {
         recalc();
     });
     document.addEventListener('input', e => { if (e.target.classList.contains('calc')) recalc(); });
+    // Gợi ý khi chọn hàng / đổi đơn giá: trùng đề nghị, PO chưa giao, tồn kho, hợp đồng khung, giá mua trước đây
+    const hintsUrl = table.getAttribute('data-hints-url');
+    if (hintsUrl) {
+        const docId = table.getAttribute('data-doc-id') || '';
+        const timers = new WeakMap();
+        async function hint(tr) {
+            const item = tr.querySelector('select.item-select').value;
+            let box = tr.querySelector('.item-hint');
+            if (!item) { if (box) box.remove(); return; }
+            const p = tr.querySelector('[data-f=Price]');
+            const u = tr.querySelector('[data-f=Unit]');
+            const url = hintsUrl + '?itemId=' + encodeURIComponent(item) + '&docId=' + encodeURIComponent(docId) + (p ? '&price=' + encodeURIComponent(p.value || '0') : '')
+                + (u ? '&unit=' + encodeURIComponent(u.value || '') : '');
+            try {
+                const r = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!r.ok) return;
+                const d = await r.json();
+                if (!box) { box = document.createElement('div'); box.className = 'item-hint small mt-1'; tr.querySelector('[data-f=Description]').parentElement.appendChild(box); }
+                box.innerHTML = '';
+                (d.messages || []).forEach(m => { const el = document.createElement('div'); el.className = 'text-warning-emphasis'; el.textContent = '⚠ ' + m; box.appendChild(el); });
+                if (d.price) { const el = document.createElement('div'); el.className = 'text-muted'; el.textContent = d.price; box.appendChild(el); }
+            } catch (_) { /* gợi ý không bắt buộc */ }
+        }
+        tbody.addEventListener('change', e => { if (e.target.classList.contains('item-select')) hint(e.target.closest('tr')); });
+        tbody.addEventListener('input', e => {
+            const f = e.target.getAttribute('data-f');
+            if (f !== 'Price' && f !== 'Unit') return;
+            const tr = e.target.closest('tr'); clearTimeout(timers.get(tr)); timers.set(tr, setTimeout(() => hint(tr), 500));
+        });
+        tbody.querySelectorAll('tr.line').forEach(tr => { if (tr.querySelector('select.item-select').value) hint(tr); });
+    }
     // Đặt tên Lines[i].Field liên tục trước khi gửi để model binding đọc đúng
     table.closest('form').addEventListener('submit', () => {
         tbody.querySelectorAll('tr.line').forEach((tr, i) =>

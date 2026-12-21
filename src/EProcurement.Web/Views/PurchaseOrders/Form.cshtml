@@ -3,6 +3,7 @@
     ViewData["Title"] = Model.Id == 0 ? "Tạo đơn mua hàng" : $"Sửa đơn mua hàng {Model.Number}";
     ViewData["PriceLabel"] = L["Đơn giá (trước VAT)"];
     ViewData["ItemsJson"] = ViewBag.ItemsJson;
+    ViewData["HintsUrl"] = Url.Action("ItemHint", "PurchaseOrders"); ViewData["DocId"] = Model.Id;
     var pr = ViewBag.PurchaseRequest as PurchaseRequest;
     var reference = ViewBag.Reference as ReferencePoCandidate;
 }

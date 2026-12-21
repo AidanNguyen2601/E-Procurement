@@ -3,6 +3,7 @@
     ViewData["Title"] = Model.Id == 0 ? "Tạo đề nghị mua hàng" : $"Sửa đề nghị {Model.Number}";
     ViewData["PriceLabel"] = L["Đơn giá dự toán"];
     ViewData["ItemsJson"] = ViewBag.ItemsJson;
+    ViewData["HintsUrl"] = Url.Action("ItemHint", "PurchaseRequests"); ViewData["DocId"] = Model.Id;
 }
 @if (ViewBag.CopiedFrom is string from)
 {
@@ -27,6 +28,10 @@
         <input type="file" id="prFiles" name="files" multiple class="form-control" accept="@AttachmentRules.Accept" />
         <div class="small text-muted mt-1">@L["Tối đa {0} tệp mỗi lần. Người duyệt và bộ phận mua hàng xem được. Tệp đã tải lên xem ở trang chi tiết đề nghị.", AttachmentRules.MaxFilesPerRequest]</div>
     </div></div>
+    @if (ViewBag.CheckPolicy is EProcurement.Web.Infrastructure.CheckPolicy.RequireReason)
+    {
+        <div class="mb-2"><input name="checkReason" class="form-control form-control-sm" maxlength="500" placeholder="@L["Lý do vẫn cần mua – bắt buộc khi có cảnh báo trước khi mua"]" id="checkReason" /></div>
+    }
     <button class="btn btn-outline-primary" name="submit" value="false">@L["Lưu nháp"]</button>
     <button class="btn btn-primary" name="submit" value="true">@L["Lưu & gửi duyệt"]</button>
     <a asp-action="Index" class="btn btn-light">@L["Hủy"]</a>

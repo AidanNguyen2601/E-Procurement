@@ -1,0 +1,47 @@
+@model EProcurement.Web.Infrastructure.PurchaseCheckSettings
+@using EProcurement.Web.Infrastructure
+@{
+    ViewData["Title"] = L["Kiểm tra trước khi mua"];
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    (CheckPolicy V, string T)[] policies = { (CheckPolicy.Warn, L["Chỉ cảnh báo"]), (CheckPolicy.RequireReason, L["Bắt buộc ghi lý do"]), (CheckPolicy.Block, L["Chặn gửi duyệt"]) };
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <h5 class="mb-0">@L["Kiểm tra trước khi mua"]</h5>
+</div>
+<form method="post" class="card" id="purchaseChecksForm"><div class="card-body small">
+    <h6>@L["Đề nghị mua hàng"]</h6>
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><label class="form-label">@L["Khi đề nghị có cảnh báo lúc gửi duyệt"]</label>
+            <select name="PrPolicy" class="form-select form-select-sm" id="prPolicy">@foreach (var p in policies) { <option value="@p.V" selected="@(Model.PrPolicy == p.V)">@p.T</option> }</select></div>
+        <div class="col-md-8"><label class="form-label">@L["Các kiểm tra áp dụng"]</label>
+            <div class="d-flex flex-wrap gap-3">
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="CheckOpenRequests" value="true" id="c1" checked="@Model.CheckOpenRequests" /><input type="hidden" name="CheckOpenRequests" value="false" /><label class="form-check-label" for="c1">@L["Đề nghị khác đang mở"]</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="CheckOpenOrders" value="true" id="c2" checked="@Model.CheckOpenOrders" /><input type="hidden" name="CheckOpenOrders" value="false" /><label class="form-check-label" for="c2">@L["Đơn hàng chưa giao"]</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="CheckStock" value="true" id="c3" checked="@Model.CheckStock" /><input type="hidden" name="CheckStock" value="false" /><label class="form-check-label" for="c3">@L["Kho còn hàng"]</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="CheckFramework" value="true" id="c4" checked="@Model.CheckFramework" /><input type="hidden" name="CheckFramework" value="false" /><label class="form-check-label" for="c4">@L["Có hợp đồng khung"]</label></div>
+            </div></div>
+    </div>
+    <h6>@L["Giá trên đơn hàng"]</h6>
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><label class="form-label">@L["Cảnh báo khi đơn giá cao hơn lần mua gần nhất (%)"]</label><input name="PriceAlertPercent" type="number" min="0" max="1000" step="0.1" value="@Model.PriceAlertPercent.ToString(inv)" class="form-control form-control-sm" /></div>
+        <div class="col-md-4"><label class="form-label">@L["Khi trình duyệt đơn hàng có cảnh báo giá"]</label>
+            <select name="PoPricePolicy" class="form-select form-select-sm">@foreach (var p in policies) { <option value="@p.V" selected="@(Model.PoPricePolicy == p.V)">@p.T</option> }</select>
+            <div class="form-text">@L["Không áp dụng cho đơn đặt theo hợp đồng."]</div></div>
+        <div class="col-md-4"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="ConvertUnits" value="true" id="cu" checked="@Model.ConvertUnits" /><input type="hidden" name="ConvertUnits" value="false" /><label class="form-check-label" for="cu">@L["Quy đổi đơn vị tính theo bảng quy đổi của mặt hàng"]</label></div>
+            <div class="form-text">@L["Tắt thì chỉ so với các lần mua cùng đơn vị tính gốc."]</div></div>
+    </div>
+    <h6>@L["Báo cáo chi tiêu lẻ"]</h6>
+    <div class="row g-3">
+        <div class="col-md-3"><label class="form-label">@L["Nhóm NCC chủ lực chiếm (%) chi tiêu"]</label><input name="TailSharePercent" type="number" min="50" max="99" step="1" value="@Model.TailSharePercent.ToString(inv)" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Đơn hàng nhỏ dưới (đ, trước VAT)"]</label><input name="SmallPoAmount" type="number" min="0" step="1000000" value="@Model.SmallPoAmount.ToString("0", inv)" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Tỷ lệ tiết kiệm giả định (%)"]</label><input name="SavingRatePercent" type="number" min="0" max="50" step="0.5" value="@Model.SavingRatePercent.ToString(inv)" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Mua ngoài hợp đồng khung quá (%)"]</label><input name="OffContractPercent" type="number" min="0" max="100" step="1" value="@Model.OffContractPercent.ToString(inv)" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Gợi ý gom khi có từ (số PO)"]</label><input name="MinPosToConsolidate" type="number" min="1" value="@Model.MinPosToConsolidate" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["… và từ (số NCC)"]</label><input name="MinVendorsToConsolidate" type="number" min="1" value="@Model.MinVendorsToConsolidate" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label">@L["Gợi ý gom đơn nhỏ khi có từ (đơn)"]</label><input name="MinSmallPos" type="number" min="1" value="@Model.MinSmallPos" class="form-control form-control-sm" /></div>
+    </div>
+</div><div class="card-footer d-flex gap-2">
+    <button class="btn btn-primary btn-sm">@L["Lưu"]</button>
+    <button name="reset" value="true" class="btn btn-outline-secondary btn-sm" formnovalidate data-confirm="@L["Khôi phục theo cấu hình mặc định?"]">@L["Khôi phục mặc định"]</button>
+</div></form>

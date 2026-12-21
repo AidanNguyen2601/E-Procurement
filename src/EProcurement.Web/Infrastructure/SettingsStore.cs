@@ -56,7 +56,8 @@ public class SettingsStore
         _cache.Remove("set:" + key);
     }
 
-    public const string Workflow = "workflow", Glossary = "glossary";
+    public const string Workflow = "workflow", Glossary = "glossary", PurchaseChecks = "purchase.checks";
+    public Task<PurchaseCheckSettings> PurchaseChecksAsync() => GetAsync(PurchaseChecks, () => new PurchaseCheckSettings());
     /// <summary>Quy trình duyệt và nghiệm thu: ưu tiên giá trị đã lưu trên giao diện, không có thì lấy từ appsettings.json</summary>
     public Task<WorkflowSettings> WorkflowAsync(ProcurementSettings fallback) => GetAsync(Workflow, () => WorkflowSettings.From(fallback));
 

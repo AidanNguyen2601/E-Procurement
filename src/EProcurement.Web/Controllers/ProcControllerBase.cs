@@ -121,6 +121,8 @@ public abstract class ProcControllerBase : Controller
     {
         ViewBag.ItemsJson = JsonSerializer.Serialize(await Db.Items.Include(i => i.Category).Where(i => i.IsActive).OrderBy(i => i.Code)
             .Select(i => new { id = i.Id, code = i.Code, name = i.Name, unit = i.Unit, price = i.ReferencePrice }).ToListAsync());
+        // form đề nghị: hiện ô lý do khi thiết lập bắt buộc lý do cho cảnh báo trước khi mua
+        if (HttpContext?.RequestServices.GetService<SettingsStore>() is { } store) ViewBag.CheckPolicy = (await store.PurchaseChecksAsync()).PrPolicy;
     }
 
     /// <summary>Bỏ dòng trống, kiểm tra số lượng</summary>

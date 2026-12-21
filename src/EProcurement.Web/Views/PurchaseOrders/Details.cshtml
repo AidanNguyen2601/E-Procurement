@@ -51,7 +51,10 @@
     @if (buyer && Model.Status == PoStatus.Draft)
     {
         <a class="btn btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id">@L["Sửa"]</a>
-        <form asp-action="Submit" asp-route-id="@Model.Id" method="post"><button class="btn btn-primary">@(needsDirector ? L["Trình Giám đốc duyệt"] : L["Trình duyệt"])</button></form>
+        var needReason = ViewBag.CheckPolicy is EProcurement.Web.Infrastructure.CheckPolicy.RequireReason && ViewBag.Hints is List<(string, List<string>, string?, string?)> hs && hs.Any(h => h.Item4 != null);
+        <form asp-action="Submit" asp-route-id="@Model.Id" method="post" class="d-flex gap-2" id="submitPo">
+            @if (needReason) { <input name="checkReason" class="form-control form-control-sm" style="min-width:320px" maxlength="500" required placeholder="@L["Lý do chấp nhận đơn giá cao hơn lần mua trước"]" /> }
+            <button class="btn btn-primary text-nowrap">@(needsDirector ? L["Trình Giám đốc duyệt"] : L["Trình duyệt"])</button></form>
     }
     @if (buyer && Model.Status == PoStatus.Approved)
     {
@@ -128,6 +131,7 @@
                 @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">@L["Ghi chú"]</dt><dd class="col-sm-9 pre">@Model.Notes</dd> }
             </dl>
         </div></div>
+        @if (ViewBag.Hints is List<(string, List<string>, string?, string?)> hints) { <partial name="_PurchaseHints" model="hints" /> }
         <div class="card mb-3"><div class="card-header d-flex justify-content-between">Chi tiết đơn hàng
             @if (Model.Status >= PoStatus.Issued && Model.Status != PoStatus.Cancelled) { <span class="small fw-normal">@L["Đã nhận"] @received.ToString("0")%</span> }</div>
             <div class="card-body p-0"><table class="table mb-0">
