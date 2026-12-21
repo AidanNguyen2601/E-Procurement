@@ -1,0 +1,42 @@
+@model LandedCost
+@{
+    var canEdit = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Accountant) || User.IsInRole(AppRoles.Buyer);
+}
+<div class="toolbar no-print"><a class="btn btn-outline-primary btn-sm" asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@Model.GoodsReceiptId">@L["Xem phiếu nhận"]</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">@L["Danh sách"]</a></div>
+@if (Model.CancelledAt != null)
+{
+    <div class="alert alert-danger" id="landedCostCancelled"><b>@L["ĐÃ HỦY"]</b> – @Model.CancelledBy?.FullName, @Model.CancelledAt.Value.ToString("dd/MM/yyyy HH:mm"). @L["Lý do:"] @Model.CancelReason</div>
+}
+<div class="card mb-3"><div class="card-body small">
+    <div class="row g-2">
+        <div class="col-md-3">@L["Số chứng từ"]: <b>@Model.Number</b></div>
+        <div class="col-md-3">@L["Ngày chứng từ"]: <b>@Model.Date.ToString("dd/MM/yyyy")</b></div>
+        <div class="col-md-3">@L["Loại chi phí"]: <b>@Model.Kind.GetDisplayName()</b></div>
+        <div class="col-md-3">@L["Cách phân bổ"]: <b>@Model.Method.GetDisplayName()</b></div>
+        <div class="col-md-3">@L["Phiếu nhận"]: <b>@Model.GoodsReceipt?.Number</b> (@Model.GoodsReceipt?.PurchaseOrder?.Number)</div>
+        <div class="col-md-3">@L["Đơn vị cung cấp dịch vụ"]: <b>@(Model.Vendor?.Name ?? Model.ProviderName)</b></div>
+        <div class="col-md-3">@L["Số hóa đơn chi phí"]: <b>@Model.InvoiceRef</b></div>
+        <div class="col-md-3">@L["Kế toán"]: <b>@(Model.AccountingBatchId != null ? L["Đã xuất bút toán"] : L["Chưa xuất"])</b></div>
+        <div class="col-md-3">@L["Số tiền (trước VAT)"]: <b id="landedAmount">@Model.Amount.ToMoney()</b></div>
+        <div class="col-md-3">@L["Thuế GTGT"]: <b>@Model.VatAmount.ToMoney()</b></div>
+        <div class="col-md-6">@L["Người lập"]: @Model.CreatedBy?.FullName, @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
+        @if (!string.IsNullOrEmpty(Model.Note)) { <div class="col-12">@L["Ghi chú"]: @Model.Note</div> }
+    </div>
+</div></div>
+<div class="card mb-3"><div class="card-header">@L["Phân bổ vào giá vốn"]</div><div class="table-responsive"><table class="table table-sm mb-0 small" id="allocationTable">
+    <thead><tr><th>@L["Hàng hóa"]</th><th class="text-end">@L["SL đạt"]</th><th class="text-end">@L["Đơn giá nhập"]</th><th class="text-end">@L["Chi phí phân bổ"]</th><th class="text-end">@L["Đơn giá sau phân bổ"]</th></tr></thead><tbody>
+    @foreach (var l in Model.Lines)
+    {
+        var gl = l.GoodsReceiptLine; var unit = gl?.UnitCost ?? gl?.PurchaseOrderLine?.UnitPrice ?? 0; var q = gl?.QuantityAccepted ?? 0;
+        <tr><td>@gl?.PurchaseOrderLine?.Description</td><td class="text-end">@q.ToQty()</td><td class="text-end">@unit.ToMoney()</td><td class="text-end">@l.Amount.ToMoney()</td><td class="text-end">@(q > 0 ? (unit + l.Amount / q).ToMoney() : "")</td></tr>
+    }
+    </tbody><tfoot><tr class="fw-semibold"><td colspan="3">@L["Tổng"]</td><td class="text-end">@Model.Lines.Sum(l => l.Amount).ToMoney()</td><td></td></tr></tfoot></table></div></div>
+@if (Model.CancelledAt == null && Model.AccountingBatchId == null && canEdit)
+{
+    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mb-3 no-print" id="cancelLandedCost" data-confirm="@L["Hủy chi phí này? Giá vốn hàng sẽ tính lại không có khoản này."]">
+        <input name="reason" class="form-control form-control-sm" style="max-width:360px" maxlength="500" required placeholder="@L["Lý do hủy"]" />
+        <button class="btn btn-sm btn-outline-danger">@L["Hủy chi phí"]</button>
+    </form>
+}
+<div class="card mb-3"><div class="card-header">@L["Nhật ký"]</div><div class="card-body"><partial name="_History" model="(List<ApprovalHistory>)ViewBag.History" /></div></div>

@@ -1,0 +1,26 @@
+@model EProcurement.Web.Controllers.FixedAssetForm
+@{
+    var departments = (List<string>)ViewBag.Departments; var receipt = ViewBag.Receipt as GoodsReceipt; var left = ViewBag.Left as int?;
+}
+@if (receipt != null)
+{
+    <div class="small mb-2">@L["Phiếu nhận:"] <a asp-controller="GoodsReceipts" asp-action="Details" asp-route-id="@receipt.Id"><b>@receipt.Number</b></a> · @L["Còn chưa ghi tăng:"] <b>@left</b>. @L["Nguyên giá một đơn vị = đơn giá nhập + chi phí mua hàng đã phân bổ."]</div>
+}
+<form asp-action="Create" method="post" class="card" id="assetForm"><div class="card-body">
+    <input type="hidden" asp-for="GoodsReceiptLineId" />
+    <div class="row g-2">
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Tên tài sản"]</label><input asp-for="Name" maxlength="300" class="form-control form-control-sm" required /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Loại"]</label><select asp-for="Kind" asp-items="Html.GetEnumSelectList<AssetKind>()" class="form-select form-select-sm"></select></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Số lượng tạo"]</label><input asp-for="Count" type="number" min="1" max="@(left ?? 100)" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Nguyên giá (mỗi tài sản)"]</label><input asp-for="Cost" type="number" min="1" step="1" class="form-control form-control-sm text-end" required /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Thời gian sử dụng (tháng)"]</label><input asp-for="UsefulLifeMonths" type="number" min="1" max="600" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Ngày ghi tăng"]</label><input asp-for="AcquiredDate" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        <div class="col-md-3"><label class="form-label small mb-0">@L["Bắt đầu khấu hao"]</label><input asp-for="DepreciationStart" type="date" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Phòng ban sử dụng"]</label><input asp-for="Department" list="deptList" maxlength="100" class="form-control form-control-sm" /><datalist id="deptList">@foreach (var d in departments) { <option value="@d"></option> }</datalist></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Vị trí"]</label><input asp-for="Location" maxlength="200" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Số serial (mỗi dòng một số, gán lần lượt)"]</label><textarea asp-for="Serials" rows="3" class="form-control form-control-sm"></textarea></div>
+        <div class="col-md-6"><label class="form-label small mb-0">@L["Ghi chú"]</label><textarea asp-for="Note" rows="3" maxlength="1000" class="form-control form-control-sm"></textarea></div>
+    </div>
+    <p class="small text-muted mt-2">@L["Tài sản mới ở tình trạng \"Trong kho / chưa giao\"; bàn giao cho người dùng ở trang chi tiết. Khấu hao tính đủ tháng từ tháng bắt đầu khấu hao."]</p>
+    <button class="btn btn-primary">@L["Ghi tăng"]</button>
+</div></form>

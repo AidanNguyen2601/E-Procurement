@@ -50,16 +50,35 @@ public partial class StandardReports
         var itemIds = pols.Select(p => p.ItemId).Distinct().ToList();
         var items = await _db.Items.AsNoTracking().Where(i => itemIds.Contains(i.Id) && (f.CategoryId == null || i.CategoryId == f.CategoryId))
             .Select(i => new { i.Id, i.Code, i.Name, i.Unit, Cat = i.Category!.Name }).ToDictionaryAsync(i => i.Id);
-        var issues = await _db.StockMovements.AsNoTracking().Where(m => m.Type == StockMovementType.Issue && itemIds.Contains(m.ItemId) && m.Date < f.ToExclusive)
-            .Select(m => new { m.Id, m.ItemId, m.Date, m.Quantity }).ToListAsync();
+        // một kho: tồn theo kho × giá vốn bình quân của pháp nhân; xuất của phiếu ghi kho đó (không ghi kho = kho mặc định của pháp nhân)
+        var defaults = (await _db.Warehouses.AsNoTracking().Where(w => w.IsDefault).Select(w => new { w.CompanyId, w.Id }).ToListAsync()).ToDictionary(w => w.CompanyId, w => w.Id);
+        Dictionary<(int Item, int Warehouse), decimal>? whQty = null; string? whName = null; var whCompany = 0;
+        if (f.WarehouseId is int wid && await _db.Warehouses.AsNoTracking().Where(w => w.Id == wid).Select(w => new { w.Name, w.CompanyId }).FirstOrDefaultAsync() is { } wh)
+        { whQty = await WarehouseStock.LoadAsync(_db, itemIds); whName = wh.Name; whCompany = wh.CompanyId; }
+        bool InWh(int company, int? w) => whQty == null || (w ?? defaults.GetValueOrDefault(company)) == f.WarehouseId;
+        var moves = await _db.StockMovements.AsNoTracking()
+            .Where(m => itemIds.Contains(m.ItemId) && m.Date < f.ToExclusive && (m.Type == StockMovementType.Issue || f.IncludeOutflows && m.Type == StockMovementType.Adjust && m.Quantity < 0))
+            .Select(m => new { m.Id, m.ItemId, m.CompanyId, m.WarehouseId, m.Date, m.Quantity }).ToListAsync();
+        var outs = moves.Where(m => InWh(m.CompanyId, m.WarehouseId)).Select(m => (m.ItemId, m.Date, Qty: Math.Abs(m.Quantity), Value: val.MovementCost.GetValueOrDefault(m.Id))).ToList();
+        if (f.IncludeOutflows)
+        {
+            // trả NCC (đã xác nhận) tính như xuất, theo giá vốn bình quân hiện tại của mặt hàng
+            var rets = await _db.VendorReturnLines.AsNoTracking()
+                .Where(l => l.VendorReturn!.Status == ReturnStatus.Confirmed && l.PurchaseOrderLine!.ItemId != null && itemIds.Contains(l.PurchaseOrderLine.ItemId.Value))
+                .Select(l => new { Item = l.PurchaseOrderLine!.ItemId!.Value, l.VendorReturn!.CompanyId, Wh = l.VendorReturn.WarehouseId ?? (l.VendorReturn.GoodsReceipt != null ? l.VendorReturn.GoodsReceipt.WarehouseId : null),
+                    At = l.VendorReturn.ConfirmedAt ?? l.VendorReturn.ReturnDate, l.Quantity, l.UnitPrice }).ToListAsync();
+            outs.AddRange(rets.Where(x => x.At < f.ToExclusive && InWh(x.CompanyId, x.Wh))
+                .Select(x => (x.Item, x.At, x.Quantity, Math.Round(x.Quantity * (val.Items.TryGetValue((x.CompanyId, x.Item), out var v) ? v.AvgCost : x.UnitPrice), 0))));
+        }
         var rows = items.Keys.Select(id =>
         {
-            var mine = issues.Where(m => m.ItemId == id).ToList();
+            var mine = outs.Where(m => m.ItemId == id).ToList();
             var inPeriod = mine.Where(m => m.Date >= f.From).ToList();
-            var stock = val.Items.Where(k => k.Key.Item == id).Select(k => k.Value).ToList();
-            return new InventoryHealth.Usage(id, inPeriod.Sum(m => val.MovementCost.GetValueOrDefault(m.Id)), stock.Sum(s => s.Value), stock.Sum(s => s.Qty),
-                mine.Count == 0 ? null : mine.Max(m => m.Date), inPeriod.Sum(m => m.Quantity));
-        }).ToList();
+            decimal qty, value;
+            if (whQty != null) { qty = whQty.GetValueOrDefault((id, f.WarehouseId!.Value)); value = val.Items.TryGetValue((whCompany, id), out var v) ? Math.Round(qty * v.AvgCost, 0) : 0; }
+            else { var stock = val.Items.Where(k => k.Key.Item == id).Select(k => k.Value).ToList(); qty = stock.Sum(s => s.Qty); value = stock.Sum(s => s.Value); }
+            return new InventoryHealth.Usage(id, inPeriod.Sum(m => m.Value), value, qty, mine.Count == 0 ? null : mine.Max(m => m.Date), inPeriod.Sum(m => m.Qty));
+        }).Where(x => whQty == null || x.StockQty != 0 || x.UsageQty != 0).ToList();
         var abc = InventoryHealth.Abc(rows);
         var trackedDays = pols.GroupBy(p => p.ItemId).ToDictionary(g => g.Key, g => (f.To.Date - g.Min(p => p.TrackFrom).Date).Days);
         var days = Math.Max(1, (f.To.Date - f.From.Date).Days + 1);
@@ -68,7 +87,8 @@ public partial class StandardReports
         var dead = slow.Where(x => x.Bucket is "Trên 365 ngày" or "Chưa từng xuất").ToList();
         var stale = slow.Where(x => x.Idle is > 90 || x.Bucket == "Chưa từng xuất").ToList();
 
-        r.Kpis.Add(new("Giá trị tồn kho hiện tại", totalStock.ToMoney() + " đ"));
+        if (whName != null) r.Kpis.Add(new("Kho", whName));
+        r.Kpis.Add(new("Giá trị tồn kho hiện tại", totalStock.ToMoney() + " đ", f.IncludeOutflows ? "Tiêu hao gồm cả kiểm kê thiếu và trả nhà cung cấp" : null));
         r.Kpis.Add(new("Tồn quá 90 ngày không xuất", stale.Sum(x => x.Row.StockValue).ToMoney() + " đ", Pc(Pct(stale.Sum(x => x.Row.StockValue), totalStock)) + I18n.T(" giá trị tồn"), stale.Count > 0));
         r.Kpis.Add(new("Tồn chết (trên 365 ngày / chưa từng xuất)", dead.Sum(x => x.Row.StockValue).ToMoney() + " đ", dead.Count + I18n.T(" mặt hàng"), dead.Count > 0));
         r.Kpis.Add(new("Vòng quay tồn kho (năm)", totalStock == 0 ? "–" : Math.Round(totalUsage / totalStock * 365m / days, 1).ToString("0.#"), "giá trị tiêu hao năm hóa / giá trị tồn"));

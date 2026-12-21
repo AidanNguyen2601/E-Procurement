@@ -1,0 +1,33 @@
+@model List<FixedAsset>
+@using EProcurement.Web.Infrastructure
+@{
+    ViewData["Title"] = L["Tài sản & công cụ dụng cụ"];
+    var counts = (Dictionary<AssetStatus, int>)ViewBag.Counts; var status = ViewBag.Status as AssetStatus?; var kind = ViewBag.Kind as AssetKind?;
+    var departments = (List<string>)ViewBag.Departments; var today = DateTime.Today;
+    var canEdit = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Accountant) || User.IsInRole(AppRoles.Buyer);
+}
+<div class="alert alert-info small py-2">@L["Ghi tăng tài sản từ nút \"Ghi tăng tài sản\" trên dòng hàng của phiếu nhận (nguyên giá gồm cả chi phí mua hàng đã phân bổ) hoặc nhập tay. Khấu hao / phân bổ đường thẳng theo tháng."]</div>
+<div class="row g-3 mb-3">
+@foreach (var s in Enum.GetValues<AssetStatus>())
+{
+    <div class="col-6 col-md"><a asp-action="Index" asp-route-status="@s" class="card stat text-decoration-none text-reset @(status == s ? "border-primary" : "")"><div class="card-body py-2"><div class="small text-muted">@s.GetDisplayName()</div><div class="fs-5 fw-semibold">@counts.GetValueOrDefault(s)</div></div></a></div>
+}
+</div>
+<form method="get" class="toolbar">
+    <input type="hidden" name="status" value="@status" />
+    <select name="kind" class="form-select form-select-sm" style="max-width:200px"><option value="">@L["Mọi loại"]</option>@foreach (var k in Enum.GetValues<AssetKind>()) { <option value="@k" selected="@(kind == k)">@k.GetDisplayName()</option> }</select>
+    <select name="department" class="form-select form-select-sm" style="max-width:220px"><option value="">@L["Mọi phòng ban"]</option>@foreach (var d in departments) { <option selected="@(d == (string?)ViewBag.Department)">@d</option> }</select>
+    <input name="keyword" value="@ViewBag.Keyword" class="form-control form-control-sm" style="max-width:220px" placeholder="@L["Mã, tên, serial"]" />
+    <button class="btn btn-sm btn-primary">@L["Lọc"]</button>
+    @if (canEdit) { <a asp-action="Create" class="btn btn-sm btn-outline-primary ms-auto" id="newAsset">@L["Ghi tăng tài sản"]</a> }
+</form>
+<div class="card"><div class="table-responsive"><table data-paging="off" class="table table-sm table-hover mb-0 small align-middle" id="assetList">
+    <thead><tr><th>@L["Mã tài sản"]</th><th>@L["Tên tài sản"]</th><th>@L["Loại"]</th><th>@L["Số serial"]</th><th>@L["Phòng ban sử dụng"]</th><th>@L["Người giữ"]</th><th>@L["Tình trạng"]</th><th class="text-end">@L["Nguyên giá"]</th><th class="text-end">@L["Giá trị còn lại"]</th><th></th></tr></thead><tbody>
+    @foreach (var a in Model)
+    {
+        <tr><td class="fw-semibold">@a.Code</td><td>@a.Name</td><td>@a.Kind.GetDisplayName()</td><td>@a.SerialNo</td><td>@a.Department</td><td>@a.Holder?.FullName</td><td>@a.Status.GetDisplayName()</td>
+            <td class="text-end">@a.Cost.ToMoney()</td><td class="text-end">@AssetDepreciation.Remaining(a, today).ToMoney()</td><td><a asp-action="Details" asp-route-id="@a.Id">@L["Xem"]</a></td></tr>
+    }
+    @if (!Model.Any()) { <tr><td colspan="10" class="text-center text-muted p-4">@L["Chưa có tài sản."]</td></tr> }
+</tbody></table></div></div>
+<partial name="_PagerQs" />

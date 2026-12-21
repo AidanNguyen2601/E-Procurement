@@ -29,6 +29,6 @@
                     @foreach (var p in poLines) { <option value="@p.Id" selected="@(Model.Map[i] == p.Id)">@p.Description (@L["SL"] @p.Quantity.ToQty() × @p.UnitPrice.ToMoney())</option> }</select></td></tr>
         }
         </tbody></table></div></div>
-    <button class="btn btn-primary" @(Model.Errors.Any() ? "" : "")>@L["Tạo hóa đơn & đối chiếu 3 bên"]</button>
+    <button class="btn btn-primary" id="confirmXml">@(Model.IsCreditNote ? L["Ghi nhận hóa đơn ghi có"] : Model.IsIncrease ? L["Tạo hóa đơn điều chỉnh tăng"] : L["Tạo hóa đơn & đối chiếu 3 bên"])</button>
     <span class="small text-muted ms-2">@L["Hóa đơn được tạo qua luồng đối chiếu sẵn có (số lượng ≤ đã nhận đạt, đơn giá ≤ giá PO, thuế đúng) – file XML được lưu kèm."]</span>
 </form>

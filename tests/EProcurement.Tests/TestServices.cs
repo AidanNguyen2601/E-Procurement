@@ -28,7 +28,7 @@ public class NoUrlHelper : Microsoft.AspNetCore.Mvc.Routing.IUrlHelperFactory
 /// <summary>Các dịch vụ mà controller lấy từ HttpContext.RequestServices (email NCC, pháp nhân đang làm việc)</summary>
 public static class TestServices
 {
-    public static IServiceProvider Create(EProcDbContext db, FakeMailTransport? transport = null, bool emailEnabled = true, int work = 1, bool vendorMail = true)
+    public static IServiceProvider Create(EProcDbContext db, FakeMailTransport? transport = null, bool emailEnabled = true, int work = 1, bool vendorMail = true, IInvoiceDocumentReader? reader = null)
     {
         var s = new ServiceCollection();
         s.AddLogging();
@@ -44,6 +44,7 @@ public static class TestServices
         s.AddMemoryCache();
         s.AddSingleton<SettingsStore>();
         s.AddSingleton<BudgetService>();
+        if (reader != null) s.AddSingleton(reader); else s.AddSingleton<IInvoiceDocumentReader, ClaudeInvoiceReader>();
         return s.BuildServiceProvider();
     }
 }

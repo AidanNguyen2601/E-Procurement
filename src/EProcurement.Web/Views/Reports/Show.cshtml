@@ -5,7 +5,8 @@
     var q = new Dictionary<string, string?>
     {
         ["From"] = f.From.ToString("yyyy-MM-dd"), ["To"] = f.To.ToString("yyyy-MM-dd"), ["Department"] = f.Department,
-        ["CategoryId"] = f.CategoryId?.ToString(), ["VendorId"] = f.VendorId?.ToString()
+        ["CategoryId"] = f.CategoryId?.ToString(), ["VendorId"] = f.VendorId?.ToString(),
+        ["WarehouseId"] = f.WarehouseId?.ToString(), ["IncludeOutflows"] = f.IncludeOutflows ? "true" : null
     };
     var today = DateTime.Today;
     (string, DateTime, DateTime)[] presets =
@@ -23,6 +24,11 @@
     <div><label class="form-label small mb-0">@L["Phòng ban"]</label><select name="Department" class="form-select form-select-sm" asp-items="ViewBag.Departments"><option value="">@L["Tất cả"]</option></select></div>
     <div><label class="form-label small mb-0">@L["Nhóm hàng"]</label><select name="CategoryId" class="form-select form-select-sm" asp-items="ViewBag.Categories"><option value="">@L["Tất cả"]</option></select></div>
     <div><label class="form-label small mb-0">@L["Nhà cung cấp"]</label><select name="VendorId" class="form-select form-select-sm" style="max-width:220px" asp-items="ViewBag.Vendors"><option value="">@L["Tất cả"]</option></select></div>
+    @if (Model.Key == "inventory-health")
+    {
+        <div><label class="form-label small mb-0">@L["Kho"]</label><select name="WarehouseId" id="healthWarehouse" class="form-select form-select-sm" asp-items="ViewBag.Warehouses"><option value="">@L["Tất cả"]</option></select></div>
+        <div class="form-check align-self-end mb-1"><input class="form-check-input" type="checkbox" name="IncludeOutflows" value="true" id="includeOutflows" checked="@f.IncludeOutflows" /><label class="form-check-label small" for="includeOutflows">@L["Tính cả kiểm kê thiếu và trả NCC"]</label></div>
+    }
     <button class="btn btn-sm btn-primary">Xem</button>
     <div class="ms-auto d-flex gap-1">
         <a class="btn btn-sm btn-outline-success" asp-action="Export" asp-route-id="@Model.Key" asp-all-route-data="q">@L["Xuất Excel"]</a>

@@ -62,6 +62,10 @@ public class GoodsReceiptsController : ProcControllerBase
         if (g == null) return NotFound();
         g.Lines = await Db.GoodsReceiptLines.IgnoreQueryFilters().Where(l => l.GoodsReceiptId == id).Include(l => l.PurchaseOrderLine).AsNoTracking().OrderBy(l => l.Id).ToListAsync();
         ViewBag.Inspection = await Db.QualityInspections.AsNoTracking().FirstOrDefaultAsync(q => q.GoodsReceiptId == id);
+        ViewBag.LandedCosts = await Db.LandedCosts.AsNoTracking().Where(c => c.GoodsReceiptId == id && c.CancelledAt == null).OrderBy(c => c.Date).ToListAsync();
+        var lineIds = g.Lines.Select(l => l.Id).ToList();
+        ViewBag.AssetCounts = await Db.FixedAssets.Where(a => a.GoodsReceiptLineId != null && lineIds.Contains(a.GoodsReceiptLineId.Value))
+            .GroupBy(a => a.GoodsReceiptLineId!.Value).Select(x => new { x.Key, N = x.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         var note = ReceiptPhotos.NoteFor(g.Number);
         ViewBag.Photos = await Db.Attachments.AsNoTracking().Where(a => a.DocumentType == DocType.PO && a.DocumentId == g.PurchaseOrderId && a.Note == note && a.ContentType.StartsWith("image/"))
             .OrderBy(a => a.Id).Select(a => new PhotoRef(a.Id, a.FileName)).ToListAsync();

@@ -25,6 +25,10 @@ public static class ReceiptCancellation
             errors.Add(I18n.T("Phiếu kiểm tra chất lượng của lô này đã có kết quả."));
         if (await db.VendorComplaints.AnyAsync(c => c.GoodsReceiptId == g.Id))
             errors.Add(I18n.T("Đã có khiếu nại NCC gắn với phiếu nhận này."));
+        if (await db.LandedCosts.AnyAsync(c => c.GoodsReceiptId == g.Id && c.CancelledAt == null))
+            errors.Add(I18n.T("Đã có chi phí mua hàng phân bổ vào phiếu nhận này – hủy chi phí trước."));
+        if (await db.FixedAssets.AnyAsync(a => a.GoodsReceiptLine!.GoodsReceiptId == g.Id))
+            errors.Add(I18n.T("Đã ghi tăng tài sản từ phiếu nhận này."));
 
         // số còn lại sau khi hủy phải đủ cho phiếu trả đang chờ và hóa đơn đã lập
         var pendingReturns = await db.VendorReturnLines.Where(l => l.VendorReturn!.PurchaseOrderId == po.Id && (l.VendorReturn.Status == ReturnStatus.Draft || l.VendorReturn.Status == ReturnStatus.Sent))

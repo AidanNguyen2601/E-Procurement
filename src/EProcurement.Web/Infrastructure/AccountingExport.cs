@@ -154,6 +154,18 @@ public static class AccountingRules
         return new Result(res, null);
     }
 
+    /// <summary>Chi phí mua hàng: Nợ tài khoản hàng (theo nhóm hàng của dòng) / Có phải trả người bán dịch vụ; VAT Nợ 1331 / Có 331</summary>
+    public static Result ForLandedCost(LandedCost c, Vendor provider, IReadOnlyList<(string? Category, decimal Amount)> lines, AccountingSettings s)
+    {
+        if (c.Amount <= 0 || c.VatAmount < 0) return Fail("Số tiền không hợp lệ");
+        if (lines.Sum(l => l.Amount) != c.Amount) return Fail($"Phân bổ ({lines.Sum(l => l.Amount):N0}) lệch số tiền ({c.Amount:N0})");
+        var desc = $"Chi phí mua hàng {c.Number} – {provider.Name}".Replace("  ", " ");
+        var res = lines.GroupBy(l => s.ExpenseFor(l.Category)).Select(g => (Account: g.Key, Amount: g.Sum(x => x.Amount))).Where(g => g.Amount > 0)
+            .Select(g => Line(c.Date, "Chi phí mua hàng", c.Number, desc, g.Account, s.Payable, g.Amount, provider, c.InvoiceRef)).ToList();
+        if (c.VatAmount > 0) res.Add(Line(c.Date, "Chi phí mua hàng", c.Number, desc + " (GTGT)", s.VatInput, s.Payable, c.VatAmount, provider, c.InvoiceRef));
+        return new Result(res, null);
+    }
+
     private static Result Fail(string why) => new(new List<JournalLine>(), why);
     private static JournalLine Line(DateTime d, string type, string no, string desc, string dr, string cr, decimal amount, Vendor v, string? reference) =>
         new(d.Date, type, no, desc, dr, cr, amount, v.Code, v.Name, v.TaxCode, reference);
@@ -204,10 +216,11 @@ public class AccountingExportService
         public List<int> PaymentIds { get; } = new();
         public List<int> CreditIds { get; } = new();
         public List<int> MovementIds { get; } = new();
+        public List<int> LandedCostIds { get; } = new();
         /// <summary>Phát sinh kho trong kỳ nhưng chưa khóa sổ (giá vốn chưa chốt) – chưa xuất</summary>
         public int MovementsNotClosed { get; set; }
         public DateTime? LockedThrough { get; set; }
-        public int Documents => InvoiceIds.Count + PaymentIds.Count + CreditIds.Count + MovementIds.Count;
+        public int Documents => InvoiceIds.Count + PaymentIds.Count + CreditIds.Count + MovementIds.Count + LandedCostIds.Count;
         public decimal Total => Lines.Sum(l => l.Amount);
     }
 
@@ -242,6 +255,17 @@ public class AccountingExportService
             var r = AccountingRules.ForCreditNote(x, x.Vendor!, s);
             if (r.Ok) { p.Lines.AddRange(r.Lines); p.CreditIds.Add(x.Id); } else p.Problems.Add(("Ghi có", x.Number, r.Problem!));
         }
+        var lcs = await _db.LandedCosts.AsNoTracking().Include(x => x.Vendor)
+            .Where(x => x.CancelledAt == null && (onlyBatch != null ? x.AccountingBatchId == onlyBatch : x.AccountingBatchId == null && x.Date >= f && x.Date < t)).OrderBy(x => x.Date).ToListAsync();
+        var lcIds = lcs.Select(x => x.Id).ToList();
+        var lcLines = await _db.LandedCostLines.AsNoTracking().Where(l => lcIds.Contains(l.LandedCostId))
+            .Select(l => new { l.LandedCostId, l.Amount, Cat = l.GoodsReceiptLine!.PurchaseOrderLine!.Item!.Category!.Code }).ToListAsync();
+        foreach (var x in lcs)
+        {
+            var provider = x.Vendor ?? new Vendor { Code = "", Name = x.ProviderName ?? "" };
+            var r = AccountingRules.ForLandedCost(x, provider, lcLines.Where(l => l.LandedCostId == x.Id).Select(l => (l.Cat, l.Amount)).ToList(), s);
+            if (r.Ok) { p.Lines.AddRange(r.Lines); p.LandedCostIds.Add(x.Id); } else p.Problems.Add(("Chi phí mua hàng", x.Number, r.Problem!));
+        }
         await AddStockAsync(p, s, f, t, onlyBatch);
         return p;
     }
@@ -274,7 +298,7 @@ public class AccountingExportService
         var b = new AccountingBatch
         {
             Number = await DocNumbers.NextAsync(_db.AccountingBatches.Select(x => x.Number), "KT"), CreatedById = userId, FromDate = from.Date, ToDate = to.Date,
-            InvoiceCount = p.InvoiceIds.Count, PaymentCount = p.PaymentIds.Count, CreditNoteCount = p.CreditIds.Count, StockMovementCount = p.MovementIds.Count, LineCount = p.Lines.Count, TotalAmount = p.Total, Note = note
+            InvoiceCount = p.InvoiceIds.Count, PaymentCount = p.PaymentIds.Count, CreditNoteCount = p.CreditIds.Count, StockMovementCount = p.MovementIds.Count, LandedCostCount = p.LandedCostIds.Count, LineCount = p.Lines.Count, TotalAmount = p.Total, Note = note
         };
         _db.AccountingBatches.Add(b);
         await _db.SaveChangesAsync();
@@ -282,6 +306,7 @@ public class AccountingExportService
         foreach (var x in await _db.Payments.Where(x => p.PaymentIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
         foreach (var x in await _db.VendorCreditNotes.Where(x => p.CreditIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
         foreach (var x in await _db.StockMovements.Where(x => p.MovementIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
+        foreach (var x in await _db.LandedCosts.Where(x => p.LandedCostIds.Contains(x.Id)).ToListAsync()) x.AccountingBatchId = b.Id;
         await _db.SaveChangesAsync();
         return b;
     }

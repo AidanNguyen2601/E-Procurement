@@ -24,6 +24,22 @@ public static class InvoiceXmlCheck
         if (string.IsNullOrWhiteSpace(d.SellerTax) || !TaxCode.Same(d.SellerTax, vendorTax))
             return new(d, sign, I18n.T("MST người bán trong tệp ({0}) khác MST của nhà cung cấp ({1}).", d.SellerTax, vendorTax));
 
+        if (d.RelatedKind == 2)
+        {
+            if (d.IsDecrease)
+                return new(d, sign, I18n.T("Tệp là hóa đơn điều chỉnh giảm cho hóa đơn {0} {1}: kế toán ghi nhận thành hóa đơn ghi có (Hóa đơn → Nhận hóa đơn → Nhập từ file XML).", d.RelatedSeries, d.RelatedNo));
+            if (string.IsNullOrWhiteSpace(f.InvoiceNo))
+            {
+                // điều chỉnh tăng: lập hóa đơn điều chỉnh tăng (chỉ mang số tiền chênh lệch) theo chênh lệch giá của đơn hàng
+                if (d.Date == null || string.IsNullOrWhiteSpace(d.No)) return new(d, sign, I18n.T("Tệp thiếu số hoặc ngày hóa đơn."));
+                f.PriceAdjustment = true; f.AdjustAmount = d.SubTotal; f.InvoiceNo = d.No.Trim(); f.Series = d.Series; f.InvoiceDate = d.Date.Value; f.VatAmount = d.Vat;
+                f.Lines = new();
+                return new(d, sign, null);
+            }
+            if (!f.PriceAdjustment) return new(d, sign, I18n.T("Tệp là hóa đơn điều chỉnh tăng – nhập ở mục hóa đơn điều chỉnh tăng của đơn hàng hoặc để trống số hóa đơn."));
+        }
+        else if (f.PriceAdjustment) return new(d, sign, I18n.T("Tệp không phải hóa đơn điều chỉnh (thiếu thông tin hóa đơn liên quan)."));
+
         if (string.IsNullOrWhiteSpace(f.InvoiceNo) && !f.PriceAdjustment)
         {
             // để trống: điền toàn bộ từ tệp, ghép dòng hóa đơn với dòng đơn hàng
@@ -50,6 +66,19 @@ public static class InvoiceXmlCheck
             if (f.VatAmount == null) f.VatAmount = d.Vat;   // không nhập thuế: lấy đúng số trên hóa đơn
         }
         return diffs.Count > 0 ? new(d, sign, I18n.T("Số liệu đã nhập khác tệp XML: {0}.", string.Join("; ", diffs))) : new(d, sign, null);
+    }
+
+    private static string N(string? s) => (s ?? "").Trim().TrimStart('0').ToUpperInvariant();
+
+    /// <summary>Hóa đơn gốc mà tệp thay thế / điều chỉnh: cùng NCC, cùng số (bỏ số 0 đầu), ký hiệu trùng hoặc một bên chứa bên kia (có / không có số mẫu)</summary>
+    public static async Task<Invoice?> FindOriginalAsync(Data.EProcDbContext db, int vendorId, EInvoiceData d)
+    {
+        var no = N(d.RelatedNo); if (no.Length == 0) return null;
+        var series = N(d.RelatedSeries);
+        var cands = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+            db.Invoices.Where(i => i.VendorId == vendorId && i.Status != InvoiceStatus.Rejected && !i.IsPriceAdjustment && i.InvoiceNo.EndsWith(no)));
+        return cands.Where(i => N(i.InvoiceNo) == no)
+            .FirstOrDefault(i => series.Length == 0 || N(i.Series) is var s && (s == series || s.EndsWith(series) || series.EndsWith(s) && s.Length > 0));
     }
 
     public static string Label(EInvSignStatus s) => s switch

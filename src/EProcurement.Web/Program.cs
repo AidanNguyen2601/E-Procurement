@@ -115,6 +115,7 @@ builder.Services.AddScoped<EProcurement.Web.Infrastructure.PrivacyService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.CashFlowService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.KraljicService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.CaSignatureService>();
+builder.Services.AddScoped<EProcurement.Web.Infrastructure.IInvoiceDocumentReader, EProcurement.Web.Infrastructure.ClaudeInvoiceReader>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.UiThemeService>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.SettingsStore>();
 builder.Services.AddScoped<EProcurement.Web.Infrastructure.CurrentEntity>();

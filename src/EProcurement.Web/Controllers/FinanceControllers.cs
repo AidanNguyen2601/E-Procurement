@@ -42,6 +42,20 @@ public static class InvoiceFactory
                 if (xml.Error != null) return (null, null, xml.Error);
             }
         }
+        // hóa đơn thay thế / điều chỉnh: phải tìm được hóa đơn gốc trên cùng đơn hàng
+        Invoice? replaced = null;
+        if (xml?.Data is { RelatedKind: int rk } rd)
+        {
+            var orig = await InvoiceXmlCheck.FindOriginalAsync(db, po.VendorId!.Value, rd);
+            if (rk == 2 && orig == null) return (null, null, I18n.T("Không tìm thấy hóa đơn gốc {0} {1} của nhà cung cấp – ghi nhận hóa đơn gốc trước.", rd.RelatedSeries, rd.RelatedNo));
+            if (orig != null && orig.PurchaseOrderId != po.Id) return (null, null, I18n.T("Hóa đơn gốc {0} {1} thuộc đơn hàng khác.", orig.Series, orig.InvoiceNo));
+            if (rk == 1 && orig != null)
+            {
+                if (orig.Status is InvoiceStatus.PaymentRequested or InvoiceStatus.Paid)
+                    return (null, null, I18n.T("Hóa đơn gốc {0} {1} đã đề nghị thanh toán – không tự thay thế được; hủy đề nghị thanh toán hoặc xử lý tay.", orig.Series, orig.InvoiceNo));
+                replaced = orig;
+            }
+        }
         f.InvoiceNo = (f.InvoiceNo ?? "").Trim(); f.Series = string.IsNullOrWhiteSpace(f.Series) ? null : f.Series.Trim().ToUpperInvariant();
         if (f.InvoiceNo.Length == 0 || f.InvoiceNo.Length > 30) return (null, null, "Nhập số hóa đơn (tối đa 30 ký tự).");
         if (f.InvoiceDate.Date > DateTime.Today) return (null, null, "Ngày hóa đơn không được ở tương lai.");
@@ -86,9 +100,15 @@ public static class InvoiceFactory
         {
             inv.Attachment = new InvoiceFile { FileData = fileBytes }; inv.FileName = Path.GetFileName(file.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
         }
-        var match = await fin.MatchAsync(inv, po);
+        var match = await fin.MatchAsync(inv, po, replaced?.Id);
         inv.Status = match.Ok ? InvoiceStatus.Matched : InvoiceStatus.Exception;
-        inv.MatchNote = match.Summary.Length > 2000 ? match.Summary[..2000] : match.Summary;
+        var note = (replaced == null ? "" : I18n.T("Thay thế hóa đơn {0} {1} ({2}).", replaced.Series, replaced.InvoiceNo, replaced.Number) + " ") + match.Summary;
+        inv.MatchNote = note.Length > 2000 ? note[..2000] : note;
+        if (replaced != null)
+        {
+            replaced.Status = InvoiceStatus.Rejected;
+            replaced.DecisionNote = VendorMailText.Cut(I18n.T("Bị thay thế bởi hóa đơn {0} {1} ({2}).", inv.Series, inv.InvoiceNo, inv.Number), 1000);
+        }
         db.Invoices.Add(inv);
         return (inv, match, null);
     }
@@ -138,6 +158,7 @@ public partial class InvoicesController : ProcControllerBase
         var invoiced = await Db.InvoiceLines.Where(l => l.Invoice!.PurchaseOrderId == poId && l.Invoice.Status != InvoiceStatus.Rejected)
             .GroupBy(l => l.PurchaseOrderLineId).Select(g => new { g.Key, Q = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Q);
         ViewBag.Po = po; ViewBag.Invoiced = invoiced;
+        ViewBag.ReaderEnabled = HttpContext.RequestServices.GetRequiredService<IInvoiceDocumentReader>().Enabled;
         ViewData["Title"] = "Nhận hóa đơn – " + po.Number;
         return View(new InvoiceForm
         {
@@ -162,10 +183,17 @@ public partial class InvoicesController : ProcControllerBase
 
     [Authorize(Roles = AppRoles.Finance)]
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(30 * 1024 * 1024)]
-    public async Task<IActionResult> Create(InvoiceForm f, IFormFile? file)
+    public async Task<IActionResult> Create(InvoiceForm f, IFormFile? file, string? docData, string? docName)
     {
         var po = await LoadPoAsync(f.PurchaseOrderId);
         if (po == null) return NotFound();
+        // tệp đã đọc tự động ở bước trước (giữ trong trang dưới dạng base64) khi người dùng không chọn tệp khác
+        if ((file == null || file.Length == 0) && !string.IsNullOrEmpty(docData))
+        {
+            byte[] bytes; try { bytes = Convert.FromBase64String(docData); } catch (FormatException) { return BadRequest(); }
+            var name = Path.GetFileName(docName ?? "invoice.pdf");
+            file = new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", name) { Headers = new HeaderDictionary(), ContentType = InvoiceDocs.ContentType(name) };
+        }
         var (inv, match, err) = await InvoiceFactory.CreateAsync(Db, _fin, po, f, file, Settings.MaxAttachmentMb * 1024 * 1024, Me, null, Settings.CheckCertificateRevocation);
         if (err != null) { TempData["Error"] = I18n.T(err); return RedirectToAction(f.PriceAdjustment ? nameof(Adjustment) : nameof(Create), new { poId = po.Id }); }
         await Db.SaveChangesAsync();
@@ -175,6 +203,34 @@ public partial class InvoicesController : ProcControllerBase
         await Db.SaveChangesAsync();
         TempData[match.Ok ? "Success" : "Error"] = match.Ok ? I18n.T("Đã nhận {0} – khớp 3 bên.", inv.Number) : I18n.T("Đã nhận {0} – LỆCH: {1}", inv.Number, inv.MatchNote);
         return RedirectToAction(nameof(Details), new { id = inv.Id });
+    }
+
+    /// <summary>Đọc hóa đơn PDF / ảnh bằng dịch vụ AI rồi mở lại trang nhập với số liệu điền sẵn – người dùng kiểm tra trước khi lưu</summary>
+    [Authorize(Roles = AppRoles.Finance)]
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(ClaudeInvoiceReader.MaxBytes + 8192)]
+    public async Task<IActionResult> ReadDocument(int poId, IFormFile? file)
+    {
+        var po = await LoadPoAsync(poId);
+        if (po == null) return NotFound();
+        IActionResult Back(string err) { TempData["Error"] = err; return RedirectToAction(nameof(Create), new { poId }); }
+        var reader = HttpContext.RequestServices.GetRequiredService<IInvoiceDocumentReader>();
+        if (!reader.Enabled) return Back(I18n.T("Chưa bật đọc hóa đơn tự động."));
+        if (file == null || file.Length == 0) return Back(I18n.T("Chọn tệp hóa đơn PDF hoặc ảnh."));
+        if (file.Length > Math.Min(ClaudeInvoiceReader.MaxBytes, Settings.MaxAttachmentMb * 1024 * 1024)) return Back(I18n.T("Tệp quá lớn."));
+        if (!InvoiceDocs.Readable(file.FileName)) return Back(I18n.T("Chỉ đọc được tệp PDF, JPG hoặc PNG."));
+        byte[] bytes; using (var ms = new MemoryStream()) { await file.CopyToAsync(ms); bytes = ms.ToArray(); }
+        var read = await reader.ReadAsync(bytes, file.FileName, HttpContext.RequestAborted);
+        if (read.Error != null) return Back(read.Error);
+        var d = read.Data!;
+        var invoiced = await Db.InvoiceLines.Where(l => l.Invoice!.PurchaseOrderId == poId && l.Invoice.Status != InvoiceStatus.Rejected)
+            .GroupBy(l => l.PurchaseOrderLineId).Select(g => new { g.Key, Q = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Q);
+        var (form, notes) = InvoiceDocs.Prefill(d, po);
+        Log(DocType.PO, po.Id, "Đọc tự động hóa đơn " + Path.GetFileName(file.FileName), d.Series + " " + d.No);
+        await Db.SaveChangesAsync();
+        ViewBag.Po = po; ViewBag.Invoiced = invoiced; ViewBag.ReadNotes = notes;
+        ViewBag.DocData = Convert.ToBase64String(bytes); ViewBag.DocName = Path.GetFileName(file.FileName);
+        ViewData["Title"] = "Nhận hóa đơn – " + po.Number;
+        return View(nameof(Create), form);
     }
 
     public async Task<IActionResult> Details(int id)

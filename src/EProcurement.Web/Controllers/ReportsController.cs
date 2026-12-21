@@ -61,5 +61,6 @@ public class ReportsController : ProcControllerBase
         ViewBag.Departments = items;
         ViewBag.Categories = new SelectList(cats.OrderBy(c => c.Value), "Key", "Value", f.CategoryId);
         ViewBag.Vendors = new SelectList(vendors.OrderBy(v => v.Value), "Key", "Value", f.VendorId);
+        ViewBag.Warehouses = new SelectList(await Db.Warehouses.AsNoTracking().Where(w => w.IsActive).OrderBy(w => w.Name).Select(w => new { w.Id, w.Name }).ToListAsync(), "Id", "Name", f.WarehouseId);
     }
 }
