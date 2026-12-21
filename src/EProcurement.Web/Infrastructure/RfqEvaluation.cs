@@ -17,10 +17,14 @@ public class QuoteScore
     /// <summary>Hạng (1 = tốt nhất); null nếu không hợp lệ</summary>
     public int? Rank { get; set; }
     public List<string> Issues { get; set; } = new();
+    /// <summary>Giá đánh giá (gồm VAT) và các thành phần</summary>
+    public QuoteCost Cost { get; set; } = new(0, 0, 0, 0);
+    /// <summary>Giá dùng để so: giá đánh giá khi RFQ chọn xếp hạng theo tổng chi phí, ngược lại giá chào</summary>
+    public decimal ComparePrice { get; set; }
 }
 
 /// <summary>
-/// Đánh giá báo giá chào hàng cạnh tranh. So sánh theo giá sau VAT.
+/// Đánh giá báo giá chào hàng cạnh tranh. So sánh theo giá sau VAT, hoặc theo giá đánh giá (tổng chi phí) khi RFQ chọn UseEvaluatedPrice.
 /// - Giá thấp nhất: xếp hạng theo giá trong các báo giá hợp lệ.
 /// - Chấm điểm: điểm giá = giá thấp nhất / giá chào × 100; điểm tiến độ = (ngày giao nhanh nhất + 1) / (ngày giao + 1) × 100;
 ///   điểm kỹ thuật do tổ đánh giá chấm (0–100); tổng = Σ điểm × trọng số.
@@ -32,7 +36,8 @@ public static class RfqEvaluation
         var lineCount = r.Lines.Count;
         var scores = r.Vendors.Where(v => v.Responded).Select(v =>
         {
-            var s = new QuoteScore { Quote = v, Complete = lineCount > 0 && v.QuoteLines.Count(q => q.UnitPrice > 0) == lineCount };
+            var s = new QuoteScore { Quote = v, Complete = lineCount > 0 && v.QuoteLines.Count(q => q.UnitPrice > 0) == lineCount, Cost = QuoteChecks.Cost(v, r) };
+            s.ComparePrice = r.UseEvaluatedPrice ? s.Cost.Evaluated : v.GrandTotal;
             if (!s.Complete) s.Issues.Add("Không chào đủ các dòng hàng");
             if (v.TechnicalPass == false) s.Issues.Add("Không đạt kỹ thuật" + (string.IsNullOrEmpty(v.TechnicalNote) ? "" : ": " + v.TechnicalNote));
             if (v.TechnicalPass == null) s.Issues.Add("Chưa đánh giá kỹ thuật");
@@ -42,11 +47,11 @@ public static class RfqEvaluation
         var valid = scores.Where(s => s.Valid).ToList();
         if (valid.Count > 0)
         {
-            var minPrice = valid.Min(s => s.Quote.GrandTotal);
+            var minPrice = valid.Min(s => s.ComparePrice);
             var minLead = valid.Min(s => s.Quote.LeadTimeDays ?? int.MaxValue);
             foreach (var s in valid)
             {
-                s.PriceScore = s.Quote.GrandTotal <= 0 ? 0 : Math.Round(minPrice * 100m / s.Quote.GrandTotal, 2);
+                s.PriceScore = s.ComparePrice <= 0 ? 0 : Math.Round(minPrice * 100m / s.ComparePrice, 2);
                 s.TechnicalScore = s.Quote.TechnicalScore ?? 0;
                 s.DeliveryScore = s.Quote.LeadTimeDays is int lead && minLead != int.MaxValue ? Math.Round((minLead + 1) * 100m / (lead + 1), 2) : 0;
                 s.Total = r.EvaluationMethod == EvaluationMethod.WeightedScore
@@ -54,12 +59,12 @@ public static class RfqEvaluation
                     : s.PriceScore;
             }
             var ordered = r.EvaluationMethod == EvaluationMethod.WeightedScore
-                ? valid.OrderByDescending(s => s.Total).ThenBy(s => s.Quote.GrandTotal)
-                : valid.OrderBy(s => s.Quote.GrandTotal).ThenByDescending(s => s.Quote.Vendor?.Rating ?? 0);
+                ? valid.OrderByDescending(s => s.Total).ThenBy(s => s.ComparePrice)
+                : valid.OrderBy(s => s.ComparePrice).ThenByDescending(s => s.Quote.Vendor?.Rating ?? 0);
             var rank = 1;
             foreach (var s in ordered) s.Rank = rank++;
         }
-        return scores.OrderBy(s => s.Rank ?? int.MaxValue).ThenBy(s => s.Quote.GrandTotal).ToList();
+        return scores.OrderBy(s => s.Rank ?? int.MaxValue).ThenBy(s => s.ComparePrice).ToList();
     }
 
     /// <summary>Báo giá đã nhận nhưng chưa đánh giá kỹ thuật</summary>

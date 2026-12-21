@@ -91,6 +91,10 @@ const res = []; const ok = (n, c, d) => { res.push(!!c); console.log((c ? '  OK 
   await ncc4.goto(B + '/Portal'); ok('NCC khác cũng thấy được chọn', (await ncc4.locator('tr:has-text("E2E chia kết quả A")').innerText()).includes('Được chọn'), '');
   await buyer.goto(B + a.replace('Details', 'ResultNotice') + '?vendorId=2'); t = await text(buyer); ok('thông báo kết quả liệt kê mặt hàng trúng', t.includes('E2E Bàn phím') && !t.includes('E2E Chuột'), '');
   await buyer.goto(B + a.replace('Details', 'Report')); ok('biên bản có bảng chia và đủ tên NCC', (await buyer.locator('#splitResult tbody tr').count()) === 3, '');
+  await buyer.goto(B + a.replace('Details', 'Compare'));
+  ok('bảng so sánh có dòng giá đánh giá', (await buyer.locator('#evaluatedRow').count()) === 1, '');
+  await buyer.goto(B + '/Rfqs/Create');
+  ok('form lập RFQ có giá đánh giá và hiệu lực tối thiểu', (await buyer.locator('#evaluatedPriceBox input[name=UseEvaluatedPrice]').count()) === 1 && (await buyer.locator('input[name=MinValidityDays]').count()) === 1, '');
   for (const u of ['/Rfqs', '/Quotes/Competitive', '/Quotes/Evaluations', '/Tenders/EvaluationReports', '/Vendors/Details/2', a.replace('Details', 'Compare')]) { const r = await buyer.goto(B + u); ok('mở được ' + u.replace(/\d+$/, '…'), r.status() === 200, r.status()); }
   for (const u of ['/Reports/Show/competition', '/Reports/Show/vendors', '/Reports/Show/risk']) { const r = await dir.request.get(B + u); ok('báo cáo mở được: ' + u, r.status() === 200 && !/Error/.test(r.url()), r.status()); }
 

@@ -634,3 +634,23 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Bảng **Nhóm hàng nên gom** kèm gợi ý: từ 5 PO và 3 NCC trở lên mà chưa có hợp đồng khung → gom NCC, lập hợp đồng khung; đã có hợp đồng khung nhưng hơn 30% mua ngoài hợp đồng → chuyển sang đặt theo hợp đồng; từ 5 đơn nhỏ → gom đơn theo kỳ. Bảng **Nhà cung cấp chi tiêu lẻ** (tối đa 200 NCC).
 - Các ngưỡng (tỷ trọng NCC chủ lực 80%, đơn nhỏ dưới 20 triệu, tiết kiệm 5%, gợi ý gom từ 5 PO và 3 NCC, mua ngoài hợp đồng quá 30%, từ 5 đơn nhỏ) đổi ở **Thiết lập → Kiểm tra trước khi mua**.
 - **Giới hạn:** nhóm hàng theo danh mục của dòng PO (hàng ngoài danh mục gộp chung một nhóm).
+
+## 74. Giá đánh giá báo giá (tổng chi phí)
+
+- Khi **lập RFQ**: chọn **Xếp hạng theo giá đánh giá (tổng chi phí)**, nhập **bảo hành yêu cầu (tháng)**, **quy đổi mỗi tháng bảo hành thiếu (% giá)** (mặc định lấy ở Thiết lập → Kiểm tra trước khi mua), **chi phí vốn năm (%)** (mặc định lấy ở Quy trình duyệt & nghiệm thu). Các tham số lưu trên RFQ nên mọi màn hình (so sánh, duyệt kết quả, biên bản, chia trúng) xếp hạng như nhau.
+- NCC (trên cổng) hoặc người mua (nhập hộ) ghi bằng số: **được trả chậm (ngày)**, **bảo hành (tháng)**, **chi phí kèm theo trước VAT** (vận chuyển, lắp đặt…) và diễn giải. Thư mời ghi rõ cách so sánh khi RFQ chọn giá đánh giá.
+- **Giá đánh giá** = giá chào gồm VAT + chi phí kèm theo gồm VAT − lợi ích trả chậm ((giá + chi phí) × chi phí vốn năm × số ngày / 365) + quy đổi bảo hành thiếu ((giá + chi phí) × % mỗi tháng × số tháng thiếu; không ghi số tháng coi là 0). Bảng so sánh và biên bản luôn hiện các thành phần và giá đánh giá; chỉ dùng để xếp hạng khi RFQ chọn.
+- **Giới hạn:** điều khoản thanh toán / bảo hành dạng chữ cũ vẫn giữ để hiển thị nhưng không được tính; chia trúng theo dòng vẫn so theo đơn giá chào.
+
+## 75. Kiểm tra giá trên bảng so sánh báo giá
+
+- Mỗi dòng hiện **giá mua gần nhất** (quy về đơn vị của dòng, chỉ người xem được đơn hàng thấy).
+- Đơn giá đánh dấu **▼ thấp bất thường** khi thấp hơn trung vị các báo giá hợp lệ khác hoặc lần mua gần nhất quá ngưỡng (mặc định 30%), **▲ cao bất thường** khi cao hơn trung vị quá ngưỡng (30%) hoặc cao hơn lần mua gần nhất quá ngưỡng cảnh báo giá (10%). Báo giá có **tổng thấp bất thường** được nêu tên trên đầu bảng.
+- Chọn báo giá có tổng thấp bất thường phải **trình Giám đốc duyệt kết quả** (tắt được). Ngưỡng ở **Thiết lập → Kiểm tra trước khi mua → Chào giá**.
+
+## 76. Hiệu lực báo giá
+
+- NCC ghi **ngày báo giá có hiệu lực đến**. RFQ có ô **hiệu lực tối thiểu (ngày sau hạn nộp)**: khi đặt, cổng NCC bắt buộc ghi ngày và từ chối hiệu lực ngắn hơn; người mua nhập hộ cũng bị kiểm như vậy. Ngày hiệu lực không được trước hạn nộp.
+- Bảng so sánh hiện hiệu lực từng báo giá (đỏ: đã hết; vàng: sắp hết). Báo giá **đã hết hiệu lực không đề xuất trúng / chia trúng / Giám đốc duyệt được**; người mua đề nghị NCC gia hạn rồi **Gia hạn** (ngày mới + căn cứ, ghi nhật ký RFQ).
+- Cảnh báo **Báo giá sắp hết hiệu lực** (Thiết lập → Cảnh báo, mặc định 3 ngày trước hạn) nhắc người mua với RFQ đã mở chưa có kết quả.
+- **Giới hạn:** báo giá không ghi hiệu lực thì không bị chặn; gia hạn do người mua ghi nhận (NCC chưa tự gia hạn trên cổng).

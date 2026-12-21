@@ -409,6 +409,15 @@ public class Rfq : IVersioned, IEntityScoped
     // ----- Chia kết quả cho nhiều NCC -----
     /// <summary>Thư mời nêu trước: kết quả có thể chia theo mặt hàng, NCC được chào một phần</summary>
     [Display(Name = "Cho phép chia kết quả cho nhiều nhà cung cấp")] public bool AllowSplitAward { get; set; }
+    /// <summary>Xếp hạng theo giá đánh giá (giá + chi phí kèm − lợi ích trả chậm + quy đổi bảo hành thiếu) thay cho giá chào</summary>
+    [Display(Name = "Xếp hạng theo giá đánh giá (tổng chi phí)")] public bool UseEvaluatedPrice { get; set; }
+    [Range(0, 120)][Display(Name = "Bảo hành yêu cầu (tháng)")] public int? RequiredWarrantyMonths { get; set; }
+    /// <summary>Chi phí vốn năm (%) dùng quy đổi lợi ích trả chậm – chép từ thiết lập lúc lập RFQ</summary>
+    [Column(TypeName = "decimal(5,2)")][Range(0, 100)][Display(Name = "Chi phí vốn năm (%)")] public decimal CostOfFundsPercent { get; set; }
+    /// <summary>Mỗi tháng bảo hành thiếu so với yêu cầu cộng thêm bao nhiêu % giá chào</summary>
+    [Column(TypeName = "decimal(5,2)")][Range(0, 20)][Display(Name = "Quy đổi mỗi tháng bảo hành thiếu (% giá)")] public decimal WarrantyPenaltyPercent { get; set; }
+    /// <summary>Báo giá phải còn hiệu lực ít nhất số ngày này sau hạn nộp</summary>
+    [Range(0, 365)][Display(Name = "Hiệu lực báo giá tối thiểu (ngày sau hạn nộp)")] public int? MinValidityDays { get; set; }
     /// <summary>Kết quả (đề xuất hoặc đã duyệt) chia cho nhiều NCC theo <see cref="Awards"/>; ProposedVendorId / AwardedVendorId khi đó là NCC nhận phần lớn nhất</summary>
     public bool IsSplitAward { get; set; }
     public ICollection<RfqAward> Awards { get; set; } = new List<RfqAward>();
@@ -537,6 +546,12 @@ public class RfqVendor
 
     /// <summary>NCC chỉ nhận khi được giao trọn gói: không xét khi chia kết quả</summary>
     [Display(Name = "Chỉ nhận trọn gói (không nhận giao từng phần)")] public bool FullAwardOnly { get; set; }
+    [Range(0, 365)][Display(Name = "Được trả chậm (ngày)")] public int? PaymentDays { get; set; }
+    [Range(0, 120)][Display(Name = "Bảo hành (tháng)")] public int? WarrantyMonths { get; set; }
+    /// <summary>Chi phí kèm theo NCC tính riêng (vận chuyển, lắp đặt, đào tạo…), trước VAT</summary>
+    [Column(TypeName = "decimal(18,0)")][Display(Name = "Chi phí kèm theo (trước VAT)")] public decimal ExtraCosts { get; set; }
+    [StringLength(300)][Display(Name = "Diễn giải chi phí kèm theo")] public string? ExtraCostNote { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Báo giá có hiệu lực đến")] public DateTime? ValidUntil { get; set; }
 
     [NotMapped] public decimal GrandTotal => Math.Round(TotalAmount * (1 + VatPercent / 100m), 0);
 

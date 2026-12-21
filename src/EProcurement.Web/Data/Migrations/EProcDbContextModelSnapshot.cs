@@ -6062,6 +6062,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("CostOfFundsPercent")
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -6079,6 +6082,9 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<DateTime>("IssueDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("MinValidityDays")
+                        .HasColumnType("int");
 
                     b.Property<string>("Number")
                         .IsRequired()
@@ -6106,6 +6112,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<DateTime?>("RemainderChangedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("RequiredWarrantyMonths")
+                        .HasColumnType("int");
+
                     b.Property<string>("Requirements")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -6132,6 +6141,12 @@ namespace EProcurement.Web.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("UseEvaluatedPrice")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("WarrantyPenaltyPercent")
+                        .HasColumnType("decimal(5,2)");
 
                     b.HasKey("Id");
 
@@ -6288,6 +6303,13 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ExtraCostNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("ExtraCosts")
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<bool>("FullAwardOnly")
                         .HasColumnType("bit");
 
@@ -6297,6 +6319,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("PaymentDays")
+                        .HasColumnType("int");
 
                     b.Property<string>("PaymentTerms")
                         .HasMaxLength(200)
@@ -6324,6 +6349,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("VatPercent")
                         .HasColumnType("decimal(5,2)");
 
@@ -6333,6 +6361,9 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<string>("Warranty")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("WarrantyMonths")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

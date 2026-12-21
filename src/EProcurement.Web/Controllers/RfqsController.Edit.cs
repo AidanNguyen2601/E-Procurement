@@ -25,6 +25,7 @@ public partial class RfqsController
         {
             Id = r.Id, Number = r.Number, PackageId = r.PackageId, PurchaseRequestId = r.PurchaseRequestId, Title = r.Title, Deadline = r.Deadline, Requirements = r.Requirements,
             AllowSplitAward = r.AllowSplitAward, EvaluationMethod = r.EvaluationMethod, PriceWeight = r.PriceWeight, TechnicalWeight = r.TechnicalWeight, DeliveryWeight = r.DeliveryWeight,
+            UseEvaluatedPrice = r.UseEvaluatedPrice, RequiredWarrantyMonths = r.RequiredWarrantyMonths, CostOfFundsPercent = r.CostOfFundsPercent, WarrantyPenaltyPercent = r.WarrantyPenaltyPercent, MinValidityDays = r.MinValidityDays,
             VendorIds = r.Vendors.Select(v => v.VendorId).ToList(),
             Lines = r.Lines.Select(l => new LineInput { ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity }).ToList()
         };
@@ -53,6 +54,8 @@ public partial class RfqsController
         if (r.Requirements != vm.Requirements) changes.Add("yêu cầu");
         if (r.AllowSplitAward != vm.AllowSplitAward) changes.Add(vm.AllowSplitAward ? "cho phép chia kết quả" : "bỏ cho phép chia kết quả");
         if ((r.EvaluationMethod, r.PriceWeight, r.TechnicalWeight, r.DeliveryWeight) != (vm.EvaluationMethod, vm.PriceWeight, vm.TechnicalWeight, vm.DeliveryWeight)) changes.Add("phương pháp đánh giá");
+        if ((r.UseEvaluatedPrice, r.RequiredWarrantyMonths, r.CostOfFundsPercent, r.WarrantyPenaltyPercent) != (vm.UseEvaluatedPrice, vm.RequiredWarrantyMonths, vm.CostOfFundsPercent, vm.WarrantyPenaltyPercent)) changes.Add("cách tính giá đánh giá");
+        if (r.MinValidityDays != vm.MinValidityDays) changes.Add("hiệu lực báo giá tối thiểu");
         static string Sign(IEnumerable<(int? Item, string Text, string? Unit, decimal Q)> l) => string.Join("|", l.Select(x => $"{x.Item}~{x.Text}~{x.Unit}~{x.Q:0.##}"));
         if (Sign(r.Lines.OrderBy(l => l.SortOrder).Select(l => (l.ItemId, l.Description, l.Unit, l.Quantity))) != Sign(vm.Lines.Select(l => (l.ItemId, l.Description.Trim(), l.Unit, l.Quantity)))) changes.Add("danh mục hàng");
         var added = vm.VendorIds.Except(r.Vendors.Select(v => v.VendorId)).ToList();
@@ -60,6 +63,7 @@ public partial class RfqsController
 
         r.Title = vm.Title; r.Deadline = vm.Deadline; r.Requirements = vm.Requirements; r.AllowSplitAward = vm.AllowSplitAward;
         r.EvaluationMethod = vm.EvaluationMethod; r.PriceWeight = vm.PriceWeight; r.TechnicalWeight = vm.TechnicalWeight; r.DeliveryWeight = vm.DeliveryWeight;
+        r.UseEvaluatedPrice = vm.UseEvaluatedPrice; r.RequiredWarrantyMonths = vm.RequiredWarrantyMonths; r.CostOfFundsPercent = vm.CostOfFundsPercent; r.WarrantyPenaltyPercent = vm.WarrantyPenaltyPercent; r.MinValidityDays = vm.MinValidityDays;
         Db.VendorQuoteLines.RemoveRange(r.Vendors.SelectMany(v => v.QuoteLines));
         Db.RfqLines.RemoveRange(r.Lines);
         Db.RfqVendors.RemoveRange(dropped);

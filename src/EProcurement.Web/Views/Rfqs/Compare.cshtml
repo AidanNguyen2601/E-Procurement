@@ -6,6 +6,8 @@
     var evaluated = RfqEvaluation.AllTechnicallyEvaluated(r);
     var canAward = User.IsPurchasing() && r.Status == RfqStatus.Opened && evaluated;
     var validCount = Model.Scores.Count(s => s.Valid);
+    var today = DateTime.Today;
+    var canExtend = User.IsPurchasing() && r.Status is RfqStatus.Opened or RfqStatus.PendingApproval or RfqStatus.Awarded;
 }
 @if (!Model.Scores.Any())
 {
@@ -17,7 +19,13 @@ else
         @L["Phương pháp:"] <b>@r.EvaluationMethod.GetDisplayName()</b>
         @if (weighted) { <span>@L["(giá"] @r.PriceWeight@L["% · kỹ thuật"] @r.TechnicalWeight@L["% · tiến độ"] @r.DeliveryWeight%)</span> }.
         Ô xanh: đơn giá thấp nhất từng dòng (trong báo giá hợp lệ). Khung xanh: NCC xếp hạng 1. Dự toán tham chiếu: <b>@Model.ReferenceTotal.ToMoney() đ</b>.
+        @if (r.UseEvaluatedPrice) { <span id="rankByEvaluated"><b>@L["Xếp hạng theo giá đánh giá (tổng chi phí)."]</b></span> }
     </div>
+    @if (Model.TotalTooLow.Count > 0 || Model.Flags.Count > 0)
+    {
+        <div class="alert alert-warning py-2 small" id="priceFlags">@L["Có đơn giá thấp / cao bất thường (ô đánh dấu ▼ / ▲, rê chuột để xem lý do)."]
+            @if (Model.TotalTooLow.Count > 0) { <b>@L["Tổng thấp bất thường:"] @string.Join(", ", Model.Scores.Where(s => Model.TotalTooLow.Contains(s.Quote.Id)).Select(s => s.Quote.Vendor?.Name))</b>@L[" – kiểm tra kỹ phạm vi, quy cách và khả năng thực hiện trước khi chọn."] }</div>
+    }
     @if (!evaluated)
     {
         <div class="alert alert-warning py-2">@L["Chưa đánh giá kỹ thuật đủ các báo giá – xếp hạng chưa đầy đủ."]
@@ -41,19 +49,27 @@ else
                     var v = s.Quote;
                     <th class="vendor-head text-center @(s.Rank == 1 ? "winner" : "") @(r.Picked(v.VendorId) ? "table-success" : "") @(s.Valid ? "" : "text-muted")">
                         @if (s.Rank.HasValue) { <span class="badge bg-primary">@L["Hạng"] @s.Rank</span> } else { <span class="badge bg-secondary">@L["Loại"]</span> }<br />
-                        @v.Vendor?.Name<br /><span class="stars small fw-normal">@v.Vendor?.Rating.Stars()</span></th>
+                        @v.Vendor?.Name<br /><span class="stars small fw-normal">@v.Vendor?.Rating.Stars()</span>
+                        @if (v.ValidUntil is DateTime vu)
+                        {
+                            var expired = vu.Date < today; var soon = !expired && vu.Date <= today.AddDays(Model.ValidityReminderDays);
+                            <div class="small fw-normal @(expired ? "text-danger" : soon ? "text-warning-emphasis" : "text-muted") quote-validity">@L["Hiệu lực đến"] @vu.ToString("dd/MM/yyyy")@(expired ? " – " + L["hết hiệu lực"] : soon ? " – " + L["sắp hết"] : "")</div>
+                        }
+                        @if (Model.TotalTooLow.Contains(v.Id)) { <span class="badge bg-warning text-dark">@L["Thấp bất thường"]</span> }</th>
                 }
             </tr>
         </thead>
         <tbody>
         @foreach (var l in r.Lines)
         {
-            <tr><td>@l.Description <span class="text-muted small">(@l.Unit)</span></td><td class="money">@l.Quantity.ToQty()</td>
+            <tr><td>@l.Description <span class="text-muted small">(@l.Unit)</span>
+                    @if (Model.LastPriceByLine.TryGetValue(l.Id, out var lastP)) { <div class="small text-muted last-price" title="@Model.LastPriceText.GetValueOrDefault(l.Id)">@L["Mua gần nhất:"] @lastP.ToMoney()</div> }</td><td class="money">@l.Quantity.ToQty()</td>
                 @foreach (var s in Model.Scores)
                 {
                     var q = s.Quote.QuoteLines.FirstOrDefault(x => x.RfqLineId == l.Id);
                     var best = s.Valid && q != null && Model.LowestByLine.TryGetValue(l.Id, out var lo) && q.UnitPrice == lo;
                     <td class="money @(best ? "best" : "") @(s.Rank == 1 ? "winner" : "") @(s.Valid ? "" : "text-muted")">
+                        @if (q != null && Model.Flags.TryGetValue((s.Quote.Id, l.Id), out var fl)) { <span class="price-flag @(fl.Kind == "low" ? "text-warning-emphasis" : "text-danger")" title="@fl.Text">@(fl.Kind == "low" ? "▼" : "▲")</span> }
                         @if (q != null && q.UnitPrice > 0) { @q.UnitPrice.ToMoney()<div class="small text-muted">= @q.Amount.ToMoney()</div> foreach (var t in q.Tiers.OrderBy(t => t.MinQuantity)) { <div class="small text-muted">@L["từ {0}: {1}", t.MinQuantity.ToQty(), t.UnitPrice.ToMoney()]</div> } foreach (var a in r.ShownAwards.Where(a => a.RfqLineId == l.Id && a.VendorId == s.Quote.VendorId)) { <span class="badge bg-success">@L["chọn {0}", a.Quantity.ToQty()]</span> } } else { <span class="text-danger">@L["không chào"]</span> }
                     </td>
                 }
@@ -64,6 +80,14 @@ else
             <tr><td colspan="2" class="text-end">@L["Tổng trước VAT"]</td>@foreach (var s in Model.Scores) { <td class="money">@s.Quote.TotalAmount.ToMoney()</td> }</tr>
             <tr><td colspan="2" class="text-end">VAT</td>@foreach (var s in Model.Scores) { <td class="money">@s.Quote.VatPercent.ToString("0.##")%</td> }</tr>
             <tr class="fw-bold"><td colspan="2" class="text-end">@L["Tổng gồm VAT"]</td>@foreach (var s in Model.Scores) { <td class="money @(s.Rank == 1 ? "winner best" : "")">@s.Quote.GrandTotal.ToMoney()</td> }</tr>
+            <tr><td colspan="2" class="text-end">@L["Chi phí kèm theo (gồm VAT)"]</td>@foreach (var s in Model.Scores) { <td class="money small" title="@s.Quote.ExtraCostNote">@(s.Cost.Extras > 0 ? s.Cost.Extras.ToMoney() : "—")</td> }</tr>
+            <tr><td colspan="2" class="text-end">@L["Trả chậm / bảo hành"]</td>@foreach (var s in Model.Scores) { <td class="money small">@(s.Quote.PaymentDays is int pd ? L["{0} ngày", pd] : "—") / @(s.Quote.WarrantyMonths is int wm ? L["{0} tháng", wm] : "—")</td> }</tr>
+            <tr><td colspan="2" class="text-end">@L["− Lợi ích trả chậm"]@(r.CostOfFundsPercent > 0 ? $" ({r.CostOfFundsPercent:0.##}%/năm)" : "")</td>@foreach (var s in Model.Scores) { <td class="money small">@(s.Cost.FinancingBenefit > 0 ? "−" + s.Cost.FinancingBenefit.ToMoney() : "—")</td> }</tr>
+            @if (r.RequiredWarrantyMonths is int reqW)
+            {
+                <tr><td colspan="2" class="text-end">@L["+ Bảo hành thiếu (yêu cầu {0} tháng)", reqW]</td>@foreach (var s in Model.Scores) { <td class="money small">@(s.Cost.WarrantyAdjustment > 0 ? "+" + s.Cost.WarrantyAdjustment.ToMoney() : "—")</td> }</tr>
+            }
+            <tr class="@(r.UseEvaluatedPrice ? "fw-bold" : "")" id="evaluatedRow"><td colspan="2" class="text-end">@L["Giá đánh giá"]</td>@foreach (var s in Model.Scores) { <td class="money @(r.UseEvaluatedPrice && s.Rank == 1 ? "winner best" : "")">@s.Cost.Evaluated.ToMoney()</td> }</tr>
             <tr><td colspan="2" class="text-end">@L["So với dự toán"]</td>@foreach (var s in Model.Scores) { var d = Model.ReferenceTotal == 0 ? 0 : (s.Quote.TotalAmount - Model.ReferenceTotal) * 100 / Model.ReferenceTotal; <td class="money @(d <= 0 ? "text-success" : "text-danger")">@(d > 0 ? "+" : "")@d.ToString("0.0")%</td> }</tr>
             <tr><td colspan="2" class="text-end">@L["Thời gian giao"]</td>@foreach (var s in Model.Scores) { <td class="money">@(s.Quote.LeadTimeDays.HasValue ? s.Quote.LeadTimeDays + L[" ngày"] : "—")</td> }</tr>
             <tr><td colspan="2" class="text-end">@L["Bảo hành"]</td>@foreach (var s in Model.Scores) { <td class="text-end small">@s.Quote.Warranty</td> }</tr>
@@ -83,7 +107,11 @@ else
                 <tr><td colspan="2"></td>@foreach (var s in Model.Scores)
                 {
                     <td>
-                        @if (s.Valid)
+                        @if (s.Valid && QuoteChecks.Expired(s.Quote, today))
+                        {
+                            <div class="small text-danger mb-1">@L["Báo giá hết hiệu lực – ghi nhận gia hạn trước khi chọn."]</div>
+                        }
+                        else if (s.Valid)
                         {
                             <form asp-action="Award" asp-route-id="@r.Id" method="post" data-confirm="Đề xuất @s.Quote.Vendor?.Name trúng?@(s.Rank != 1 ? L[" (Không phải hạng 1 – sẽ trình Giám đốc duyệt)"] : "")">
                                 <input type="hidden" name="vendorId" value="@s.Quote.VendorId" />
@@ -93,6 +121,19 @@ else
                             </form>
                         }
                     </td>
+                }</tr>
+            }
+            @if (canExtend && Model.Scores.Any(s => s.Quote.ValidUntil != null))
+            {
+                <tr class="no-print"><td colspan="2" class="text-end small">@L["Ghi nhận gia hạn hiệu lực"]</td>@foreach (var s in Model.Scores)
+                {
+                    <td>@if (s.Quote.ValidUntil != null)
+                    {
+                        <form asp-action="ExtendValidity" method="post" class="extend-validity"><input type="hidden" name="rfqVendorId" value="@s.Quote.Id" />
+                            <input name="validUntil" type="date" min="@today.ToString("yyyy-MM-dd")" class="form-control form-control-sm mb-1" required />
+                            <input name="note" maxlength="500" class="form-control form-control-sm mb-1" required placeholder="@L["Căn cứ (văn bản / email của NCC)"]" />
+                            <button class="btn btn-sm btn-outline-secondary w-100">@L["Gia hạn"]</button></form>
+                    }</td>
                 }</tr>
             }
         </tfoot>

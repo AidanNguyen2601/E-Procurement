@@ -23,7 +23,7 @@
 
     <p class="mb-1"><b>@L["2. Kết quả mở báo giá và đánh giá"]</b></p>
     <table class="table table-bordered table-sm small">
-        <thead><tr><th>@L["Hạng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Ngày gửi"]</th><th class="money">@L["Giá trước VAT"]</th><th class="money">@L["Giá gồm VAT"]</th><th>Giao</th><th>@L["Bảo hành"]</th><th>@L["Kỹ thuật"]</th>
+        <thead><tr><th>@L["Hạng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Ngày gửi"]</th><th class="money">@L["Giá trước VAT"]</th><th class="money">@L["Giá gồm VAT"]</th><th class="money">@L["Giá đánh giá"]</th><th>Giao</th><th>@L["Bảo hành"]</th><th>@L["Kỹ thuật"]</th>
             @if (weighted) { <th class="money">@L["Điểm"]</th> }<th>@L["Ghi chú"]</th></tr></thead>
         <tbody>
         @foreach (var s in scores)
@@ -33,7 +33,7 @@
                 <td>@s.Quote.Vendor?.Name</td>
                 <td>@s.Quote.RespondedAt.ToDate()</td>
                 <td class="money">@s.Quote.TotalAmount.ToMoney()</td>
-                <td class="money">@s.Quote.GrandTotal.ToMoney()</td>
+                <td class="money">@s.Quote.GrandTotal.ToMoney()</td><td class="money @(Model.UseEvaluatedPrice ? "fw-bold" : "")">@s.Cost.Evaluated.ToMoney()</td>
                 <td>@(s.Quote.LeadTimeDays.HasValue ? s.Quote.LeadTimeDays + L[" ngày"] : "—")</td>
                 <td>@s.Quote.Warranty</td>
                 <td>@(s.Quote.TechnicalPass == true ? L["Đạt"] + (s.Quote.TechnicalScore.HasValue ? $" ({s.Quote.TechnicalScore})" : "") : s.Quote.TechnicalPass == false ? L["Không đạt"] : L["Chưa đánh giá"])</td>

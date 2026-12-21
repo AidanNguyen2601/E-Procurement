@@ -354,6 +354,16 @@ public class NotificationService
             if (a.On("rfq-open") && RfqEvaluation.CanOpen(r))
                 R(new[] { r.BuyerId }, NotificationKind.Action, $"{r.Number} đã đủ điều kiện mở báo giá", r.Title, DocType.RFQ, r.Id, $"rem:RFQ:{r.Id}:open");
         }
+        // báo giá của RFQ đã mở nhưng chưa có kết quả sắp hết / đã hết hiệu lực: nhắc người mua đề nghị NCC gia hạn (mỗi báo giá một lần cho mỗi mốc)
+        if (a.On("quote-validity"))
+            foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.Vendors).ThenInclude(v => v.Vendor)
+                         .Where(x => x.Status == RfqStatus.Opened || x.Status == RfqStatus.PendingApproval).ToListAsync())
+                foreach (var v in r.Vendors.Where(v => v.Responded && v.ValidUntil != null && v.ValidUntil.Value.Date <= today.AddDays(a.Val("quote-validity"))))
+                {
+                    var past = v.ValidUntil!.Value.Date < today;
+                    R(new[] { r.BuyerId }, NotificationKind.Reminder, $"{r.Number}: báo giá của {v.Vendor?.Name} {(past ? "đã hết" : "sắp hết")} hiệu lực {v.ValidUntil:dd/MM/yyyy}",
+                        "Đề nghị nhà cung cấp gia hạn rồi ghi nhận gia hạn ở bảng so sánh báo giá.", DocType.RFQ, r.Id, $"rem:QV:{v.Id}:{v.ValidUntil:yyyyMMdd}:{(past ? "past" : "soon")}");
+                }
         foreach (var t in await _db.Tenders.AsNoTracking().Include(x => x.Committee).Where(x => x.Status == TenderStatus.Published).ToListAsync())
         {
             if (a.On("tender-closing") && t.ClosingAt > now && t.ClosingAt <= now.AddDays(Math.Max(1, a.Val("tender-closing"))))
