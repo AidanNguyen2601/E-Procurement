@@ -179,6 +179,30 @@ public class VendorMailService
                 RfqPath(r), t.F("Nộp báo giá")), DocType.RFQ, r.Id, null, byUserId);
     });
 
+    /// <summary>Mời các NCC được chọn chào giá cuối (BAFO)</summary>
+    public Task BafoInvitedAsync(Rfq r, int? byUserId) => SafeAsync(async () =>
+    {
+        var company = await _notify.CompanyNameAsync();
+        foreach (var rv in r.Vendors.Where(v => v.BafoInvited))
+            await QueueAsync(rv.VendorId, r.CompanyId, VendorMailKind.BafoInvitation, t => new(t.F("[{0}] Mời chào giá cuối {1}", company, r.Number), t.F("Mời chào giá cuối: {0}", r.Title),
+                new[] { t.F("Kính gửi {0},", rv.Vendor?.Name),
+                        t.F("Báo giá của Quý công ty cho hồ sơ {0} hợp lệ. Chúng tôi trân trọng mời Quý công ty gửi giá chào cuối (không cao hơn giá đã chào) trước {1}.", r.Number, r.BafoDeadline?.ToString("dd/MM/yyyy HH:mm")),
+                        string.IsNullOrWhiteSpace(r.BafoNote) ? "" : VendorMailText.Cut(r.BafoNote, 800),
+                        t.F("Nếu không gửi giá chào cuối, báo giá lần đầu được giữ nguyên.") }.Where(p => p != "").ToList(),
+                RfqPath(r), t.F("Gửi giá chào cuối")), DocType.RFQ, r.Id, null, byUserId);
+    });
+
+    /// <summary>Đề nghị NCC gia hạn hiệu lực báo giá</summary>
+    public Task QuoteExtensionRequestedAsync(Rfq r, RfqVendor rv, int? byUserId) => SafeAsync(async () =>
+    {
+        var company = await _notify.CompanyNameAsync();
+        await QueueAsync(rv.VendorId, r.CompanyId, VendorMailKind.QuoteExtensionRequest, t => new(t.F("[{0}] Đề nghị gia hạn hiệu lực báo giá {1}", company, r.Number), t.F("Đề nghị gia hạn báo giá: {0}", r.Title),
+            new[] { t.F("Kính gửi {0},", rv.Vendor?.Name),
+                    t.F("Báo giá của Quý công ty cho hồ sơ {0} có hiệu lực đến {1}. Đề nghị Quý công ty gia hạn hiệu lực đến {2} để chúng tôi hoàn tất việc lựa chọn.", r.Number, t.Date(rv.ValidUntil), t.Date(rv.ExtensionRequestedUntil)),
+                    string.IsNullOrWhiteSpace(rv.ExtensionNote) ? "" : rv.ExtensionNote }.Where(p => p != "").ToList(),
+            RfqPath(r), t.F("Trả lời đề nghị gia hạn")), DocType.RFQ, r.Id, null, byUserId);
+    });
+
     public Task RfqRecalledAsync(Rfq r, string? reason, int? byUserId) => SafeAsync(async () =>
     {
         var company = await _notify.CompanyNameAsync();

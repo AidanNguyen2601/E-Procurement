@@ -654,3 +654,22 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Bảng so sánh hiện hiệu lực từng báo giá (đỏ: đã hết; vàng: sắp hết). Báo giá **đã hết hiệu lực không đề xuất trúng / chia trúng / Giám đốc duyệt được**; người mua đề nghị NCC gia hạn rồi **Gia hạn** (ngày mới + căn cứ, ghi nhật ký RFQ).
 - Cảnh báo **Báo giá sắp hết hiệu lực** (Thiết lập → Cảnh báo, mặc định 3 ngày trước hạn) nhắc người mua với RFQ đã mở chưa có kết quả.
 - **Giới hạn:** báo giá không ghi hiệu lực thì không bị chặn; gia hạn do người mua ghi nhận (NCC chưa tự gia hạn trên cổng).
+
+## 77. Chào giá cuối (thương thảo giá sau mở báo giá)
+
+- Ở **bảng so sánh** (RFQ đã mở, đã đánh giá kỹ thuật, chưa có kết quả): **Mời chào giá cuối** – chọn NCC có báo giá hợp lệ (mặc định tất cả), hạn nộp (tối đa 30 ngày), nội dung gửi NCC. Mỗi RFQ một vòng. NCC được mời nhận email; giá lần đầu được giữ lại để so.
+- NCC gửi giá chào cuối trên **cổng** (từng dòng, không cao hơn giá đã chào, không thêm dòng mới; gửi lại thay bản trước). Bản chào **niêm phong** đến khi mở, có mã biên nhận như báo giá.
+- Trong lúc chờ không đề xuất / chia kết quả được. Hết hạn (hoặc mọi NCC được mời đã gửi) → **Mở giá chào cuối**: giá mới thay vào báo giá, bảng so sánh hiện giá lần đầu gạch ngang và dòng "Giá lần đầu"; xếp hạng lại theo giá mới. Giá tốt nhất giảm thì tự thêm một khoản vào **Theo dõi tiết kiệm** (loại Đàm phán, cơ sở = giá lần đầu thấp nhất gồm VAT).
+- NCC gửi giá chào cuối qua email / văn bản: sau khi mở, người mua **Ghi nhận giá chào cuối** cho NCC đó (cùng quy tắc không cao hơn, bắt buộc ghi căn cứ). NCC không chào lại giữ giá lần đầu.
+- **Giới hạn:** một vòng; giá theo bậc số lượng (nếu có) giữ nguyên.
+
+## 78. Rủi ro và xếp loại NCC khi chọn kết quả
+
+- Bảng so sánh hiện cho từng NCC: **mức rủi ro** (lần tính gần nhất ở Rủi ro nhà cung cấp), **xếp loại** và **tỷ lệ giao đúng hạn** 12 tháng (như báo cáo Xếp loại nhà cung cấp).
+- NCC có rủi ro từ mức ngưỡng trở lên (mặc định **Cao**) hoặc xếp loại thuộc nhóm cần lưu ý (mặc định **D**) được đánh dấu **Cần lưu ý**; chọn NCC đó (đề xuất trúng hoặc chia trúng) phải **trình Giám đốc duyệt kết quả** kèm lý do. Đổi ở **Thiết lập → Kiểm tra trước khi mua → Rủi ro và xếp loại NCC**.
+- **Giới hạn:** NCC chưa được tính rủi ro hiện "chưa tính" và không bị đánh dấu.
+
+## 79. NCC gia hạn hiệu lực báo giá trên cổng
+
+- Ở bảng so sánh, với báo giá có ngày hiệu lực: **Đề nghị NCC gia hạn** (ngày đề nghị phải sau hôm nay và sau hiệu lực hiện tại) → NCC nhận email.
+- Trên cổng, NCC **Đồng ý gia hạn** (chọn ngày mới) hoặc **Không gia hạn**; nhật ký RFQ ghi lại và người mua nhận thông báo. Người mua vẫn có thể tự ghi nhận gia hạn khi NCC gửi văn bản (mục 76).

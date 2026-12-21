@@ -39,6 +39,13 @@
         <div class="col-md-3"><label class="form-label">@L["Quy đổi mỗi tháng bảo hành thiếu (% giá) – mặc định cho RFQ mới"]</label><input name="WarrantyPenaltyPercent" type="number" min="0" max="20" step="0.1" value="@Model.WarrantyPenaltyPercent.ToString(inv)" class="form-control form-control-sm" /></div>
         <div class="col-md-3"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="AbnormalLowNeedsDirector" value="true" id="ald" checked="@Model.AbnormalLowNeedsDirector" /><input type="hidden" name="AbnormalLowNeedsDirector" value="false" /><label class="form-check-label" for="ald">@L["Chọn báo giá có tổng thấp bất thường phải trình Giám đốc"]</label></div></div>
     </div>
+    <h6>@L["Rủi ro và xếp loại NCC khi chọn kết quả"]</h6>
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="RiskyVendorNeedsDirector" value="true" id="rvd" checked="@Model.RiskyVendorNeedsDirector" /><input type="hidden" name="RiskyVendorNeedsDirector" value="false" /><label class="form-check-label" for="rvd">@L["Chọn NCC cần lưu ý phải trình Giám đốc duyệt kết quả"]</label></div></div>
+        <div class="col-md-4"><label class="form-label">@L["Rủi ro từ mức"]</label>
+            <select name="RiskLevelThreshold" class="form-select form-select-sm">@foreach (var lv in Enum.GetValues<RiskLevel>()) { <option value="@lv" selected="@(Model.RiskLevelThreshold == lv)">@L[lv.GetDisplayName()]</option> }</select></div>
+        <div class="col-md-4"><label class="form-label">@L["Xếp loại cần lưu ý (cách nhau dấu phẩy)"]</label><input name="ConcernGrades" maxlength="50" value="@Model.ConcernGrades" class="form-control form-control-sm" /></div>
+    </div>
     <h6>@L["Báo cáo chi tiêu lẻ"]</h6>
     <div class="row g-3">
         <div class="col-md-3"><label class="form-label">@L["Nhóm NCC chủ lực chiếm (%) chi tiêu"]</label><input name="TailSharePercent" type="number" min="50" max="99" step="1" value="@Model.TailSharePercent.ToString(inv)" class="form-control form-control-sm" /></div>

@@ -36,6 +36,42 @@ else if (r.Status == RfqStatus.Cancelled) { <div class="alert alert-secondary">@
     </div></div>
 }
 
+@if (Model.ExtensionRequestedAt != null && r.Status is RfqStatus.Opened or RfqStatus.PendingApproval)
+{
+    <div class="card mb-3 border-warning" id="extensionRequest"><div class="card-body small">
+        <div class="fw-semibold mb-1">@L["Bên mua đề nghị gia hạn hiệu lực báo giá đến {0}", Model.ExtensionRequestedUntil?.ToString("dd/MM/yyyy")]</div>
+        <div class="mb-2">@L["Hiệu lực hiện tại:"] @(Model.ValidUntil?.ToString("dd/MM/yyyy") ?? "—")@(string.IsNullOrEmpty(Model.ExtensionNote) ? "" : " · " + Model.ExtensionNote)</div>
+        <form asp-action="RespondExtension" asp-route-id="@r.Id" method="post" class="d-flex flex-wrap gap-2">
+            <input name="validUntil" type="date" value="@Model.ExtensionRequestedUntil?.ToString("yyyy-MM-dd")" min="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" class="form-control form-control-sm" style="max-width:170px" />
+            <input name="note" maxlength="300" class="form-control form-control-sm" style="max-width:300px" placeholder="@L["Ghi chú (tùy chọn)"]" />
+            <button name="accept" value="true" class="btn btn-sm btn-success">@L["Đồng ý gia hạn"]</button>
+            <button name="accept" value="false" class="btn btn-sm btn-outline-danger">@L["Không gia hạn"]</button>
+        </form>
+    </div></div>
+}
+@if (Model.BafoInvited && EProcurement.Web.Infrastructure.Bafo.Running(r) && r.Status == RfqStatus.Opened)
+{
+    var open = DateTime.Now < r.BafoDeadline!.Value;
+    <div class="card mb-3 border-primary" id="finalOfferBox"><div class="card-header">@L["Mời chào giá cuối – hạn {0}", r.BafoDeadline.Value.ToString("dd/MM/yyyy HH:mm")]</div><div class="card-body small">
+        @if (!string.IsNullOrEmpty(r.BafoNote)) { <p class="pre">@r.BafoNote</p> }
+        <p>@L["Giá chào cuối không được cao hơn giá đã chào; niêm phong đến khi bên mua mở. Không gửi thì giữ báo giá lần đầu."]@(Model.BafoResponded ? " " + L["Quý công ty đã gửi giá chào cuối; gửi lại sẽ thay bản trước."] : "")</p>
+        @if (open)
+        {
+            <form asp-action="SubmitFinalOffer" asp-route-id="@r.Id" method="post"><table class="table table-sm"><thead><tr><th>@L["Hàng hóa / dịch vụ"]</th><th class="text-end">SL</th><th class="text-end">@L["Giá đã chào"]</th><th style="width:180px">@L["Giá chào cuối"]</th></tr></thead><tbody>
+            @foreach (var l in r.Lines.OrderBy(l => l.SortOrder))
+            {
+                var q = Model.QuoteLines.FirstOrDefault(x => x.RfqLineId == l.Id); var orig = q?.OriginalUnitPrice ?? q?.UnitPrice ?? 0;
+                if (orig <= 0) { continue; }
+                <tr><td>@l.Description</td><td class="text-end">@l.Quantity.ToQty()</td><td class="text-end">@orig.ToMoney()</td>
+                    <td><input type="hidden" name="lineIds" value="@l.Id" /><input name="prices" type="number" min="1" max="@orig.ToString("0")" step="1" value="@orig.ToString("0")" class="form-control form-control-sm text-end" required /></td></tr>
+            }
+            </tbody></table>
+            <input name="note" maxlength="500" class="form-control form-control-sm mb-2" placeholder="@L["Ghi chú (tùy chọn)"]" />
+            <button class="btn btn-sm btn-primary">@L["Gửi giá chào cuối"]</button></form>
+        }
+        else { <div class="text-muted">@L["Đã hết hạn chào giá cuối."]</div> }
+    </div></div>
+}
 @if (canSubmit)
 {
     <form asp-action="Submit" asp-route-id="@r.Id" method="post" enctype="multipart/form-data" class="card mb-3"><div class="card-header">@(latest == null ? L["Nộp báo giá"] : L["Nộp lại báo giá (thay bản trước)"])</div><div class="card-body">

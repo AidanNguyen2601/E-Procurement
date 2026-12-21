@@ -315,6 +315,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   ok('khôi phục mặc định: chỉ cảnh báo, không có ô lý do', (await buyer.locator('#checkReason').count()) === 0);
   await adm.goto(B + '/Settings/PurchaseChecks');
   ok('thiết lập có ngưỡng giá bất thường khi chào giá', (await adm.locator('input[name=AbnormalLowPercent]').count()) === 1);
+  ok('thiết lập có rủi ro / xếp loại NCC khi chọn kết quả', (await adm.locator('input[name=ConcernGrades]').count()) === 1);
   await buyer.goto(B + '/Items/Create');
   ok('form mặt hàng có ô quy đổi đơn vị tính', (await buyer.locator('#unitConversions').count()) === 1);
   await buyer.goto(B + '/Reports/Show/tail-spend');

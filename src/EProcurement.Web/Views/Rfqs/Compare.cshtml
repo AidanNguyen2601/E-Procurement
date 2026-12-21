@@ -8,6 +8,9 @@
     var validCount = Model.Scores.Count(s => s.Valid);
     var today = DateTime.Today;
     var canExtend = User.IsPurchasing() && r.Status is RfqStatus.Opened or RfqStatus.PendingApproval or RfqStatus.Awarded;
+    var bafoRunning = EProcurement.Web.Infrastructure.Bafo.Running(r);
+    var anyInvited = r.Vendors.Any(v => v.BafoInvited);
+    if (bafoRunning) canAward = false;
 }
 @if (!Model.Scores.Any())
 {
@@ -21,6 +24,27 @@ else
         Ô xanh: đơn giá thấp nhất từng dòng (trong báo giá hợp lệ). Khung xanh: NCC xếp hạng 1. Dự toán tham chiếu: <b>@Model.ReferenceTotal.ToMoney() đ</b>.
         @if (r.UseEvaluatedPrice) { <span id="rankByEvaluated"><b>@L["Xếp hạng theo giá đánh giá (tổng chi phí)."]</b></span> }
     </div>
+    @if (User.IsPurchasing() && r.Status == RfqStatus.Opened && evaluated && r.BafoDeadline == null && validCount > 0)
+    {
+        <details class="card mb-3 no-print" id="bafoStart"><summary class="card-header">@L["Mời chào giá cuối (thương thảo giá)"]</summary><div class="card-body small">
+            <form asp-action="StartBafo" asp-route-id="@r.Id" method="post" class="row g-2">
+                <div class="col-12">@L["Mời các NCC có báo giá hợp lệ gửi giá chào cuối trên cổng (niêm phong, không cao hơn giá đã chào). NCC không chào lại giữ giá lần đầu. Chỉ một vòng."]</div>
+                <div class="col-12 d-flex flex-wrap gap-3">@foreach (var s in Model.Scores.Where(s => s.Valid)) { <div class="form-check"><input class="form-check-input" type="checkbox" name="rfqVendorIds" value="@s.Quote.Id" id="bafo-@s.Quote.Id" checked /><label class="form-check-label" for="bafo-@s.Quote.Id">@s.Quote.Vendor?.Name (@L["hạng"] @s.Rank)</label></div> }</div>
+                <div class="col-md-3"><label class="form-label small mb-0">@L["Hạn chào giá cuối"]</label><input name="deadline" type="datetime-local" value="@DateTime.Now.AddDays(2).ToString("yyyy-MM-ddTHH:00")" class="form-control form-control-sm" required /></div>
+                <div class="col-md-7"><label class="form-label small mb-0">@L["Nội dung gửi NCC (tùy chọn)"]</label><input name="note" maxlength="1000" class="form-control form-control-sm" /></div>
+                <div class="col-md-2 align-self-end"><button class="btn btn-sm btn-primary w-100">@L["Gửi lời mời"]</button></div>
+            </form></div></details>
+    }
+    @if (bafoRunning)
+    {
+        var invited = r.Vendors.Where(v => v.BafoInvited).ToList();
+        <div class="alert alert-info py-2 d-flex flex-wrap align-items-center gap-2" id="bafoRunning"><span>@L["Đang chờ chào giá cuối đến {0}: {1}/{2} NCC đã chào lại. Chưa đề xuất được kết quả cho đến khi mở giá chào cuối.", r.BafoDeadline!.Value.ToString("dd/MM/yyyy HH:mm"), invited.Count(v => v.BafoResponded), invited.Count]</span>
+            @if (User.IsPurchasing()) { <form asp-action="OpenBafo" asp-route-id="@r.Id" method="post" class="ms-auto"><button class="btn btn-sm btn-primary" @(EProcurement.Web.Infrastructure.Bafo.CanOpen(r, DateTime.Now) ? "" : "disabled")>@L["Mở giá chào cuối"]</button></form> }</div>
+    }
+    else if (r.BafoOpenedAt != null)
+    {
+        <div class="small text-muted mb-2" id="bafoDone">@L["Đã mở giá chào cuối lúc {0}. Giá gạch ngang là giá chào lần đầu.", r.BafoOpenedAt.Value.ToString("dd/MM/yyyy HH:mm")]</div>
+    }
     @if (Model.TotalTooLow.Count > 0 || Model.Flags.Count > 0)
     {
         <div class="alert alert-warning py-2 small" id="priceFlags">@L["Có đơn giá thấp / cao bất thường (ô đánh dấu ▼ / ▲, rê chuột để xem lý do)."]
@@ -55,7 +79,13 @@ else
                             var expired = vu.Date < today; var soon = !expired && vu.Date <= today.AddDays(Model.ValidityReminderDays);
                             <div class="small fw-normal @(expired ? "text-danger" : soon ? "text-warning-emphasis" : "text-muted") quote-validity">@L["Hiệu lực đến"] @vu.ToString("dd/MM/yyyy")@(expired ? " – " + L["hết hiệu lực"] : soon ? " – " + L["sắp hết"] : "")</div>
                         }
-                        @if (Model.TotalTooLow.Contains(v.Id)) { <span class="badge bg-warning text-dark">@L["Thấp bất thường"]</span> }</th>
+                        @if (Model.TotalTooLow.Contains(v.Id)) { <span class="badge bg-warning text-dark">@L["Thấp bất thường"]</span> }
+                        @if (Model.Standing.TryGetValue(v.VendorId, out var st))
+                        {
+                            <div class="small fw-normal vendor-standing">@(st.Risk is { } rl ? L["Rủi ro: {0}", L[rl.GetDisplayName()]] : L["Rủi ro: chưa tính"]) · @L["Xếp loại: {0}", st.Grade]@(st.OnTimePercent is decimal ot ? " · " + L["đúng hạn {0}%", ot.ToString("0")] : "")</div>
+                        }
+                        @if (Model.Concerns.TryGetValue(v.VendorId, out var concern)) { <span class="badge bg-danger vendor-concern" title="@L["Chọn NCC này phải trình Giám đốc duyệt"]">@L["Cần lưu ý:"] @concern</span> }
+                        @if (v.BafoInvited) { <div class="small fw-normal">@(v.BafoResponded ? L["Đã chào giá cuối"] : bafoRunning ? L["Chờ chào giá cuối"] : L["Không chào lại"])</div> }</th>
                 }
             </tr>
         </thead>
@@ -70,6 +100,7 @@ else
                     var best = s.Valid && q != null && Model.LowestByLine.TryGetValue(l.Id, out var lo) && q.UnitPrice == lo;
                     <td class="money @(best ? "best" : "") @(s.Rank == 1 ? "winner" : "") @(s.Valid ? "" : "text-muted")">
                         @if (q != null && Model.Flags.TryGetValue((s.Quote.Id, l.Id), out var fl)) { <span class="price-flag @(fl.Kind == "low" ? "text-warning-emphasis" : "text-danger")" title="@fl.Text">@(fl.Kind == "low" ? "▼" : "▲")</span> }
+                        @if (q?.OriginalUnitPrice is decimal op && op != q.UnitPrice) { <div class="small text-muted"><s>@op.ToMoney()</s></div> }
                         @if (q != null && q.UnitPrice > 0) { @q.UnitPrice.ToMoney()<div class="small text-muted">= @q.Amount.ToMoney()</div> foreach (var t in q.Tiers.OrderBy(t => t.MinQuantity)) { <div class="small text-muted">@L["từ {0}: {1}", t.MinQuantity.ToQty(), t.UnitPrice.ToMoney()]</div> } foreach (var a in r.ShownAwards.Where(a => a.RfqLineId == l.Id && a.VendorId == s.Quote.VendorId)) { <span class="badge bg-success">@L["chọn {0}", a.Quantity.ToQty()]</span> } } else { <span class="text-danger">@L["không chào"]</span> }
                     </td>
                 }
@@ -80,6 +111,10 @@ else
             <tr><td colspan="2" class="text-end">@L["Tổng trước VAT"]</td>@foreach (var s in Model.Scores) { <td class="money">@s.Quote.TotalAmount.ToMoney()</td> }</tr>
             <tr><td colspan="2" class="text-end">VAT</td>@foreach (var s in Model.Scores) { <td class="money">@s.Quote.VatPercent.ToString("0.##")%</td> }</tr>
             <tr class="fw-bold"><td colspan="2" class="text-end">@L["Tổng gồm VAT"]</td>@foreach (var s in Model.Scores) { <td class="money @(s.Rank == 1 ? "winner best" : "")">@s.Quote.GrandTotal.ToMoney()</td> }</tr>
+            @if (anyInvited)
+            {
+                <tr id="bafoOriginalRow"><td colspan="2" class="text-end">@L["Giá lần đầu (gồm VAT)"]</td>@foreach (var s in Model.Scores) { <td class="money small text-muted">@(s.Quote.OriginalTotalAmount is decimal ot0 ? Math.Round(ot0 * (1 + s.Quote.VatPercent / 100m), 0).ToMoney() : "—")</td> }</tr>
+            }
             <tr><td colspan="2" class="text-end">@L["Chi phí kèm theo (gồm VAT)"]</td>@foreach (var s in Model.Scores) { <td class="money small" title="@s.Quote.ExtraCostNote">@(s.Cost.Extras > 0 ? s.Cost.Extras.ToMoney() : "—")</td> }</tr>
             <tr><td colspan="2" class="text-end">@L["Trả chậm / bảo hành"]</td>@foreach (var s in Model.Scores) { <td class="money small">@(s.Quote.PaymentDays is int pd ? L["{0} ngày", pd] : "—") / @(s.Quote.WarrantyMonths is int wm ? L["{0} tháng", wm] : "—")</td> }</tr>
             <tr><td colspan="2" class="text-end">@L["− Lợi ích trả chậm"]@(r.CostOfFundsPercent > 0 ? $" ({r.CostOfFundsPercent:0.##}%/năm)" : "")</td>@foreach (var s in Model.Scores) { <td class="money small">@(s.Cost.FinancingBenefit > 0 ? "−" + s.Cost.FinancingBenefit.ToMoney() : "—")</td> }</tr>
@@ -123,11 +158,25 @@ else
                     </td>
                 }</tr>
             }
+            @if (r.BafoOpenedAt != null && r.Status == RfqStatus.Opened && User.IsPurchasing() && Model.Scores.Any(s => s.Quote.BafoInvited && !s.Quote.BafoResponded))
+            {
+                <tr class="no-print"><td colspan="2" class="text-end small">@L["Giá chào cuối nhận ngoài cổng"]</td>@foreach (var s in Model.Scores)
+                {
+                    <td>@if (s.Quote.BafoInvited && !s.Quote.BafoResponded) { <a class="btn btn-sm btn-outline-secondary w-100 final-offer-link" asp-action="FinalOffer" asp-route-rfqVendorId="@s.Quote.Id">@L["Ghi nhận giá chào cuối"]</a> }</td>
+                }</tr>
+            }
             @if (canExtend && Model.Scores.Any(s => s.Quote.ValidUntil != null))
             {
                 <tr class="no-print"><td colspan="2" class="text-end small">@L["Ghi nhận gia hạn hiệu lực"]</td>@foreach (var s in Model.Scores)
                 {
-                    <td>@if (s.Quote.ValidUntil != null)
+                    <td>@if (s.Quote.ExtensionRequestedAt != null) { <div class="small text-muted">@L["Đã đề nghị gia hạn đến {0}", s.Quote.ExtensionRequestedUntil?.ToString("dd/MM/yyyy")]</div> }
+                    @if (s.Quote.ValidUntil != null && r.Status is RfqStatus.Opened or RfqStatus.PendingApproval && s.Quote.ExtensionRequestedAt == null)
+                    {
+                        <form asp-action="RequestExtension" method="post" class="request-extension mb-2"><input type="hidden" name="rfqVendorId" value="@s.Quote.Id" />
+                            <input name="until" type="date" min="@today.AddDays(1).ToString("yyyy-MM-dd")" value="@((s.Quote.ValidUntil > today ? s.Quote.ValidUntil.Value : today).AddDays(30).ToString("yyyy-MM-dd"))" class="form-control form-control-sm mb-1" required />
+                            <button class="btn btn-sm btn-outline-primary w-100">@L["Đề nghị NCC gia hạn"]</button></form>
+                    }
+                    @if (s.Quote.ValidUntil != null)
                     {
                         <form asp-action="ExtendValidity" method="post" class="extend-validity"><input type="hidden" name="rfqVendorId" value="@s.Quote.Id" />
                             <input name="validUntil" type="date" min="@today.ToString("yyyy-MM-dd")" class="form-control form-control-sm mb-1" required />

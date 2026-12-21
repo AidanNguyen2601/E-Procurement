@@ -61,6 +61,7 @@ const res = []; const ok = (n, c, d) => { res.push(!!c); console.log((c ? '  OK 
   await submit([3000000, 0, 100000], false); ok('NCC nộp báo giá một phần qua cổng', (await text(ncc)).includes('Biên nhận báo giá online'), (await text(ncc)).slice(0, 300));
   await quote(a, 2, [3200000, 400000, 150000], 9); await quote(a, 3, [3500000, 450000, 90000], 2, [0, 3, 3700000]);
   await openAndPass(a);
+  ok('bảng so sánh có mời chào giá cuối và rủi ro / xếp loại NCC', (await buyer.locator('#bafoStart').count()) === 1 && (await buyer.locator('.vendor-standing').count()) >= 1, buyer.url());
 
   console.log('[2] So sánh phương án và chỉnh tay');
   await go(buyer, () => buyer.click('a:has-text("Chia cho nhiều NCC")'));

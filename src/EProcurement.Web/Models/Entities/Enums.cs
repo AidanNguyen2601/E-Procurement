@@ -211,7 +211,8 @@ public enum SubmissionKind
 {
     [Display(Name = "Báo giá")] Quote = 1,
     [Display(Name = "Hồ sơ dự thầu")] Bid = 2,
-    [Display(Name = "Báo giá chỉ định")] DirectQuote = 3
+    [Display(Name = "Báo giá chỉ định")] DirectQuote = 3,
+    [Display(Name = "Chào giá cuối")] FinalOffer = 4
 }
 
 /// <summary>Thành phần file của HSDT nộp online</summary>
