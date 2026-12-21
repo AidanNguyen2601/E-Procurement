@@ -15,6 +15,12 @@
         <div class="col-md-4"><label asp-for="PaymentTerms" class="form-label"></label><input asp-for="PaymentTerms" class="form-control" list="dl-paymentterm" />@await Catalog.DatalistAsync(CatalogType.PaymentTerm)</div>
         <div class="col-md-3"><label asp-for="Warranty" class="form-label"></label><input asp-for="Warranty" class="form-control" list="dl-warranty" />@await Catalog.DatalistAsync(CatalogType.Warranty)</div>
         <div class="col-md-3"><label asp-for="VatPercent" class="form-label"></label><select asp-for="VatPercent" class="form-select"><option value="0">0%</option><option value="5">5%</option><option value="8">8%</option><option value="10">10%</option></select></div>
+        <div class="col-md-2"><label asp-for="PaymentDays" class="form-label"></label><input asp-for="PaymentDays" class="form-control" /></div>
+        <div class="col-md-2"><label asp-for="WarrantyMonths" class="form-label"></label><input asp-for="WarrantyMonths" class="form-control" /></div>
+        <div class="col-md-3"><label asp-for="ValidUntil" class="form-label"></label><input asp-for="ValidUntil" class="form-control" /><span asp-validation-for="ValidUntil" class="text-danger small"></span>
+            @if (Model.RfqVendor?.Rfq?.MinValidityDays is int mv && mv > 0) { <div class="small text-muted">@L["Tối thiểu {0} ngày sau hạn nộp.", mv]</div> }</div>
+        <div class="col-md-2"><label asp-for="ExtraCosts" class="form-label"></label><input asp-for="ExtraCosts" class="form-control" /></div>
+        <div class="col-md-3"><label asp-for="ExtraCostNote" class="form-label"></label><input asp-for="ExtraCostNote" class="form-control" placeholder="@L["Vận chuyển, lắp đặt…"]" /></div>
         <div class="col-12"><label asp-for="Note" class="form-label"></label><input asp-for="Note" class="form-control" /></div>
         @if (Model.RfqVendor?.Rfq?.AllowSplitAward == true) { <div class="col-12"><div class="form-check"><input asp-for="FullAwardOnly" class="form-check-input" /><label asp-for="FullAwardOnly" class="form-check-label"></label></div></div> }
     </div></div>

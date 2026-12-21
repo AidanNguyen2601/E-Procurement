@@ -43,6 +43,7 @@ public partial class RfqsController
         if (string.IsNullOrWhiteSpace(reason)) ModelState.AddModelError(nameof(reason), I18n.T("Nhập lý do chọn phương án chia."));
         else if (reason.Trim().Length > 1000) ModelState.AddModelError(nameof(reason), I18n.T("Lý do tối đa 1000 ký tự."));
         if (ModelState.IsValid && await ConflictBlockAsync(alloc.Select(p => (int?)p.VendorId).Distinct().ToArray()) is string cb) ModelState.AddModelError(string.Empty, cb);
+        if (ModelState.IsValid && ExpiredAmong(r, alloc.Select(p => p.VendorId)) is string exp) ModelState.AddModelError(string.Empty, exp);
         if (!ModelState.IsValid)
         {
             var vm = SplitModel(r);
@@ -105,7 +106,8 @@ public partial class RfqsController
         {
             Number = await DocNumbers.NextAsync(Db.Rfqs.Select(x => x.Number), "RFQ"), Title = title.Length > 200 ? title[..200] : title, ParentRfqId = id, PurchaseRequestId = r.PurchaseRequestId, PackageId = r.PackageId,
             BuyerId = Me, Requirements = r.Requirements, IssueDate = DateTime.Today, Deadline = DateTime.Today.AddDays(7), Status = RfqStatus.Draft, CreatedAt = DateTime.Now,
-            AllowSplitAward = r.AllowSplitAward, EvaluationMethod = r.EvaluationMethod, PriceWeight = r.PriceWeight, TechnicalWeight = r.TechnicalWeight, DeliveryWeight = r.DeliveryWeight
+            AllowSplitAward = r.AllowSplitAward, EvaluationMethod = r.EvaluationMethod, PriceWeight = r.PriceWeight, TechnicalWeight = r.TechnicalWeight, DeliveryWeight = r.DeliveryWeight,
+            UseEvaluatedPrice = r.UseEvaluatedPrice, RequiredWarrantyMonths = r.RequiredWarrantyMonths, CostOfFundsPercent = r.CostOfFundsPercent, WarrantyPenaltyPercent = r.WarrantyPenaltyPercent, MinValidityDays = r.MinValidityDays
         };
         var s = 1;
         foreach (var l in r.Lines.Where(l => need.ContainsKey(l.Id)))

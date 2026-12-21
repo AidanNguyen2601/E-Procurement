@@ -313,6 +313,8 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   await Promise.all([adm.waitForNavigation(), adm.locator('#purchaseChecksForm button[name=reset]').click()]);
   await buyer.goto(B + '/PurchaseRequests/Create');
   ok('khôi phục mặc định: chỉ cảnh báo, không có ô lý do', (await buyer.locator('#checkReason').count()) === 0);
+  await adm.goto(B + '/Settings/PurchaseChecks');
+  ok('thiết lập có ngưỡng giá bất thường khi chào giá', (await adm.locator('input[name=AbnormalLowPercent]').count()) === 1);
   await buyer.goto(B + '/Items/Create');
   ok('form mặt hàng có ô quy đổi đơn vị tính', (await buyer.locator('#unitConversions').count()) === 1);
   await buyer.goto(B + '/Reports/Show/tail-spend');

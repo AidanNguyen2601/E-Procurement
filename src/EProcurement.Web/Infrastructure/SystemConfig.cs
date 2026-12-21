@@ -23,6 +23,7 @@ public class AlertSettings
     public static readonly AlertDef[] Defs =
     {
         new("rfq-deadline", "Hạn nộp báo giá", "Nhắc người mua khi RFQ sắp hết hạn nộp báo giá", "ngày trước hạn", 1, 0, 30),
+        new("quote-validity", "Báo giá sắp hết hiệu lực", "Nhắc người mua khi báo giá của RFQ chưa có kết quả sắp hết / đã hết hiệu lực – đề nghị NCC gia hạn", "ngày trước hạn", 3, 0, 60),
         new("tender-closing", "Đóng thầu", "Nhắc tổ chuyên gia và bên mời thầu trước giờ đóng thầu", "ngày trước hạn", 2, 0, 30),
         new("po-late", "Giao hàng trễ", "Cảnh báo đơn hàng quá hạn giao (sau số ngày ân hạn)", "ngày ân hạn", 0, 0, 60),
         new("contract-expiry", "Hợp đồng sắp hết hạn", "Cảnh báo hợp đồng và bảo lãnh thực hiện sắp hết hiệu lực", "ngày trước hạn", 30, 1, 365),

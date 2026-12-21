@@ -53,6 +53,13 @@ else if (r.Status == RfqStatus.Cancelled) { <div class="alert alert-secondary">@
             <div class="col-md-2"><label class="form-label small mb-0">@L["Giao hàng (ngày)"]</label><input name="leadTimeDays" type="number" min="0" max="365" class="form-control form-control-sm" required /></div>
             <div class="col-md-4"><label class="form-label small mb-0">@L["Điều khoản thanh toán"]</label><input name="paymentTerms" maxlength="200" class="form-control form-control-sm" list="dl-paymentterm" />@await Catalog.DatalistAsync(CatalogType.PaymentTerm)</div>
             <div class="col-md-4"><label class="form-label small mb-0">@L["Bảo hành"]</label><input name="warranty" maxlength="200" class="form-control form-control-sm" list="dl-warranty" />@await Catalog.DatalistAsync(CatalogType.Warranty)</div>
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Được trả chậm (ngày)"]</label><input name="paymentDays" type="number" min="0" max="365" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Bảo hành (tháng)"]</label><input name="warrantyMonths" type="number" min="0" max="120" class="form-control form-control-sm" />
+                @if (Model.Rfq?.RequiredWarrantyMonths is int rw) { <div class="small text-muted">@L["Yêu cầu: {0} tháng", rw]</div> }</div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Báo giá có hiệu lực đến"]</label><input name="validUntil" type="date" min="@Model.Rfq?.Deadline.ToString("yyyy-MM-dd")" class="form-control form-control-sm" id="validUntil" @(Model.Rfq?.MinValidityDays is > 0 ? "required" : "") />
+                @if (Model.Rfq?.MinValidityDays is int mv && mv > 0) { <div class="small text-muted">@L["Tối thiểu đến {0}", Model.Rfq.Deadline.AddDays(mv).ToString("dd/MM/yyyy")]</div> }</div>
+            <div class="col-md-2"><label class="form-label small mb-0">@L["Chi phí kèm theo (trước VAT)"]</label><input name="extraCosts" type="number" min="0" step="1" value="0" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><label class="form-label small mb-0">@L["Diễn giải chi phí kèm theo"]</label><input name="extraCostNote" maxlength="300" class="form-control form-control-sm" placeholder="@L["Vận chuyển, lắp đặt…"]" /></div>
             <div class="col-md-8"><label class="form-label small mb-0">@L["Ghi chú"]</label><input name="note" maxlength="1000" class="form-control form-control-sm" /></div>
             <div class="col-md-4"><label class="form-label small mb-0">@L["File báo giá / catalogue (tùy chọn)"]</label><input name="file" type="file" class="form-control form-control-sm" /></div>
         </div>

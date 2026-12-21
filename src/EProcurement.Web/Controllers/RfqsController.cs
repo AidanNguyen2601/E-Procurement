@@ -58,6 +58,8 @@ public partial class RfqsController : ProcControllerBase
                 .Select(l => new LineInput { ItemId = l.ItemId, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity, Price = l.EstimatedPrice }).ToList();
         }
         if (vm.Lines.Count == 0) vm.Lines.Add(new LineInput());
+        var store = HttpContext.RequestServices.GetRequiredService<SettingsStore>();
+        vm.CostOfFundsPercent = (await store.WorkflowAsync(Settings)).CostOfFunds; vm.WarrantyPenaltyPercent = (await store.PurchaseChecksAsync()).WarrantyPenaltyPercent;
         await LoadVendorChoicesAsync(vm);
         vm.VendorIds = vm.SuggestedVendors.Take(Settings.MinVendorsPerRfq).Select(v => v.Id).ToList();
         await LoadItemsJsonAsync();
@@ -91,7 +93,8 @@ public partial class RfqsController : ProcControllerBase
             Number = await DocNumbers.NextAsync(Db.Rfqs.Select(r => r.Number), "RFQ"), Title = vm.Title, PurchaseRequestId = vm.PurchaseRequestId, PackageId = vm.PackageId,
             BuyerId = Me, Deadline = vm.Deadline, Requirements = vm.Requirements, IssueDate = DateTime.Today,
             Status = publish ? RfqStatus.Open : RfqStatus.Draft, CreatedAt = DateTime.Now,
-            AllowSplitAward = vm.AllowSplitAward, EvaluationMethod = vm.EvaluationMethod, PriceWeight = vm.PriceWeight, TechnicalWeight = vm.TechnicalWeight, DeliveryWeight = vm.DeliveryWeight
+            AllowSplitAward = vm.AllowSplitAward, EvaluationMethod = vm.EvaluationMethod, PriceWeight = vm.PriceWeight, TechnicalWeight = vm.TechnicalWeight, DeliveryWeight = vm.DeliveryWeight,
+            UseEvaluatedPrice = vm.UseEvaluatedPrice, RequiredWarrantyMonths = vm.RequiredWarrantyMonths, CostOfFundsPercent = vm.CostOfFundsPercent, WarrantyPenaltyPercent = vm.WarrantyPenaltyPercent, MinValidityDays = vm.MinValidityDays
         };
         var s = 1;
         foreach (var l in vm.Lines)
@@ -288,6 +291,7 @@ public partial class RfqsController : ProcControllerBase
             RfqVendorId = rv.Id, RfqVendor = rv, LeadTimeDays = rv.LeadTimeDays,
             ReceivedDate = rv.RespondedAt?.Date ?? (DateTime.Today > rv.Rfq.Deadline ? rv.Rfq.Deadline : DateTime.Today), PaymentTerms = rv.PaymentTerms ?? rv.Vendor?.PaymentTerms,
             Warranty = rv.Warranty, VatPercent = Math.Round(rv.VatPercent, 0), Note = rv.Note, FullAwardOnly = rv.FullAwardOnly,
+            PaymentDays = rv.PaymentDays, WarrantyMonths = rv.WarrantyMonths, ExtraCosts = rv.ExtraCosts, ExtraCostNote = rv.ExtraCostNote, ValidUntil = rv.ValidUntil,
             Tiers = rv.QuoteLines.SelectMany(q => q.Tiers.OrderBy(t => t.MinQuantity).Select(t => new QuoteTierInput { RfqLineId = q.RfqLineId, MinQuantity = t.MinQuantity, UnitPrice = t.UnitPrice })).ToList(),
             Lines = rv.Rfq.Lines.OrderBy(l => l.SortOrder).Select(l => new QuoteEntryLine
             {
@@ -312,6 +316,7 @@ public partial class RfqsController : ProcControllerBase
             ModelState.AddModelError(nameof(vm.ReceivedDate), I18n.T("Báo giá gửi sau hạn {0} – không được chấp nhận.", rv.Rfq.Deadline.ToDate()));
         if (vm.ReceivedDate.Date > DateTime.Today || vm.ReceivedDate.Date < rv.Rfq.IssueDate)
             ModelState.AddModelError(nameof(vm.ReceivedDate), I18n.T("Ngày gửi báo giá phải từ ngày phát hành RFQ đến hôm nay."));
+        if (QuoteChecks.ValidityProblem(vm.ValidUntil, rv.Rfq) is string vp) ModelState.AddModelError(nameof(vm.ValidUntil), vp);
         var tiers = rv.Rfq.AllowSplitAward ? QuoteTierInput.Clean(vm.Tiers) : new();
         if (SplitAwards.TierProblem(rv.Rfq.Lines, lid => vm.Lines.FirstOrDefault(l => l.RfqLineId == lid)?.UnitPrice ?? 0, tiers) is string tp) ModelState.AddModelError(string.Empty, tp);
         if (!ModelState.IsValid)
@@ -335,6 +340,8 @@ public partial class RfqsController : ProcControllerBase
         rv.RespondedAt = vm.ReceivedDate.Date;
         rv.LeadTimeDays = vm.LeadTimeDays; rv.PaymentTerms = vm.PaymentTerms; rv.Warranty = vm.Warranty;
         rv.VatPercent = vm.VatPercent; rv.Note = vm.Note; rv.FullAwardOnly = vm.FullAwardOnly;
+        rv.PaymentDays = vm.PaymentDays; rv.WarrantyMonths = vm.WarrantyMonths; rv.ExtraCosts = Math.Round(vm.ExtraCosts, 0);
+        rv.ExtraCostNote = string.IsNullOrWhiteSpace(vm.ExtraCostNote) ? null : vm.ExtraCostNote.Trim(); rv.ValidUntil = vm.ValidUntil?.Date;
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lưu báo giá của nhà cung cấp.");
         return RedirectToAction(nameof(Details), new { id = rv.RfqId });
@@ -365,6 +372,29 @@ public partial class RfqsController : ProcControllerBase
             vm.ReferenceTotal = (await Db.PurchaseRequests.FindAsync(r.PurchaseRequestId))?.EstimatedTotal ?? 0;
         else
             vm.ReferenceTotal = r.Lines.Sum(l => l.Quantity * (l.Item?.ReferencePrice ?? 0));
+        // kiểm tra giá: giá mua gần nhất (quy về đơn vị dòng), đơn giá / tổng thấp – cao bất thường
+        var checks = await HttpContext.RequestServices.GetRequiredService<SettingsStore>().PurchaseChecksAsync();
+        var alerts = await HttpContext.RequestServices.GetRequiredService<NotificationService>().AlertsAsync();
+        vm.ValidityReminderDays = alerts.On("quote-validity") ? alerts.Val("quote-validity") : 0;
+        var hints = await PurchaseHints.ForItemsAsync(Db, r.Lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToList(), convertUnits: checks.ConvertUnits);
+        var showLast = ApprovalRules.CanViewOrders(User);
+        foreach (var line in r.Lines)
+        {
+            decimal? last = null;
+            if (line.ItemId is int item && hints.TryGetValue(item, out var h) && h.Price.LastPrice is decimal lp && h.FactorOf(line.Unit) is decimal f)
+            {
+                last = Math.Round(lp * f, 0);
+                if (showLast) { vm.LastPriceByLine[line.Id] = last.Value; vm.LastPriceText[line.Id] = h.PriceSummary(line.Unit) ?? ""; }
+            }
+            foreach (var s in vm.Scores)
+                if (s.Quote.QuoteLines.FirstOrDefault(q => q.RfqLineId == line.Id) is { UnitPrice: > 0 } q)
+                {
+                    var others = vm.Scores.Where(o => o != s && o.Valid).SelectMany(o => o.Quote.QuoteLines).Where(x => x.RfqLineId == line.Id && x.UnitPrice > 0).Select(x => x.UnitPrice).ToList();
+                    if (QuoteChecks.LineFlag(q.UnitPrice, others, last, checks) is { } flag) vm.Flags[(s.Quote.Id, line.Id)] = flag;
+                }
+        }
+        foreach (var s in vm.Scores.Where(s => s.Valid))
+            if (QuoteChecks.TotalTooLow(s.Quote.TotalAmount, vm.Scores.Where(o => o != s && o.Valid).Select(o => o.Quote.TotalAmount).ToList(), checks)) vm.TotalTooLow.Add(s.Quote.Id);
         return View(vm);
     }
 
@@ -387,11 +417,16 @@ public partial class RfqsController : ProcControllerBase
         var scores = RfqEvaluation.Evaluate(r);
         var chosen = scores.FirstOrDefault(s => s.Quote.VendorId == vendorId);
         if (chosen == null || !chosen.Valid) return Fail(I18n.T("Chỉ chọn được báo giá hợp lệ (chào đủ các dòng và đạt kỹ thuật)."));
+        if (QuoteChecks.Expired(chosen.Quote, DateTime.Today))
+            return Fail(I18n.T("Báo giá của {0} đã hết hiệu lực ngày {1} – đề nghị NCC gia hạn và ghi nhận gia hạn trước khi chọn.", chosen.Quote.Vendor?.Name, chosen.Quote.ValidUntil!.Value.ToString("dd/MM/yyyy")));
 
         var approvalReasons = new List<string>();
         if (chosen.Rank != 1) approvalReasons.Add($"Không chọn NCC xếp hạng 1 (chọn hạng {chosen.Rank})");
         var validCount = scores.Count(s => s.Valid);
         if (validCount < Settings.MinValidQuotes) approvalReasons.Add($"Chỉ có {validCount}/{Settings.MinValidQuotes} báo giá hợp lệ");
+        var checksA = await HttpContext.RequestServices.GetRequiredService<SettingsStore>().PurchaseChecksAsync();
+        if (checksA.AbnormalLowNeedsDirector && QuoteChecks.TotalTooLow(chosen.Quote.TotalAmount, scores.Where(o => o != chosen && o.Valid).Select(o => o.Quote.TotalAmount).ToList(), checksA))
+            approvalReasons.Add("Giá chào thấp bất thường so với các báo giá khác");
 
         r.ProposedVendorId = vendorId;
         r.AwardReason = reason.Trim();
@@ -413,6 +448,35 @@ public partial class RfqsController : ProcControllerBase
         return RedirectToAction("Details", "PurchaseOrders", new { id = po.Id });
     }
 
+    /// <summary>Báo giá đã hết hiệu lực trong số NCC được chọn → câu lỗi</summary>
+    private static string? ExpiredAmong(Rfq r, IEnumerable<int> vendorIds)
+    {
+        var ids = vendorIds.ToHashSet();
+        var gone = r.Vendors.Where(v => ids.Contains(v.VendorId) && QuoteChecks.Expired(v, DateTime.Today)).ToList();
+        return gone.Count == 0 ? null : I18n.T("Báo giá đã hết hiệu lực: {0} – đề nghị NCC gia hạn và ghi nhận gia hạn trước khi duyệt.",
+            string.Join(", ", gone.Select(v => v.Vendor?.Name + " (" + v.ValidUntil!.Value.ToString("dd/MM/yyyy") + ")")));
+    }
+
+    /// <summary>Ghi nhận NCC gia hạn hiệu lực báo giá (văn bản / email của NCC lưu đính kèm RFQ)</summary>
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExtendValidity(int rfqVendorId, DateTime validUntil, string? note)
+    {
+        var rv = await Db.RfqVendors.Include(x => x.Vendor).Include(x => x.Rfq).FirstOrDefaultAsync(x => x.Id == rfqVendorId);
+        if (rv == null) return NotFound();
+        IActionResult Back(string? err = null) { if (err != null) TempData["Error"] = err; return RedirectToAction(nameof(Compare), new { id = rv.RfqId }); }
+        if (rv.Rfq!.Status is not (RfqStatus.Opened or RfqStatus.PendingApproval or RfqStatus.Awarded)) return Back(I18n.T("Chỉ gia hạn báo giá khi RFQ đã mở và chưa hủy."));
+        if (validUntil.Date < DateTime.Today) return Back(I18n.T("Ngày hiệu lực mới phải từ hôm nay trở đi."));
+        if (string.IsNullOrWhiteSpace(note)) return Back(I18n.T("Ghi căn cứ gia hạn (văn bản / email của NCC)."));
+        var old = rv.ValidUntil;
+        rv.ValidUntil = validUntil.Date;
+        Log(DocType.RFQ, rv.RfqId, "Gia hạn hiệu lực báo giá",
+            VendorMailText.Cut($"{rv.Vendor?.Name}: {old?.ToString("dd/MM/yyyy") ?? "—"} → {validUntil:dd/MM/yyyy}. {note.Trim()}", 1000));
+        await Db.SaveChangesAsync();
+        TempData["Success"] = I18n.T("Đã ghi nhận gia hạn báo giá của {0} đến {1}.", rv.Vendor?.Name, validUntil.ToString("dd/MM/yyyy"));
+        return Back();
+    }
+
     /// <summary>Giám đốc duyệt / trả lại kết quả lựa chọn NCC</summary>
     [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     [HttpPost, ValidateAntiForgeryToken]
@@ -427,6 +491,11 @@ public partial class RfqsController : ProcControllerBase
         if (!approve && string.IsNullOrWhiteSpace(comment))
         {
             TempData["Error"] = I18n.T("Nhập lý do trả lại.");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (approve && ExpiredAmong(r, r.IsSplitAward ? r.ShownAwards.Select(a => a.VendorId) : new[] { r.ProposedVendorId!.Value }) is string exp)
+        {
+            TempData["Error"] = exp;
             return RedirectToAction(nameof(Details), new { id });
         }
         IActionResult Back() => !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });

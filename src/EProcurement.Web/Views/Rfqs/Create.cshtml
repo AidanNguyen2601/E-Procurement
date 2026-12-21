@@ -21,6 +21,15 @@
         <div class="col-md-6"><label asp-for="EvaluationMethod" class="form-label"></label>
             <select asp-for="EvaluationMethod" class="form-select" asp-items="Html.GetEnumSelectList<EvaluationMethod>()" id="evalMethod"></select>
             <div class="small text-muted">@L["Báo giá không chào đủ các dòng hoặc không đạt kỹ thuật bị loại trước khi xét giá. Giá so sánh là giá sau VAT."]</div></div>
+        <div class="col-12 order-last"><div class="border rounded p-2" id="evaluatedPriceBox">
+            <div class="form-check"><input asp-for="UseEvaluatedPrice" class="form-check-input" /><label asp-for="UseEvaluatedPrice" class="form-check-label"></label></div>
+            <div class="small text-muted mb-2">@L["Giá đánh giá = giá chào (gồm VAT) + chi phí kèm theo − lợi ích được trả chậm (theo chi phí vốn) + quy đổi số tháng bảo hành thiếu so với yêu cầu. Không chọn thì vẫn hiện giá đánh giá để tham khảo, xếp hạng theo giá chào."]</div>
+            <div class="row g-2">
+                <div class="col-md-3"><label asp-for="RequiredWarrantyMonths" class="form-label small mb-0"></label><input asp-for="RequiredWarrantyMonths" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><label asp-for="WarrantyPenaltyPercent" class="form-label small mb-0"></label><input asp-for="WarrantyPenaltyPercent" step="0.1" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><label asp-for="CostOfFundsPercent" class="form-label small mb-0"></label><input asp-for="CostOfFundsPercent" step="0.1" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><label asp-for="MinValidityDays" class="form-label small mb-0"></label><input asp-for="MinValidityDays" class="form-control form-control-sm" /></div>
+            </div></div></div>
         <div class="col-12 order-last"><div class="form-check"><input asp-for="AllowSplitAward" class="form-check-input" /><label asp-for="AllowSplitAward" class="form-check-label"></label></div>
             <div class="small text-muted">@L["Thư mời sẽ ghi rõ điều này và nhà cung cấp được chào một phần. Không chọn mà vẫn chia thì phải trình Giám đốc duyệt."]</div></div>
         <div class="col-md-2 weights"><label asp-for="PriceWeight" class="form-label"></label><input asp-for="PriceWeight" class="form-control" /></div>

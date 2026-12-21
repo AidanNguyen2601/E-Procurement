@@ -27,6 +27,15 @@ public class PurchaseCheckSettings
     public int MinVendorsToConsolidate { get; set; } = 3;
     public decimal OffContractPercent { get; set; } = 30;
     public int MinSmallPos { get; set; } = 5;
+    // chào giá
+    /// <summary>Đơn giá thấp hơn trung vị các báo giá khác / lần mua trước quá tỷ lệ này (%) → thấp bất thường</summary>
+    public decimal AbnormalLowPercent { get; set; } = 30;
+    /// <summary>Đơn giá cao hơn trung vị các báo giá khác quá tỷ lệ này (%) → cao bất thường</summary>
+    public decimal AbnormalHighPercent { get; set; } = 30;
+    /// <summary>Chọn báo giá có tổng thấp bất thường phải trình Giám đốc duyệt kết quả</summary>
+    public bool AbnormalLowNeedsDirector { get; set; } = true;
+    /// <summary>Mặc định cho RFQ mới: quy đổi mỗi tháng bảo hành thiếu (% giá)</summary>
+    public decimal WarrantyPenaltyPercent { get; set; } = 1;
 
     public string? Validate()
     {
@@ -36,6 +45,9 @@ public class PurchaseCheckSettings
         if (SavingRatePercent is < 0 or > 50) return "Tỷ lệ tiết kiệm giả định từ 0 đến 50%.";
         if (MinPosToConsolidate < 1 || MinVendorsToConsolidate < 1 || MinSmallPos < 1) return "Số PO / số NCC tối thiểu phải từ 1.";
         if (OffContractPercent is < 0 or > 100) return "Tỷ lệ mua ngoài hợp đồng từ 0 đến 100%.";
+        if (AbnormalLowPercent is <= 0 or > 95 || AbnormalHighPercent is <= 0 or > 1000) return "Ngưỡng giá bất thường: thấp từ 1 đến 95%, cao từ 1 đến 1000%.";
+        if (WarrantyPenaltyPercent is < 0 or > 20) return "Quy đổi bảo hành thiếu từ 0 đến 20% mỗi tháng.";
+
         return null;
     }
 }

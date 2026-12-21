@@ -383,7 +383,7 @@ public class PortalRfqsController : PortalControllerBase
 
     [HttpPost, ValidateAntiForgeryToken]
     [RequestSizeLimit(60 * 1024 * 1024)]
-    public async Task<IActionResult> Submit(int id, List<decimal> prices, List<string?> notes, int? leadTimeDays, string? paymentTerms, string? warranty, decimal vatPercent, string? note, IFormFile? file, bool fullAwardOnly = false, List<EProcurement.Web.ViewModels.QuoteTierInput>? tiers = null)
+    public async Task<IActionResult> Submit(int id, List<decimal> prices, List<string?> notes, int? leadTimeDays, string? paymentTerms, string? warranty, decimal vatPercent, string? note, IFormFile? file, int? paymentDays = null, int? warrantyMonths = null, decimal extraCosts = 0, string? extraCostNote = null, DateTime? validUntil = null, bool fullAwardOnly = false, List<EProcurement.Web.ViewModels.QuoteTierInput>? tiers = null)
     {
         var rv = await LoadAsync(id);
         if (rv == null) return NotFound();
@@ -399,11 +399,14 @@ public class PortalRfqsController : PortalControllerBase
         if (SplitAwards.TierProblem(lines, lid => Math.Round(prices[lines.FindIndex(l => l.Id == lid)], 0), tierList) is string tp) return Back(tp);
         if (vatPercent is < 0 or > 20) return Back(I18n.T("VAT không hợp lệ."));
         if (leadTimeDays is < 0 or > 365) return Back(I18n.T("Thời gian giao không hợp lệ."));
+        if (paymentDays is < 0 or > 365 || warrantyMonths is < 0 or > 120 || extraCosts < 0) return Back(I18n.T("Số ngày trả chậm, số tháng bảo hành hoặc chi phí kèm theo không hợp lệ."));
+        if (QuoteChecks.ValidityProblem(validUntil, r) is string vp) return Back(vp);
         if (CheckFile(file) is string ferr) return Back(ferr);
 
         var payload = new QuotePayload(rv.Id, leadTimeDays, paymentTerms?.Trim(), warranty?.Trim(), vatPercent, note?.Trim(),
             lines.Select((l, i) => new QuoteLinePayload(l.Id, Math.Round(prices[i], 0), i < notes.Count ? notes[i]?.Trim() : null)).ToList(),
-            file == null ? null : Path.GetFileName(file.FileName), file?.ContentType, file == null ? null : Convert.ToBase64String(await ReadAsync(file)), r.AllowSplitAward && fullAwardOnly, tierList);
+            file == null ? null : Path.GetFileName(file.FileName), file?.ContentType, file == null ? null : Convert.ToBase64String(await ReadAsync(file)), r.AllowSplitAward && fullAwardOnly, tierList,
+            paymentDays, warrantyMonths, Math.Round(extraCosts, 0), string.IsNullOrWhiteSpace(extraCostNote) ? null : extraCostNote.Trim(), validUntil?.Date);
         var prev = await Db.VendorSubmissions.Where(s => s.RfqVendorId == rv.Id).ToListAsync();
         foreach (var p in prev) p.IsLatest = false;
         var sub = _seal.Seal(payload, SubmissionKind.Quote, Me.Id, rv.Id, null, prev.Count + 1, payload.FileName, file?.Length ?? 0);

@@ -92,6 +92,11 @@ public class RfqCreateViewModel
     [Range(0, 100)][Display(Name = "Trọng số kỹ thuật (%)")] public int TechnicalWeight { get; set; } = 20;
     [Range(0, 100)][Display(Name = "Trọng số tiến độ (%)")] public int DeliveryWeight { get; set; } = 10;
     [Display(Name = "Cho phép chia kết quả cho nhiều nhà cung cấp")] public bool AllowSplitAward { get; set; }
+    [Display(Name = "Xếp hạng theo giá đánh giá (tổng chi phí)")] public bool UseEvaluatedPrice { get; set; }
+    [Range(0, 120)][Display(Name = "Bảo hành yêu cầu (tháng)")] public int? RequiredWarrantyMonths { get; set; }
+    [Range(0, 100)][Display(Name = "Chi phí vốn năm (%)")] public decimal CostOfFundsPercent { get; set; }
+    [Range(0, 20)][Display(Name = "Quy đổi mỗi tháng bảo hành thiếu (% giá)")] public decimal WarrantyPenaltyPercent { get; set; } = 1;
+    [Range(0, 365)][Display(Name = "Hiệu lực báo giá tối thiểu (ngày sau hạn nộp)")] public int? MinValidityDays { get; set; }
     [Display(Name = "Mời nhà cung cấp")] public List<int> VendorIds { get; set; } = new();
     public List<LineInput> Lines { get; set; } = new();
     public List<Vendor> SuggestedVendors { get; set; } = new();
@@ -157,6 +162,11 @@ public class QuoteEntryViewModel
     [Range(0, 100)][Display(Name = "VAT (%)")] public decimal VatPercent { get; set; } = 10;
     [StringLength(1000)][Display(Name = "Ghi chú")] public string? Note { get; set; }
     [Display(Name = "Chỉ nhận trọn gói (không nhận giao từng phần)")] public bool FullAwardOnly { get; set; }
+    [Range(0, 365)][Display(Name = "Được trả chậm (ngày)")] public int? PaymentDays { get; set; }
+    [Range(0, 120)][Display(Name = "Bảo hành (tháng)")] public int? WarrantyMonths { get; set; }
+    [Range(0, 100_000_000_000)][Display(Name = "Chi phí kèm theo (trước VAT)")] public decimal ExtraCosts { get; set; }
+    [StringLength(300)][Display(Name = "Diễn giải chi phí kèm theo")] public string? ExtraCostNote { get; set; }
+    [DataType(DataType.Date)][Display(Name = "Báo giá có hiệu lực đến")] public DateTime? ValidUntil { get; set; }
     public List<QuoteTierInput> Tiers { get; set; } = new();
     public List<QuoteEntryLine> Lines { get; set; } = new();
 }
@@ -183,6 +193,14 @@ public class ComparisonViewModel
     /// <summary>Kết quả đánh giá, xếp hạng (theo thứ tự hạng)</summary>
     public List<QuoteScore> Scores { get; set; } = new();
     public int MinValidQuotes { get; set; }
+    /// <summary>Giá mua gần nhất theo đơn vị của dòng (chỉ người xem được đơn hàng)</summary>
+    public Dictionary<int, decimal> LastPriceByLine { get; set; } = new();
+    public Dictionary<int, string> LastPriceText { get; set; } = new();
+    /// <summary>(Id báo giá, Id dòng) → đơn giá thấp / cao bất thường</summary>
+    public Dictionary<(int Quote, int Line), (string Kind, string Text)> Flags { get; set; } = new();
+    /// <summary>Báo giá có tổng thấp bất thường</summary>
+    public HashSet<int> TotalTooLow { get; set; } = new();
+    public int ValidityReminderDays { get; set; } = 3;
 }
 
 /// <summary>Đánh giá kỹ thuật các báo giá sau khi mở</summary>
