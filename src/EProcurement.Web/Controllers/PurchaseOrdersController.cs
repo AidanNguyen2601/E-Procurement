@@ -52,6 +52,19 @@ public partial class PurchaseOrdersController : ProcControllerBase
         return View(await q.OrderByDescending(p => p.OrderDate).ThenByDescending(p => p.Id).PageAsync(this));
     }
 
+    /// <summary>Gợi ý giá khi chọn hàng / nhập đơn giá trên form đơn hàng</summary>
+    [HttpGet]
+    public async Task<IActionResult> ItemHint(int itemId, decimal? price, int? docId, string? unit = null)
+    {
+        if (!ApprovalRules.CanViewOrders(User)) return Forbid();
+        var s = await Checks();
+        var h = (await PurchaseHints.ForItemsAsync(Db, new[] { itemId }, excludePoId: docId, convertUnits: s.ConvertUnits)).GetValueOrDefault(itemId);
+        var alert = h == null || price == null ? null : h.PriceAlert(price.Value, unit, s.PriceAlertPercent);
+        return Json(new { messages = alert == null ? new List<string>() : new List<string> { alert }, price = h?.PriceSummary(unit) });
+    }
+
+    private Task<PurchaseCheckSettings> Checks() => HttpContext.RequestServices.GetRequiredService<SettingsStore>().PurchaseChecksAsync();
+
     public async Task<IActionResult> Details(int id)
     {
         var po = await LoadPoAsync(id);
@@ -68,6 +81,15 @@ public partial class PurchaseOrdersController : ProcControllerBase
         ViewBag.PriceGap = await PriceSettlement.LoadAsync(Db, id);
         ViewBag.Changes = await Db.PurchaseOrderChanges.AsNoTracking().Include(c => c.Lines).Include(c => c.RequestedBy).Include(c => c.DecidedBy)
             .Where(c => c.PurchaseOrderId == id).OrderByDescending(c => c.Revision).ToListAsync();
+        if (po.Status is PoStatus.Draft or PoStatus.PendingApproval or PoStatus.Approved)
+        {
+            var checks = await Checks();
+            ViewBag.CheckPolicy = po.ContractId == null ? checks.PoPricePolicy : CheckPolicy.Warn;
+            var hints = await PurchaseHints.ForItemsAsync(Db, po.Lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToList(), excludePoId: po.Id, convertUnits: checks.ConvertUnits);
+            // PO đặt theo hợp đồng khung / từ PR đã kiểm: chỉ xét giá
+            ViewBag.Hints = po.Lines.Where(l => l.ItemId != null && hints.ContainsKey(l.ItemId.Value))
+                .Select(l => { var h = hints[l.ItemId!.Value]; return (l.Description, new List<string>(), h.PriceSummary(l.Unit), h.PriceAlert(l.UnitPrice, l.Unit, checks.PriceAlertPercent)); }).ToList();
+        }
         return View(po);
     }
 
@@ -228,7 +250,7 @@ public partial class PurchaseOrdersController : ProcControllerBase
             }
             await Db.SaveChangesAsync();
         }
-        if (submit) return await Submit(po.Id);
+        if (submit) return await Submit(po.Id, null);
         TempData["Success"] = I18n.T("Đã lưu {0}.", po.Number);
         return RedirectToAction(nameof(Details), new { id = po.Id });
     }
@@ -236,11 +258,32 @@ public partial class PurchaseOrdersController : ProcControllerBase
     /// <summary>Trình duyệt: dưới ngưỡng → tự duyệt; vượt ngưỡng → chờ Giám đốc</summary>
     [Authorize(Roles = AppRoles.Purchasing)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Submit(int id)
+    public async Task<IActionResult> Submit(int id, string? checkReason)
     {
         var po = await Db.PurchaseOrders.FindAsync(id);
         if (po == null) return NotFound();
         if (po.Status != PoStatus.Draft) return BadRequest();
+        // giá cao hơn lần mua gần nhất: chỉ cảnh báo / bắt buộc lý do / chặn theo thiết lập (đơn theo hợp đồng giữ giá hợp đồng nên không xét)
+        var checks = await Checks();
+        if (checks.PoPricePolicy != CheckPolicy.Warn && po.ContractId == null)
+        {
+            await Db.Entry(po).Collection(p => p.Lines).LoadAsync();
+            var warns = await PurchaseHints.PoPriceWarningsAsync(Db, po, checks);
+            if (warns.Count > 0)
+            {
+                if (checks.PoPricePolicy == CheckPolicy.Block)
+                {
+                    TempData["Error"] = I18n.T("Không trình duyệt được – đơn giá cao hơn lần mua gần nhất: ") + string.Join(" ", warns);
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                if (string.IsNullOrWhiteSpace(checkReason))
+                {
+                    TempData["Error"] = I18n.T("Đơn hàng có dòng cao giá hơn lần mua gần nhất – nhập lý do rồi trình lại.");
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                Log(DocType.PO, id, "Trình duyệt dù đơn giá cao hơn lần mua gần nhất", VendorMailText.Cut(checkReason.Trim() + " | " + string.Join(" ", warns), 1000));
+            }
+        }
         var award = po.DirectAwardId.HasValue ? await Db.DirectAwards.FindAsync(po.DirectAwardId) : null;
         var poLimit = await Matrix.PoDirectorAsync(po.PurchaseRequestId == null ? null
             : await Db.PurchaseRequests.Where(p => p.Id == po.PurchaseRequestId).Select(p => p.Department).FirstOrDefaultAsync());

@@ -134,6 +134,10 @@ public class Item : IVersioned
     [Display(Name = "Đơn vị tính")]
     public string Unit { get; set; } = "Cái";
 
+    /// <summary>Quy đổi sang đơn vị tính gốc, mỗi dòng ĐƠN VỊ=HỆ SỐ (ví dụ Thùng=24): dùng khi so giá / cộng số lượng giữa các chứng từ khác đơn vị</summary>
+    [StringLength(500)][Display(Name = "Quy đổi đơn vị tính")]
+    public string? UnitConversions { get; set; }
+
     [Column(TypeName = "decimal(18,0)")]
     [Range(0, 100_000_000_000)]
     [Display(Name = "Giá tham khảo")]

@@ -63,6 +63,16 @@ public partial class PurchaseRequestsController : ProcControllerBase
         return View(new PagedList<PurchaseRequest>(items, total, page, size));
     }
 
+    /// <summary>Gợi ý khi chọn hàng trên form đề nghị: trùng đề nghị, PO chưa giao, tồn kho, hợp đồng khung, giá mua trước đây</summary>
+    [HttpGet]
+    public async Task<IActionResult> ItemHint(int itemId, int? docId, string? unit = null)
+    {
+        var s = await Checks();
+        var h = (await PurchaseHints.ForItemsAsync(Db, new[] { itemId }, excludePrId: docId, convertUnits: s.ConvertUnits)).GetValueOrDefault(itemId);
+        var detailed = ApprovalRules.CanViewOrders(User);   // giá mua, NCC và số chứng từ: chỉ người xem được đơn hàng
+        return Json(new { messages = h == null ? new List<string>() : h.NeedWarnings(detailed, s), price = detailed ? h?.PriceSummary(unit) : null });
+    }
+
     public async Task<IActionResult> Details(int id)
     {
         var pr = await Db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
@@ -92,6 +102,15 @@ public partial class PurchaseRequestsController : ProcControllerBase
         ViewBag.HasFlow = await Db.ApprovalTasks.AnyAsync(t => t.DocumentType == DocType.PR && t.DocumentId == id);
         ViewBag.Threshold = await Matrix.PrDirectorAsync(pr.Department);
         ViewBag.Attachments = await AttachmentPanelAsync(DocType.PR, id, AttachmentRules.CanEditPr(pr, Me));
+        if (pr.Status is not (PrStatus.Completed or PrStatus.Cancelled or PrStatus.Rejected))
+        {
+            var checks = await Checks();
+            var hints = await PurchaseHints.ForItemsAsync(Db, pr.Lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToList(), excludePrId: pr.Id, convertUnits: checks.ConvertUnits);
+            var detailed = ApprovalRules.CanViewOrders(User);
+            ViewBag.Hints = pr.Lines.Where(l => l.ItemId != null && hints.ContainsKey(l.ItemId.Value))
+                .Select(l => { var h = hints[l.ItemId!.Value]; return (l.Description, pr.ContractId != null ? new List<string>() : h.NeedWarnings(detailed, checks), detailed ? h.PriceSummary(l.Unit) : null, (string?)null); }).ToList();
+            ViewBag.CheckPolicy = checks.PrPolicy;
+        }
         return View(pr);
     }
 
@@ -131,7 +150,7 @@ public partial class PurchaseRequestsController : ProcControllerBase
 
     [HttpPost, ValidateAntiForgeryToken]
     [RequestSizeLimit(64 * 1024 * 1024)]
-    public async Task<IActionResult> Save(PrFormViewModel vm, bool submit = false, List<IFormFile>? files = null)
+    public async Task<IActionResult> Save(PrFormViewModel vm, bool submit = false, List<IFormFile>? files = null, string? checkReason = null)
     {
         vm.Lines = CleanLines(vm.Lines);
         files = files?.Where(f => f.Length > 0).ToList() ?? new();
@@ -177,19 +196,21 @@ public partial class PurchaseRequestsController : ProcControllerBase
             await Db.SaveChangesAsync();
         }
 
-        if (submit) return await DoSubmit(pr);
+        if (submit) return await DoSubmit(pr, checkReason);
         TempData["Success"] = I18n.T("Đã lưu nháp {0}.", pr.Number);
         return RedirectToAction(nameof(Details), new { id = pr.Id });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Submit(int id)
+    public async Task<IActionResult> Submit(int id, string? checkReason)
     {
         var pr = await Db.PurchaseRequests.FindAsync(id);
         if (pr == null) return NotFound();
         if (pr.RequesterId != Me || pr.Status != PrStatus.Draft) return Forbid();
-        return await DoSubmit(pr);
+        return await DoSubmit(pr, checkReason);
     }
+
+    private Task<PurchaseCheckSettings> Checks() => HttpContext.RequestServices.GetRequiredService<SettingsStore>().PurchaseChecksAsync();
 
     /// <summary>Kiểm tra ngân sách theo chế độ cấu hình: trả về thông điệp vượt / thiếu ngân sách (null = ổn hoặc đã tắt kiểm soát)</summary>
     private Task<string?> BudgetProblemAsync(PurchaseRequest pr) => Decisions.BudgetProblemAsync(pr);
@@ -198,8 +219,29 @@ public partial class PurchaseRequestsController : ProcControllerBase
 
     private ApprovalDecisions Decisions => HttpContext.RequestServices.GetRequiredService<ApprovalDecisions>();
 
-    private async Task<IActionResult> DoSubmit(PurchaseRequest pr)
+    private async Task<IActionResult> DoSubmit(PurchaseRequest pr, string? checkReason = null)
     {
+        // kiểm tra trước khi mua: chỉ cảnh báo / bắt buộc lý do / chặn theo thiết lập
+        var checks = await Checks();
+        if (checks.PrPolicy != CheckPolicy.Warn)
+        {
+            if (!Db.Entry(pr).Collection(p => p.Lines).IsLoaded) await Db.Entry(pr).Collection(p => p.Lines).LoadAsync();
+            var warns = await PurchaseHints.PrWarningsAsync(Db, pr, checks);
+            if (warns.Count > 0)
+            {
+                if (checks.PrPolicy == CheckPolicy.Block)
+                {
+                    TempData["Error"] = I18n.T("Không gửi duyệt được – kiểm tra trước khi mua: ") + string.Join(" ", warns);
+                    return RedirectToAction(nameof(Details), new { id = pr.Id });
+                }
+                if (string.IsNullOrWhiteSpace(checkReason))
+                {
+                    TempData["Error"] = I18n.T("Đề nghị có cảnh báo trước khi mua – nhập lý do vẫn cần mua rồi gửi lại.");
+                    return RedirectToAction(nameof(Details), new { id = pr.Id });
+                }
+                Log(DocType.PR, pr.Id, "Gửi duyệt dù có cảnh báo trước khi mua", VendorMailText.Cut(checkReason.Trim() + " | " + string.Join(" ", warns), 1000));
+            }
+        }
         var budget = await BudgetProblemAsync(pr);
         if (budget != null && BudgetBlocks)
         {

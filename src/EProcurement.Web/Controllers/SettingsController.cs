@@ -43,6 +43,7 @@ public class SettingsController : Controller
             ["categories"] = await _db.Categories.CountAsync(),
             ["forms"] = await _db.FormTemplates.CountAsync(f => f.IsActive),
         };
+        ViewBag.PurchaseChecks = await _store.PurchaseChecksAsync();
         var perms = await _store.GetAsync(SettingsStore.Permissions, () => new PermissionSettings());
         ViewBag.Denied = perms.Denied.Sum(d => d.Value.Count);
         var alerts = await _notify.AlertsAsync();
@@ -260,6 +261,24 @@ public class SettingsController : Controller
         if (slaHours < 1 || slaHours > 720) { TempData["Error"] = I18n.T("Hạn SLA phải từ 1 đến 720 giờ."); return RedirectToAction(nameof(Workflow)); }
         await _store.SaveAsync(SettingsStore.Workflow, new WorkflowSettings { RequireServiceEntryForMilestones = requireServiceEntry, ApprovalSlaHours = slaHours, CostOfFundsPercent = costOfFunds });
         return Saved(I18n.T("Đã lưu quy trình duyệt và nghiệm thu."), nameof(Workflow));
+    }
+
+    // ------------------------------------------------------------------ kiểm tra trước khi mua
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> PurchaseChecks()
+    {
+        ViewData["Title"] = "Kiểm tra trước khi mua";
+        return View(await _store.PurchaseChecksAsync());
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> PurchaseChecks(PurchaseCheckSettings model, bool reset = false)
+    {
+        if (reset) { await _store.SaveAsync(SettingsStore.PurchaseChecks, new PurchaseCheckSettings()); return Saved(I18n.T("Đã khôi phục theo cấu hình mặc định."), nameof(PurchaseChecks)); }
+        if (model.Validate() is string err) { TempData["Error"] = I18n.T(err); return RedirectToAction(nameof(PurchaseChecks)); }
+        await _store.SaveAsync(SettingsStore.PurchaseChecks, model);
+        return Saved(I18n.T("Đã lưu thiết lập kiểm tra trước khi mua."), nameof(PurchaseChecks));
     }
 
     // ------------------------------------------------------------------ mốc thời gian theo luật

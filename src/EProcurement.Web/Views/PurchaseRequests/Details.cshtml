@@ -49,7 +49,10 @@
     }
     @if (mine && Model.Status == PrStatus.Draft)
     {
-        <form asp-action="Submit" asp-route-id="@Model.Id" method="post"><button class="btn btn-primary">@L["Gửi duyệt"]</button></form>
+        var needReason = ViewBag.CheckPolicy is EProcurement.Web.Infrastructure.CheckPolicy.RequireReason && ViewBag.Hints is List<(string, List<string>, string?, string?)> hs && hs.Any(h => h.Item2.Count > 0);
+        <form asp-action="Submit" asp-route-id="@Model.Id" method="post" class="d-flex gap-2" id="submitPr">
+            @if (needReason) { <input name="checkReason" class="form-control form-control-sm" style="min-width:320px" maxlength="500" required placeholder="@L["Lý do vẫn cần mua (xem Kiểm tra trước khi mua)"]" /> }
+            <button class="btn btn-primary text-nowrap">@L["Gửi duyệt"]</button></form>
     }
     @if (PrTemplates.CanReuse(Model))
     {
@@ -108,6 +111,8 @@
 {
     <div class="alert alert-warning small">@Icon.Svg("alert", 14) <b>@L["Ngoài kế hoạch mua sắm năm"] @Model.RequestDate.Year</b> @L["đã duyệt của"] @Model.Department: @string.Join(", ", oop)@L[". Người duyệt cân nhắc lý do phát sinh."]</div>
 }
+
+@if (ViewBag.Hints is List<(string, List<string>, string?, string?)> hints) { <partial name="_PurchaseHints" model="hints" /> }
 
 @if (canApprove)
 {

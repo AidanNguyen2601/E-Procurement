@@ -287,6 +287,37 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   ok('báo cáo tài sản & khấu hao mở được', (await buyer.locator('body').innerText()).includes('Khấu hao theo phòng ban'));
   await buyer.goto(B + '/Reports/Show/inventory-health');
   ok('báo cáo tồn kho có chọn kho', (await buyer.locator('#healthWarehouse').count()) === 1 && (await buyer.locator('#includeOutflows').count()) === 1);
+
+  // ----- kiểm tra trước khi mua: gợi ý trên form đề nghị, phân quyền, báo cáo chi tiêu lẻ -----
+  await buyer.goto(B + '/PurchaseRequests/Create');
+  const sel = buyer.locator('select.item-select').first();
+  const itemVal = await sel.locator('option').nth(1).getAttribute('value');
+  const hintJson = await (await buyer.request.get(B + '/PurchaseRequests/ItemHint?itemId=' + itemVal)).json();
+  await sel.selectOption(itemVal);
+  const expectBox = (hintJson.messages || []).length > 0 || !!hintJson.price;
+  if (expectBox) await buyer.waitForSelector('.item-hint', { timeout: 5000 }).catch(() => null);
+  ok('form đề nghị hiện gợi ý khi chọn hàng (nếu có dữ liệu)', !expectBox || (await buyer.locator('.item-hint').count()) === 1, JSON.stringify(hintJson));
+  const reqP = await login('requester');
+  const reqHint = await reqP.request.get(B + '/PurchaseRequests/ItemHint?itemId=' + itemVal);
+  ok('người đề nghị không thấy giá mua / NCC trong gợi ý', reqHint.status() === 200 && (await reqHint.json()).price === null);
+  const reqPo = await reqP.request.get(B + '/PurchaseOrders/ItemHint?itemId=' + itemVal + '&price=1', { maxRedirects: 0 });
+  ok('người đề nghị không gọi được gợi ý giá đơn hàng', reqPo.status() !== 200, String(reqPo.status()));
+  // thiết lập: bắt buộc lý do → form đề nghị có ô lý do; khôi phục mặc định sau khi kiểm
+  const adm = await login('admin');
+  await adm.goto(B + '/Settings/PurchaseChecks');
+  await adm.selectOption('#prPolicy', 'RequireReason');
+  await Promise.all([adm.waitForNavigation(), adm.locator('#purchaseChecksForm button.btn-primary').click()]);
+  await buyer.goto(B + '/PurchaseRequests/Create');
+  ok('thiết lập bắt buộc lý do: form đề nghị có ô lý do', (await buyer.locator('#checkReason').count()) === 1);
+  await adm.goto(B + '/Settings/PurchaseChecks');
+  await Promise.all([adm.waitForNavigation(), adm.locator('#purchaseChecksForm button[name=reset]').click()]);
+  await buyer.goto(B + '/PurchaseRequests/Create');
+  ok('khôi phục mặc định: chỉ cảnh báo, không có ô lý do', (await buyer.locator('#checkReason').count()) === 0);
+  await buyer.goto(B + '/Items/Create');
+  ok('form mặt hàng có ô quy đổi đơn vị tính', (await buyer.locator('#unitConversions').count()) === 1);
+  await buyer.goto(B + '/Reports/Show/tail-spend');
+  const ts = await buyer.locator('body').innerText();
+  ok('báo cáo chi tiêu lẻ mở được', ts.includes('Nhóm hàng nên gom') && ts.includes('Nhà cung cấp chi tiêu lẻ'), ts.slice(0, 200));
   console.log('STOCKTAKE_ID=' + made.body.id);
   await api.dispose();
 

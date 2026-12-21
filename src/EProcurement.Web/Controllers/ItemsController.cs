@@ -55,6 +55,10 @@ public class ItemsController : ProcControllerBase
         var oldUnit = model.Id == 0 ? null : await Db.Items.Where(i => i.Id == model.Id).Select(i => i.Unit).FirstOrDefaultAsync();
         if (!await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.Unit, model.Unit, oldUnit))
             ModelState.AddModelError(nameof(model.Unit), I18n.T("Chọn đơn vị tính trong danh mục"));
+        var conv = UnitConversion.Parse(model.UnitConversions);
+        if (conv.Error != null) ModelState.AddModelError(nameof(model.UnitConversions), conv.Error);
+        else if (conv.Map.ContainsKey(model.Unit.Trim().ToLowerInvariant())) ModelState.AddModelError(nameof(model.UnitConversions), I18n.T("Không khai báo quy đổi cho chính đơn vị gốc."));
+        model.UnitConversions = conv.Map.Count == 0 ? null : (model.UnitConversions ?? "").Trim().Replace("\r", "");
         if (!ModelState.IsValid)
         {
             await LoadCategories(model.CategoryId);
@@ -67,7 +71,7 @@ public class ItemsController : ProcControllerBase
             if (i == null) return NotFound();
             i.Code = model.Code; i.Name = model.Name; i.CategoryId = model.CategoryId; i.Unit = model.Unit;
             i.ReferencePrice = model.ReferencePrice; i.Specification = model.Specification; i.IsActive = model.IsActive; i.InspectOnReceipt = model.InspectOnReceipt;
-            i.Barcode = model.Barcode;
+            i.Barcode = model.Barcode; i.UnitConversions = model.UnitConversions;
             i.Origin = string.IsNullOrWhiteSpace(model.Origin) ? null : model.Origin.Trim(); i.Brand = string.IsNullOrWhiteSpace(model.Brand) ? null : model.Brand.Trim();
         }
         await Db.SaveChangesAsync();

@@ -1,0 +1,18 @@
+@* Cảnh báo trước khi mua theo từng dòng: trùng đề nghị, PO chưa giao, tồn kho, hợp đồng khung, giá mua trước đây.
+   Model: danh sách (mô tả dòng, các câu cảnh báo nhu cầu, câu tóm tắt giá, câu cảnh báo giá) *@
+@model List<(string Line, List<string> Needs, string? Price, string? PriceAlert)>
+@if (Model.Any(x => x.Needs.Count > 0 || x.Price != null || x.PriceAlert != null))
+{
+    var warn = Model.Any(x => x.Needs.Count > 0 || x.PriceAlert != null);
+    <div class="card mb-3 @(warn ? "border-warning" : "")" id="purchaseHints"><div class="card-header">@Icon.Svg("alert", 14) @L["Kiểm tra trước khi mua"]</div><div class="card-body small">
+    @foreach (var x in Model.Where(x => x.Needs.Count > 0 || x.Price != null || x.PriceAlert != null))
+    {
+        <div class="mb-2"><b>@x.Line</b>
+            <ul class="mb-0">
+                @foreach (var n in x.Needs) { <li class="text-warning-emphasis hint-need">@n</li> }
+                @if (x.PriceAlert != null) { <li class="text-danger hint-price-alert">@x.PriceAlert</li> }
+                @if (x.Price != null) { <li class="text-muted">@x.Price</li> }
+            </ul></div>
+    }
+    </div></div>
+}

@@ -12,6 +12,7 @@ public partial class StandardReports
     public static readonly Definition[] All =
     {
         new("spend", "Tổng hợp chi tiêu mua sắm", "Chi tiêu theo tháng, phòng ban, nhóm hàng, nhà cung cấp; so sánh với dự toán.", "coins"),
+        new("tail-spend", "Chi tiêu lẻ và cơ hội gom mua", "Nhà cung cấp ngoài nhóm chiếm 80% chi tiêu, đơn hàng nhỏ, NCC chỉ mua một lần; nhóm hàng nên gom thành hợp đồng khung và ước tính tiết kiệm.", "coins"),
         new("methods", "Chi tiêu theo hình thức lựa chọn NCC", "Tỷ trọng mua sắm trực tiếp / chỉ định / chào hàng cạnh tranh / đấu thầu; tiết kiệm so với dự toán.", "scale"),
         new("requests", "Tiến độ xử lý đề nghị mua hàng", "Số PR theo trạng thái, thời gian duyệt, thời gian từ duyệt đến đặt hàng theo phòng ban.", "clock"),
         new("delivery", "Tiến độ giao hàng & chất lượng", "Tỷ lệ giao đúng hạn, số ngày trễ, tỷ lệ hàng không đạt theo nhà cung cấp.", "truck"),
@@ -33,7 +34,8 @@ public partial class StandardReports
 
     private readonly EProcDbContext _db;
     private readonly ProcurementSettings _settings;
-    public StandardReports(EProcDbContext db, Microsoft.Extensions.Options.IOptions<ProcurementSettings> settings) { _db = db; _settings = settings.Value; }
+    private readonly SettingsStore? _store;
+    public StandardReports(EProcDbContext db, Microsoft.Extensions.Options.IOptions<ProcurementSettings> settings, SettingsStore? store = null) { _db = db; _settings = settings.Value; _store = store; }
 
     public async Task<ReportResult> BuildAsync(string key, ReportFilter f)
     {
@@ -59,6 +61,7 @@ public partial class StandardReports
         "consumption" => ConsumptionAsync(f),
         "inventory-health" => InventoryHealthAsync(f),
         "fixed-assets" => FixedAssetsAsync(f),
+        "tail-spend" => TailSpendAsync(f),
         _ => throw new KeyNotFoundException(key)
         }));
     }

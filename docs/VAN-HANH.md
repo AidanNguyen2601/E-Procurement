@@ -612,3 +612,25 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Báo cáo **Tồn kho: ABC và hàng chậm luân chuyển** có thêm ô **Kho**: tồn theo kho đó × giá vốn bình quân của pháp nhân; xuất tính theo phiếu ghi kho đó (không ghi kho = kho mặc định).
 - Ô **Tính cả kiểm kê thiếu và trả NCC**: hai loại này được tính là xuất (cả cho tiêu hao lẫn ngày xuất gần nhất); trả NCC tính theo giá vốn bình quân hiện tại.
 - **Giới hạn:** giá vốn bình quân dùng chung cho cả pháp nhân, chưa tính riêng từng kho.
+
+## 71. Kiểm tra trước khi mua (đề nghị trùng / không cần thiết)
+
+- Trên form **đề nghị mua hàng**, khi chọn hàng trong danh mục, dưới dòng hiện cảnh báo nếu mặt hàng: đang có **đề nghị khác** chưa mua xong (chờ duyệt, đã duyệt, đang mua), có **đơn hàng còn chờ giao**, **kho còn hàng** (mặt hàng có theo dõi tồn), hoặc đang có **hợp đồng khung** hiệu lực (nên đặt theo hợp đồng ở Mua theo hợp đồng khung).
+- Trang chi tiết đề nghị có thẻ **Kiểm tra trước khi mua** với cùng nội dung để người duyệt cân nhắc (ẩn khi đề nghị đã hoàn tất / hủy / từ chối; đề nghị đặt theo hợp đồng khung không cảnh báo nhu cầu).
+- Người xem được đơn hàng (mua hàng, Giám đốc, kế toán) thấy số chứng từ, đơn giá hợp đồng và giá mua trước đây; người đề nghị / trưởng bộ phận chỉ thấy số lượng (không thấy số PR / PO khác, giá, tên NCC).
+- **Thiết lập → Kiểm tra trước khi mua** (Quản trị; pháp nhân ghi đè được): khi gửi duyệt đề nghị có cảnh báo thì **chỉ cảnh báo** (mặc định), **bắt buộc ghi lý do** (ô lý do hiện trên form và trang đề nghị; lý do và nội dung cảnh báo được ghi vào nhật ký) hoặc **chặn gửi duyệt**; bật / tắt từng kiểm tra (đề nghị khác, đơn chưa giao, tồn kho, hợp đồng khung). Ứng dụng điện thoại gửi lý do qua trường `checkReason` của API.
+- **Giới hạn:** chỉ xét dòng chọn từ danh mục hàng (hàng nhập tay không so được); màn hình lập đề nghị trên ứng dụng điện thoại chưa có ô lý do (bị chặn thì nhận thông báo, ghi lý do trên web).
+
+## 72. Gợi ý giá trên đề nghị và đơn hàng
+
+- Giá mua trước đây lấy từ dòng PO đã duyệt trở lên (không tính PO hủy): lần mua gần nhất (giá, ngày, NCC, số PO) và trong 12 tháng (trung bình theo số lượng, thấp nhất, cao nhất, số NCC).
+- Form **đơn hàng**: khi chọn hàng, đổi đơn vị hoặc sửa đơn giá, hiện giá gần nhất (quy về đơn vị của dòng) và cảnh báo nếu đơn giá cao hơn lần mua gần nhất quá ngưỡng (mặc định **10%**, đổi ở **Thiết lập → Kiểm tra trước khi mua**). Khi trình duyệt có cảnh báo giá: chỉ cảnh báo / bắt buộc lý do / chặn theo thiết lập (đơn theo hợp đồng không xét).
+- **Quy đổi đơn vị tính**: ở **Danh mục hàng → sửa mặt hàng**, ô **Quy đổi đơn vị tính** mỗi dòng `ĐƠN VỊ=HỆ SỐ` (ví dụ `Thùng=24` khi đơn vị gốc là Chai). Giá và số lượng ở đơn vị khác được quy về đơn vị gốc khi so; lần mua ở đơn vị chưa khai báo quy đổi được bỏ qua và ghi rõ số lần bỏ qua. Tắt quy đổi ở thiết lập thì chỉ so các lần mua cùng đơn vị gốc. Trang chi tiết PO (nháp / chờ duyệt / đã duyệt) có thẻ **Kiểm tra trước khi mua** với cảnh báo giá từng dòng để người duyệt xem.
+- **Giới hạn:** so với giá trước VAT theo VND của dòng PO; quy đổi theo hệ số cố định của từng mặt hàng (không có quy đổi chung giữa các mặt hàng).
+
+## 73. Báo cáo chi tiêu lẻ và cơ hội gom mua
+
+- **Báo cáo → Chi tiêu lẻ và cơ hội gom mua** (theo kỳ, lọc phòng ban / nhóm hàng / NCC): chi tiêu lẻ = NCC nằm ngoài nhóm chiếm 80% chi tiêu; số đơn hàng nhỏ (dưới 20 triệu trước VAT); số NCC chỉ có một PO trong kỳ; ước tính tiết kiệm theo **tỷ lệ giả định** (mặc định 5%) khi gom về hợp đồng khung.
+- Bảng **Nhóm hàng nên gom** kèm gợi ý: từ 5 PO và 3 NCC trở lên mà chưa có hợp đồng khung → gom NCC, lập hợp đồng khung; đã có hợp đồng khung nhưng hơn 30% mua ngoài hợp đồng → chuyển sang đặt theo hợp đồng; từ 5 đơn nhỏ → gom đơn theo kỳ. Bảng **Nhà cung cấp chi tiêu lẻ** (tối đa 200 NCC).
+- Các ngưỡng (tỷ trọng NCC chủ lực 80%, đơn nhỏ dưới 20 triệu, tiết kiệm 5%, gợi ý gom từ 5 PO và 3 NCC, mua ngoài hợp đồng quá 30%, từ 5 đơn nhỏ) đổi ở **Thiết lập → Kiểm tra trước khi mua**.
+- **Giới hạn:** nhóm hàng theo danh mục của dòng PO (hàng ngoài danh mục gộp chung một nhóm).

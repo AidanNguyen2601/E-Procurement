@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace EProcurement.Web.Controllers;
 
 public record MobileLine(int? ItemId, string? Description, string? Unit, decimal Quantity, decimal Price);
-public record MobileRequest(int Id, string? Title, DateTime NeededDate, PrPriority Priority, string? Purpose, List<MobileLine>? Lines, bool Submit);
+/// <param name="CheckReason">Lý do vẫn cần mua khi thiết lập bắt buộc lý do và đề nghị có cảnh báo trước khi mua</param>
+public record MobileRequest(int Id, string? Title, DateTime NeededDate, PrPriority Priority, string? Purpose, List<MobileLine>? Lines, bool Submit, string? CheckReason = null);
 
 /// <summary>Lập / sửa đề nghị mua hàng từ điện thoại (dùng lại action lưu của web)</summary>
 public partial class MobileApiController
@@ -32,7 +33,7 @@ public partial class MobileApiController
         };
         var web = Web<PurchaseRequestsController>();
         web.TryValidateModel(vm);
-        var result = await web.Save(vm, m.Submit);
+        var result = await web.Save(vm, m.Submit, null, m.CheckReason);
         if (result is ForbidResult) return Fail(409, "Chỉ sửa được đề nghị của bạn ở trạng thái Nháp hoặc Bị từ chối.");
         if (!web.ModelState.IsValid)
             return Fail(400, string.Join(" ", web.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct()));
