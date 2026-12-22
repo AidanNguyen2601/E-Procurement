@@ -395,6 +395,7 @@ public partial class RfqsController : ProcControllerBase
         }
         vm.Standing = await VendorStanding.LoadAsync(Db, vm.Scores.Select(s => s.Quote.VendorId).ToList());
         foreach (var (vid, st) in vm.Standing) if (st.Concern(checks) is string concern) vm.Concerns[vid] = concern;
+        vm.Leads = await CycleTimes.VendorLeadAsync(Db, vm.Scores.Select(s => s.Quote.VendorId).ToList());
         foreach (var s in vm.Scores.Where(s => s.Valid))
             if (QuoteChecks.TotalTooLow(s.Quote.TotalAmount, vm.Scores.Where(o => o != s && o.Valid).Select(o => o.Quote.TotalAmount).ToList(), checks)) vm.TotalTooLow.Add(s.Quote.Id);
         return View(vm);

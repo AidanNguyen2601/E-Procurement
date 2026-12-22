@@ -1377,6 +1377,9 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("DefaultBuyerId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1399,6 +1402,8 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("DefaultBuyerId");
 
                     b.HasIndex("ParentId");
 
@@ -5666,6 +5671,18 @@ namespace EProcurement.Web.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("ApprovedAtEstimated")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("AssignedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("AssignedBuyerId")
+                        .HasColumnType("int");
+
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
@@ -5731,6 +5748,8 @@ namespace EProcurement.Web.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedBuyerId");
 
                     b.HasIndex("ContractId");
 
@@ -9913,10 +9932,17 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.Category", b =>
                 {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "DefaultBuyer")
+                        .WithMany()
+                        .HasForeignKey("DefaultBuyerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.Category", "Parent")
                         .WithMany("Children")
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DefaultBuyer");
 
                     b.Navigation("Parent");
                 });
@@ -11217,6 +11243,11 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.PurchaseRequest", b =>
                 {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "AssignedBuyer")
+                        .WithMany()
+                        .HasForeignKey("AssignedBuyerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EProcurement.Web.Models.Entities.Contract", "Contract")
                         .WithMany()
                         .HasForeignKey("ContractId")
@@ -11232,6 +11263,8 @@ namespace EProcurement.Web.Data.Migrations
                         .HasForeignKey("RequesterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AssignedBuyer");
 
                     b.Navigation("Contract");
 

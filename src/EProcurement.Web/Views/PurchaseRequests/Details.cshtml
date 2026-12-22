@@ -133,6 +133,16 @@
             <h5>@Model.Title</h5>
             <dl class="row small mb-0 info">
                 <dt class="col-sm-3">@L["Người đề nghị"]</dt><dd class="col-sm-9">@Model.Requester?.FullName – @Model.Department</dd>
+                @if (Model.Status is PrStatus.Approved or PrStatus.Processing || Model.AssignedBuyerId != null)
+                {
+                    <dt class="col-sm-3">@L["Người mua phụ trách"]</dt><dd class="col-sm-9" id="assignedBuyer">@(Model.AssignedBuyer?.FullName ?? L["Chưa phân công"])
+                        @if (User.IsPurchasing() && Model.Status is PrStatus.Approved or PrStatus.Processing && ViewBag.BuyerChoices is List<AppUser> buyerChoices)
+                        {
+                            <form asp-controller="BuyerDesk" asp-action="Assign" method="post" class="d-inline-flex gap-1 ms-2 no-print"><input type="hidden" name="prId" value="@Model.Id" /><input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                                <select name="buyerId" class="form-select form-select-sm py-0">@foreach (var b in buyerChoices) { <option value="@b.Id" selected="@(b.Id == Model.AssignedBuyerId)">@b.FullName</option> }</select>
+                                <button class="btn btn-sm btn-outline-primary py-0">@L["Giao"]</button></form>
+                        }</dd>
+                }
                 <dt class="col-sm-3">@L["Ngày đề nghị"]</dt><dd class="col-sm-9">@Model.RequestDate.ToDate()</dd>
                 <dt class="col-sm-3">@L["Ngày cần hàng"]</dt><dd class="col-sm-9">@Model.NeededDate.ToDate()</dd>
                 <dt class="col-sm-3">@L["Mục đích"]</dt><dd class="col-sm-9 pre">@Model.Purpose</dd>

@@ -318,6 +318,13 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   ok('thiết lập có rủi ro / xếp loại NCC khi chọn kết quả', (await adm.locator('input[name=ConcernGrades]').count()) === 1);
   await buyer.goto(B + '/Items/Create');
   ok('form mặt hàng có ô quy đổi đơn vị tính', (await buyer.locator('#unitConversions').count()) === 1);
+  // phân công & tải việc, chu kỳ mua sắm
+  await buyer.goto(B + '/BuyerDesk');
+  ok('trang phân công & tải việc mở được', (await buyer.locator('#buyerLoads tbody tr').count()) > 0 && (await buyer.locator('#categoryBuyers').count()) === 1);
+  await buyer.goto(B + '/PurchaseRequests?scope=assigned');
+  ok('danh sách đề nghị có thẻ Tôi phụ trách', (await buyer.locator('#tabAssigned.active').count()) === 1);
+  await buyer.goto(B + '/Reports/Show/cycle-time');
+  ok('báo cáo thời gian chu kỳ mua sắm mở được', (await buyer.locator('body').innerText()).includes('Thời gian từng khâu'));
   await buyer.goto(B + '/Reports/Show/tail-spend');
   const ts = await buyer.locator('body').innerText();
   ok('báo cáo chi tiêu lẻ mở được', ts.includes('Nhóm hàng nên gom') && ts.includes('Nhà cung cấp chi tiêu lẻ'), ts.slice(0, 200));

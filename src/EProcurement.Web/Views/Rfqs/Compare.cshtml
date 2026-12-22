@@ -84,6 +84,11 @@ else
                         {
                             <div class="small fw-normal vendor-standing">@(st.Risk is { } rl ? L["Rủi ro: {0}", L[rl.GetDisplayName()]] : L["Rủi ro: chưa tính"]) · @L["Xếp loại: {0}", st.Grade]@(st.OnTimePercent is decimal ot ? " · " + L["đúng hạn {0}%", ot.ToString("0")] : "")</div>
                         }
+                        @if (Model.Leads.TryGetValue(v.VendorId, out var ld))
+                        {
+                            <div class="small fw-normal text-muted vendor-lead">@L["Giao thực tế TB {0} ngày · trễ {1}% ({2} đơn)", ld.AverageDays?.ToString("0") ?? "–", ld.LatePercent?.ToString("0") ?? "0", ld.Orders + ld.OpenOverdue]@(ld.OpenOverdue > 0 ? " · " + L["{0} đơn quá hạn chưa giao đủ", ld.OpenOverdue] : "")</div>
+                            @if (ld.PromiseWarning(v.LeadTimeDays) is string pw) { <span class="badge bg-warning text-dark promise-warning">@pw</span> }
+                        }
                         @if (Model.Concerns.TryGetValue(v.VendorId, out var concern)) { <span class="badge bg-danger vendor-concern" title="@L["Chọn NCC này phải trình Giám đốc duyệt"]">@L["Cần lưu ý:"] @concern</span> }
                         @if (v.BafoInvited) { <div class="small fw-normal">@(v.BafoResponded ? L["Đã chào giá cuối"] : bafoRunning ? L["Chờ chào giá cuối"] : L["Không chào lại"])</div> }</th>
                 }

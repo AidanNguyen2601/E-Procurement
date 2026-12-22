@@ -15,6 +15,7 @@
     @if (seesAll)
     {
         <li class="nav-item"><a class="nav-link @Tab("approved")" asp-route-scope="approved">@L["Đã duyệt – cần mua"]</a></li>
+        <li class="nav-item"><a class="nav-link @Tab("assigned")" asp-route-scope="assigned" id="tabAssigned">@L["Tôi phụ trách"]</a></li>
         <li class="nav-item"><a class="nav-link @Tab("all")" asp-route-scope="all">@L["Tất cả"]</a></li>
     }
     <li class="nav-item ms-auto"><a class="nav-link" asp-action="Schedules">@L["Đề nghị định kỳ"]</a></li>
