@@ -32,6 +32,7 @@ public partial class PurchaseRequestsController : ProcControllerBase
         {
             "all" when seesAll => q,
             "approved" when seesAll => q.Where(p => p.Status == PrStatus.Approved || p.Status == PrStatus.Processing),
+            "assigned" when seesAll => q.Where(p => p.AssignedBuyerId == Me && (p.Status == PrStatus.Approved || p.Status == PrStatus.Processing)),
             "dept" when isApprover || seesAll => q.Where(p => p.Department == dept),
             _ => q.Where(p => p.RequesterId == Me)
         };
@@ -65,17 +66,33 @@ public partial class PurchaseRequestsController : ProcControllerBase
 
     /// <summary>Gợi ý khi chọn hàng trên form đề nghị: trùng đề nghị, PO chưa giao, tồn kho, hợp đồng khung, giá mua trước đây</summary>
     [HttpGet]
-    public async Task<IActionResult> ItemHint(int itemId, int? docId, string? unit = null)
+    public async Task<IActionResult> ItemHint(int itemId, int? docId, string? unit = null, DateTime? needed = null)
     {
         var s = await Checks();
         var h = (await PurchaseHints.ForItemsAsync(Db, new[] { itemId }, excludePrId: docId, convertUnits: s.ConvertUnits)).GetValueOrDefault(itemId);
         var detailed = ApprovalRules.CanViewOrders(User);   // giá mua, NCC và số chứng từ: chỉ người xem được đơn hàng
-        return Json(new { messages = h == null ? new List<string>() : h.NeedWarnings(detailed, s), price = detailed ? h?.PriceSummary(unit) : null });
+        var messages = h == null ? new List<string>() : h.NeedWarnings(detailed, s);
+        if (needed is DateTime nd && await NeedDateWarningAsync(new[] { itemId }, nd) is string lw) messages.Add(lw);
+        return Json(new { messages, price = detailed ? h?.PriceSummary(unit) : null });
+    }
+
+    /// <summary>Ngày cần hàng sớm hơn thời gian mua điển hình của nhóm hàng (lấy nhóm có thời gian dài nhất trong các mặt hàng)</summary>
+    private async Task<string?> NeedDateWarningAsync(IReadOnlyCollection<int> itemIds, DateTime needed)
+    {
+        var cats = await Db.Items.AsNoTracking().Where(i => itemIds.Contains(i.Id) && i.CategoryId != null).Select(i => new { Id = i.CategoryId!.Value, i.Category!.Name }).Distinct().ToListAsync();
+        if (cats.Count == 0) return null;
+        var cache = HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+        var company = HttpContext.RequestServices.GetService<ICurrentEntity>()?.Id ?? 0;
+        // khóa đổi khi có phiếu nhận / đơn hàng mới → số liệu luôn theo dữ liệu mới nhất, không phải chờ hết hạn
+        var version = $"{await Db.GoodsReceipts.MaxAsync(g => (int?)g.Id)}:{await Db.PurchaseOrders.MaxAsync(p => (int?)p.Id)}";
+        var typical = await Microsoft.Extensions.Caching.Memory.CacheExtensions.GetOrCreateAsync(cache, $"cycle:category:{company}:{version}", e => { e.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(6); return CycleTimes.CategoryCycleAsync(Db); }) ?? new();
+        return cats.Where(c => typical.ContainsKey(c.Id)).OrderByDescending(c => typical[c.Id].Median)
+            .Select(c => CycleTimes.NeedDateWarning(needed, DateTime.Today, c.Name, typical[c.Id])).FirstOrDefault(w => w != null);
     }
 
     public async Task<IActionResult> Details(int id)
     {
-        var pr = await Db.PurchaseRequests.Include(p => p.Requester).Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+        var pr = await Db.PurchaseRequests.Include(p => p.Requester).Include(p => p.AssignedBuyer).Include(p => p.Lines).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
         if (pr == null) return NotFound();
         if (!CanViewPr(pr) && !await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.PR, id)) return Forbid();
         pr.Lines = pr.Lines.OrderBy(l => l.SortOrder).ToList();
@@ -102,6 +119,8 @@ public partial class PurchaseRequestsController : ProcControllerBase
         ViewBag.HasFlow = await Db.ApprovalTasks.AnyAsync(t => t.DocumentType == DocType.PR && t.DocumentId == id);
         ViewBag.Threshold = await Matrix.PrDirectorAsync(pr.Department);
         ViewBag.Attachments = await AttachmentPanelAsync(DocType.PR, id, AttachmentRules.CanEditPr(pr, Me));
+        if (User.IsPurchasing() && pr.Status is PrStatus.Approved or PrStatus.Processing)
+            ViewBag.BuyerChoices = await Db.Users.AsNoTracking().Where(u => u.IsActive && (u.Role == AppRoles.Buyer || u.Role == AppRoles.Admin)).OrderBy(u => u.FullName).ToListAsync();
         if (pr.Status is not (PrStatus.Completed or PrStatus.Cancelled or PrStatus.Rejected))
         {
             var checks = await Checks();
@@ -110,6 +129,9 @@ public partial class PurchaseRequestsController : ProcControllerBase
             ViewBag.Hints = pr.Lines.Where(l => l.ItemId != null && hints.ContainsKey(l.ItemId.Value))
                 .Select(l => { var h = hints[l.ItemId!.Value]; return (l.Description, pr.ContractId != null ? new List<string>() : h.NeedWarnings(detailed, checks), detailed ? h.PriceSummary(l.Unit) : null, (string?)null); }).ToList();
             ViewBag.CheckPolicy = checks.PrPolicy;
+            if (pr.Status is PrStatus.Draft or PrStatus.Submitted or PrStatus.PendingDirector or PrStatus.InApproval or PrStatus.Approved
+                && await NeedDateWarningAsync(pr.Lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToList(), pr.NeededDate) is string lw)
+                ((List<(string, List<string>, string?, string?)>)ViewBag.Hints).Insert(0, (I18n.T("Ngày cần hàng {0}", pr.NeededDate.ToString("dd/MM/yyyy")), new List<string> { lw }, null, null));
         }
         return View(pr);
     }

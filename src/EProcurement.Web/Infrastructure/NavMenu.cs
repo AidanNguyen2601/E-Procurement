@@ -121,6 +121,7 @@ public static class NavMenu
                 finance ? L("ExchangeRates", "Tỷ giá ngoại tệ", "coins", "ExchangeRates") : null,
                 finance ? L("PurchaseOrders", "Đơn mua hàng", "cart", "PurchaseOrders") : null,
                 L("Ordering", "Mua theo hợp đồng khung", "cart", "Ordering"),
+                pd ? L("BuyerDesk", "Phân công & tải việc mua hàng", "users", "BuyerDesk") : null,
                 pd ? L("GoodsReceipts", "Giao nhận hàng", "truck", "GoodsReceipts") : null,
                 pd ? L("QualityInspections", "Kiểm tra chất lượng", "shield-check", "QualityInspections") : null,
                 pd ? L("VendorReturns", "Trả hàng cho NCC", "truck", "VendorReturns") : null,

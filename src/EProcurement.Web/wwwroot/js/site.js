@@ -75,7 +75,8 @@ window.eprocT = (function () {
             const p = tr.querySelector('[data-f=Price]');
             const u = tr.querySelector('[data-f=Unit]');
             const url = hintsUrl + '?itemId=' + encodeURIComponent(item) + '&docId=' + encodeURIComponent(docId) + (p ? '&price=' + encodeURIComponent(p.value || '0') : '')
-                + (u ? '&unit=' + encodeURIComponent(u.value || '') : '');
+                + (u ? '&unit=' + encodeURIComponent(u.value || '') : '')
+                + (document.querySelector('[name=NeededDate]') ? '&needed=' + encodeURIComponent(document.querySelector('[name=NeededDate]').value || '') : '');
             try {
                 const r = await fetch(url, { headers: { Accept: 'application/json' } });
                 if (!r.ok) return;

@@ -13,6 +13,7 @@ public partial class StandardReports
     {
         new("spend", "Tổng hợp chi tiêu mua sắm", "Chi tiêu theo tháng, phòng ban, nhóm hàng, nhà cung cấp; so sánh với dự toán.", "coins"),
         new("tail-spend", "Chi tiêu lẻ và cơ hội gom mua", "Nhà cung cấp ngoài nhóm chiếm 80% chi tiêu, đơn hàng nhỏ, NCC chỉ mua một lần; nhóm hàng nên gom thành hợp đồng khung và ước tính tiết kiệm.", "coins"),
+        new("cycle-time", "Thời gian chu kỳ mua sắm", "Thời gian từng khâu từ đề nghị đến nhận hàng, tỷ lệ kịp ngày cần hàng, điểm nghẽn theo nhóm hàng / người mua / hình thức, nhà cung cấp giao trễ.", "clock"),
         new("methods", "Chi tiêu theo hình thức lựa chọn NCC", "Tỷ trọng mua sắm trực tiếp / chỉ định / chào hàng cạnh tranh / đấu thầu; tiết kiệm so với dự toán.", "scale"),
         new("requests", "Tiến độ xử lý đề nghị mua hàng", "Số PR theo trạng thái, thời gian duyệt, thời gian từ duyệt đến đặt hàng theo phòng ban.", "clock"),
         new("delivery", "Tiến độ giao hàng & chất lượng", "Tỷ lệ giao đúng hạn, số ngày trễ, tỷ lệ hàng không đạt theo nhà cung cấp.", "truck"),
@@ -62,6 +63,7 @@ public partial class StandardReports
         "inventory-health" => InventoryHealthAsync(f),
         "fixed-assets" => FixedAssetsAsync(f),
         "tail-spend" => TailSpendAsync(f),
+        "cycle-time" => CycleTimeAsync(f),
         _ => throw new KeyNotFoundException(key)
         }));
     }

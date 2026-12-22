@@ -1,0 +1,54 @@
+@using EProcurement.Web.Controllers
+@{
+    var loads = (List<BuyerLoad>)ViewBag.Loads; var unassigned = (List<PurchaseRequest>)ViewBag.Unassigned; var buyers = (List<AppUser>)ViewBag.Buyers; var cats = (List<Category>)ViewBag.Categories;
+    var today = DateTime.Today;
+}
+<div class="card mb-3"><div class="card-header">@L["Tải việc của người mua"]</div><div class="table-responsive"><table class="table table-sm mb-0 small align-middle" id="buyerLoads">
+    <thead><tr><th>@L["Người mua"]</th><th class="text-end">@L["Đề nghị phụ trách"]</th><th class="text-end">@L["Giá trị dự toán"]</th><th class="text-end">@L["RFQ đang mở"]</th><th class="text-end">@L["Đơn hàng đang mở"]</th><th class="text-end">@L["Giá trị đơn hàng"]</th><th class="text-end">@L["Quá hạn"]</th></tr></thead><tbody>
+    @foreach (var b in loads.OrderByDescending(x => x.Requests + x.Rfqs + x.Orders))
+    {
+        <tr><td>@b.Buyer.FullName</td><td class="text-end">@b.Requests</td><td class="text-end">@b.RequestValue.ToMoney()</td><td class="text-end">@b.Rfqs</td><td class="text-end">@b.Orders</td><td class="text-end">@b.OrderValue.ToMoney()</td>
+            <td class="text-end @(b.Overdue > 0 ? "text-danger fw-semibold" : "")" title="@L["Đề nghị quá ngày cần hàng: {0} · RFQ quá hạn nộp chưa mở: {1} · Đơn giao trễ: {2}", b.OverdueRequests, b.RfqsPastDeadline, b.LateOrders]">@b.Overdue</td></tr>
+    }
+</tbody></table></div></div>
+
+<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center">@L["Đề nghị đã duyệt chưa có người phụ trách"] (@unassigned.Count)
+    <form asp-action="AutoAssign" method="post"><button class="btn btn-sm btn-outline-primary" id="autoAssign">@L["Tự phân công theo nhóm hàng"]</button></form></div>
+    <div class="table-responsive"><table class="table table-sm mb-0 small align-middle" id="unassignedList">
+    <thead><tr><th>@L["Số PR"]</th><th>@L["Nội dung"]</th><th>@L["Phòng ban"]</th><th>@L["Ngày cần hàng"]</th><th class="text-end">@L["Dự toán"]</th><th style="width:280px">@L["Giao cho"]</th></tr></thead><tbody>
+    @foreach (var p in unassigned)
+    {
+        <tr><td><a asp-controller="PurchaseRequests" asp-action="Details" asp-route-id="@p.Id">@p.Number</a></td><td>@p.Title</td><td>@p.Department</td>
+            <td class="@(p.NeededDate < today ? "text-danger" : "")">@p.NeededDate.ToString("dd/MM/yyyy")</td><td class="text-end">@p.EstimatedTotal.ToMoney()</td>
+            <td><form asp-action="Assign" method="post" class="d-flex gap-1 assign-form"><input type="hidden" name="prId" value="@p.Id" />
+                <select name="buyerId" class="form-select form-select-sm">@foreach (var b in buyers) { <option value="@b.Id">@b.FullName</option> }</select>
+                <button class="btn btn-sm btn-primary">@L["Giao"]</button></form></td></tr>
+    }
+    @if (unassigned.Count == 0) { <tr><td colspan="6" class="text-center text-muted p-3">@L["Không có đề nghị chờ phân công."]</td></tr> }
+</tbody></table></div></div>
+
+<div class="row g-3">
+<div class="col-lg-6">
+<div class="card mb-3"><div class="card-header">@L["Người mua phụ trách theo nhóm hàng"]</div><div class="card-body small">
+    <div class="text-muted mb-2">@L["Đề nghị vừa duyệt tự giao cho người phụ trách nhóm hàng của dòng có dự toán lớn nhất; nhóm con chưa khai báo thì theo nhóm cha."]</div>
+    <form asp-action="CategoryBuyers" method="post" id="categoryBuyers"><table class="table table-sm"><tbody>
+    @foreach (var c in cats)
+    {
+        <tr><td>@c.Code – @c.Name<input type="hidden" name="categoryIds" value="@c.Id" /></td>
+            <td style="width:220px"><select name="buyerIds" class="form-select form-select-sm"><option value="">—</option>@foreach (var b in buyers) { <option value="@b.Id" selected="@(c.DefaultBuyerId == b.Id)">@b.FullName</option> }</select></td></tr>
+    }
+    </tbody></table><button class="btn btn-sm btn-primary">@L["Lưu"]</button></form>
+</div></div>
+</div>
+<div class="col-lg-6">
+<div class="card mb-3"><div class="card-header">@L["Chuyển việc (nghỉ phép, điều chuyển)"]</div><div class="card-body small">
+    <form asp-action="Transfer" method="post" class="row g-2" id="transferForm" data-confirm="@L["Chuyển việc đang mở sang người khác?"]">
+        <div class="col-6"><label class="form-label small mb-0">@L["Từ"]</label><select name="fromId" class="form-select form-select-sm">@foreach (var b in buyers) { <option value="@b.Id">@b.FullName</option> }</select></div>
+        <div class="col-6"><label class="form-label small mb-0">@L["Sang"]</label><select name="toId" class="form-select form-select-sm">@foreach (var b in buyers) { <option value="@b.Id">@b.FullName</option> }</select></div>
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="includeDocuments" value="true" id="incDocs" /><label class="form-check-label" for="incDocs">@L["Chuyển cả RFQ và đơn hàng đang mở"]</label></div></div>
+        <div class="col-12"><input name="reason" maxlength="300" class="form-control form-control-sm" required placeholder="@L["Lý do"]" /></div>
+        <div class="col-12"><button class="btn btn-sm btn-outline-primary">@L["Chuyển việc"]</button></div>
+    </form>
+</div></div>
+</div>
+</div>

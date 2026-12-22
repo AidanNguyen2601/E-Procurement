@@ -204,6 +204,8 @@ public class ComparisonViewModel
     /// <summary>Rủi ro, xếp loại, tỷ lệ giao đúng hạn của từng NCC; lý do cần lưu ý theo thiết lập</summary>
     public Dictionary<int, EProcurement.Web.Infrastructure.VendorStanding> Standing { get; set; } = new();
     public Dictionary<int, string> Concerns { get; set; } = new();
+    /// <summary>Thời gian giao thực tế 24 tháng của từng NCC</summary>
+    public Dictionary<int, EProcurement.Web.Infrastructure.VendorLead> Leads { get; set; } = new();
 }
 
 /// <summary>Đánh giá kỹ thuật các báo giá sau khi mở</summary>

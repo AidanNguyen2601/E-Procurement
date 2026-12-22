@@ -673,3 +673,28 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 
 - Ở bảng so sánh, với báo giá có ngày hiệu lực: **Đề nghị NCC gia hạn** (ngày đề nghị phải sau hôm nay và sau hiệu lực hiện tại) → NCC nhận email.
 - Trên cổng, NCC **Đồng ý gia hạn** (chọn ngày mới) hoặc **Không gia hạn**; nhật ký RFQ ghi lại và người mua nhận thông báo. Người mua vẫn có thể tự ghi nhận gia hạn khi NCC gửi văn bản (mục 76).
+
+## 80. Phân công và tải việc của người mua
+
+- Đề nghị khi được duyệt xong tự ghi **thời điểm duyệt** và tự giao cho **người mua phụ trách nhóm hàng** của dòng có dự toán lớn nhất (nhóm con chưa khai báo thì theo nhóm cha); người được giao nhận thông báo. Đề nghị đặt theo hợp đồng khung không tự giao.
+- **Hợp đồng & thanh toán → Phân công & tải việc mua hàng** (mua hàng, Giám đốc):
+  - **Tải việc** từng người mua: số đề nghị phụ trách và giá trị dự toán, RFQ đang mở, đơn hàng đang mở và giá trị, số việc quá hạn (đề nghị quá ngày cần hàng, RFQ quá hạn nộp chưa mở, đơn đã gửi NCC mà quá ngày giao).
+  - **Đề nghị đã duyệt chưa có người phụ trách**: giao từng đề nghị, hoặc **Tự phân công theo nhóm hàng**.
+  - **Người mua phụ trách theo nhóm hàng**: khai báo cho từng nhóm.
+  - **Chuyển việc** (nghỉ phép, điều chuyển): chuyển đề nghị đang phụ trách, tùy chọn chuyển cả RFQ và đơn hàng đang mở; ghi nhật ký từng chứng từ.
+- Trang đề nghị hiện **Người mua phụ trách** và cho đổi; danh sách đề nghị có thẻ **Tôi phụ trách**.
+- Lập RFQ / đơn hàng từ đề nghị chưa có người phụ trách thì **người lập nhận phụ trách** đề nghị đó. Đổi người phụ trách một đề nghị thì **RFQ và đơn hàng đang mở** lập từ đề nghị đó (do người cũ phụ trách) chuyển theo, có ghi nhật ký.
+
+## 81. Báo cáo thời gian chu kỳ mua sắm
+
+- **Báo cáo → Thời gian chu kỳ mua sắm** (theo ngày đặt PO; lọc nhóm hàng, NCC): thời gian từng khâu – **duyệt đề nghị** (gửi duyệt → duyệt xong), **chờ mua** (duyệt xong → phát hành RFQ, hoặc lập PO khi không chào giá), **chào giá** (phát hành RFQ → lập PO), **duyệt & gửi PO**, **giao hàng** (gửi NCC → nhận đủ) – với trung bình, trung vị, P90.
+- Tỷ lệ **kịp ngày cần hàng** của đề nghị và **NCC giao đúng hẹn**; bảng theo nhóm hàng, người mua, hình thức; NCC giao trễ; 30 đơn có chu kỳ dài nhất.
+- Đơn thuộc gói gom nhiều đề nghị: khâu duyệt và tỷ lệ kịp ngày cần hàng tính **cho từng đề nghị**; khâu chờ mua tính từ đề nghị **duyệt sau cùng**; tổng tính từ đề nghị gửi sớm nhất. Có khâu riêng **NCC xác nhận** (gửi NCC → NCC xác nhận trên cổng) và **giao lần đầu**.
+- Đề nghị duyệt trước khi hệ thống ghi mốc duyệt được điền gần đúng từ bước duyệt cuối trong nhật ký và **đánh dấu là ước tính**; báo cáo nêu số đơn dùng số liệu ước tính.
+
+## 82. Thời gian giao thực tế của NCC và cảnh báo ngày cần hàng
+
+- Bảng so sánh báo giá hiện cho từng NCC **thời gian giao thực tế trung bình**, tỷ lệ trễ và số đơn (24 tháng, đơn đã nhận đủ). NCC cam kết giao nhanh hơn hẳn thực tế trước đây (ít hơn trung bình quá 3 ngày và quá 30%) được đánh dấu "Cam kết … ngày, trước đây trung bình … ngày".
+- Form và trang đề nghị cảnh báo khi **ngày cần hàng** còn ít ngày hơn thời gian điển hình của nhóm hàng (trung vị từ đề nghị đến nhận hàng, cần tối thiểu 3 đơn trong 24 tháng).
+- Tỷ lệ trễ tính cả đơn **đã quá ngày giao hẹn mà chưa nhận đủ**; có thêm thời gian **giao lần đầu**. Thời gian giao trung bình tính trên đơn đã nhận đủ.
+- Số liệu thời gian mua theo nhóm hàng được lưu tạm và **tự làm mới khi có phiếu nhận hoặc đơn hàng mới**.

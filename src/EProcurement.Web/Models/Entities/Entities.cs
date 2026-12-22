@@ -105,6 +105,9 @@ public class Category
     /// <summary>Nhóm cấp trên (phân cấp hàng hóa dịch vụ); null = nhóm gốc</summary>
     [Display(Name = "Nhóm cấp trên")] public int? ParentId { get; set; }
     public Category? Parent { get; set; }
+    /// <summary>Người mua phụ trách nhóm hàng: đề nghị đã duyệt tự giao cho người này (nhóm con kế thừa nhóm cha)</summary>
+    [Display(Name = "Người mua phụ trách")] public int? DefaultBuyerId { get; set; }
+    public AppUser? DefaultBuyer { get; set; }
     public ICollection<Category> Children { get; set; } = new List<Category>();
     [Display(Name = "Thứ tự")] public int SortOrder { get; set; }
     [StringLength(500)][Display(Name = "Mô tả")] public string? Description { get; set; }
@@ -299,6 +302,14 @@ public class PurchaseRequest : IVersioned, IEntityScoped
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? SubmittedAt { get; set; }
+    /// <summary>Thời điểm được duyệt xong (tự ghi khi chuyển sang Đã duyệt) – dùng tính thời gian chu kỳ mua sắm</summary>
+    public DateTime? ApprovedAt { get; set; }
+    /// <summary>Thời điểm duyệt được điền gần đúng từ nhật ký (đề nghị duyệt trước khi hệ thống ghi mốc này)</summary>
+    public bool ApprovedAtEstimated { get; set; }
+    /// <summary>Người mua phụ trách xử lý đề nghị đã duyệt</summary>
+    [Display(Name = "Người mua phụ trách")] public int? AssignedBuyerId { get; set; }
+    public AppUser? AssignedBuyer { get; set; }
+    public DateTime? AssignedAt { get; set; }
 
     [Display(Name = "Hình thức lựa chọn NCC")]
     public ProcurementMethod? Method { get; set; }

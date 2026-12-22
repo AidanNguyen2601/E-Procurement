@@ -215,6 +215,8 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<PurchaseRequest>().HasIndex(x => x.Number).IsUnique();
         // Chỉ mục theo trạng thái cho các màn hình đếm / lọc chờ xử lý (Dashboard, Hộp duyệt, Gói mua sắm) – tránh quét toàn bảng khi dữ liệu lớn
         modelBuilder.Entity<PurchaseRequest>().HasIndex(x => new { x.Status, x.CreatedAt });
+        modelBuilder.Entity<PurchaseRequest>().HasOne(x => x.AssignedBuyer).WithMany().HasForeignKey(x => x.AssignedBuyerId);
+        modelBuilder.Entity<Category>().HasOne(x => x.DefaultBuyer).WithMany().HasForeignKey(x => x.DefaultBuyerId);
         modelBuilder.Entity<PurchaseOrder>().HasIndex(x => new { x.Status, x.DeliveryDate });
         modelBuilder.Entity<PurchaseOrder>().HasIndex(x => new { x.Status, x.OrderDate });
         modelBuilder.Entity<Invoice>().HasIndex(x => new { x.Status, x.InvoiceDate });
@@ -416,6 +418,8 @@ public class EProcDbContext : DbContext
 
     private void StampAndGuardEntities()
     {
+        // đề nghị vừa được duyệt: ghi thời điểm duyệt, tự giao cho người mua phụ trách nhóm hàng (trước khi gán pháp nhân cho thông báo mới)
+        EProcurement.Web.Infrastructure.BuyerAssignment.OnApproved(this);
         var work = _entity?.WorkId ?? EProcurement.Web.Infrastructure.LegalEntities.RootId;
         foreach (var e in ChangeTracker.Entries<IEntityScoped>())
         {
