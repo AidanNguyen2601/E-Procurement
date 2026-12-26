@@ -16,6 +16,7 @@ Lược đồ CSDL quản lý bằng **EF Core migration** (`src/EProcurement.We
 
 ```powershell
 dotnet tool restore                                   # lần đầu (công cụ dotnet-ef nằm trong dotnet-tools.json)
+dotnet restore src/EProcurement.Web                   # dotnet-ef 10 cần dự án đã restore (cần .NET 10 SDK)
 dotnet tool run dotnet-ef migrations add TenMigration --project src/EProcurement.Web --output-dir Data/Migrations
 dotnet tool run dotnet-ef migrations script --idempotent --project src/EProcurement.Web   # xem / xuất script SQL để DBA rà soát
 ```
