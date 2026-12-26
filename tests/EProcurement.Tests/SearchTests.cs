@@ -50,7 +50,7 @@ public class SearchTests
         Assert.Equal("PO-2026-0008", (await Run(svc, "NCC thử", buyer)).Single(g => g.Key == "PurchaseOrders").Hits.Single().Number);   // theo tên NCC của đơn
         Assert.Equal("NCC001", (await Run(svc, "0100000001", buyer)).Single(g => g.Key == "Vendors").Hits.Single().Number);
         Assert.Equal("LAP", (await Run(svc, "8930001112223", buyer)).Single(g => g.Key == "Items").Hits.Single().Number);
-        Assert.Empty((await Run(svc, "893000111", buyer)).Where(g => g.Key == "Items"));                                                // mã vạch phải khớp đúng, không khớp một phần
+        Assert.DoesNotContain(await Run(svc, "893000111", buyer), g => g.Key == "Items");                                                // mã vạch phải khớp đúng, không khớp một phần
         Assert.Equal("RFQ-2026-0003", (await Run(svc, "văn phòng", buyer)).Single(g => g.Key == "Rfqs").Hits.Single().Number);
         Assert.All((await Run(svc, "laptop", buyer)).SelectMany(g => g.Hits), h => Assert.StartsWith("/", h.Url));
     }

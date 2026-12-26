@@ -9,5 +9,5 @@ public class DesignTimeFactory : IDesignTimeDbContextFactory<EProcDbContext>
 {
     public EProcDbContext CreateDbContext(string[] args) =>
         new(new DbContextOptionsBuilder<EProcDbContext>().UseSqlServer(
-            Environment.GetEnvironmentVariable("EPROC_DESIGN_CONNECTION") ?? "Server=.;Database=EPROC_DESIGN;Trusted_Connection=True;TrustServerCertificate=True").Options);
+            Environment.GetEnvironmentVariable("EPROC_DESIGN_CONNECTION") ?? "Server=.;Database=EPROC_DESIGN;Trusted_Connection=True;TrustServerCertificate=True", sql => sql.UseCompatibilityLevel(160)).Options);
 }

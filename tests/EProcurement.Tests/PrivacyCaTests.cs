@@ -90,7 +90,7 @@ public class CaRulesTests
         using var oKey = RSA.Create(2048);
         var oReq = new CertificateRequest("CN=Tự ký lạ", oKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         var other = oReq.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
-        return (new X509Certificate2(ca.Export(X509ContentType.Cert)), leaf, new X509Certificate2(other.Export(X509ContentType.Pfx)));
+        return (X509CertificateLoader.LoadCertificate(ca.Export(X509ContentType.Cert)), leaf, X509CertificateLoader.LoadPkcs12(other.Export(X509ContentType.Pfx), null));
     }
 
     private static readonly byte[] Content = Encoding.UTF8.GetBytes("{\"Number\":\"HD-001\",\"Value\":1000000}");

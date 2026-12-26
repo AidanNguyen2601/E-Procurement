@@ -1,4 +1,4 @@
-# E-Procurement — ASP.NET Core 8 MVC + SQL Server
+# E-Procurement — ASP.NET Core 10 MVC + SQL Server
 
 Hệ thống mua sắm điện tử cơ bản, số hóa quy trình từ đề nghị mua hàng đến nhận hàng và đánh giá nhà cung cấp.
 
@@ -134,7 +134,7 @@ Số chứng từ tự sinh: `PR-2026-0001`, `RFQ-…`, `PO-…`, `GRN-…`. M�
 
 ## 3. Chạy
 
-**Visual Studio / dotnet:** sửa `ConnectionStrings:EProcConnection` trong `appsettings.json` → `cd src/EProcurement.Web && dotnet run`. Lần đầu tự tạo database `EPROC_DB` + dữ liệu mẫu (7 người dùng, 6 nhóm hàng, 14 mặt hàng, 8 NCC, 7 PR ở đủ trạng thái, 2 RFQ, 6 PO, 5 phiếu nhận hàng).
+**Visual Studio / dotnet** (cần .NET 10 SDK – `global.json` chốt SDK 10.0.x): sửa `ConnectionStrings:EProcConnection` trong `appsettings.json` → `cd src/EProcurement.Web && dotnet run`. Lần đầu tự tạo database `EPROC_DB` + dữ liệu mẫu (7 người dùng, 6 nhóm hàng, 14 mặt hàng, 8 NCC, 7 PR ở đủ trạng thái, 2 RFQ, 6 PO, 5 phiếu nhận hàng).
 
 **Docker – dùng chung SQL Server (giống HRM, CRM):** double-click `run-eproc-B.cmd`. Script tự tìm SQL Server đang chạy, tạo login riêng `eproc_app`, chọn port trống từ 8110, build & chạy `eproc-web`.
 
@@ -167,7 +167,7 @@ Số chứng từ tự sinh: `PR-2026-0001`, `RFQ-…`, `PO-…`, `GRN-…`. M�
 ```
 dotnet test tests/EProcurement.Tests
 ```
-Test đơn vị cho quy tắc nghiệp vụ và phân quyền (hơn 700 test; không cài .NET thì chạy `bash scripts/test-docker.sh`). Kiểm thử trình duyệt: `tests/e2e` (`bash tests/e2e/run.sh`). Ứng dụng điện thoại: `flutter test` trong `mobile/`.
+Test đơn vị cho quy tắc nghiệp vụ và phân quyền (hơn 900 test; không cài .NET 10 SDK thì chạy `bash scripts/test-docker.sh`). Kiểm thử trình duyệt: `tests/e2e` (`bash tests/e2e/run.sh`). Ứng dụng điện thoại: `flutter test` trong `mobile/`.
 
 ## 6. Việc còn lại
 

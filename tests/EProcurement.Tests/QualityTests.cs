@@ -78,7 +78,7 @@ public class QualityRulesTests
         };
         var v = Sod.Evaluate(d, new SodSettings()).Where(x => x.Rule == Sod.ReceiveInspect).ToList();
         Assert.Single(v); Assert.Equal("KT-1", v[0].DocNumber);
-        Assert.Empty(Sod.Evaluate(d, new SodSettings { Rules = { new SodRuleSetting { Key = Sod.ReceiveInspect, Mode = SodMode.Off } } }).Where(x => x.Rule == Sod.ReceiveInspect));
+        Assert.DoesNotContain(Sod.Evaluate(d, new SodSettings { Rules = { new SodRuleSetting { Key = Sod.ReceiveInspect, Mode = SodMode.Off } } }), x => x.Rule == Sod.ReceiveInspect);
     }
 
     [Fact]
