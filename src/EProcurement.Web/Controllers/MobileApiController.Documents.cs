@@ -71,7 +71,7 @@ public partial class MobileApiController
             case "rfq":
             {
                 var r = await _db.Rfqs.AsNoTracking().Include(x => x.Buyer).Include(x => x.ProposedVendor).Include(x => x.PurchaseRequest).Include(x => x.Vendors).ThenInclude(v => v.Vendor)
-                    .Include(x => x.Lines).Include(x => x.Awards).ThenInclude(a => a.Vendor).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
+                    .Include(x => x.Lines).Include(x => x.Awards).ThenInclude(a => a.Vendor).AsSplitQuery().Where(x => x.Id == id).OrderBy(x => x.Id).FirstOrDefaultAsync();
                 if (r == null) return missing;
                 // chỉ công khai giá khi đã mở báo giá (trạng thái chờ duyệt trở đi)
                 var priced = r.Status is RfqStatus.PendingApproval or RfqStatus.Awarded;

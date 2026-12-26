@@ -14,7 +14,7 @@ public static class RfqRemainders
     public static async Task<Rfq?> OrderCancelledAsync(EProcDbContext db, PurchaseOrder po)
     {
         if (po.RfqId == null) return null;
-        var r = await db.Rfqs.Include(x => x.Lines).Include(x => x.Awards).Include(x => x.Vendors).ThenInclude(v => v.QuoteLines).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == po.RfqId);
+        var r = await db.Rfqs.Include(x => x.Lines).Include(x => x.Awards).Include(x => x.Vendors).ThenInclude(v => v.QuoteLines).AsSplitQuery().Where(x => x.Id == po.RfqId).OrderBy(x => x.Id).FirstOrDefaultAsync();
         if (r is not { HasResult: true }) return null;
         if (r.IsSplitAward)
         {

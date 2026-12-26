@@ -95,7 +95,8 @@ public partial class TendersController : ProcControllerBase
     public async Task<IActionResult> BoqCompare(int id, bool csv = false)
     {
         var t = await VisibleWithEvaluation().Include(x => x.Lines).Include(x => x.Bidders).ThenInclude(b => b.Lines).FirstOrDefaultAsync(x => x.Id == id);
-        if (t == null) return NotFound();
+        // gói có tồn tại nhưng người dùng không thuộc mua hàng / tổ chuyên gia / thẩm định: báo không có quyền như trang chi tiết, không báo "không tìm thấy"
+        if (t == null) return await Db.Tenders.AnyAsync(x => x.Id == id) ? Forbid() : NotFound();
         if (!TenderEvaluation.PricesVisible(t)) { TempData["Error"] = I18n.T("Giá dự thầu chỉ được xem sau khi mở thầu (hai túi hồ sơ: sau khi mở hồ sơ tài chính)."); return RedirectToAction(nameof(Details), new { id }); }
         var res = BoqBid.Build(t, t.Bidders.Where(b => b.Submitted && b.Valid != false && b.Qualified != false));
         if (csv)

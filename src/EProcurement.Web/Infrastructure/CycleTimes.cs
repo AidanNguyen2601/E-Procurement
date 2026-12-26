@@ -62,10 +62,12 @@ public static class CycleTimes
     }
 
     /// <summary>Đơn hàng đặt trong khoảng [from, to] (đã duyệt trở lên, không tính đơn hủy) kèm mốc thời gian</summary>
-    public static async Task<List<PoCycle>> LoadAsync(EProcDbContext db, DateTime from, DateTime to)
+    public static async Task<List<PoCycle>> LoadAsync(EProcDbContext db, DateTime from, DateTime to, IReadOnlyCollection<int>? vendorIds = null)
     {
         var end = to.Date.AddDays(1);
-        var pos = await db.PurchaseOrders.AsNoTracking().Where(p => p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled && p.OrderDate >= from.Date && p.OrderDate < end)
+        var vids = vendorIds?.Distinct().ToList();
+        var pos = await db.PurchaseOrders.AsNoTracking().Where(p => p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled && p.OrderDate >= from.Date && p.OrderDate < end)
+            .Where(p => vids == null || p.VendorId != null && vids.Contains(p.VendorId.Value))
             .Select(p => new { p.Id, p.Number, p.PurchaseRequestId, p.PackageId, p.RfqId, p.BuyerId, Buyer = p.Buyer!.FullName, p.Method, p.VendorId, Vendor = p.Vendor != null ? p.Vendor.Name : "—",
                 p.CreatedAt, p.OrderDate, p.IssuedAt, p.VendorConfirmedAt, p.DeliveryDate, Full = p.Status == PoStatus.Received || p.ClosedShortAt != null }).ToListAsync();
         if (pos.Count == 0) return new();
@@ -97,7 +99,7 @@ public static class CycleTimes
     public static async Task<Dictionary<int, VendorLead>> VendorLeadAsync(EProcDbContext db, IReadOnlyCollection<int> vendorIds)
     {
         // đơn đã nhận đủ, cùng đơn đã quá hạn giao mà chưa nhận đủ (tính là trễ)
-        var rows = (await LoadAsync(db, DateTime.Today.AddMonths(-24), DateTime.Today)).Where(c => c.VendorId is int v && vendorIds.Contains(v) && (c.FullyReceived || c.OverdueOpen)).ToList();
+        var rows = (await LoadAsync(db, DateTime.Today.AddMonths(-24), DateTime.Today, vendorIds)).Where(c => c.VendorId is int v && vendorIds.Contains(v) && (c.FullyReceived || c.OverdueOpen)).ToList();
         return rows.GroupBy(c => c.VendorId!.Value).ToDictionary(g => g.Key, g => VendorLead.From(g.ToList()));
     }
 

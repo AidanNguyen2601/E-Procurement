@@ -16,7 +16,8 @@ public static class Packages
         var q = db.ProcurementPackages.Include(p => p.PurchaseRequests).ThenInclude(r => r.Lines)
             .Include(p => p.PurchaseRequests).ThenInclude(r => r.Requester)
             .Include(p => p.SelectionPlan).Include(p => p.Buyer).Include(p => p.ExtraFields).AsSplitQuery();
-        return (track ? q : q.AsNoTracking()).FirstOrDefaultAsync(p => p.Id == id);
+        // truy vấn tách: sắp xếp để EF không cảnh báo lấy dòng đầu khi chưa sắp xếp (lọc theo khóa nên kết quả vẫn duy nhất)
+        return (track ? q : q.AsNoTracking()).Where(p => p.Id == id).OrderBy(p => p.Id).FirstOrDefaultAsync();
     }
 
     /// <summary>PR đại diện (PR đầu tiên) – gắn vào hồ sơ để các luồng theo PR vẫn chạy</summary>

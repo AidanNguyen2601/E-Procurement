@@ -123,7 +123,7 @@ public class PriceBankController : ProcControllerBase
         ViewBag.Units = await new CatalogService(Db).NamesAsync(CatalogType.Unit);
         ViewBag.Tenders = new SelectList(await Db.Tenders.Where(t => t.Status != TenderStatus.Cancelled || t.Id == f.TenderId).OrderByDescending(t => t.Id).Take(300).Select(t => new { t.Id, Name = t.Number + " – " + t.Title }).ToListAsync(), "Id", "Name", f.TenderId);
         ViewBag.Contracts = new SelectList(await Db.Contracts.OrderByDescending(c => c.Id).Take(300).Select(c => new { c.Id, Name = c.Number + " – " + c.Title }).ToListAsync(), "Id", "Name", f.ContractId);
-        ViewBag.SubCodes = await Db.PriceRecords.Where(r => r.SubCode != null && (f.ItemId == 0 || r.ItemId == f.ItemId)).Select(r => r.SubCode!).Distinct().Take(100).ToListAsync();
+        ViewBag.SubCodes = await Db.PriceRecords.Where(r => r.SubCode != null && (f.ItemId == 0 || r.ItemId == f.ItemId)).Select(r => r.SubCode!).Distinct().OrderBy(x => x).Take(100).ToListAsync();
         ViewBag.Regions = await Db.PriceRecords.Where(r => r.Region != null).Select(r => r.Region!).Distinct().OrderBy(x => x).Take(100).ToListAsync();
     }
 

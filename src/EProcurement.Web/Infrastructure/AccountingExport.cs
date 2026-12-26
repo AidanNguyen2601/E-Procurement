@@ -229,7 +229,6 @@ public class AccountingExportService
     {
         var s = await SettingsAsync(); var p = new Preview();
         var f = from.Date; var t = to.Date.AddDays(1);
-        bool Pick(int? batch) => onlyBatch.HasValue ? batch == onlyBatch : batch == null;
 
         var invs = await _db.Invoices.AsNoTracking().Include(i => i.Vendor)
             .Where(i => (onlyBatch != null ? i.AccountingBatchId == onlyBatch : i.AccountingBatchId == null && i.InvoiceDate >= f && i.InvoiceDate < t) && AccountingRules.ExportableInvoice.Contains(i.Status)).OrderBy(i => i.InvoiceDate).ToListAsync();
@@ -238,7 +237,7 @@ public class AccountingExportService
             .Select(l => new { l.InvoiceId, l.Amount, Cat = l.PurchaseOrderLine!.Item!.Category!.Code }).ToListAsync();
         foreach (var i in invs)
         {
-            var r = AccountingRules.ForInvoice(i, i.Vendor!, lineRows.Where(x => x.InvoiceId == i.Id).Select(x => (x.Cat, x.Amount)).ToList(), s);
+            var r = AccountingRules.ForInvoice(i, i.Vendor!, lineRows.Where(x => x.InvoiceId == i.Id).Select(x => ((string?)x.Cat, x.Amount)).ToList(), s);
             if (r.Ok) { p.Lines.AddRange(r.Lines); p.InvoiceIds.Add(i.Id); } else p.Problems.Add(("Hóa đơn", i.Number, r.Problem!));
         }
         var pays = await _db.Payments.AsNoTracking().Include(x => x.Vendor)
@@ -263,7 +262,7 @@ public class AccountingExportService
         foreach (var x in lcs)
         {
             var provider = x.Vendor ?? new Vendor { Code = "", Name = x.ProviderName ?? "" };
-            var r = AccountingRules.ForLandedCost(x, provider, lcLines.Where(l => l.LandedCostId == x.Id).Select(l => (l.Cat, l.Amount)).ToList(), s);
+            var r = AccountingRules.ForLandedCost(x, provider, lcLines.Where(l => l.LandedCostId == x.Id).Select(l => ((string?)l.Cat, l.Amount)).ToList(), s);
             if (r.Ok) { p.Lines.AddRange(r.Lines); p.LandedCostIds.Add(x.Id); } else p.Problems.Add(("Chi phí mua hàng", x.Number, r.Problem!));
         }
         await AddStockAsync(p, s, f, t, onlyBatch);

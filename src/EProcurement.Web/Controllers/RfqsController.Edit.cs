@@ -36,7 +36,7 @@ public partial class RfqsController
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(RfqCreateViewModel vm)
     {
-        var r = await Db.Rfqs.Include(x => x.Lines).Include(x => x.Vendors).ThenInclude(v => v.QuoteLines).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == vm.Id);
+        var r = await Db.Rfqs.Include(x => x.Lines).Include(x => x.Vendors).ThenInclude(v => v.QuoteLines).AsSplitQuery().Where(x => x.Id == vm.Id).OrderBy(x => x.Id).FirstOrDefaultAsync();
         if (r == null) return NotFound();
         if (r.Status != RfqStatus.Draft) return BadRequest();
         vm.Number = r.Number; vm.PackageId = r.PackageId; vm.PurchaseRequestId = r.PurchaseRequestId;   // gói và đề nghị không đổi được

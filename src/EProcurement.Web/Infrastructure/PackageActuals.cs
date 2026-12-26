@@ -66,15 +66,72 @@ public class PackageActualsService
         return (c, map);
     }
 
-    private async Task<Dictionary<int, decimal>> ContractActualQuantitiesAsync(Contract c)
+    /// <summary>Dữ liệu liên quan của một nhóm gói, tải một lần (tránh vài truy vấn cho mỗi gói ở trang tổng hợp)</summary>
+    private sealed class Batch
     {
-        var accs = await _db.BoqAcceptances.AsNoTracking().Include(a => a.Lines).Where(a => a.ContractId == c.Id && a.Status == AcceptanceStatus.Confirmed).ToListAsync();
-        var cum = BoqAcceptances.Cumulative(accs);
+        public Dictionary<int, Tender> Tenders = new();
+        public Dictionary<int, Contract> ContractByTender = new();
+        public ILookup<int, Payment> PaymentsByContract = null!;
+        public ILookup<int, BoqAcceptance> AcceptancesByContract = null!;
+        public ILookup<int, GoodsReceiptLine> ReceiptsByContract = null!;
+        public Dictionary<int, decimal> OrderedByContract = new();
+        public ILookup<int, BoqItem> BoqByPackage = null!;
+        public ILookup<int, PurchaseOrder> OrdersByPackage = null!;
+        public ILookup<int, (int PoLineId, decimal Qty)> ReceivedByPo = null!;
+        public ILookup<int, Payment> PaymentsByPo = null!;
+        public ILookup<int, Rfq> RfqsByPackage = null!;
+        public Dictionary<int, DirectAward> DirectAwards = new();
+    }
+
+    private async Task<Batch> LoadBatchAsync(IReadOnlyCollection<ProcurementPackage> packages)
+    {
+        var ids = packages.Select(p => p.Id).Distinct().ToList();
+        var b = new Batch();
+        // gói thầu mới nhất chưa hủy của từng gói
+        var tenders = await _db.Tenders.AsNoTracking().Include(t => t.Lines).Include(t => t.AwardedVendor).AsSplitQuery()
+            .Where(t => t.PackageId != null && ids.Contains(t.PackageId.Value) && t.Status != TenderStatus.Cancelled).ToListAsync();
+        b.Tenders = tenders.GroupBy(t => t.PackageId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.Id).First());
+        var tenderIds = b.Tenders.Values.Select(t => t.Id).ToList();
+        var contracts = await _db.Contracts.AsNoTracking().Include(c => c.Vendor).Include(c => c.Lines).AsSplitQuery()
+            .Where(c => c.TenderId != null && tenderIds.Contains(c.TenderId.Value)).ToListAsync();
+        b.ContractByTender = contracts.GroupBy(c => c.TenderId!.Value).ToDictionary(g => g.Key, g => g.OrderBy(c => c.Id).First());
+        var contractIds = b.ContractByTender.Values.Select(c => c.Id).ToList();
+        b.PaymentsByContract = (await _db.Payments.AsNoTracking().Where(x => x.ContractId != null && contractIds.Contains(x.ContractId.Value)).ToListAsync()).ToLookup(x => x.ContractId!.Value);
+        b.AcceptancesByContract = (await _db.BoqAcceptances.AsNoTracking().Include(a => a.Lines).Where(a => contractIds.Contains(a.ContractId) && a.Status == AcceptanceStatus.Confirmed).ToListAsync()).ToLookup(a => a.ContractId);
+        b.ReceiptsByContract = (await _db.GoodsReceiptLines.AsNoTracking().Include(g => g.PurchaseOrderLine).Include(g => g.GoodsReceipt).ThenInclude(g => g!.PurchaseOrder)
+            .Where(g => g.GoodsReceipt!.PurchaseOrder!.ContractId != null && contractIds.Contains(g.GoodsReceipt.PurchaseOrder.ContractId.Value) && g.GoodsReceipt.PurchaseOrder.Status != PoStatus.Cancelled).ToListAsync())
+            .ToLookup(g => g.GoodsReceipt!.PurchaseOrder!.ContractId!.Value);
+        b.OrderedByContract = await _db.PurchaseOrders.AsNoTracking().Where(o => o.ContractId != null && contractIds.Contains(o.ContractId.Value) && o.Status >= PoStatus.Approved && o.Status != PoStatus.Cancelled)
+            .GroupBy(o => o.ContractId!.Value).Select(g => new { g.Key, Sum = g.Sum(o => o.SubTotal) }).ToDictionaryAsync(x => x.Key, x => x.Sum);
+        // các gói không qua đấu thầu
+        var other = ids.Where(id => !b.Tenders.ContainsKey(id)).ToList();
+        b.BoqByPackage = (await _db.BoqItems.AsNoTracking().Where(x => other.Contains(x.PackageId)).ToListAsync()).ToLookup(x => x.PackageId);
+        var orders = await _db.PurchaseOrders.AsNoTracking().Include(o => o.Lines).Include(o => o.Vendor).AsSplitQuery()
+            .Where(o => o.PackageId != null && other.Contains(o.PackageId.Value) && o.Status >= PoStatus.Approved && o.Status != PoStatus.Cancelled).OrderBy(o => o.OrderDate).ThenBy(o => o.Id).ToListAsync();
+        b.OrdersByPackage = orders.ToLookup(o => o.PackageId!.Value);
+        var poIds = orders.Select(o => o.Id).ToList();
+        b.ReceivedByPo = (await _db.GoodsReceiptLines.AsNoTracking().Where(g => poIds.Contains(g.PurchaseOrderLine!.PurchaseOrderId))
+            .Select(g => new { g.PurchaseOrderLine!.PurchaseOrderId, g.PurchaseOrderLineId, g.QuantityAccepted }).ToListAsync())
+            .ToLookup(g => g.PurchaseOrderId, g => (g.PurchaseOrderLineId, g.QuantityAccepted));
+        var invoices = await _db.Invoices.AsNoTracking().Where(i => poIds.Contains(i.PurchaseOrderId)).Select(i => new { i.Id, i.PurchaseOrderId }).ToListAsync();
+        var invoiceIds = invoices.Select(i => i.Id).ToList();
+        var poOfInvoice = invoices.ToDictionary(i => i.Id, i => i.PurchaseOrderId);
+        b.PaymentsByPo = (await _db.Payments.AsNoTracking().Where(x => x.InvoiceId != null && invoiceIds.Contains(x.InvoiceId.Value)).ToListAsync()).ToLookup(x => poOfInvoice[x.InvoiceId!.Value]);
+        var cq = packages.Where(p => other.Contains(p.Id) && p.Method == ProcurementMethod.CompetitiveQuotation).Select(p => p.Id).ToList();
+        b.RfqsByPackage = (cq.Count == 0 ? new List<Rfq>() : await _db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.Awards).ThenInclude(a => a.Vendor).AsSplitQuery()
+            .Where(r => r.PackageId != null && cq.Contains(r.PackageId.Value) && (r.Status == RfqStatus.Awarded || r.Status == RfqStatus.PendingApproval)).OrderBy(r => r.Id).ToListAsync()).ToLookup(r => r.PackageId!.Value);
+        var da = packages.Where(p => other.Contains(p.Id) && p.Method == ProcurementMethod.DirectAward).Select(p => p.Id).ToList();
+        b.DirectAwards = da.Count == 0 ? new() : (await _db.DirectAwards.AsNoTracking().Include(d => d.Vendor).Where(d => d.PackageId != null && da.Contains(d.PackageId.Value) && d.Status == DirectAwardStatus.Approved).ToListAsync())
+            .GroupBy(d => d.PackageId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(d => d.Id).First());
+        return b;
+    }
+
+    private static Dictionary<int, decimal> ContractActualQuantities(Contract c, Batch b)
+    {
+        var cum = BoqAcceptances.Cumulative(b.AcceptancesByContract[c.Id]);
         if (cum.Count > 0 || c.Lines.Any(l => l.BoqCode != null)) return cum;
-        var recv = await _db.GoodsReceiptLines.AsNoTracking().Include(g => g.PurchaseOrderLine).Include(g => g.GoodsReceipt).ThenInclude(g => g!.PurchaseOrder)
-            .Where(g => g.GoodsReceipt!.PurchaseOrder!.ContractId == c.Id && g.GoodsReceipt.PurchaseOrder.Status != PoStatus.Cancelled).ToListAsync();
         var map = new Dictionary<int, decimal>();
-        foreach (var r in recv)
+        foreach (var r in b.ReceiptsByContract[c.Id])
         {
             var pl = r.PurchaseOrderLine!;
             var cl = c.Lines.FirstOrDefault(l => (pl.ItemId != null && l.ItemId == pl.ItemId) || l.Description == pl.Description);
@@ -85,26 +142,28 @@ public class PackageActualsService
 
     public async Task<PackageActualsView?> BuildAsync(int packageId)
     {
-        var p = await _db.ProcurementPackages.AsNoTracking().Include(x => x.PurchaseRequests).ThenInclude(r => r.Lines).Include(x => x.Buyer).Include(x => x.ExtraFields).FirstOrDefaultAsync(x => x.Id == packageId);
+        var p = await _db.ProcurementPackages.AsNoTracking().Include(x => x.PurchaseRequests).ThenInclude(r => r.Lines).Include(x => x.Buyer).Include(x => x.ExtraFields).AsSplitQuery()
+            .Where(x => x.Id == packageId).OrderBy(x => x.Id).FirstOrDefaultAsync();
         return p == null ? null : await BuildAsync(p);
     }
 
-    public async Task<PackageActualsView> BuildAsync(ProcurementPackage p)
+    public async Task<PackageActualsView> BuildAsync(ProcurementPackage p) => Build(p, await LoadBatchAsync(new[] { p }));
+
+    private static PackageActualsView Build(ProcurementPackage p, Batch b)
     {
         var v = new PackageActualsView { Package = p };
-        var tender = await _db.Tenders.AsNoTracking().Include(t => t.Lines).Include(t => t.AwardedVendor)
-            .Where(t => t.PackageId == p.Id && t.Status != TenderStatus.Cancelled).OrderByDescending(t => t.Id).FirstOrDefaultAsync();
+        var tender = b.Tenders.GetValueOrDefault(p.Id);
 
         if (tender != null)
         {
             v.Tender = tender;
-            var contract = await _db.Contracts.AsNoTracking().Include(c => c.Vendor).Include(c => c.Lines).FirstOrDefaultAsync(c => c.TenderId == tender.Id);
+            var contract = b.ContractByTender.GetValueOrDefault(tender.Id);
             if (contract != null)
             {
                 contract.Lines = contract.Lines.OrderBy(l => l.SortOrder).ToList();
-                var pays = await _db.Payments.AsNoTracking().Where(x => x.ContractId == contract.Id).ToListAsync();
-                v.Result = BoqActuals.Build(contract, tender.Lines.ToList(), await ContractActualQuantitiesAsync(contract), pays);
-                v.Result.OrderedTotal = await _db.PurchaseOrders.AsNoTracking().Where(o => o.ContractId == contract.Id && o.Status >= PoStatus.Approved && o.Status != PoStatus.Cancelled).SumAsync(o => (decimal?)o.SubTotal) ?? 0;
+                var pays = b.PaymentsByContract[contract.Id].ToList();
+                v.Result = BoqActuals.Build(contract, tender.Lines.ToList(), ContractActualQuantities(contract, b), pays);
+                v.Result.OrderedTotal = b.OrderedByContract.GetValueOrDefault(contract.Id);
                 v.Contract = contract; v.HasCommitment = true; v.CommitmentLabel = "Giá hợp đồng hiện hành";
             }
             else v.Result = BoqActuals.EstimateOnly(tender.Lines.ToList());
@@ -114,21 +173,16 @@ public class PackageActualsService
         }
         else
         {
-            var boq = await _db.BoqItems.AsNoTracking().Where(b => b.PackageId == p.Id).ToListAsync();
-            var est = EstimateLines(p, boq);
-            var orders = await _db.PurchaseOrders.AsNoTracking().Include(o => o.Lines).Include(o => o.Vendor)
-                .Where(o => o.PackageId == p.Id && o.Status >= PoStatus.Approved && o.Status != PoStatus.Cancelled).OrderBy(o => o.OrderDate).ToListAsync();
+            var est = EstimateLines(p, b.BoqByPackage[p.Id].ToList());
+            var orders = b.OrdersByPackage[p.Id].ToList();
             v.Orders = orders;
             if (orders.Count > 0)
             {
                 var (synthetic, map) = AggregateOrders(orders);
-                var poLineIds = map.Keys.ToList();
-                var received = await _db.GoodsReceiptLines.AsNoTracking().Where(g => poLineIds.Contains(g.PurchaseOrderLineId)).Select(g => new { g.PurchaseOrderLineId, g.QuantityAccepted }).ToListAsync();
                 var actual = new Dictionary<int, decimal>();
-                foreach (var r in received) actual[map[r.PurchaseOrderLineId]] = actual.GetValueOrDefault(map[r.PurchaseOrderLineId]) + r.QuantityAccepted;
-                var poIds = orders.Select(o => o.Id).ToList();
-                var invoiceIds = await _db.Invoices.AsNoTracking().Where(i => poIds.Contains(i.PurchaseOrderId)).Select(i => i.Id).ToListAsync();
-                var pays = await _db.Payments.AsNoTracking().Where(x => x.InvoiceId != null && invoiceIds.Contains(x.InvoiceId.Value)).ToListAsync();
+                foreach (var (lineId, qty) in orders.SelectMany(o => b.ReceivedByPo[o.Id]))
+                    if (map.TryGetValue(lineId, out var sid)) actual[sid] = actual.GetValueOrDefault(sid) + qty;
+                var pays = orders.SelectMany(o => b.PaymentsByPo[o.Id]).ToList();
                 v.Result = BoqActuals.Build(synthetic, est, actual, pays);
                 v.Result.OrderedTotal = orders.Sum(o => o.SubTotal);
                 v.HasCommitment = true; v.CommitmentLabel = "Giá trị đơn hàng";
@@ -140,8 +194,7 @@ public class PackageActualsService
                 case ProcurementMethod.CompetitiveQuotation:
                 {
                     // gói có thể có thêm các RFQ mời bổ sung cho phần chưa có NCC: cộng mọi kết quả đang có hiệu lực
-                    var rfqs = (await _db.Rfqs.AsNoTracking().Include(r => r.Vendors).Include(r => r.AwardedVendor).Include(r => r.Awards).ThenInclude(a => a.Vendor).AsSplitQuery()
-                        .Where(r => r.PackageId == p.Id && (r.Status == RfqStatus.Awarded || r.Status == RfqStatus.PendingApproval)).OrderBy(r => r.Id).ToListAsync()).Where(r => r.HasResult && r.WonNames != null).ToList();
+                    var rfqs = b.RfqsByPackage[p.Id].Where(r => r.HasResult && r.WonNames != null).ToList();
                     v.SelectedLabel = "Giá báo giá được chọn";
                     if (rfqs.Count > 0)
                     {
@@ -151,7 +204,7 @@ public class PackageActualsService
                 }
                 case ProcurementMethod.DirectAward:
                 {
-                    var da = await _db.DirectAwards.AsNoTracking().Include(d => d.Vendor).Where(d => d.PackageId == p.Id && d.Status == DirectAwardStatus.Approved).OrderByDescending(d => d.Id).FirstOrDefaultAsync();
+                    var da = b.DirectAwards.GetValueOrDefault(p.Id);
                     v.SelectedLabel = "Giá chỉ định sau thương thảo";
                     if (da != null) { v.DirectAwardId = da.Id; v.HasSelection = true; v.Vendor = da.Vendor?.Name; v.Result.AwardPrice = da.NegotiatedTotal; }
                     break;
@@ -168,19 +221,16 @@ public class PackageActualsService
         return v;
     }
 
-    /// <summary>Tổng hợp các gói đã chọn được nhà cung cấp (lọc theo hình thức / lĩnh vực)</summary>
+    /// <summary>Tổng hợp các gói đã chọn được nhà cung cấp (lọc theo hình thức / lĩnh vực); dữ liệu liên quan tải theo lô</summary>
     public async Task<List<PackageActualsView>> SummaryAsync(ProcurementMethod? method, string? field, int take = 300)
     {
         var q = _db.ProcurementPackages.AsNoTracking().Include(x => x.PurchaseRequests).ThenInclude(r => r.Lines).Include(x => x.Buyer)
             .Where(p => p.Status != PackageStatus.Cancelled && p.Status != PackageStatus.Draft && p.Status != PackageStatus.InPlan);
         if (method.HasValue) q = q.Where(p => p.Method == method);
         if (!string.IsNullOrEmpty(field)) q = q.Where(p => p.Field == field || p.ExtraFields.Any(f => f.Field == field));
-        var list = new List<PackageActualsView>();
-        foreach (var p in await q.OrderByDescending(p => p.CreatedAt).Take(take).AsSplitQuery().ToListAsync())
-        {
-            var v = await BuildAsync(p);
-            if (v.HasSelection) list.Add(v);
-        }
-        return list;
+        var packages = await q.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).Take(take).AsSplitQuery().ToListAsync();
+        if (packages.Count == 0) return new();
+        var b = await LoadBatchAsync(packages);
+        return packages.Select(p => Build(p, b)).Where(v => v.HasSelection).ToList();
     }
 }
