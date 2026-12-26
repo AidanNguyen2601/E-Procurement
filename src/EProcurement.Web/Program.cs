@@ -14,7 +14,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<EProcurement.Web.Infrastructure.ConcurrencyInterceptor>();
 builder.Services.AddSingleton<EProcurement.Web.Infrastructure.AuditInterceptor>();
 builder.Services.AddDbContext<EProcDbContext>((sp, options) =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("EProcConnection"))
+    options.UseSqlServer(builder.Configuration.GetConnectionString("EProcConnection"), sql => sql.UseCompatibilityLevel(160))   // SQL Server 2022
         .AddInterceptors(sp.GetRequiredService<EProcurement.Web.Infrastructure.ConcurrencyInterceptor>(), sp.GetRequiredService<EProcurement.Web.Infrastructure.AuditInterceptor>())
         .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 

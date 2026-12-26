@@ -59,7 +59,7 @@ public static class SampleCompliance
             leafReq.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation, true));
             using var leafPub = leafReq.Create(ca, DateTimeOffset.UtcNow.AddDays(-30), DateTimeOffset.UtcNow.AddYears(1), Guid.NewGuid().ToByteArray());
             using var leaf = leafPub.CopyWithPrivateKey(leafKey);
-            var caPublic = new X509Certificate2(ca.Export(X509ContentType.Cert));
+            var caPublic = X509CertificateLoader.LoadCertificate(ca.Export(X509ContentType.Cert));
             db.TrustedCas.Add(new TrustedCa { Subject = caPublic.Subject, Thumbprint = caPublic.Thumbprint, CertificateData = caPublic.RawData, NotAfter = caPublic.NotAfter, Note = Marker + " CA thử nghiệm – không dùng cho môi trường thật", AddedById = admin.Id });
             await db.SaveChangesAsync();
             var content = await new SignatureService(db, new EphemeralDataProtectionProvider()).ContentBytesAsync(DocType.Contract, contract.Id);

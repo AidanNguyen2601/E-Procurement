@@ -101,7 +101,7 @@ public static class CaRules
 
     public static X509Certificate2? ParseCertificate(byte[] data)
     {
-        try { return new X509Certificate2(data); }
+        try { return X509CertificateLoader.LoadCertificate(data); }   // DER hoặc PEM
         catch (CryptographicException) { return null; }
     }
 }
