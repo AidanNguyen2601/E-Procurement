@@ -215,7 +215,7 @@ public class InventoryController : ProcControllerBase
 
     public async Task<IActionResult> Period(int id)
     {
-        var c = await Db.InventoryCloses.AsNoTracking().Include(x => x.ClosedBy).Include(x => x.ReopenedBy).Include(x => x.Lines).ThenInclude(l => l.Item).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
+        var c = await Db.InventoryCloses.AsNoTracking().Include(x => x.ClosedBy).Include(x => x.ReopenedBy).Include(x => x.Lines).ThenInclude(l => l.Item).AsSplitQuery().Where(x => x.Id == id).OrderBy(x => x.Id).FirstOrDefaultAsync();
         if (c == null) return NotFound();
         ViewData["Title"] = I18n.T("Khóa sổ kho đến {0}", c.PeriodEnd.ToString("dd/MM/yyyy"));
         return View(c);

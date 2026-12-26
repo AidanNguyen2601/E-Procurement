@@ -268,7 +268,7 @@ public class DataImportController : Controller
                 else r.Errors.Add($"Không có hợp đồng số «{r.Get("contract")}» – nhập hợp đồng trước");
             }
             if (!r.Ok || !found) { lines.Add(Err(r, label)); continue; }
-            int cid = c.Id;
+            int cid = c!.Id;
             if (existing.TryGetValue(cid, out var have) && have.Any(m => ImportRules.Norm(m.Name) == ImportRules.Norm(r.Get("name")))) { lines.Add(new Line(r, Outcome.Exists, label, I18n.T("Hợp đồng đã có đợt này – bỏ qua"))); continue; }
             var pct = ImportRules.ParseNumber(r.Get("percent"))!.Value;
             var sum = running.GetValueOrDefault(cid);
@@ -537,7 +537,7 @@ public class DataImportController : Controller
                 foreach (var s in specs!) e.Lines.Add(new ServiceEntryLine { Description = s.Desc, Unit = s.Unit, Quantity = s.Qty, UnitPrice = s.Price, Amount = Math.Round(s.Qty * s.Price), Accepted = s.Ok, Note = s.Note });
                 _db.ServiceEntries.Add(e);
             };
-            foreach (var r in g) lines.Add(new Line(r, Outcome.New, RowLabel(r), r == f ? $"{specs.Count} " + I18n.T("dòng") + $" · {total.ToMoney()} đ · " + I18n.T(confirmed ? "đã xác nhận" : "nháp") : null));
+            foreach (var r in g) lines.Add(new Line(r, Outcome.New, RowLabel(r), r == f ? $"{specs!.Count} " + I18n.T("dòng") + $" · {total.ToMoney()} đ · " + I18n.T(confirmed ? "đã xác nhận" : "nháp") : null));
         }
         return new Plan(lines.OrderBy(l => l.Row.Line).ToList(), apply);
     }

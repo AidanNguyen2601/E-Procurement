@@ -161,7 +161,7 @@ public class StandardPricesController : ProcControllerBase
     }
 
     private Task<StandardPriceList?> LoadAsync(int id) => Db.StandardPriceLists.AsNoTracking().Include(x => x.CreatedBy).Include(x => x.DecidedBy)
-        .Include(x => x.Lines).ThenInclude(l => l.Item).ThenInclude(i => i!.Category).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
+        .Include(x => x.Lines).ThenInclude(l => l.Item).ThenInclude(i => i!.Category).AsSplitQuery().Where(x => x.Id == id).OrderBy(x => x.Id).FirstOrDefaultAsync();
 
     public async Task<IActionResult> Details(int id)
     {

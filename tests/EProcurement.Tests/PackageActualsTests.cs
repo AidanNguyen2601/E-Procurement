@@ -122,6 +122,33 @@ public class PackageActualsTests
     }
 
     [Fact]
+    public async Task Summary_loads_in_batch_but_keeps_each_package_figures_separate()
+    {
+        var c = Setup();
+        var (p1, pr1) = Package(c, ProcurementMethod.DirectPurchase); Order(c, p1, pr1, laptopPrice: 21_000_000);
+        var (p2, pr2) = Package(c, ProcurementMethod.CompetitiveQuotation); Order(c, p2, pr2);
+        var rfq = new Rfq { Number = "RFQ-B", Title = "Chào giá", PurchaseRequestId = pr2.Id, PackageId = p2.Id, BuyerId = c.Buyer.Id, Status = RfqStatus.Awarded, AwardedVendorId = c.Vendor.Id };
+        rfq.Vendors.Add(new RfqVendor { VendorId = c.Vendor.Id, Responded = true, TotalAmount = 196_500_000 });
+        var (p3, _) = Package(c, ProcurementMethod.DirectAward);
+        c.Db.Rfqs.Add(rfq);
+        c.Db.DirectAwards.Add(new DirectAward { Number = "CD-B", Title = "Chỉ định", PackageId = p3.Id, VendorId = c.Vendor.Id, BuyerId = c.Buyer.Id, Justification = "Độc quyền", Status = DirectAwardStatus.Approved, ProposedTotal = 215_000_000, NegotiatedTotal = 205_000_000 });
+        c.Db.SaveChanges();
+        var svc = new PackageActualsService(c.Db);
+        var all = await svc.SummaryAsync(null, null);
+        Assert.Equal(3, all.Count);
+        foreach (var p in new[] { p1, p2, p3 })
+        {
+            var one = (await svc.BuildAsync(p.Id))!; var row = all.Single(v => v.Package.Id == p.Id);
+            Assert.Equal(one.SelectedLabel, row.SelectedLabel); Assert.Equal(one.Result.AwardPrice, row.Result.AwardPrice);
+            Assert.Equal(one.Result.ContractCurrent, row.Result.ContractCurrent); Assert.Equal(one.Result.ActualTotal, row.Result.ActualTotal);
+            Assert.Equal(one.Result.PaidNet, row.Result.PaidNet); Assert.Equal(one.Orders.Count, row.Orders.Count);
+        }
+        Assert.Equal(50_000_000m, all.Single(v => v.Package.Id == p1.Id).Result.PaidNet);      // thanh toán không cộng lẫn sang gói khác
+        Assert.Equal(196_500_000m, all.Single(v => v.Package.Id == p2.Id).Result.AwardPrice);
+        Assert.Equal(205_000_000m, all.Single(v => v.Package.Id == p3.Id).Result.AwardPrice);
+    }
+
+    [Fact]
     public void Orders_are_aggregated_by_item_with_weighted_unit_price()
     {
         var o1 = new PurchaseOrder(); o1.Lines.Add(new PurchaseOrderLine { Id = 1, ItemId = 5, Description = "Laptop", Quantity = 4, UnitPrice = 20_000_000, SortOrder = 1 });

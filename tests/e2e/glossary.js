@@ -46,7 +46,7 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   await autoConfirm(adm);
   await Promise.all([adm.waitForNavigation(), adm.locator('tr.gl-hist-row').first().locator('button:has-text("Khôi phục về trước")').click()]);
   await usr.goto(B + '/Glossary'); ok('khôi phục từ lịch sử: PR hiện lại', (await usr.locator('#pr').count()) === 1);
-  await adm.goto(B + '/Glossary/History?kind=Term&key=PR'); const after = await adm.locator('tr.gl-hist-row').allInnerTexts(); ok('khôi phục cũng được ghi vào lịch sử', after.length === prRows.length + 1 && after[0].includes('Khôi phục'), after.length + ' vs ' + prRows.length);
+  await adm.goto(B + '/Glossary/History?kind=Term&key=PR'); const after = await adm.locator('tr.gl-hist-row').allInnerTexts(); ok('khôi phục cũng được ghi vào lịch sử', after[0].includes('Khôi phục') && (after.length === prRows.length + 1 || after.length === prRows.length && after[1].includes('Ẩn')), after.length + ' vs ' + prRows.length);   // trang chỉ hiện 200 dòng mới nhất: khi đã đủ 200 thì dòng mới đẩy dòng cũ nhất ra
   await Promise.all([adm.waitForNavigation(), adm.locator('tr.gl-hist-row').first().locator('button:has-text("Khôi phục về trước")').click()]);
   await usr.goto(B + '/Glossary'); ok('hoàn tác chính việc khôi phục: PR lại bị ẩn', (await usr.locator('#pr').count()) === 0);
   // quy trình riêng với mã thuật ngữ

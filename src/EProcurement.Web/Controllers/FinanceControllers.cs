@@ -98,7 +98,7 @@ public static class InvoiceFactory
         }
         if (fileBytes != null)
         {
-            inv.Attachment = new InvoiceFile { FileData = fileBytes }; inv.FileName = Path.GetFileName(file.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
+            inv.Attachment = new InvoiceFile { FileData = fileBytes }; inv.FileName = Path.GetFileName(file!.FileName); inv.ContentType = file.ContentType ?? "application/octet-stream";
         }
         var match = await fin.MatchAsync(inv, po, replaced?.Id);
         inv.Status = match.Ok ? InvoiceStatus.Matched : InvoiceStatus.Exception;

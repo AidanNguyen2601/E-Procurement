@@ -9,13 +9,18 @@
 
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.22.0" />
+    <!-- Ghim bản đã vá lỗ hổng của các gói kéo gián tiếp qua Microsoft.Data.SqlClient 5.1.5 (EF Core SqlServer):
+         GHSA-wvxc-855f-jvrv / GHSA-m5vv-6r4h-3vj9 (Azure.Identity, MSAL), GHSA-447r-wph3-92pm (System.Formats.Asn1). Bỏ khi nâng EF Core kéo bản mới hơn. -->
+    <PackageReference Include="Azure.Identity" Version="1.11.4" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="8.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.10">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.61.3" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="System.Formats.Asn1" Version="8.0.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
   </ItemGroup>

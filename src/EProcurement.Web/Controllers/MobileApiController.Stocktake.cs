@@ -36,7 +36,7 @@ public partial class MobileApiController
     public async Task<IActionResult> Stocktake(int id)
     {
         if (!await MayStocktakeAsync()) return Forbid(MobileAuthHandler.SchemeName);
-        var s = await _db.Stocktakes.AsNoTracking().Include(x => x.Warehouse).Include(x => x.Lines).ThenInclude(l => l.Item).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
+        var s = await _db.Stocktakes.AsNoTracking().Include(x => x.Warehouse).Include(x => x.Lines).ThenInclude(l => l.Item).AsSplitQuery().Where(x => x.Id == id).OrderBy(x => x.Id).FirstOrDefaultAsync();
         if (s == null) return NotFound(new { error = I18n.T("Không tìm thấy đợt kiểm kê.") });
         return Ok(new
         {
