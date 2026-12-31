@@ -35,9 +35,13 @@
     </div></div>
 
     <div class="card mb-3"><div class="card-header">@L["2. Hồ sơ mời thầu"]</div><div class="card-body row g-3">
+        @if (ViewBag.CriteriaLoaded is List<string> cl && cl.Count > 0) { <div class="col-12"><div class="alert alert-info small mb-0">@L["Đã nạp sẵn tiêu chí mẫu theo lĩnh vực {0}:", ViewBag.CriteriaFields as string] <b>@string.Join("; ", cl)</b>. @L["Rà soát, sửa cho phù hợp gói trước khi trình duyệt."]</div></div> }
+        else if (!string.IsNullOrEmpty(ViewBag.CriteriaFields as string)) { <div class="col-12 small text-muted">@L["Lĩnh vực của gói: {0} – bộ tiêu chí đúng lĩnh vực được đánh dấu ★ và xếp đầu danh sách chèn.", ViewBag.CriteriaFields as string]</div> }
         <div class="col-12"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><label asp-for="TechnicalRequirements" class="form-label mb-0"></label><span class="ms-auto d-flex gap-2 align-items-center">@await Component.InvokeAsync("RfxPicker", new { target = "TechnicalRequirements" })@await Html.PartialAsync("_CriteriaPicker", ("TenderTechnical", "text", "#TechnicalRequirements"))</span></div><textarea asp-for="TechnicalRequirements" class="form-control" rows="4"></textarea></div>
         <div class="col-12"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><label asp-for="QualificationCriteria" class="form-label mb-0"></label><span class="ms-auto">@await Html.PartialAsync("_CriteriaPicker", ("TenderQualification", "text", "#QualificationCriteria"))</span></div>
             <textarea asp-for="QualificationCriteria" class="form-control" rows="3" placeholder="@L["VD: Đã thực hiện ≥ 2 hợp đồng tương tự trong 3 năm; doanh thu bình quân ≥ …; là đại lý ủy quyền của hãng…"]"></textarea></div>
+        <div class="col-12"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><label asp-for="FinancialCriteria" class="form-label mb-0"></label><span class="ms-auto">@await Html.PartialAsync("_CriteriaPicker", ("TenderFinancial", "text", "#FinancialCriteria"))</span></div>
+            <textarea asp-for="FinancialCriteria" class="form-control" rows="3" placeholder="@L["VD: Sửa lỗi, hiệu chỉnh sai lệch; trừ giá trị giảm giá; cộng ưu đãi; xếp hạng theo giá đánh giá thấp nhất…"]"></textarea></div>
         <div class="col-12"><label asp-for="ContractTerms" class="form-label"></label><textarea asp-for="ContractTerms" class="form-control" rows="2"></textarea></div>
         <div class="col-md-6"><label asp-for="EvaluationMethod" class="form-label"></label>
             <select asp-for="EvaluationMethod" class="form-select" asp-items="Html.GetEnumSelectList<TenderEvaluationMethod>()" id="evalMethod"></select></div>
@@ -49,6 +53,7 @@
         <div class="col-md-4"><label asp-for="BidValidityDays" class="form-label"></label><input asp-for="BidValidityDays" class="form-control" /></div>
         <div class="col-md-4"><label asp-for="PerformanceSecurityPercent" class="form-label"></label><input asp-for="PerformanceSecurityPercent" type="number" step="0.5" class="form-control" /></div>
     </div></div>
+    @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Tender, recordId = Model.Id, edit = true })
 
     <button class="btn btn-primary">@L["Lưu"]</button>
     <a asp-controller="PurchaseRequests" asp-action="Details" asp-route-id="@Model.PurchaseRequestId" class="btn btn-light">@L["Hủy"]</a>

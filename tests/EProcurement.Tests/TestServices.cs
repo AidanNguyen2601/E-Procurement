@@ -46,6 +46,8 @@ public static class TestServices
         s.AddSingleton<BudgetService>();
         s.AddSingleton<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
         s.AddSingleton<SealingService>();
+        s.AddSingleton<ApprovalFlowService>();
+        s.AddSingleton<WithholdingService>();
         if (reader != null) s.AddSingleton(reader); else s.AddSingleton<IInvoiceDocumentReader, ClaudeInvoiceReader>();
         return s.BuildServiceProvider();
     }

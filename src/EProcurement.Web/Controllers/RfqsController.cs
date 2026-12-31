@@ -39,6 +39,7 @@ public partial class RfqsController : ProcControllerBase
         ViewBag.Online = await Db.VendorSubmissions.Where(s => s.RfqVendorId != null && rvIds.Contains(s.RfqVendorId.Value) && s.IsLatest && !s.IsWithdrawn)
             .ToDictionaryAsync(s => s.RfqVendorId!.Value, s => $"Nộp online lần {s.Revision} lúc {s.SubmittedAt:dd/MM HH:mm} · mã {s.Sha256.Substring(0, 10)}…" + (s.UnsealedAt == null ? " · niêm phong" : ""));
         ViewBag.Orders = await Db.PurchaseOrders.AsNoTracking().Where(p => p.RfqId == id && p.Status != PoStatus.Cancelled).OrderBy(p => p.Number).ToListAsync();
+        ViewBag.Steps = await StepsOfAsync(StepProcess.Rfq, id);
         return View(r);
     }
 

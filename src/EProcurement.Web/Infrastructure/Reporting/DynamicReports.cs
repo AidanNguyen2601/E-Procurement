@@ -299,7 +299,8 @@ public static class DynamicReports
         }
     };
 
-    public static DatasetDef? Dataset(string key) => Datasets.FirstOrDefault(d => d.Key == key);
+    /// <param name="sets">Danh mục nguồn kèm trường tùy biến (<see cref="CustomReportFields"/>); null = danh mục cố định</param>
+    public static DatasetDef? Dataset(string key, IReadOnlyList<DatasetDef>? sets = null) => (sets ?? Datasets).FirstOrDefault(d => d.Key == key);
 
     public static string ColumnLabel(DatasetDef ds, DesignColumn c)
     {
@@ -310,10 +311,10 @@ public static class DynamicReports
 
     // ------------------------------------------------------------------ Kiểm tra & sinh SQL
     /// <summary>Kiểm tra thiết kế theo danh mục; trả về danh sách lỗi (rỗng = hợp lệ)</summary>
-    public static List<string> Validate(ReportDesign d)
+    public static List<string> Validate(ReportDesign d, IReadOnlyList<DatasetDef>? sets = null)
     {
         var e = new List<string>();
-        var ds = Dataset(d.Dataset);
+        var ds = Dataset(d.Dataset, sets);
         if (ds == null) { e.Add("Chọn nguồn dữ liệu."); return e; }
         if (d.Columns.Count == 0) e.Add("Chọn ít nhất một cột.");
         if (d.Columns.Count > 30) e.Add("Tối đa 30 cột.");
@@ -387,9 +388,9 @@ public static class DynamicReports
     /// <summary>Sinh câu SELECT có tham số từ thiết kế đã kiểm tra</summary>
     /// <param name="probe">true: lấy dư 1 dòng để biết kết quả có bị cắt (dùng khi chạy trong app)</param>
     /// <param name="companyId">Chỉ lấy dữ liệu của pháp nhân này; null = xem toàn tập đoàn</param>
-    public static BuiltSql Build(ReportDesign d, bool probe = true, int? companyId = null)
+    public static BuiltSql Build(ReportDesign d, bool probe = true, int? companyId = null, IReadOnlyList<DatasetDef>? sets = null)
     {
-        var ds = Dataset(d.Dataset)!;
+        var ds = Dataset(d.Dataset, sets)!;
         var ps = new List<(string, object)>();
         string P(object v) { var n = "@p" + ps.Count; ps.Add((n, v)); return n; }
         var grouped = d.Columns.Any(c => c.Agg != "none");
@@ -443,10 +444,10 @@ public static class DynamicReports
     private static string EscapeLike(string s) => s.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 
     /// <summary>Bản SQL để xuất ra file: khai báo tham số + câu lệnh với tên cột tiếng Việt (chạy được trên SSMS)</summary>
-    public static string ExportSql(ReportDesign d, string? title, int? companyId = null)
+    public static string ExportSql(ReportDesign d, string? title, int? companyId = null, IReadOnlyList<DatasetDef>? sets = null)
     {
-        var b = Build(d, probe: false, companyId);
-        var ds = Dataset(d.Dataset)!;
+        var b = Build(d, probe: false, companyId, sets);
+        var ds = Dataset(d.Dataset, sets)!;
         var sb = new StringBuilder();
         sb.AppendLine($"-- Báo cáo: {title ?? "(chưa đặt tên)"}");
         sb.AppendLine($"-- Nguồn dữ liệu: {ds.Label}");
@@ -472,9 +473,9 @@ public static class DynamicReports
     }
 
     /// <summary>Chạy câu lệnh chỉ-đọc, giới hạn số dòng và thời gian</summary>
-    public static async Task<DynamicResult> RunAsync(DbConnection conn, ReportDesign d, int? companyId)
+    public static async Task<DynamicResult> RunAsync(DbConnection conn, ReportDesign d, int? companyId, IReadOnlyList<DatasetDef>? sets = null)
     {
-        var b = Build(d, companyId: companyId);
+        var b = Build(d, companyId: companyId, sets: sets);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var close = conn.State != ConnectionState.Open;
         if (close) await conn.OpenAsync();

@@ -1,0 +1,52 @@
+@model List<StepDef>
+@{
+    ViewData["Title"] = L["Các bước quy trình"];
+    var errors = ViewBag.Errors as List<string>;
+    var p = (StepProcess)ViewBag.Process;
+    var i = 0;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <div class="btn-group btn-group-sm">
+        @foreach (var x in StepProcess.All) { <a asp-action="ProcessSteps" asp-route-kind="@x.Kind" class="btn @(x == p ? "btn-primary" : "btn-outline-primary")">@L[x.Title]</a> }
+    </div>
+    <a asp-controller="@p.Controller" asp-action="Steps" class="btn btn-light btn-sm ms-auto">@L["Tiến độ từng bước"]: @L[p.Title]</a>
+</div>
+@if (errors?.Count > 0) { <div class="alert alert-danger small"><ul class="mb-0">@foreach (var e in errors) { <li>@e</li> }</ul></div> }
+<div class="alert alert-info small">@L["Hạn mỗi bước = ngày bước trước hoàn thành (chưa xong thì hạn của bước trước) + số ngày dưới đây. Bước có hạn cố định lấy theo dữ liệu chứng từ (thời điểm đóng thầu, hạn nộp báo giá, hạn kiến nghị). Bước hệ thống tự ghi nhận hoàn thành theo dữ liệu chứng từ; bước bổ sung (ví dụ: xin ý kiến pháp chế, họp hội đồng) do người phụ trách đánh dấu hoàn thành."]</div>
+<form method="post">
+<input type="hidden" name="kind" value="@p.Kind" />
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>#</th><th>@L["Bước"]</th><th style="width:140px">@L["Số ngày"]</th><th style="width:120px">@L["Áp dụng"]</th><th>@L["Đứng sau bước"]</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        var n = i++;
+        <tr class="@(s.Custom ? "table-light" : "")">
+            <td>@(n + 1)<input type="hidden" name="steps[@n].Key" value="@s.Key" /><input type="hidden" name="steps[@n].Custom" value="@s.Custom.ToString().ToLower()" /></td>
+            <td>@if (s.Custom) { <input name="steps[@n].Name" value="@s.Name" maxlength="100" class="form-control form-control-sm" placeholder="@L["Xóa tên để bỏ bước"]" /> } else { @L[s.Name] }</td>
+            <td>@if (p.FixedDue(s.Key)) { <span class="small text-muted">@L["theo dữ liệu chứng từ"]</span><input type="hidden" name="steps[@n].Days" value="0" /> }
+                else { <input type="number" min="0" max="365" name="steps[@n].Days" value="@s.Days" class="form-control form-control-sm" /> }</td>
+            <td>@if (!s.Custom && p.IsOptional(s.Key)) { <div class="form-check"><input type="checkbox" class="form-check-input" name="steps[@n].Enabled" value="true" checked="@s.Enabled" id="en-@n" /><input type="hidden" name="steps[@n].Enabled" value="false" /><label class="form-check-label small" for="en-@n">@L["Có"]</label></div> }
+                else { <span class="small text-muted">@(s.Custom ? L["Có"] : L["Bắt buộc"])</span><input type="hidden" name="steps[@n].Enabled" value="true" /> }</td>
+            <td>@if (s.Custom) { <select name="steps[@n].After" class="form-select form-select-sm">@foreach (var x in p.System) { <option value="@x.Key" selected="@(x.Key == s.After)">@L[x.Name]</option> }</select> }</td>
+        </tr>
+    }
+    @for (var k = 0; k < 3; k++)
+    {
+        var n = i + k;
+        <tr class="table-light">
+            <td>+<input type="hidden" name="steps[@n].Custom" value="true" /><input type="hidden" name="steps[@n].Enabled" value="true" /></td>
+            <td><input name="steps[@n].Name" maxlength="100" class="form-control form-control-sm" placeholder="@L["Thêm bước bổ sung…"]" /></td>
+            <td><input type="number" min="0" max="365" name="steps[@n].Days" value="3" class="form-control form-control-sm" /></td>
+            <td></td>
+            <td><select name="steps[@n].After" class="form-select form-select-sm">@foreach (var x in p.System) { <option value="@x.Key" selected="@(x.Key == p.DefaultAfter)">@L[x.Name]</option> }</select></td>
+        </tr>
+    }
+    </tbody>
+</table></div></div>
+<div class="d-flex gap-2">
+    <button class="btn btn-primary">@L["Lưu"]</button>
+    <button name="reset" value="true" class="btn btn-outline-danger" data-confirm="@L["Khôi phục các bước mặc định? Các bước bổ sung sẽ bị xóa."]">@L["Khôi phục mặc định"]</button>
+</div>
+</form>

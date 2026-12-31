@@ -30,6 +30,7 @@
             <tr><td>@l.Description</td><td>@l.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@p.ToMoney()</td><td class="money">@Math.Round(p * l.Quantity, 0).ToMoney()</td></tr>
         }</tbody>
     </table></div></div>
+    @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Contract, recordId = (int?)null, edit = true })
     <button class="btn btn-primary">@L["Ký hợp đồng"]</button>
     <a asp-controller="Tenders" asp-action="Details" asp-route-id="@t.Id" class="btn btn-light">@L["Hủy"]</a>
 </form>

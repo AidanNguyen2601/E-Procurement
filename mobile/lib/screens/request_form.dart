@@ -5,6 +5,7 @@ import '../ui_text.dart';
 
 import '../api.dart';
 import '../format.dart';
+import 'custom_fields.dart';
 
 const priorities = {1: 'Bình thường', 2: 'Khẩn', 3: 'Rất khẩn'};
 
@@ -69,6 +70,26 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
   bool _busy = false;
   String? _error;
   int _savedId = 0;
+  // trường tùy biến: null = chưa tải được (không gửi, máy chủ giữ giá trị cũ)
+  List<Map<String, dynamic>>? _customDefs;
+  late final Map<int, String?> _custom = {
+    for (final e in ((widget.existing?['custom'] as Map?) ?? const {}).entries) int.parse(e.key as String): e.value as String?
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomFields();
+  }
+
+  Future<void> _loadCustomFields() async {
+    try {
+      final defs = await widget.api.list('custom-fields/purchase-request');
+      if (mounted) setState(() => _customDefs = defs);
+    } catch (_) {
+      // máy chủ cũ / mất mạng / dữ liệu lạ: form vẫn dùng được, không gửi trường tùy biến
+    }
+  }
 
   @override
   void dispose() {
@@ -121,6 +142,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
         'purpose': _purpose.text.trim(),
         'lines': [for (final l in _lines) l.toJson()],
         'submit': submit,
+        if (_customDefs != null) 'customFields': {for (final f in _customDefs!) '${f['id']}': _custom[f['id'] as int]},
       });
       if (!mounted) return;
       // vượt ngân sách: đã lưu nháp nhưng chưa gửi – ở lại và báo lý do; lần lưu sau sửa đúng bản đó
@@ -173,6 +195,7 @@ class _RequestFormScreenState extends State<RequestFormScreen> {
             maxLines: 2,
             maxLength: 1000,
             decoration: InputDecoration(labelText: tr('Mục đích sử dụng'))),
+        if (_customDefs != null) CustomFieldsEditor(defs: _customDefs!, values: _custom),
         for (var i = 0; i < _lines.length; i++) _lineCard(i, _lines[i]),
         Wrap(spacing: 8, children: [
           OutlinedButton.icon(

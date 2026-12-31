@@ -17,7 +17,7 @@ namespace EProcurement.Web.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2461,6 +2461,129 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("CriteriaSets");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.CriteriaSetField", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CriteriaSetId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CriteriaSetId", "Field")
+                        .IsUnique();
+
+                    b.ToTable("CriteriaSetFields");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.CustomField", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HelpText")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Options")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Section")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("ShowInList")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Target", "SortOrder");
+
+                    b.ToTable("CustomFields");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.CustomFieldValue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FieldId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldId", "RecordId")
+                        .IsUnique();
+
+                    b.HasIndex("Target", "RecordId");
+
+                    b.ToTable("CustomFieldValues");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.DashboardLayout", b =>
                 {
                     b.Property<int>("Id")
@@ -3663,8 +3786,7 @@ namespace EProcurement.Web.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<int?>("CategoryId")
-                        .IsRequired()
+                    b.Property<int>("CategoryId")
                         .HasColumnType("int");
 
                     b.Property<string>("Code")
@@ -5091,6 +5213,51 @@ namespace EProcurement.Web.Data.Migrations
                     b.ToTable("PriceRecords");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ProcessStepRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("PlannedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StepKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.HasIndex("DocumentType", "DocumentId", "StepKey")
+                        .IsUnique();
+
+                    b.ToTable("ProcessStepRecords");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.ProcurementPackage", b =>
                 {
                     b.Property<int>("Id")
@@ -5426,8 +5593,7 @@ namespace EProcurement.Web.Data.Migrations
                     b.Property<DateTime?>("VendorConfirmedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("VendorId")
-                        .IsRequired()
+                    b.Property<int>("VendorId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("VendorPromisedDate")
@@ -7528,6 +7694,10 @@ namespace EProcurement.Web.Data.Migrations
 
                     b.Property<int>("EvaluationMethod")
                         .HasColumnType("int");
+
+                    b.Property<string>("FinancialCriteria")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<DateTime?>("FinancialOpenedAt")
                         .HasColumnType("datetime2");
@@ -10243,6 +10413,39 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("CreatedBy");
                 });
 
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.CriteriaSetField", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.CriteriaSet", "CriteriaSet")
+                        .WithMany("Fields")
+                        .HasForeignKey("CriteriaSetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CriteriaSet");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.CustomField", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.CustomFieldValue", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.CustomField", "Field")
+                        .WithMany()
+                        .HasForeignKey("FieldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Field");
+                });
+
             modelBuilder.Entity("EProcurement.Web.Models.Entities.DataBreach", b =>
                 {
                     b.HasOne("EProcurement.Web.Models.Entities.AppUser", "CreatedBy")
@@ -11048,6 +11251,17 @@ namespace EProcurement.Web.Data.Migrations
                     b.Navigation("Tender");
 
                     b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EProcurement.Web.Models.Entities.ProcessStepRecord", b =>
+                {
+                    b.HasOne("EProcurement.Web.Models.Entities.AppUser", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("UpdatedBy");
                 });
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.ProcurementPackage", b =>
@@ -12734,6 +12948,8 @@ namespace EProcurement.Web.Data.Migrations
 
             modelBuilder.Entity("EProcurement.Web.Models.Entities.CriteriaSet", b =>
                 {
+                    b.Navigation("Fields");
+
                     b.Navigation("Items");
                 });
 

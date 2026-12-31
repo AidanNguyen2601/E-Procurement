@@ -12,11 +12,12 @@
     <div><label class="form-label small mb-1">@L["Tìm kiếm"]</label><input name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="@L["Tên, mã, MST"]" /></div>
     <div><label class="form-label small mb-1">@L["Trạng thái"]</label><select name="status" class="form-select" asp-items="statusItems"><option value="">@L["-- Tất cả --"]</option></select></div>
     <div><label class="form-label small mb-1">@L["Nhóm hàng"]</label><select name="categoryId" class="form-select"><option value="">@L["-- Tất cả --"]</option>@foreach (var c in cats) { <option value="@c.Id" selected="@(c.Id == catId)">@c.Name</option> }</select></div>
+    <partial name="_CfFilter" />
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a class="btn btn-primary ms-auto" asp-action="Create">@L["+ Đăng ký NCC"]</a> }
 </form>
 <div class="card"><div class="card-body p-0"><table data-paging="off" class="table table-hover mb-0">
-    <thead><tr><th>@L["Mã"]</th><th>@L["Nhà cung cấp"]</th><th>MST</th><th>@L["Nhóm hàng"]</th><th>@L["Liên hệ"]</th><th>@L["Đánh giá"]</th><th class="money">@L["Giá trị đã mua"]</th><th>@L["Trạng thái"]</th></tr></thead>
+    <thead><tr><th>@L["Mã"]</th><th>@L["Nhà cung cấp"]</th><th>MST</th><th>@L["Nhóm hàng"]</th><th>@L["Liên hệ"]</th><th>@L["Đánh giá"]</th><th class="money">@L["Giá trị đã mua"]</th><th>@L["Trạng thái"]</th><partial name="_CfHead" /></tr></thead>
     <tbody>
     @foreach (var v in Model)
     {
@@ -29,6 +30,7 @@
             <td><span class="stars">@v.Rating.Stars()</span></td>
             <td class="money">@(spend.TryGetValue(v.Id, out var s) ? s.ToMoney() : "")</td>
             <td><partial name="_Badge" model="v.Status" /></td>
+            <partial name="_CfCells" model="v.Id" />
         </tr>
     }
     </tbody>

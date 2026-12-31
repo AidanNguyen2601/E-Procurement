@@ -112,6 +112,7 @@ public partial class ContractsController
                 Db.Payments.Add(pay);
                 await Db.SaveChangesAsync();
                 Log(DocType.Payment, pay.Id, I18n.T("Đề nghị thanh toán {0} đ", pay.NetAmount.ToMoney()), pay.Note);
+                await StartPaymentFlowAsync(pay);
             }
             else if (s.PayNow < 0) Log(DocType.Contract, id, I18n.T("Nhà thầu phải hoàn trả {0} đ theo quyết toán {1}", (-s.PayNow).ToMoney(), s.Number));
         }
@@ -144,6 +145,7 @@ public partial class ContractsController
         Db.Payments.Add(pay);
         await Db.SaveChangesAsync();
         Log(DocType.Payment, pay.Id, I18n.T("Đề nghị thanh toán {0} đ", pay.NetAmount.ToMoney()), pay.Note);
+        await StartPaymentFlowAsync(pay);
         Log(DocType.Contract, id, I18n.T("Lập đề nghị hoàn trả tiền giữ lại {0}: {1} đ", pay.Number, amount.ToMoney()));
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0} – chờ Giám đốc duyệt.", pay.Number);
@@ -294,6 +296,7 @@ public partial class ContractsController
         Db.Payments.Add(pay);
         await Db.SaveChangesAsync();
         Log(DocType.Payment, pay.Id, I18n.T("Đề nghị thanh toán {0} đ", pay.NetAmount.ToMoney()), pay.Note);
+        await StartPaymentFlowAsync(pay);
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0} – chờ Giám đốc duyệt.", pay.Number);
         return RedirectToAction("Details", "Payments", new { id = pay.Id });

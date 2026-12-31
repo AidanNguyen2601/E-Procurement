@@ -22,7 +22,9 @@ public class VendorsController : ProcControllerBase
         if (categoryId.HasValue) q = q.Where(v => v.Categories.Any(c => c.CategoryId == categoryId));
         ViewBag.Keyword = keyword; ViewBag.Status = status; ViewBag.CategoryId = categoryId;
         ViewBag.Categories = await Db.Categories.OrderBy(c => c.Name).ToListAsync();
+        q = await CustomFilterAsync(CustomFieldTarget.Vendor, q, v => v.Id);
         var list = await q.OrderBy(v => v.Code).PageAsync(this);
+        await CustomValuesAsync(list.Select(v => v.Id));
         var ids = list.Select(v => v.Id).ToList();
         ViewBag.Spend = await Db.PurchaseOrders.Where(p => p.VendorId != null && ids.Contains(p.VendorId.Value) && p.Status >= PoStatus.Approved && p.Status != PoStatus.Cancelled)
             .GroupBy(p => p.VendorId!.Value).Select(g => new { g.Key, Sum = g.Sum(p => p.SubTotal) }).ToDictionaryAsync(x => x.Key, x => x.Sum);
@@ -128,6 +130,7 @@ public class VendorsController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(model.TaxCode) && !TaxCode.FormatOk(model.TaxCode))
             ModelState.AddModelError(nameof(model.TaxCode), I18n.T("Mã số thuế gồm 10 số, hoặc 13 số cho đơn vị phụ thuộc (VD: 0101248141 hoặc 0101248141-001)."));
         if (categoryIds.Count == 0) ModelState.AddModelError(string.Empty, I18n.T("Chọn ít nhất một nhóm hàng NCC cung cấp."));
+        var custom = await CustomFieldStore.ReadAsync(Db, CustomFieldTarget.Vendor, Request, ModelState);
         if (!ModelState.IsValid)
         {
             ViewBag.AllCategories = await Db.Categories.OrderBy(c => c.Name).ToListAsync();
@@ -164,6 +167,7 @@ public class VendorsController : ProcControllerBase
             Db.VendorCategories.Add(new VendorCategory { VendorId = v.Id, CategoryId = cid });
 
         await Db.SaveChangesAsync();
+        if (custom != null) await custom.SaveAsync(Db, v.Id, Me);
         TempData["Success"] = I18n.T("Đã lưu nhà cung cấp {0}.", v.Name);
         if (!TaxCode.ChecksumOk(v.TaxCode)) TempData["Error"] = I18n.T("Lưu ý: MST {0} không đúng quy tắc kiểm tra chữ số cuối – kiểm tra lại với giấy đăng ký doanh nghiệp / cơ quan thuế.", v.TaxCode);
         return RedirectToAction(nameof(Details), new { id = v.Id });

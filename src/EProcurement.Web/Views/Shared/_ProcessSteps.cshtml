@@ -1,0 +1,65 @@
+@model StepResult
+@{
+    var canEdit = User.IsPurchasing() && !Model.Cancelled;
+    var i = 0;
+}
+<div class="card mb-3" id="steps"><div class="card-header d-flex flex-wrap gap-2 align-items-center">
+    <span>@L["Tiến độ từng bước"]</span>
+    <span class="small text-muted">@Model.DoneCount/@Model.ActiveCount @L["bước xong"]@if (Model.FinalPlanned is DateTime fp) { <span> · @L["dự kiến hoàn tất"] @fp.ToDate()</span> }</span>
+    @if (Model.Overdue) { <span class="badge bg-danger">@L["Quá hạn {0} ngày", Model.Current!.DaysLate]</span> }
+    else if (Model.Finished) { <span class="badge bg-success">@L["Hoàn tất"]</span> }
+    <a asp-controller="@Model.Process.Controller" asp-action="Steps" class="ms-auto small">@L["Tiến độ tất cả"]</a>
+</div>
+<div class="table-responsive"><table class="table table-sm align-middle mb-0 tender-steps">
+    <thead><tr><th>#</th><th>@L["Bước"]</th><th>@L["Hạn"]</th><th>@L["Hoàn thành"]</th><th>@L["Trạng thái"]</th>@if (canEdit) { <th></th> }</tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        i++;
+        var rid = "st-" + r.Key;
+        <tr class="@(r.State == StepState.Current ? "table-primary" : r.State == StepState.Skipped ? "text-muted" : "")" data-step="@r.Key">
+            <td>@i</td>
+            <td>@L[r.Name] @if (r.Custom) { <span class="badge bg-light text-muted border">@L["bổ sung"]</span> }
+                @if (!string.IsNullOrEmpty(r.Note)) { <div class="small text-muted">@r.Note</div> }</td>
+            <td class="text-nowrap">@(r.Planned?.ToDate() ?? "—")@if (r.PlannedOverridden) { <span class="small text-muted" title="@L["Hạn đặt riêng cho gói thầu này"]"> ✎</span> }</td>
+            <td class="text-nowrap">@(r.CompletedAt?.ToDate() ?? (r.DoneUndated ? L["Đã xong"].ToString() : "—"))</td>
+            <td>
+                @switch (r.State)
+                {
+                    case StepState.Done: if (r.Late) { <span class="badge bg-warning-subtle text-warning-emphasis">@L["Xong, trễ {0} ngày", r.DaysLate]</span> } else { <span class="badge bg-success-subtle text-success-emphasis">@L["Đúng hạn"]</span> } break;
+                    case StepState.Current: if (r.Late) { <span class="badge bg-danger">@L["Quá hạn {0} ngày", r.DaysLate]</span> } else { <span class="badge bg-primary">@L["Đang thực hiện"]</span> } break;
+                    case StepState.Skipped: <span class="badge bg-light text-muted border">@L["Không áp dụng"]</span> break;
+                    default: if (r.Missed) { <span class="badge bg-warning-subtle text-warning-emphasis" title="@L["Các bước sau đã xong – đánh dấu hoàn thành nếu đã làm"]">@L["Chưa đánh dấu"]</span> } else { <span class="badge bg-light text-muted border">@L["Chưa tới"]</span> } break;
+                }
+            </td>
+            @if (canEdit)
+            {
+                <td class="text-end">@if (r.State != StepState.Skipped) { <button type="button" class="btn btn-sm btn-link p-0" data-bs-toggle="collapse" data-bs-target="#@rid" aria-label="@L["Cập nhật bước"]">@L["Cập nhật"]</button> }</td>
+            }
+        </tr>
+        @if (canEdit && r.State != StepState.Skipped)
+        {
+            <tr class="collapse" id="@rid"><td></td><td colspan="5">
+                <form asp-controller="@Model.Process.Controller" asp-action="SetStep" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end small">
+                    <input type="hidden" name="key" value="@r.Key" />
+                    @if (!Model.Process.FixedDue(r.Key) || r.Key == StepProcess.Complaint)
+                    {
+                        <div class="col-auto"><label class="form-label mb-0">@L["Hạn riêng cho gói này"]</label><input type="date" name="plannedDate" value="@(r.PlannedOverridden ? r.Planned?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" /></div>
+                        @if (r.PlannedOverridden) { <div class="col-auto form-check mb-1"><input type="checkbox" class="form-check-input" name="clearPlanned" value="true" id="cl-@r.Key" /><label class="form-check-label" for="cl-@r.Key">@L["Bỏ hạn riêng"]</label></div> }
+                    }
+                    else { <div class="col-auto text-muted">@L["Hạn theo dữ liệu chứng từ."]</div> }
+                    @if (r.Custom)
+                    {
+                        if (r.State == StepState.Done) { <div class="col-auto form-check mb-1"><input type="checkbox" class="form-check-input" name="undo" value="true" id="un-@r.Key" /><label class="form-check-label" for="un-@r.Key">@L["Bỏ đánh dấu hoàn thành"]</label></div> }
+                        else { <div class="col-auto"><label class="form-label mb-0">@L["Hoàn thành ngày"]</label><input type="date" name="completedOn" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div> }
+                    }
+                    <div class="col"><label class="form-label mb-0">@L["Ghi chú"]</label><input name="note" value="@r.Note" maxlength="500" class="form-control form-control-sm" /></div>
+                    <div class="col-auto"><button class="btn btn-sm btn-primary">@L["Lưu"]</button></div>
+                </form>
+            </td></tr>
+        }
+    }
+    </tbody>
+</table></div>
+<div class="card-footer small text-muted">@L["Hạn mỗi bước = ngày bước trước hoàn thành (chưa xong thì hạn của bước trước) + số ngày cấu hình ở Thiết lập → Các bước quy trình. Bước hệ thống tự ghi nhận hoàn thành theo dữ liệu chứng từ; bước bổ sung do người phụ trách đánh dấu."]</div>
+</div>

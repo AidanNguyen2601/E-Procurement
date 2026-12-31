@@ -27,7 +27,9 @@ public partial class ContractsController : ProcControllerBase
         ViewBag.Range = range; ViewBag.VendorId = vendorId; ViewBag.Keyword = keyword;
         ViewBag.Vendors = await Db.Vendors.AsNoTracking().OrderBy(v => v.Name).Select(v => new KeyValuePair<int, string>(v.Id, v.Name)).ToListAsync();
         if (status.HasValue) q = q.Where(c => c.Status == status);
+        q = await CustomFilterAsync(CustomFieldTarget.Contract, q, c => c.Id);
         var list = await q.OrderByDescending(c => c.SignedDate).ThenByDescending(c => c.Id).PageAsync(this);
+        await CustomValuesAsync(list.Select(c => c.Id));
         var ids = list.Select(c => c.Id).ToList();
         ViewBag.Used = await Db.PurchaseOrders.Where(p => p.ContractId != null && ids.Contains(p.ContractId.Value) && p.Status != PoStatus.Cancelled)
             .GroupBy(p => p.ContractId!.Value).Select(g => new { g.Key, Sum = g.Sum(p => p.SubTotal) }).ToDictionaryAsync(x => x.Key, x => x.Sum);
@@ -35,8 +37,22 @@ public partial class ContractsController : ProcControllerBase
         return View(list);
     }
 
+    /// <summary>Sửa giá trị trường tùy biến của hợp đồng (hợp đồng không có form sửa chung)</summary>
+    [Authorize(Roles = AppRoles.Purchasing)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveCustomFields(int id)
+    {
+        if (!await Db.Contracts.AnyAsync(c => c.Id == id)) return NotFound();
+        var custom = await CustomFieldStore.ReadAsync(Db, CustomFieldTarget.Contract, Request, ModelState);
+        if (!ModelState.IsValid) { TempData["Error"] = string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)); return RedirectToAction(nameof(Details), new { id }); }
+        if (custom != null) { await custom.SaveAsync(Db, id, Me); Log(DocType.Contract, id, "Cập nhật thông tin bổ sung"); await Db.SaveChangesAsync(); }
+        TempData["Success"] = I18n.T("Đã lưu thông tin bổ sung.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     public async Task<IActionResult> Details(int id)
     {
+        ViewBag.HasCustomFields = await Db.CustomFields.AnyAsync(f => f.Target == CustomFieldTarget.Contract && f.IsActive);
         var c = await LoadAsync(id);
         if (c == null) return NotFound();
         ViewBag.Orders = await Db.PurchaseOrders.Include(p => p.Lines).Where(p => p.ContractId == id).OrderBy(p => p.OrderDate).ToListAsync();
@@ -83,6 +99,7 @@ public partial class ContractsController : ProcControllerBase
             ModelState.AddModelError(nameof(vm.PerformanceSecurityAmount), I18n.T("Bảo đảm thực hiện tối thiểu {0:0.##}% = {1} đ.", t.PerformanceSecurityPercent, minSecurity.ToMoney()));
         if (vm.EndDate < vm.StartDate) ModelState.AddModelError(nameof(vm.EndDate), I18n.T("Ngày hết hiệu lực phải sau ngày bắt đầu."));
         if (vm.PerformanceSecurityExpiry < vm.EndDate) ModelState.AddModelError(nameof(vm.PerformanceSecurityExpiry), I18n.T("Bảo lãnh thực hiện phải còn hiệu lực đến hết hợp đồng."));
+        var custom = await CustomFieldStore.ReadAsync(Db, CustomFieldTarget.Contract, Request, ModelState);
         if (!ModelState.IsValid) { vm.Tender = t; return View(vm); }
 
         var bid = t.Bidders.First(b => b.VendorId == t.AwardedVendorId);
@@ -103,6 +120,7 @@ public partial class ContractsController : ProcControllerBase
         Db.Contracts.Add(c);
         t.Status = TenderStatus.Contracted;
         await Db.SaveChangesAsync();
+        if (custom != null) await custom.SaveAsync(Db, c.Id, Me);
         Log(DocType.Contract, c.Id, "Ký hợp đồng", $"Từ gói thầu {t.Number} – {c.Value.ToMoney()} đ (trước VAT)");
         Log(DocType.Tender, t.Id, $"Ký hợp đồng {c.Number}");
 
@@ -412,6 +430,7 @@ public partial class ContractsController : ProcControllerBase
         Db.Payments.Add(pay);
         await Db.SaveChangesAsync();
         Log(DocType.Payment, pay.Id, $"Đề nghị {m.Type.GetDisplayName().ToLower()} {pay.NetAmount.ToMoney()} đ", pay.Note);
+        await StartPaymentFlowAsync(pay);
         Log(DocType.Contract, id, $"Lập đề nghị thanh toán {pay.Number} – {m.Name}");
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0} – chờ Giám đốc duyệt.", pay.Number);

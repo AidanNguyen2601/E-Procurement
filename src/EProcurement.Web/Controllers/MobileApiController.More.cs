@@ -30,6 +30,10 @@ public partial class MobileApiController
     private async Task<bool> MayDecideMoreAsync(string kind) =>
         MoreKinds.TryGetValue(kind, out var feature) && ApprovalRules.CanDecideOrders(User) && !await DeniedAsync(feature) && !await DeniedAsync("Approvals");
 
+    /// <summary>Mở / duyệt hồ sơ trên điện thoại: theo quyền mặc định, hoặc là người duyệt theo luồng của đề nghị thanh toán</summary>
+    private async Task<bool> MayOpenMoreAsync(string kind, int id) =>
+        await MayDecideMoreAsync(kind) || (kind == "payment" && !await DeniedAsync("Approvals") && await ApprovalFlowService.IsApproverOfAsync(_db, User, DocType.Payment, id));
+
     private async Task AddMoreApprovalsAsync(List<object> items)
     {
         void Add(string type, int id, string number, string? title, string subtitle, decimal? amount, DateTime? date) =>
@@ -38,8 +42,13 @@ public partial class MobileApiController
         if (await MayDecideMoreAsync("po-change"))
             foreach (var c in await _db.PurchaseOrderChanges.AsNoTracking().Include(x => x.PurchaseOrder).ThenInclude(p => p!.Vendor).Where(x => x.Status == PoChangeStatus.Pending).OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
                 Add("po-change", c.Id, $"{c.PurchaseOrder!.Number} · {c.Code}", c.PurchaseOrder.Vendor?.Name, I18n.T("Điều chỉnh đơn hàng"), c.NewTotal, c.RequestedAt);
-        if (await MayDecideMoreAsync("payment"))
-            foreach (var p in await _db.Payments.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == PaymentStatus.Requested).OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
+        // đề nghị thanh toán: bước luồng đang chờ tôi; Giám đốc thấy thêm đề nghị không đi theo luồng
+        var payFlow = await Service<ApprovalFlowService>().PendingIdsAsync(User, DocType.Payment);
+        var payDefault = await MayDecideMoreAsync("payment");
+        if (payDefault || payFlow.Count > 0)
+            foreach (var p in await _db.Payments.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == PaymentStatus.Requested && x.RequestedById != Me
+                    && (payFlow.Contains(x.Id) || (payDefault && !_db.ApprovalTasks.Any(t => t.DocumentType == DocType.Payment && t.DocumentId == x.Id && t.Status == ApprovalTaskStatus.Pending))))
+                .OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
                 Add("payment", p.Id, p.Number, p.Vendor?.Name, p.Type.GetDisplayName(), p.NetAmount, p.RequestedAt);
         if (await MayDecideMoreAsync("invoice"))
             foreach (var i in await _db.Invoices.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == InvoiceStatus.Exception).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
@@ -73,7 +82,9 @@ public partial class MobileApiController
             {
                 var p = await _db.Payments.AsNoTracking().Include(x => x.Vendor).Include(x => x.Invoice).Include(x => x.Contract).Include(x => x.RequestedBy).FirstOrDefaultAsync(x => x.Id == id);
                 if (p == null) return missing;
-                var can = p.Status == PaymentStatus.Requested && (p.RequestedById != Me || User.IsAdmin());
+                var flows = Service<ApprovalFlowService>();
+                var can = p.Status == PaymentStatus.Requested && (p.RequestedById != Me || User.IsAdmin())
+                    && (await flows.IsRunningAsync(DocType.Payment, id) ? await flows.CanDecideAsync(User, DocType.Payment, id) : await MayDecideMoreAsync(kind));
                 return await Summary(kind, DocType.Payment, id, p.Number, p.Vendor?.Name, p.Status.GetDisplayName(), p.NetAmount,
                     Fields(("Loại", p.Type.GetDisplayName()), ("Nhà cung cấp", p.Vendor?.Name), ("Hóa đơn", p.Invoice?.InvoiceNo), ("Hợp đồng", p.Contract?.Number),
                         ("Người đề nghị", p.RequestedBy?.FullName), ("Diễn giải", p.Note)),

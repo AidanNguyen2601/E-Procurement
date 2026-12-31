@@ -1,0 +1,61 @@
+@model EProcurement.Web.Controllers.CustomFieldsViewComponent.Model
+@{
+    string V(CustomField f) => Model.Values.TryGetValue(f.Id, out var v) ? v : "";
+    string? Err(CustomField f) => ViewData.ModelState.TryGetValue(CustomFieldStore.Prefix + f.Id, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    // nhóm theo thứ tự xuất hiện; rỗng = "Thông tin bổ sung"
+    var groups = Model.Fields.GroupBy(f => string.IsNullOrWhiteSpace(f.Section) ? "" : f.Section!.Trim()).ToList();
+    string Title(string key) => key == "" ? L["Thông tin bổ sung"].ToString() : key;
+}
+@if (Model.Edit)
+{
+    <input type="hidden" name="@CustomFieldStore.Marker" value="1" />
+    @foreach (var g in groups)
+    {
+    <div class="card mb-3"><div class="card-header">@Title(g.Key)</div><div class="card-body">
+    <div class="row g-3 custom-fields" data-target="@Model.Target">
+    @foreach (var f in g)
+    {
+        var name = CustomFieldStore.Prefix + f.Id; var id = "cf_" + f.Id; var err = Err(f); var cls = err != null ? " is-invalid" : "";
+        <div class="col-md-@f.Col">
+            @if (f.Type == CustomFieldType.Checkbox)
+            {
+                <div class="form-check mt-md-4"><input type="checkbox" class="form-check-input@(cls)" name="@name" id="@id" value="true" checked="@(V(f) == "true")" /><label class="form-check-label" for="@id">@f.Label@(f.IsRequired ? " *" : "")</label>
+                    @if (err != null) { <div class="invalid-feedback d-block">@err</div> }</div>
+            }
+            else
+            {
+                <label class="form-label" for="@id">@f.Label@(f.IsRequired ? " *" : "")</label>
+                switch (f.Type)
+                {
+                    case CustomFieldType.LongText: <textarea class="form-control@(cls)" name="@name" id="@id" rows="3" maxlength="4000" required="@f.IsRequired">@V(f)</textarea> break;
+                    case CustomFieldType.Number: <input type="number" step="any" class="form-control@(cls)" name="@name" id="@id" value="@V(f)" required="@f.IsRequired" /> break;
+                    case CustomFieldType.Date: <input type="date" class="form-control@(cls)" name="@name" id="@id" value="@V(f)" required="@f.IsRequired" /> break;
+                    case CustomFieldType.Select:
+                        <select class="form-select@(cls)" name="@name" id="@id" required="@f.IsRequired"><option value="">—</option>
+                            @foreach (var o in f.OptionList) { <option value="@o" selected="@string.Equals(o, V(f), StringComparison.OrdinalIgnoreCase)">@o</option> }
+                            @if (V(f).Length > 0 && !f.OptionList.Contains(V(f), StringComparer.OrdinalIgnoreCase)) { <option value="@V(f)" selected>@V(f)</option> }</select>
+                        break;
+                    default: <input class="form-control@(cls)" name="@name" id="@id" value="@V(f)" maxlength="300" required="@f.IsRequired" /> break;
+                }
+                @if (err != null) { <div class="invalid-feedback d-block">@err</div> }
+                @if (!string.IsNullOrEmpty(f.HelpText)) { <div class="form-text">@f.HelpText</div> }
+            }
+        </div>
+    }
+    </div>
+    </div></div>
+    }
+}
+else
+{
+    <dl class="row small mb-0 info custom-fields-view border-top pt-2 mt-2">
+    @foreach (var g in groups)
+    {
+        if (groups.Count > 1) { <dt class="col-12 text-muted fw-normal mt-1">@Title(g.Key)</dt> }
+        foreach (var f in g)
+        {
+            <dt class="col-sm-3">@f.Label</dt><dd class="col-sm-9 @(f.Type == CustomFieldType.LongText ? "pre" : "")">@CustomFieldStore.Display(f, V(f))</dd>
+        }
+    }
+    </dl>
+}

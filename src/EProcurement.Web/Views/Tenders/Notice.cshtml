@@ -35,6 +35,7 @@
 <div class="card mb-3"><div class="card-header">@L["Yêu cầu"]</div><div class="card-body small">
     <p class="mb-1"><b>@L["Kỹ thuật:"]</b></p><div class="pre mb-2">@Model.TechnicalRequirements</div>
     <p class="mb-1"><b>@L["Năng lực, kinh nghiệm:"]</b></p><div class="pre mb-2">@Model.QualificationCriteria</div>
+    @if (!string.IsNullOrWhiteSpace(Model.FinancialCriteria)) { <p class="mb-1"><b>@L["Đánh giá về tài chính:"]</b></p><div class="pre mb-2">@Model.FinancialCriteria</div> }
     @if (!string.IsNullOrEmpty(Model.ContractTerms)) { <p class="mb-1"><b>@L["Điều kiện hợp đồng:"]</b></p><div class="pre">@Model.ContractTerms</div> }
 </div></div>
 

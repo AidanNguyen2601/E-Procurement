@@ -278,4 +278,52 @@ void main() {
     expect(tester.getTopLeft(find.byKey(const Key('itemSearch'))).dy, greaterThanOrEqualTo(40));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('lập đề nghị: nhập trường tùy biến theo định nghĩa của máy chủ và gửi kèm khi lưu', (tester) async {
+    final seen = <http.Request>[];
+    final api = await signedIn(fake(seen, (path, body) => switch (path) {
+          'custom-fields/purchase-request' => json([
+              {'id': 3, 'label': 'Mã dự án', 'type': 'text', 'required': true, 'options': [], 'section': 'Dự án', 'full': false},
+              {'id': 4, 'label': 'Có trong kế hoạch năm', 'type': 'checkbox', 'required': false, 'options': [], 'section': 'Dự án', 'full': false},
+              {'id': 5, 'label': 'Vốn đối ứng', 'type': 'number', 'required': false, 'options': [], 'section': null, 'full': false},
+            ]),
+          'purchase-requests' => json({'id': 56, 'submitted': false, 'message': 'Đã lưu nháp PR-56.'}),
+          _ => null,
+        }));
+    await tester.pumpWidget(EProcApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đề nghị'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('newRequest')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dự án'), findsOneWidget);
+    expect(find.text('Mã dự án *'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('prTitle')), 'Mua máy chiếu');
+    await tester.enterText(find.byKey(const Key('cf3')), ' DA-01 ');
+    await tester.enterText(find.byKey(const Key('cf5')), '1500000,5');
+    await tester.ensureVisible(find.byKey(const Key('cf4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cf4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('saveDraft')));
+    await tester.pumpAndSettle();
+    final sent = jsonDecode(seen.lastWhere((r) => r.method == 'POST').body) as Map<String, dynamic>;
+    expect(sent['customFields'], {'3': 'DA-01', '4': 'true', '5': '1500000.5'});
+  });
+
+  testWidgets('lập đề nghị: máy chủ không có trường tùy biến thì không gửi customFields', (tester) async {
+    final seen = <http.Request>[];
+    final api = await signedIn(fake(seen, (path, body) => path == 'purchase-requests' ? json({'id': 57, 'submitted': false, 'message': 'Đã lưu nháp.'}) : null));
+    await tester.pumpWidget(EProcApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đề nghị'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('newRequest')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('prTitle')), 'Mua bàn');
+    await tester.tap(find.byKey(const Key('saveDraft')));
+    await tester.pumpAndSettle();
+    final sent = jsonDecode(seen.lastWhere((r) => r.method == 'POST').body) as Map<String, dynamic>;
+    expect(sent.containsKey('customFields'), isFalse);
+  });
 }

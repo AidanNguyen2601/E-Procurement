@@ -218,7 +218,7 @@ public class PackageProgressService
         var invoiceIds = invoices.Select(i => i.Id).ToList();
         var pays = await _db.Payments.AsNoTracking().Where(p => p.Status != PaymentStatus.Rejected && ((p.ContractId != null && contractIds.Contains(p.ContractId.Value)) || (p.InvoiceId != null && invoiceIds.Contains(p.InvoiceId.Value))))
             .Select(p => new { p.ContractId, p.InvoiceId, p.Status, p.PaidAt }).ToListAsync();
-        var tenderAward = (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.Tender && tenderIds.Contains(h.DocumentId) && h.Action.StartsWith("Giám đốc phê duyệt kết quả lựa chọn nhà thầu"))
+        var tenderAward = (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.Tender && tenderIds.Contains(h.DocumentId) && h.Action.StartsWith(TenderLogActions.ApproveResult))
             .Select(h => new { h.DocumentId, h.CreatedAt }).ToListAsync()).GroupBy(h => h.DocumentId).ToDictionary(g => g.Key, g => g.Min(x => x.CreatedAt));
         var rfqIds = rfqs.Select(r => r.Id).ToList();
         var rfqAward = (await _db.ApprovalHistories.AsNoTracking().Where(h => h.DocumentType == DocType.RFQ && rfqIds.Contains(h.DocumentId)

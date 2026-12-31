@@ -67,6 +67,14 @@ public class ApprovalsController : ProcControllerBase
             vm.StandardPriceLists = await Db.StandardPriceLists.Include(p => p.Lines).Include(p => p.CreatedBy)
                 .Where(p => p.Status == StandardPriceStatus.Submitted).OrderBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
         }
+        var payFlow = await flows.PendingIdsAsync(User, DocType.Payment);
+        ViewBag.PaySteps = await flows.StepTextAsync(DocType.Payment, payFlow);
+        var director = User.IsAdmin() || User.IsInRole(AppRoles.Director);
+        var myId = Me;
+        vm.Payments = await Db.Payments.AsNoTracking().Include(p => p.Vendor).Include(p => p.RequestedBy)
+            .Where(p => p.Status == PaymentStatus.Requested && p.RequestedById != myId
+                && (payFlow.Contains(p.Id) || (director && !Db.ApprovalTasks.Any(t => t.DocumentType == DocType.Payment && t.DocumentId == p.Id && t.Status == ApprovalTaskStatus.Pending))))
+            .OrderBy(p => p.RequestedAt).Take(Cap).ToListAsync();
         vm.Appraisals = await Db.TenderAppraisals.Include(a => a.Tender)
             .Where(a => a.AppraiserId == Me && !a.IsVoid && a.CompletedAt == null && a.Tender!.Status == TenderStatus.PendingResultApproval).ToListAsync();
 

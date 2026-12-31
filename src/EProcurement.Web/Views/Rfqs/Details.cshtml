@@ -148,6 +148,7 @@
         {
             <div class="card mb-3 border-success"><div class="card-header">@L["Kết quả chia cho nhiều nhà cung cấp"]</div><div class="card-body p-0"><partial name="_SplitTable" /></div></div>
         }
+        @if (ViewBag.Steps != null) { @await Html.PartialAsync("_ProcessSteps", (StepResult)ViewBag.Steps) }
         <div class="card mb-3"><div class="card-header">@L["Hàng hóa cần báo giá"]</div><div class="card-body p-0"><table class="table mb-0">
             <thead><tr><th>#</th><th>@L["Hàng hóa / dịch vụ"]</th><th>@L["ĐVT"]</th><th class="money">@L["Số lượng"]</th></tr></thead>
             <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.SortOrder</td><td>@l.Description</td><td>@l.Unit</td><td class="money">@l.Quantity.ToQty()</td></tr> }</tbody>

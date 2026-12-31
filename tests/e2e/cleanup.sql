@@ -171,3 +171,8 @@ DELETE FROM StockMovements WHERE Note = N'E2E khóa sổ';
 
 -- ngôn ngữ email của NCC mẫu mà ops.js đổi thử
 UPDATE Vendors SET MailLanguage = NULL WHERE Id = 4 AND MailLanguage = 'en';
+
+-- trường tùy biến và ghi chú bước gói thầu mà lowcode.js tạo
+DELETE FROM CustomFieldValues WHERE FieldId IN (SELECT Id FROM CustomFields WHERE Label LIKE N'%E2E%');
+DELETE FROM CustomFields WHERE Label LIKE N'%E2E%';
+DELETE FROM ProcessStepRecords WHERE Note LIKE N'%E2E%';

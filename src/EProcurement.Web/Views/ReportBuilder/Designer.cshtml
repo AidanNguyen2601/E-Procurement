@@ -2,7 +2,7 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = Model.Id.HasValue ? $"Báo cáo: {Model.Name}" : "Thiết kế báo cáo động";
-    var catalog = DynamicReports.Datasets.Select(d => new
+    var catalog = ((IReadOnlyList<DatasetDef>?)ViewBag.Datasets ?? DynamicReports.Datasets).Select(d => new
     {
         key = d.Key, label = d.Label, description = d.Description,
         fields = d.Fields.Select(f => new { key = f.Key, label = f.Label, type = f.Type.ToString().ToLower(), options = f.Options?.Select(o => new { value = o.Key, label = o.Value }) })

@@ -54,7 +54,9 @@ public partial class PackagesController : ProcControllerBase
         if (!string.IsNullOrWhiteSpace(q)) { var k = q.Trim(); query = query.Where(p => p.Number.Contains(k) || p.Title.Contains(k) || p.PurchaseRequests.Any(r => r.Number.Contains(k))); }
         ViewBag.Status = status; ViewBag.Method = method; ViewBag.Q = q; ViewBag.Field = field;
         ViewBag.Waiting = await AvailablePrs().CountAsync();
+        query = await CustomFilterAsync(CustomFieldTarget.Package, query, p => p.Id);
         var pageItems = await query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).PageAsync(this);
+        await CustomValuesAsync(pageItems.Select(p => p.Id));
         // Danh sách chỉ cần số đề nghị của từng gói: nạp riêng (thay vì Include toàn bộ đề nghị của mọi gói)
         var pkgIds = pageItems.Select(p => p.Id).ToList();
         var prNums = await Db.PurchaseRequests.AsNoTracking().Where(r => r.PackageId != null && pkgIds.Contains(r.PackageId.Value)).Select(r => new { r.PackageId, r.Id, r.Number }).ToListAsync();
@@ -201,6 +203,7 @@ public partial class PackagesController : ProcControllerBase
         foreach (var f in vm.ExtraFields)
             if (!await HttpContext.RequestServices.GetRequiredService<CatalogService>().IsValidAsync(CatalogType.ProcurementField, f, p?.ExtraFields.FirstOrDefault(x => x.Field.Equals(f, StringComparison.OrdinalIgnoreCase))?.Field))
             { ModelState.AddModelError(nameof(vm.ExtraFields), I18n.T("Chọn lĩnh vực trong danh mục (Danh mục dùng chung → Lĩnh vực mua sắm).")); break; }
+        var custom = await CustomFieldStore.ReadAsync(Db, CustomFieldTarget.Package, Request, ModelState);
         if (!ModelState.IsValid) return View("Form", vm);
 
         if (p == null)
@@ -224,6 +227,7 @@ public partial class PackagesController : ProcControllerBase
             $"{string.Join(", ", tracked.Select(r => r.Number))} · {p.Method.GetDisplayName()} · giá gói {p.Budget.ToMoney()} đ");
         foreach (var r in tracked) if (created) Log(DocType.PR, r.Id, $"Đưa vào gói mua sắm {p.Number}");
         await Db.SaveChangesAsync();
+        if (custom != null) await custom.SaveAsync(Db, p.Id, Me);
         TempData["Success"] = I18n.T("Đã lưu {0}. Đưa gói vào kế hoạch lựa chọn NCC để trình duyệt.", p.Number);
         return RedirectToAction(nameof(Details), new { id = p.Id });
     }

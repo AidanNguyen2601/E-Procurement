@@ -65,7 +65,7 @@ public static class ApprovalFlowRules
     {
         var e = new List<string>();
         if (string.IsNullOrWhiteSpace(f.Name)) e.Add(I18n.T("Nhập tên luồng"));
-        if (f.DocumentType is not (DocType.PR or DocType.PO)) e.Add(I18n.T("Luồng chỉ áp dụng cho đề nghị mua hàng hoặc đơn mua hàng."));
+        if (f.DocumentType is not (DocType.PR or DocType.PO or DocType.Payment)) e.Add(I18n.T("Luồng chỉ áp dụng cho đề nghị mua hàng, đơn mua hàng hoặc đề nghị thanh toán."));
         if (f.MinAmount < 0 || f.MaxAmount <= f.MinAmount) e.Add(I18n.T("Khoảng giá trị không hợp lệ."));
         if (f.Steps.Count == 0) e.Add(I18n.T("Luồng cần ít nhất một bước."));
         foreach (var s in f.Steps)

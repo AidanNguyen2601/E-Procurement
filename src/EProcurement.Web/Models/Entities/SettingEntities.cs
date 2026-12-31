@@ -15,7 +15,8 @@ public enum CriteriaKind
     [Display(Name = "Sơ tuyển nhà cung cấp")] Prequalification = 1,
     [Display(Name = "Đánh giá HSDT – năng lực, kinh nghiệm")] TenderQualification = 2,
     [Display(Name = "Đánh giá HSDT – kỹ thuật")] TenderTechnical = 3,
-    [Display(Name = "Đánh giá báo giá / chào hàng")] Quotation = 4
+    [Display(Name = "Đánh giá báo giá / chào hàng")] Quotation = 4,
+    [Display(Name = "Đánh giá HSDT – tài chính")] TenderFinancial = 5
 }
 
 /// <summary>Bộ tiêu chí đánh giá dùng lại: chèn vào đợt sơ tuyển, hồ sơ mời thầu…</summary>
@@ -32,6 +33,16 @@ public class CriteriaSet
     public AppUser? CreatedBy { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
     public ICollection<CriteriaItem> Items { get; set; } = new List<CriteriaItem>();
+    /// <summary>Lĩnh vực mua sắm áp dụng (danh mục "Lĩnh vực mua sắm"); để trống = chung mọi lĩnh vực. Bộ đúng lĩnh vực của gói được nạp sẵn / xếp đầu khi lập HSMT.</summary>
+    public ICollection<CriteriaSetField> Fields { get; set; } = new List<CriteriaSetField>();
+}
+
+public class CriteriaSetField
+{
+    public int Id { get; set; }
+    public int CriteriaSetId { get; set; }
+    public CriteriaSet? CriteriaSet { get; set; }
+    [Required, StringLength(100)] public string Field { get; set; } = string.Empty;
 }
 
 public class CriteriaItem

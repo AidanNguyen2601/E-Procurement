@@ -326,6 +326,7 @@ public partial class InvoicesController : ProcControllerBase
             await Db.SaveChangesAsync();
         }
         Log(DocType.Payment, pay.Id, $"Đề nghị thanh toán {pay.NetAmount.ToMoney()} đ", pay.Note);
+        await StartPaymentFlowAsync(pay);
         Log(DocType.Invoice, inv.Id, $"Lập đề nghị thanh toán {pay.Number}");
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0}: thực chi {1} đ – chờ Giám đốc duyệt.", pay.Number, pay.NetAmount.ToMoney());
@@ -333,12 +334,17 @@ public partial class InvoicesController : ProcControllerBase
     }
 }
 
-/// <summary>Đề nghị thanh toán: Giám đốc duyệt, kế toán ghi nhận đã chi</summary>
-[Authorize(Roles = AppRoles.Finance + "," + AppRoles.Director + "," + AppRoles.Buyer)]
+/// <summary>Đề nghị thanh toán: Giám đốc duyệt (hoặc theo luồng duyệt cấu hình), kế toán ghi nhận đã chi</summary>
+[Authorize]
 public partial class PaymentsController : ProcControllerBase
 {
     public PaymentsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
+    private const string Viewers = AppRoles.Finance + "," + AppRoles.Director + "," + AppRoles.Buyer;
+    private bool IsViewer => User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Accountant) || User.IsInRole(AppRoles.Director) || User.IsInRole(AppRoles.Buyer);
+    private ApprovalFlowService Flows => HttpContext?.RequestServices?.GetService<ApprovalFlowService>() ?? new ApprovalFlowService(Db);
+
+    [Authorize(Roles = Viewers)]
     public async Task<IActionResult> Index(PaymentStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, int? vendorId = null, PaymentType? type = null, string? keyword = null)
     {
         var range = DateFilter.Resolve(year, from, to);
@@ -360,13 +366,16 @@ public partial class PaymentsController : ProcControllerBase
         var p = await Db.Payments.AsNoTracking().Include(x => x.Vendor).Include(x => x.Invoice).Include(x => x.Contract).Include(x => x.Milestone)
             .Include(x => x.RequestedBy).Include(x => x.ApprovedBy).Include(x => x.PaidBy).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
+        // người duyệt theo luồng (vd. trưởng bộ phận) xem được đề nghị mình duyệt dù không có quyền xem danh sách thanh toán
+        if (!IsViewer && !await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.Payment, id)) return Forbid();
         ViewBag.History = await HistoryAsync(DocType.Payment, id);
+        ViewBag.FlowRunning = await Flows.IsRunningAsync(DocType.Payment, id);
+        ViewBag.CanDecide = p.Status == PaymentStatus.Requested && (ViewBag.FlowRunning ? await Flows.CanDecideAsync(User, DocType.Payment, id) : User.IsAdmin() || User.IsInRole(AppRoles.Director));
         if (p.Status == PaymentStatus.Requested && p.Vendor != null) ViewBag.WithholdingPreview = await HttpContext.RequestServices.GetRequiredService<WithholdingService>().PreviewAsync(p.Vendor, p.Amount);
         ViewData["Title"] = $"Đề nghị thanh toán {p.Number}";
         return View(p);
     }
 
-    [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     [HttpPost, ValidateAntiForgeryToken]
     [RequireSignature(DocType.Payment)]
     public async Task<IActionResult> Decide(int id, bool approve, string? comment)
@@ -374,6 +383,9 @@ public partial class PaymentsController : ProcControllerBase
         var p = await Db.Payments.Include(x => x.Invoice).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
         if (p.Status != PaymentStatus.Requested) return BadRequest();
+        // luồng duyệt cấu hình đang chạy: người duyệt của bước hiện tại; không có luồng: Giám đốc / Quản trị
+        var flowRunning = await Flows.IsRunningAsync(DocType.Payment, id);
+        if (flowRunning ? !await Flows.CanDecideAsync(User, DocType.Payment, id) : !(User.IsAdmin() || User.IsInRole(AppRoles.Director))) return Forbid();
         if (p.RequestedById == Me && !User.IsAdmin()) return Forbid(); // không tự đề nghị – tự duyệt
         if (await ConflictBlockAsync(p.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         if (approve)
@@ -385,6 +397,20 @@ public partial class PaymentsController : ProcControllerBase
             if (sodErr != null) { TempData["Error"] = sodErr; return RedirectToAction(nameof(Details), new { id }); }
         }
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do từ chối."); return RedirectToAction(nameof(Details), new { id }); }
+        string? flowAction = null;
+        if (flowRunning)
+        {
+            var d = await Flows.DecideAsync(User, DocType.Payment, id, approve, comment);
+            if (d.Error != null) { TempData["Error"] = d.Error; return RedirectToAction(nameof(Details), new { id }); }
+            flowAction = d.Action; comment = d.Comment;
+            if (d.Outcome == FlowOutcome.Pending)
+            {
+                Log(DocType.Payment, id, d.Action, comment);
+                await Db.SaveChangesAsync();
+                TempData["Success"] = I18n.T("Đã duyệt bước của bạn – {0} chuyển bước duyệt tiếp theo.", p.Number);
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
         if (approve)
         {
             p.Status = PaymentStatus.Approved; p.ApprovedById = Me; p.ApprovedAt = DateTime.Now;
@@ -398,7 +424,7 @@ public partial class PaymentsController : ProcControllerBase
             foreach (var cn in await Db.VendorCreditNotes.Where(c => c.AppliedPaymentId == p.Id).ToListAsync()) // trả lại các ghi có đã trừ để trừ vào lần thanh toán sau
             { cn.Status = CreditNoteStatus.Confirmed; cn.AppliedPaymentId = null; cn.AppliedAmount = 0; Log(DocType.CreditNote, cn.Id, $"Hoàn lại – đề nghị thanh toán {p.Number} bị từ chối"); }
         }
-        Log(DocType.Payment, id, approve ? "Giám đốc duyệt thanh toán" : "Giám đốc từ chối thanh toán", comment);
+        Log(DocType.Payment, id, flowAction ?? (approve ? "Giám đốc duyệt thanh toán" : "Giám đốc từ chối thanh toán"), comment);
         await Db.SaveChangesAsync();
         TempData["Success"] = approve ? I18n.T("Đã duyệt {0} – chuyển kế toán chi.", p.Number) : I18n.T("Đã từ chối {0}.", p.Number);
         return RedirectToAction(nameof(Details), new { id });
@@ -436,7 +462,7 @@ public partial class PaymentsController : ProcControllerBase
         if (p.EarlyDiscountAmount <= 0 || p.Status is not (PaymentStatus.Requested or PaymentStatus.Approved)) { TempData["Error"] = I18n.T("Đề nghị này không có chiết khấu có thể bỏ."); return RedirectToAction(nameof(Details), new { id }); }
         var d = p.EarlyDiscountAmount; var wasApproved = p.Status == PaymentStatus.Approved;
         p.NetAmount += d; p.EarlyDiscountAmount = 0; p.EarlyDiscountDeadline = null;
-        if (wasApproved) { p.Status = PaymentStatus.Requested; p.ApprovedById = null; p.ApprovedAt = null; }
+        if (wasApproved) { p.Status = PaymentStatus.Requested; p.ApprovedById = null; p.ApprovedAt = null; await StartPaymentFlowAsync(p); }
         Log(DocType.Payment, id, $"Bỏ chiết khấu thanh toán sớm {d.ToMoney()} đ", wasApproved ? $"Thực chi tăng lên {p.NetAmount.ToMoney()} đ – trình Giám đốc duyệt lại" : $"Thực chi {p.NetAmount.ToMoney()} đ");
         await Db.SaveChangesAsync();
         TempData["Success"] = wasApproved ? I18n.T("Đã bỏ chiết khấu; đề nghị quay lại chờ duyệt vì số chi tăng.") : I18n.T("Đã bỏ chiết khấu thanh toán sớm.");
