@@ -208,7 +208,7 @@ public class NotificationService
             {
                 var d = await _db.DirectAwards.AsNoTracking().FirstOrDefaultAsync(x => x.Id == e.Id);
                 if (d == null) return;
-                if (d.Status == DirectAwardStatus.PendingApproval)
+                if (d.Status == DirectAwardStatus.PendingApproval && !await FlowTasksAsync(e, $"Tờ trình chỉ định thầu chờ bạn duyệt: {d.Number}", $"{d.Title} · {d.NegotiatedTotal.ToMoney()} đ"))
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Tờ trình chỉ định thầu chờ duyệt: {d.Number}", $"{d.Title} · {d.NegotiatedTotal.ToMoney()} đ", e,
                         $"act:DA:{d.Id}:{d.Status}:{d.SubmittedAt:yyyyMMddHHmm}");
                 Owner(d.BuyerId, e, $"{d.Number}: {e.Action}");
@@ -269,7 +269,7 @@ public class NotificationService
             {
                 var sp = await _db.SelectionPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == e.Id);
                 if (sp == null) return;
-                if (sp.Status == SelectionPlanStatus.Submitted)
+                if (sp.Status == SelectionPlanStatus.Submitted && !await FlowTasksAsync(e, $"Kế hoạch lựa chọn NCC chờ bạn duyệt: {sp.Number}", sp.Title))
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Kế hoạch lựa chọn NCC chờ duyệt: {sp.Number}", sp.Title, e, $"act:KH:{sp.Id}:{sp.SubmittedAt:yyyyMMddHHmm}");
                 if (sp.Status == SelectionPlanStatus.Approved)
                     Add(await UsersAsync(u => u.Role == AppRoles.Buyer), NotificationKind.Action, $"KHLCNT {sp.Number} đã duyệt – lập hồ sơ lựa chọn NCC cho các gói", sp.Title, e, $"act:KH:{sp.Id}:approved");
@@ -280,7 +280,7 @@ public class NotificationService
             {
                 var pl = await _db.ProcurementPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == e.Id);
                 if (pl == null) return;
-                if (pl.Status == PlanStatus.Submitted)
+                if (pl.Status == PlanStatus.Submitted && !await FlowTasksAsync(e, $"Kế hoạch mua sắm {pl.Year} chờ bạn duyệt: {pl.Department}", pl.Department))
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Kế hoạch mua sắm {pl.Year} chờ duyệt: {pl.Department}", null, e, $"act:PL:{pl.Id}:{pl.SubmittedAt:yyyyMMddHHmm}");
                 if (pl.Status == PlanStatus.Approved)
                     Add(await UsersAsync(u => u.Role == AppRoles.Buyer), NotificationKind.Info, $"Kế hoạch mua sắm {pl.Year} của {pl.Department} đã duyệt – có thể gom nhu cầu", null, e, $"info:PL:{pl.Id}:approved");
@@ -321,15 +321,25 @@ public class NotificationService
         return tasks.Count > 0;
     }
 
+    /// <summary>Số / tên ngắn của chứng từ đi theo luồng duyệt cấu hình (dùng trong thông báo chuyển cấp)</summary>
+    private async Task<string?> NumberOfAsync(DocType type, int id) => type switch
+    {
+        DocType.PR => await _db.PurchaseRequests.IgnoreQueryFilters().Where(p => p.Id == id).Select(p => p.Number).FirstOrDefaultAsync(),
+        DocType.PO => await _db.PurchaseOrders.IgnoreQueryFilters().Where(p => p.Id == id).Select(p => p.Number).FirstOrDefaultAsync(),
+        DocType.Payment => await _db.Payments.IgnoreQueryFilters().Where(p => p.Id == id).Select(p => p.Number).FirstOrDefaultAsync(),
+        DocType.DirectAward => await _db.DirectAwards.IgnoreQueryFilters().Where(p => p.Id == id).Select(p => p.Number).FirstOrDefaultAsync(),
+        DocType.SelectionPlan => await _db.SelectionPlans.IgnoreQueryFilters().Where(p => p.Id == id).Select(p => p.Number).FirstOrDefaultAsync(),
+        DocType.Plan => await _db.ProcurementPlans.IgnoreQueryFilters().Where(p => p.Id == id).Select(p => "KH " + p.Year + " – " + p.Department).FirstOrDefaultAsync(),
+        _ => type.GetDisplayName() + " #" + id
+    };
+
     /// <summary>Báo người được chuyển cấp và người lập chứng từ sau khi một bước duyệt quá hạn</summary>
     public async Task NotifyEscalationsAsync(IReadOnlyList<ApprovalTask> tasks)
     {
         await TemplatesAsync();
         foreach (var t in tasks)
         {
-            var no = t.DocumentType == DocType.PR ? await _db.PurchaseRequests.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync()
-                : t.DocumentType == DocType.Payment ? await _db.Payments.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync()
-                : await _db.PurchaseOrders.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync();
+            var no = await NumberOfAsync(t.DocumentType, t.DocumentId);
             var url = UrlOf(t.DocumentType, t.DocumentId);
             Add(await ApprovalActors.NotifyAsync(_db, t), NotificationKind.Action, $"Quá hạn duyệt, chuyển cấp: {no}", $"Bước {t.Name} quá hạn {t.DueAt:dd/MM/yyyy HH:mm}", null, $"act:task:{t.Id}:esc", url, t.DocumentType, t.DocumentId);
             Add(new[] { t.OwnerId }, NotificationKind.Info, $"{no}: bước {t.Name} quá hạn, đã chuyển cấp", null, null, $"info:task:{t.Id}:esc", url, t.DocumentType, t.DocumentId);

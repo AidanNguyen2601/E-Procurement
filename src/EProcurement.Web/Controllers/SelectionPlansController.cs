@@ -23,13 +23,17 @@ public class SelectionPlanForm
 /// Kế hoạch lựa chọn nhà cung cấp (KHLCNT): tập hợp các gói mua sắm (giá gói, hình thức, phương thức, thời gian, loại HĐ…)
 /// → trình Giám đốc phê duyệt (ký) → các gói được lập hồ sơ lựa chọn NCC.
 /// </summary>
-[Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director)]
+// Người duyệt theo luồng cấu hình mở được kế hoạch mình duyệt; còn lại: mua hàng, Giám đốc
+[Authorize]
 public class SelectionPlansController : ProcControllerBase
 {
     public SelectionPlansController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
-    private bool IsDirector => User.IsInRole(AppRoles.Director) || User.IsAdmin();
 
+    private const string Viewers = AppRoles.Purchasing + "," + AppRoles.Director;
+    private async Task<bool> MayViewAsync(int id) => User.IsPurchasing() || User.IsInRole(AppRoles.Director) || await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.SelectionPlan, id);
+
+    [Authorize(Roles = Viewers)]
     public async Task<IActionResult> Index(SelectionPlanStatus? status, int? year = null, DateTime? from = null, DateTime? to = null, string? keyword = null)
     {
         var range = DateFilter.Resolve(year, from, to);
@@ -102,8 +106,9 @@ public class SelectionPlansController : ProcControllerBase
     {
         var plan = await LoadAsync(id);
         if (plan == null) return NotFound();
+        if (!await MayViewAsync(id)) return Forbid();
         ViewBag.History = await HistoryAsync(DocType.SelectionPlan, id);
-        ViewBag.CanDecide = IsDirector && plan.Status == SelectionPlanStatus.Submitted;
+        ViewBag.CanDecide = plan.Status == SelectionPlanStatus.Submitted && (plan.CreatedById != Me || User.IsAdmin()) && await MayDecideDocAsync(DocType.SelectionPlan, id);
         return View(plan);
     }
 
@@ -112,6 +117,7 @@ public class SelectionPlansController : ProcControllerBase
     {
         var plan = await LoadAsync(id);
         if (plan == null) return NotFound();
+        if (!await MayViewAsync(id)) return Forbid();
         return View(plan);
     }
 
@@ -140,13 +146,19 @@ public class SelectionPlansController : ProcControllerBase
         }
         plan.Status = SelectionPlanStatus.Submitted; plan.SubmittedAt = DateTime.Now;
         foreach (var p in plan.Packages) { p.Status = PackageStatus.InPlan; Log(DocType.Package, p.Id, $"Trình duyệt trong {plan.Number}"); }
-        Log(DocType.SelectionPlan, id, "Trình Giám đốc phê duyệt KHLCNT", $"{plan.Packages.Count} gói · tổng giá gói {plan.Packages.Sum(p => p.Budget).ToMoney()} đ");
+        var summary = $"{plan.Packages.Count} gói · tổng giá gói {plan.Packages.Sum(p => p.Budget).ToMoney()} đ";
+        // luồng duyệt cấu hình: phòng ban của các đề nghị (một phòng ban) hoặc của người trình, nhóm hàng của các đề nghị, tổng giá gói
+        var prIds = plan.Packages.SelectMany(p => p.PurchaseRequests).Select(r => r.Id).Distinct().ToList();
+        var depts = plan.Packages.SelectMany(p => p.PurchaseRequests).Select(r => r.Department).Distinct().ToList();
+        var dept = depts.Count == 1 ? depts[0] : User.GetDepartment();
+        var items = await Db.PurchaseRequestLines.Where(l => prIds.Contains(l.PurchaseRequestId)).Select(l => l.ItemId).ToListAsync();
+        var flow = await StartDocFlowAsync(DocType.SelectionPlan, id, plan.CompanyId, plan.CreatedById, dept, items, plan.Packages.Sum(p => p.Budget));
+        Log(DocType.SelectionPlan, id, flow == null ? "Trình Giám đốc phê duyệt KHLCNT" : "Nội dung trình", summary);
         await Db.SaveChangesAsync();
-        TempData["Success"] = I18n.T("Đã trình {0} cho Giám đốc phê duyệt.", plan.Number);
+        TempData["Success"] = flow == null ? I18n.T("Đã trình {0} cho Giám đốc phê duyệt.", plan.Number) : I18n.T("Đã trình {0} theo luồng \"{1}\".", plan.Number, flow);
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     [HttpPost, ValidateAntiForgeryToken]
     [RequireSignature(DocType.SelectionPlan)]
     public async Task<IActionResult> Decide(int id, bool approve, string? comment, string? returnUrl)
@@ -154,7 +166,18 @@ public class SelectionPlansController : ProcControllerBase
         var plan = await Db.SelectionPlans.Include(x => x.Packages).ThenInclude(p => p.PurchaseRequests).FirstOrDefaultAsync(x => x.Id == id);
         if (plan == null) return NotFound();
         if (plan.Status != SelectionPlanStatus.Submitted) return BadRequest();
+        // luồng cấu hình đang chạy: người duyệt của bước hiện tại; không có luồng: Giám đốc / Quản trị. Người trình không tự duyệt.
+        if (!await MayDecideDocAsync(DocType.SelectionPlan, id) || (plan.CreatedById == Me && !User.IsAdmin())) return Forbid();
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do trả lại."); return RedirectToAction(nameof(Details), new { id }); }
+        var gate = await FlowDecideAsync(DocType.SelectionPlan, id, approve, comment);
+        if (gate.Error != null) { TempData["Error"] = gate.Error; return RedirectToAction(nameof(Details), new { id }); }
+        if (gate.Pending)
+        {
+            await Db.SaveChangesAsync();
+            TempData["Success"] = I18n.T("Đã duyệt bước của bạn – {0} chuyển bước duyệt tiếp theo.", plan.Number);
+            return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
+        }
+        comment = gate.Comment;
         plan.Status = approve ? SelectionPlanStatus.Approved : SelectionPlanStatus.Returned;
         plan.DecidedById = Me; plan.DecidedAt = DateTime.Now; plan.DecisionNote = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
         foreach (var p in plan.Packages)
@@ -163,7 +186,7 @@ public class SelectionPlansController : ProcControllerBase
             foreach (var r in p.PurchaseRequests) { r.Method = p.Method; r.MethodReason = p.MethodReason; }
             Log(DocType.Package, p.Id, approve ? $"Được phê duyệt trong {plan.Number} – lập hồ sơ lựa chọn NCC" : $"{plan.Number} bị trả lại", plan.DecisionNote);
         }
-        Log(DocType.SelectionPlan, id, approve ? "Giám đốc phê duyệt KHLCNT" : "Giám đốc trả lại KHLCNT", plan.DecisionNote);
+        Log(DocType.SelectionPlan, id, gate.Action ?? (approve ? "Giám đốc phê duyệt KHLCNT" : "Giám đốc trả lại KHLCNT"), plan.DecisionNote);
         await Db.SaveChangesAsync();
         TempData["Success"] = approve ? I18n.T("Đã phê duyệt {0}. Mua hàng lập hồ sơ lựa chọn NCC cho từng gói.", plan.Number) : I18n.T("Đã trả lại {0}.", plan.Number);
         return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });

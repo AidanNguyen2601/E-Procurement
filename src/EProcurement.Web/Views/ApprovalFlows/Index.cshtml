@@ -5,10 +5,13 @@
     var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
 <div class="alert alert-info small">@L["Chứng từ khớp một luồng đang bật thì duyệt theo các bước của luồng đó. Không khớp luồng nào thì theo quy tắc mặc định: Trưởng bộ phận rồi Giám đốc theo hạn mức ở Ma trận phê duyệt."]
+    @L["Đề nghị thanh toán, tờ trình chỉ định thầu, kế hoạch mua sắm và kế hoạch lựa chọn NCC không khớp luồng nào thì Giám đốc duyệt."]
     @L["Nhiều luồng cùng khớp thì ưu tiên luồng theo nhóm hàng, rồi phòng ban, rồi pháp nhân, rồi mức giá trị cao hơn."]</div>
 <div class="toolbar">
     <a class="btn btn-primary" asp-action="Edit" asp-route-type="PR">@L["+ Luồng đề nghị mua"]</a>
     <a class="btn btn-primary" asp-action="Edit" asp-route-type="PO">@L["+ Luồng đơn hàng"]</a>
+    <div class="dropdown d-inline-block"><button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" type="button">@L["+ Luồng chứng từ khác"]</button>
+        <ul class="dropdown-menu">@foreach (var t in ApprovalFlowRules.DocTypes.Where(t => t is not (DocType.PR or DocType.PO))) { <li><a class="dropdown-item" asp-action="Edit" asp-route-type="@t">@t.GetDisplayName()</a></li> }</ul></div>
     <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-type="PR" asp-route-template="default">@L["Mẫu đề nghị hai cấp"]</a>
     <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-type="PO" asp-route-template="default">@L["Mẫu đơn hàng vượt ngưỡng"]</a>
 </div>
@@ -39,7 +42,7 @@
 
 <div class="card"><div class="card-header">@L["Thử luồng"]</div><div class="card-body">
     <form method="get" class="row g-2 align-items-end mb-3" id="simForm">
-        <div class="col-md-2"><label class="form-label small mb-0">@L["Loại chứng từ"]</label><select name="simType" class="form-select form-select-sm"><option value="PR" selected="@(simType == DocType.PR)">@DocType.PR.GetDisplayName()</option><option value="PO" selected="@(simType == DocType.PO)">@DocType.PO.GetDisplayName()</option><option value="Payment" selected="@(simType == DocType.Payment)">@DocType.Payment.GetDisplayName()</option></select></div>
+        <div class="col-md-2"><label class="form-label small mb-0">@L["Loại chứng từ"]</label><select name="simType" class="form-select form-select-sm">@foreach (var t in ApprovalFlowRules.DocTypes) { <option value="@t" selected="@(simType == t)">@t.GetDisplayName()</option> }</select></div>
         <div class="col-md-3"><label class="form-label small mb-0">@L["Phòng ban"]</label><select name="simDepartment" class="form-select form-select-sm">@foreach (var d in ((IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Departments).Select(d => d.Text)) { <option value="@d" selected="@(d == simDept)">@d</option> }</select></div>
         <div class="col-md-3"><label class="form-label small mb-0">@L["Nhóm hàng"]</label><select name="simCategory" class="form-select form-select-sm"><option value="">@L["-- Không có --"]</option>@foreach (var c in cats) { <option value="@c.Key" selected="@(c.Key == simCat)">@c.Value</option> }</select></div>
         <div class="col-md-2"><label class="form-label small mb-0">@L["Giá trị (đ)"]</label><input name="simAmount" type="number" min="0" step="1" required value="@simAmount?.ToString("0", inv)" class="form-control form-control-sm" /></div>

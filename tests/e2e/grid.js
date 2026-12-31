@@ -38,13 +38,16 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   await reset(a);
 
   // danh sách có ô nhập trong dòng
-  for (const url of ['/Approvals', '/Inventory', '/Savings', '/Kraljic', '/Anomalies', '/Contracts/Renewals', '/Sod', '/Ordering']) {
+  // báo cáo lọc theo năm hiện tại: xem năm trước để luôn có dữ liệu (đầu năm mới chưa có số liệu)
+  const last = new Date().getFullYear() - 1;
+  for (const url of ['/Approvals', '/Inventory', `/Savings?year=${last}`, `/Kraljic?from=${last}-01-01`, '/Anomalies', '/Contracts/Renewals', '/Sod', '/Ordering']) {
     await a.goto(B + url);
     const want = await a.locator('table[data-grid="on"]').evaluateAll(t => t.filter(x => [...x.tBodies].some(b => [...b.rows].some(r => r.cells.length > 1))).length);
-    const got = await a.locator('table[data-grid="on"].grid-enhanced').count();
+    // chỉ đếm bảng có dữ liệu: bảng trống (một dòng "không có dữ liệu") có hay không có nút Cột đều được
+    const got = await a.locator('table[data-grid="on"].grid-enhanced').evaluateAll(t => t.filter(x => [...x.tBodies].some(b => [...b.rows].some(r => r.cells.length > 1))).length);
     ok(`${url}: bảng có dữ liệu đều có nút Cột (${got}/${want})`, got === want, got + '/' + want);
   }
-  await a.goto(B + '/Kraljic'); await reset(a);
+  await a.goto(B + `/Kraljic?from=${last}-01-01`); await reset(a);
   await openPanel(a); const boxes = panel(a).locator('.grid-panel-item input');
   ok('cột có ô nhập không ẩn được', await boxes.evaluateAll(x => x.some(e => e.disabled) && x.some(e => !e.disabled)), await boxes.count());
   // đổi thứ tự không làm hỏng biểu mẫu trong ô

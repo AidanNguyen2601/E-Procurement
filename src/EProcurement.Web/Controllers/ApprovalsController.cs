@@ -44,9 +44,15 @@ public class ApprovalsController : ProcControllerBase
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
             vm.Rfqs = await Db.Rfqs.Include(r => r.Awards).ThenInclude(a => a.Vendor).Include(r => r.ProposedVendor).Include(r => r.Buyer).Include(r => r.PurchaseRequest).Include(r => r.Vendors)
                 .Where(r => r.Status == RfqStatus.PendingApproval).OrderBy(r => r.CreatedAt).Take(Cap).ToListAsync();
-        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
-            vm.DirectAwards = await Db.DirectAwards.Include(d => d.Vendor).Include(d => d.Buyer).Include(d => d.PurchaseRequest)
-                .Where(d => d.Status == DirectAwardStatus.PendingApproval).OrderBy(d => d.SubmittedAt).Take(Cap).ToListAsync();
+        // tờ trình chỉ định, KHLCNT, kế hoạch mua sắm: theo luồng cấu hình (người duyệt bước hiện tại) hoặc Giám đốc khi không có luồng
+        var director = User.IsAdmin() || User.IsInRole(AppRoles.Director);
+        var myId = Me;
+        var daFlow = await flows.PendingIdsAsync(User, DocType.DirectAward);
+        ViewBag.DaSteps = await flows.StepTextAsync(DocType.DirectAward, daFlow);
+        vm.DirectAwards = await Db.DirectAwards.Include(d => d.Vendor).Include(d => d.Buyer).Include(d => d.PurchaseRequest)
+            .Where(d => d.Status == DirectAwardStatus.PendingApproval && (d.BuyerId != myId || User.IsAdmin())
+                && (daFlow.Contains(d.Id) || (director && !Db.ApprovalTasks.Any(t => t.DocumentType == DocType.DirectAward && t.DocumentId == d.Id && t.Status == ApprovalTaskStatus.Pending))))
+            .OrderBy(d => d.SubmittedAt).Take(Cap).ToListAsync();
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
         {
             var tenders = await Db.Tenders.Include(t => t.PurchaseRequest).Include(t => t.Buyer).Include(t => t.AwardedVendor).Include(t => t.Committee)
@@ -57,9 +63,18 @@ public class ApprovalsController : ProcControllerBase
                 .Where(c => c.ResolvedAt == null && c.Tender!.Status == TenderStatus.Awarded).OrderBy(c => c.ReceivedAt).Take(Cap).ToListAsync();
         }
 
-        if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
-            vm.SelectionPlans = await Db.SelectionPlans.Include(p => p.CreatedBy).Include(p => p.Packages)
-                .Where(p => p.Status == SelectionPlanStatus.Submitted).OrderBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
+        var spFlow = await flows.PendingIdsAsync(User, DocType.SelectionPlan);
+        ViewBag.SpSteps = await flows.StepTextAsync(DocType.SelectionPlan, spFlow);
+        vm.SelectionPlans = await Db.SelectionPlans.Include(p => p.CreatedBy).Include(p => p.Packages)
+            .Where(p => p.Status == SelectionPlanStatus.Submitted && (p.CreatedById != myId || User.IsAdmin())
+                && (spFlow.Contains(p.Id) || (director && !Db.ApprovalTasks.Any(t => t.DocumentType == DocType.SelectionPlan && t.DocumentId == p.Id && t.Status == ApprovalTaskStatus.Pending))))
+            .OrderBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
+        var plFlow = await flows.PendingIdsAsync(User, DocType.Plan);
+        ViewBag.PlSteps = await flows.StepTextAsync(DocType.Plan, plFlow);
+        vm.Plans = await Db.ProcurementPlans.AsNoTracking().Include(p => p.CreatedBy).Include(p => p.Lines)
+            .Where(p => p.Status == PlanStatus.Submitted
+                && (plFlow.Contains(p.Id) || (director && !Db.ApprovalTasks.Any(t => t.DocumentType == DocType.Plan && t.DocumentId == p.Id && t.Status == ApprovalTaskStatus.Pending))))
+            .OrderBy(p => p.SubmittedAt).Take(Cap).ToListAsync();
         if (User.IsAdmin() || User.IsInRole(AppRoles.Director))
         {
             vm.Prequalifications = await Db.Prequalifications.Include(p => p.Category).Include(p => p.Applications)
@@ -69,8 +84,6 @@ public class ApprovalsController : ProcControllerBase
         }
         var payFlow = await flows.PendingIdsAsync(User, DocType.Payment);
         ViewBag.PaySteps = await flows.StepTextAsync(DocType.Payment, payFlow);
-        var director = User.IsAdmin() || User.IsInRole(AppRoles.Director);
-        var myId = Me;
         vm.Payments = await Db.Payments.AsNoTracking().Include(p => p.Vendor).Include(p => p.RequestedBy)
             .Where(p => p.Status == PaymentStatus.Requested && p.RequestedById != myId
                 && (payFlow.Contains(p.Id) || (director && !Db.ApprovalTasks.Any(t => t.DocumentType == DocType.Payment && t.DocumentId == p.Id && t.Status == ApprovalTaskStatus.Pending))))
@@ -86,7 +99,7 @@ public class ApprovalsController : ProcControllerBase
                 .Where(r => r.Status == StockRequestStatus.Pending && r.RequesterId != me && (any || r.Department == dept)).OrderBy(r => r.Id).Take(Cap).ToListAsync();
         }
         ViewBag.PrThreshold = await Matrix.PrDirectorAsync(User.GetDepartment());
-        ViewBag.Capped = new[] { vm.Requests.Count, vm.Orders.Count, vm.Rfqs.Count, vm.DirectAwards.Count, vm.TenderPlans.Count, vm.TenderResults.Count, vm.Complaints.Count, vm.SelectionPlans.Count }.Any(n => n >= Cap);
+        ViewBag.Capped = new[] { vm.Requests.Count, vm.Orders.Count, vm.Rfqs.Count, vm.DirectAwards.Count, vm.TenderPlans.Count, vm.TenderResults.Count, vm.Complaints.Count, vm.SelectionPlans.Count, vm.Plans.Count, vm.Payments.Count }.Any(n => n >= Cap);
         return View(vm);
     }
 }

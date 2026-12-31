@@ -744,4 +744,29 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Người duyệt bước hiện tại nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt → Đề nghị thanh toán** và trên trang đề nghị (có tiến trình các bước). Người duyệt ngoài bộ phận mua hàng / kế toán (ví dụ trưởng phòng) mở được đề nghị mình duyệt. Duyệt bước cuối mới chuyển sang "Đã duyệt – chờ chi" (áp khấu trừ thuế như cũ); từ chối ở bất kỳ bước nào là từ chối đề nghị.
 - Không có luồng khớp: giữ quy tắc cũ – Giám đốc duyệt. Quy tắc phân tách nhiệm vụ (không tự đề nghị – tự duyệt, người nhận hàng không duyệt thanh toán) áp dụng ở mọi bước.
 - Ứng dụng điện thoại: mục chờ duyệt chỉ hiện đề nghị đang tới bước của người dùng (Giám đốc thấy thêm đề nghị không đi theo luồng); duyệt / từ chối trên điện thoại đi đúng luồng như web.
-- Giới hạn: các chứng từ khác (KHLCNT, HSMT, kết quả lựa chọn, hợp đồng…) vẫn theo quy trình phê duyệt sẵn có.
+- Giới hạn: xem mục 87 cho tờ trình chỉ định thầu, kế hoạch mua sắm và KHLCNT; các chứng từ còn lại vẫn theo quy trình phê duyệt sẵn có.
+
+## 87. Luồng duyệt cho tờ trình chỉ định thầu, kế hoạch mua sắm, KHLCNT
+
+- **Thiết lập → Luồng duyệt → + Luồng chứng từ khác**: thêm luồng cho **Tờ trình chỉ định thầu**, **Kế hoạch mua sắm** hoặc **Kế hoạch lựa chọn NCC** (cũng chọn được trong công cụ thử luồng). Các bước như luồng đề nghị / đơn hàng.
+- Khớp luồng theo:
+
+  | Chứng từ | Phòng ban | Nhóm hàng | Giá trị |
+  |---|---|---|---|
+  | Tờ trình chỉ định thầu | của đề nghị gốc | các dòng tờ trình | sau thương thảo, gồm VAT |
+  | Kế hoạch mua sắm | của kế hoạch | các dòng kế hoạch | tổng kế hoạch |
+  | KHLCNT | của các đề nghị trong gói (nếu chung một phòng ban), nếu không thì của người trình | hàng trong các đề nghị | tổng giá gói |
+
+- Khi trình, chứng từ tự đi theo luồng khớp. Người duyệt bước hiện tại sẽ:
+  - nhận thông báo;
+  - thấy chứng từ ở **Chờ tôi duyệt**, có ghi bước đang chờ (hộp thư có thêm mục **Kế hoạch mua sắm chờ duyệt**);
+  - mở được chứng từ và tệp đính kèm dù không thuộc mua hàng hay Ban giám đốc (ví dụ kế toán trưởng).
+- **Kết quả duyệt:**
+  - Duyệt bước cuối có tác dụng như Giám đốc duyệt trước đây: tờ trình sinh PO nháp, các gói trong KHLCNT chuyển "Đã duyệt", kế hoạch dùng được để gom nhu cầu.
+  - Từ chối ở bất kỳ bước nào là trả lại chứng từ. Trình lại thì bắt đầu một vòng duyệt mới.
+- **Bỏ qua bước:** nếu chỉ chính người trình giữ cấp duyệt của một bước và bước đó không có nơi chuyển cấp, bước được tự bỏ qua và ghi nhật ký. Ví dụ: trưởng bộ phận trình kế hoạch thì bỏ qua bước "Trưởng bộ phận".
+- **Không tự duyệt:** người lập tờ trình hoặc KHLCNT không duyệt chính chứng từ đó.
+- Không có luồng khớp, hoặc luồng không có bước nào áp dụng với giá trị này: Giám đốc duyệt như trước.
+- Hủy tờ trình đang chờ duyệt thì dừng các bước còn lại.
+- **Ứng dụng điện thoại:** mục chờ duyệt và quyết định của ba loại chứng từ này đi đúng luồng như web.
+- **Giới hạn:** HSMT, kết quả lựa chọn nhà thầu, kết quả chào hàng, hợp đồng và phụ lục vẫn theo quy trình phê duyệt sẵn có.

@@ -102,9 +102,9 @@ public class ApprovalFlowsController : Controller
         }
         else
         {
-            f = new FlowForm { DocumentType = type == DocType.PO ? DocType.PO : DocType.PR, SkipWeekend = true, IsActive = true };
+            f = new FlowForm { DocumentType = ApprovalFlowRules.DocTypes.Contains(type) ? type : DocType.PR, SkipWeekend = true, IsActive = true };
             var director = ApprovalFlowRules.Role(AppRoles.Director);
-            if (template == "default")
+            if (template == "default" && f.DocumentType is DocType.PR or DocType.PO)
             {
                 var matrix = HttpContext.RequestServices.GetRequiredService<ApprovalMatrix>();
                 f.Name = f.DocumentType == DocType.PR ? I18n.T("Duyệt đề nghị hai cấp") : I18n.T("Duyệt đơn hàng vượt ngưỡng");

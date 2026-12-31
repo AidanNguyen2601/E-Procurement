@@ -115,6 +115,15 @@ const res = []; const ok = (n, c, d) => { res.push(c); console.log((c ? '  OK   
   // luồng duyệt: chọn được đề nghị thanh toán
   await admin.goto(B + '/ApprovalFlows/Edit');
   ok('luồng duyệt có loại đề nghị thanh toán', (await admin.locator('select[name=DocumentType] option[value=Payment]').count()) === 1);
+  // luồng duyệt cho tờ trình chỉ định, kế hoạch mua sắm, KHLCNT
+  const types = await admin.locator('select[name=DocumentType] option').evaluateAll(o => o.map(x => x.value));
+  ok('luồng duyệt có tờ trình, kế hoạch, KHLCNT', ['DirectAward', 'Plan', 'SelectionPlan'].every(t => types.includes(t)), types.join(','));
+  await admin.goto(B + '/ApprovalFlows/Edit?type=Plan');
+  ok('thêm luồng kế hoạch chọn sẵn loại', (await admin.locator('select[name=DocumentType]').inputValue()) === 'Plan');
+  await admin.goto(B + '/ApprovalFlows');
+  ok('nút thêm luồng chứng từ khác', (await admin.locator('a.dropdown-item[href*="type=SelectionPlan"]').count()) === 1);
+  const inbox = await admin.goto(B + '/Approvals');
+  ok('hộp chờ duyệt mở được', inbox.status() === 200 && (await admin.content()).includes('Tờ trình chỉ định thầu'));
   ok('không có lỗi JavaScript', errs.length === 0, errs.join(' | '));
   await br.close();
   const fail = res.filter(x => !x).length;

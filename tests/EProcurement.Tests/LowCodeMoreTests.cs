@@ -262,9 +262,9 @@ public class LowCodeMoreTests
     public void Payment_flows_are_allowed_in_flow_settings()
     {
         Assert.DoesNotContain(ApprovalFlowRules.Validate(new ApprovalFlow { Name = "TT", DocumentType = DocType.Payment, Steps = { new ApprovalFlowStep { Order = 1, Name = "GĐ", Approver = ApprovalFlowRules.Role(AppRoles.Director) } } }),
-            e => e.Contains("chỉ áp dụng"));
+            e => e.Contains("chưa áp dụng"));
         Assert.Contains(ApprovalFlowRules.Validate(new ApprovalFlow { Name = "HĐ", DocumentType = DocType.Contract, Steps = { new ApprovalFlowStep { Order = 1, Name = "GĐ", Approver = ApprovalFlowRules.Role(AppRoles.Director) } } }),
-            e => e.Contains("chỉ áp dụng"));
+            e => e.Contains("chưa áp dụng"));
     }
 
     [Fact]

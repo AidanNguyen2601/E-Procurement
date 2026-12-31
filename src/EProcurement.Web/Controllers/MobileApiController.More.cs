@@ -30,9 +30,29 @@ public partial class MobileApiController
     private async Task<bool> MayDecideMoreAsync(string kind) =>
         MoreKinds.TryGetValue(kind, out var feature) && ApprovalRules.CanDecideOrders(User) && !await DeniedAsync(feature) && !await DeniedAsync("Approvals");
 
-    /// <summary>Mở / duyệt hồ sơ trên điện thoại: theo quyền mặc định, hoặc là người duyệt theo luồng của đề nghị thanh toán</summary>
-    private async Task<bool> MayOpenMoreAsync(string kind, int id) =>
-        await MayDecideMoreAsync(kind) || (kind == "payment" && !await DeniedAsync("Approvals") && await ApprovalFlowService.IsApproverOfAsync(_db, User, DocType.Payment, id));
+    /// <summary>Hồ sơ trên điện thoại có thể đi theo luồng duyệt cấu hình</summary>
+    private static readonly Dictionary<string, DocType> FlowKinds = new()
+        { ["payment"] = DocType.Payment, ["da"] = DocType.DirectAward, ["selection-plan"] = DocType.SelectionPlan, ["plan"] = DocType.Plan };
+
+    /// <summary>Người dùng là người duyệt theo luồng của hồ sơ này (được mở và quyết định khi tới lượt)</summary>
+    private async Task<bool> IsFlowApproverOfAsync(string kind, int id) =>
+        FlowKinds.TryGetValue(kind, out var t) && !await DeniedAsync("Approvals") && await ApprovalFlowService.IsApproverOfAsync(_db, User, t, id);
+
+    /// <summary>Đang chờ người dùng quyết định: luồng đang chạy thì theo bước hiện tại, không có luồng thì theo quyền mặc định</summary>
+    private async Task<bool> FlowOrDefaultAsync(DocType type, int id, Func<Task<bool>> byDefault)
+    {
+        var flows = Service<ApprovalFlowService>();
+        return await flows.IsRunningAsync(type, id) ? await flows.CanDecideAsync(User, type, id) : await byDefault();
+    }
+
+    /// <summary>Hồ sơ đang chờ duyệt cho danh sách: các hồ sơ có bước luồng đang chờ tôi, cộng (nếu có quyền mặc định) các hồ sơ không đi theo luồng</summary>
+    private async Task<(List<int> Flow, bool Default)> PendingFlowAsync(DocType type, Func<Task<bool>> byDefault) =>
+        (await Service<ApprovalFlowService>().PendingIdsAsync(User, type), await byDefault());
+
+    private IQueryable<ApprovalTask> RunningTasks(DocType type) => _db.ApprovalTasks.Where(t => t.DocumentType == type && t.Status == ApprovalTaskStatus.Pending);
+
+    /// <summary>Mở / duyệt hồ sơ trên điện thoại: theo quyền mặc định, hoặc là người duyệt theo luồng</summary>
+    private async Task<bool> MayOpenMoreAsync(string kind, int id) => await MayDecideMoreAsync(kind) || await IsFlowApproverOfAsync(kind, id);
 
     private async Task AddMoreApprovalsAsync(List<object> items)
     {
@@ -56,8 +76,10 @@ public partial class MobileApiController
         if (await MayDecideMoreAsync("bank-change"))
             foreach (var c in await _db.VendorBankChanges.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == BankChangeStatus.Verified && x.RequestedById != Me && x.VerifiedById != Me).OrderBy(x => x.RequestedAt).Take(PageSize).ToListAsync())
                 Add("bank-change", c.Id, $"NCC-{c.Id}", c.Vendor?.Name, I18n.T("Đổi tài khoản → {0}", c.NewBankName), null, c.RequestedAt);
-        if (await MayDecideMoreAsync("plan"))
-            foreach (var p in await _db.ProcurementPlans.AsNoTracking().Include(x => x.Lines).Where(x => x.Status == PlanStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
+        var (plFlow, plDefault) = await PendingFlowAsync(DocType.Plan, () => MayDecideMoreAsync("plan"));
+        if (plDefault || plFlow.Count > 0)
+            foreach (var p in await _db.ProcurementPlans.AsNoTracking().Include(x => x.Lines).Where(x => x.Status == PlanStatus.Submitted
+                    && (plFlow.Contains(x.Id) || (plDefault && !RunningTasks(DocType.Plan).Any(t => t.DocumentId == x.Id)))).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("plan", p.Id, $"KH-{p.Year}-{p.Id}", I18n.T("Kế hoạch mua sắm {0} – {1}", p.Year, p.Department), I18n.T("{0} dòng", p.Lines.Count), p.Total, p.SubmittedAt);
         if (await MayDecideMoreAsync("budget-transfer"))
             foreach (var t in await _db.BudgetTransfers.AsNoTracking().Include(x => x.FromBudget).Include(x => x.ToBudget).Where(x => x.Status == BudgetTransferStatus.Requested && (x.RequestedById != Me || User.IsAdmin())).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
@@ -82,9 +104,7 @@ public partial class MobileApiController
             {
                 var p = await _db.Payments.AsNoTracking().Include(x => x.Vendor).Include(x => x.Invoice).Include(x => x.Contract).Include(x => x.RequestedBy).FirstOrDefaultAsync(x => x.Id == id);
                 if (p == null) return missing;
-                var flows = Service<ApprovalFlowService>();
-                var can = p.Status == PaymentStatus.Requested && (p.RequestedById != Me || User.IsAdmin())
-                    && (await flows.IsRunningAsync(DocType.Payment, id) ? await flows.CanDecideAsync(User, DocType.Payment, id) : await MayDecideMoreAsync(kind));
+                var can = p.Status == PaymentStatus.Requested && (p.RequestedById != Me || User.IsAdmin()) && await FlowOrDefaultAsync(DocType.Payment, id, () => MayDecideMoreAsync(kind));
                 return await Summary(kind, DocType.Payment, id, p.Number, p.Vendor?.Name, p.Status.GetDisplayName(), p.NetAmount,
                     Fields(("Loại", p.Type.GetDisplayName()), ("Nhà cung cấp", p.Vendor?.Name), ("Hóa đơn", p.Invoice?.InvoiceNo), ("Hợp đồng", p.Contract?.Number),
                         ("Người đề nghị", p.RequestedBy?.FullName), ("Diễn giải", p.Note)),
@@ -124,7 +144,7 @@ public partial class MobileApiController
                 return await Summary(kind, DocType.Plan, id, $"KH-{p.Year}-{p.Id}", I18n.T("Kế hoạch mua sắm {0} – {1}", p.Year, p.Department), p.Status.GetDisplayName(), p.Total,
                     Fields(("Phòng ban", p.Department), ("Năm", p.Year.ToString()), ("Người lập", p.CreatedBy?.FullName), ("Ghi chú", p.Note)),
                     p.Lines.OrderBy(l => l.Quarter).ThenBy(l => l.Id).Select(l => Line(l.Description, I18n.T("Quý {0} · {1:0.##} {2} × {3} đ", l.Quarter, l.Quantity, l.Unit, l.EstimatedPrice.ToMoney()), l.Quantity * l.EstimatedPrice)),
-                    p.Status == PlanStatus.Submitted);
+                    p.Status == PlanStatus.Submitted && await FlowOrDefaultAsync(DocType.Plan, id, () => MayDecideMoreAsync(kind)));
             }
             case "budget-transfer":
             {
