@@ -118,11 +118,15 @@
             <dt class="col-sm-3">@L["Bảo đảm"]</dt><dd class="col-sm-9">@L["Dự thầu"] @Model.BidSecurityAmount.ToMoney() @L["đ · hiệu lực HSDT"] @Model.BidValidityDays @L["ngày · thực hiện HĐ"] @Model.PerformanceSecurityPercent.ToString("0.##")%</dd>
             <dt class="col-sm-3">@L["Yêu cầu kỹ thuật"]</dt><dd class="col-sm-9 pre">@Model.TechnicalRequirements</dd>
             <dt class="col-sm-3">@L["Năng lực, kinh nghiệm"]</dt><dd class="col-sm-9 pre">@Model.QualificationCriteria</dd>
+            @if (!string.IsNullOrWhiteSpace(Model.FinancialCriteria)) { <dt class="col-sm-3">@L["Đánh giá về tài chính"]</dt><dd class="col-sm-9 pre">@Model.FinancialCriteria</dd> }
             <dt class="col-sm-3">@L["Yêu cầu năng lực có cấu trúc"]</dt><dd class="col-sm-9">@if (Model.Requirements.Any()) { <ul class="mb-1 ps-3 small">@foreach (var rq in Model.Requirements.OrderBy(x => x.SortOrder)) { <li>@rq.Kind.GetDisplayName(): @rq.Name</li> }</ul> } else { <span class="text-muted small">@L["Chưa thiết lập – hệ thống không tự kiểm tra kê khai năng lực."]</span> } <a asp-action="Requirements" asp-route-id="@Model.Id" class="small">@(buyer && Model.Status == TenderStatus.Draft ? L["Thiết lập"] : L["Xem"])</a>
                 @if (Model.AllowJointVenture == false || Model.MaxSubcontractPercent.HasValue || Model.DomesticPreferencePercent > 0) { <div class="small text-muted">@(Model.AllowJointVenture ? L["Cho phép liên danh"] : L["Không cho phép liên danh"])@(Model.MaxSubcontractPercent.HasValue ? L[" · thầu phụ tối đa {0}%", Model.MaxSubcontractPercent.Value.ToString("0.#")] : "")@(Model.DomesticPreferencePercent > 0 ? L[" · ưu đãi trong nước {0}%", Model.DomesticPreferencePercent.ToString("0.#")] : "")</div> }</dd>
             @if (!string.IsNullOrEmpty(Model.ContractTerms)) { <dt class="col-sm-3">@L["Điều kiện HĐ"]</dt><dd class="col-sm-9 pre">@Model.ContractTerms</dd> }
         </dl>
+        @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Tender, recordId = Model.Id })
     </div></div>
+
+    @if (ViewBag.Steps != null) { @await Html.PartialAsync("_ProcessSteps", (StepResult)ViewBag.Steps) }
 
     <div class="card mb-3"><div class="card-body p-0"><table class="table table-sm mb-0">
         <thead><tr><th>#</th><th>@L["Hạng mục"]</th><th>@L["ĐVT"]</th><th class="money">SL</th><th class="money">@L["Đơn giá dự toán"]</th></tr></thead>

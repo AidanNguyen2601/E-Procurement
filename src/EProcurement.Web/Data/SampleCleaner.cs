@@ -23,6 +23,13 @@ public static class SampleCleaner
         [typeof(Stocktake)] = DocType.Stocktake, [typeof(StockRequest)] = DocType.StockRequest, [typeof(LandedCost)] = DocType.LandedCost, [typeof(FixedAsset)] = DocType.FixedAsset, [typeof(QualityInspection)] = DocType.Inspection, [typeof(VendorComplaint)] = DocType.Complaint, [typeof(BudgetTransfer)] = DocType.BudgetTransfer, [typeof(ServiceEntry)] = DocType.ServiceEntry
     };
 
+    /// <summary>Chứng từ có trường tùy biến (giá trị lưu theo Target + RecordId)</summary>
+    public static readonly Dictionary<Type, CustomFieldTarget> CustomTargets = new()
+    {
+        [typeof(ProcurementPackage)] = CustomFieldTarget.Package, [typeof(PurchaseRequest)] = CustomFieldTarget.PurchaseRequest, [typeof(Tender)] = CustomFieldTarget.Tender,
+        [typeof(Contract)] = CustomFieldTarget.Contract, [typeof(Vendor)] = CustomFieldTarget.Vendor
+    };
+
     /// <summary>Dữ liệu riêng của NCC, được xóa cùng NCC mẫu</summary>
     public static readonly Type[] VendorOwned = { typeof(VendorCategory), typeof(VendorDocument), typeof(VendorEvaluation), typeof(VendorFinancial), typeof(VendorRiskSnapshot), typeof(VendorBankChange), typeof(PriceRecord) };
     /// <summary>Dữ liệu riêng của hàng hóa, được xóa cùng hàng hóa mẫu</summary>
@@ -51,6 +58,9 @@ public static class SampleCleaner
         foreach (var (dep, col, required) in References(type))
             if (required) await DeleteAsync(db, dep, await QueryAsync(db, $"SELECT CAST({Key(dep)} AS bigint) AS Value FROM {Table(dep)} WHERE {col} IN ({In})", ids));
             else await ExecuteAsync(db, $"UPDATE {Table(dep)} SET {col} = NULL WHERE {col} IN ({In})", ids);
+        // giá trị trường tùy biến gắn theo (Target, RecordId), không có khóa ngoại
+        if (CustomTargets.TryGetValue(type.ClrType, out var ct))
+            await ExecuteAsync(db, $"DELETE FROM [CustomFieldValues] WHERE [Target] = {(int)ct} AND [RecordId] IN ({In})", ids);
         if (DocTypes.TryGetValue(type.ClrType, out var doc))
             foreach (var e in db.Model.GetEntityTypes())
             {

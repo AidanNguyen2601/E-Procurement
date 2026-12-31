@@ -1,0 +1,53 @@
+@model List<StepResult>
+@{
+    var all = (List<StepResult>)ViewBag.All;
+    var defs = (List<StepDef>)ViewBag.Defs;
+    var proc = (StepProcess)ViewBag.Process;
+    string? state = ViewBag.State, q = ViewBag.Q, step = ViewBag.Step;
+    string Chip(string? s) => s == state ? "btn-primary" : "btn-outline-primary";
+}
+<div class="toolbar d-flex flex-wrap gap-2 align-items-center">
+    <div class="btn-group btn-group-sm">
+        <a asp-controller="@proc.Controller" asp-action="Steps" class="btn @Chip(null)">@L["Tất cả"] (@(state == "cancelled" ? "…" : all.Count.ToString()))</a>
+        <a asp-controller="@proc.Controller" asp-action="Steps" asp-route-state="open" class="btn @Chip("open")">@L["Đang thực hiện"]</a>
+        <a asp-controller="@proc.Controller" asp-action="Steps" asp-route-state="overdue" class="btn @Chip("overdue")">@L["Quá hạn"] (@all.Count(r => r.Overdue))</a>
+        <a asp-controller="@proc.Controller" asp-action="Steps" asp-route-state="done" class="btn @Chip("done")">@L["Hoàn tất"]</a>
+        <a asp-controller="@proc.Controller" asp-action="Steps" asp-route-state="cancelled" class="btn @Chip("cancelled")">@L["Đã hủy"]</a>
+    </div>
+    <form method="get" class="d-flex gap-2 ms-auto">
+        <input type="hidden" name="state" value="@state" />
+        <select name="step" class="form-select form-select-sm" style="max-width:240px" aria-label="@L["Bước hiện tại"]" onchange="this.form.submit()"><option value="">@L["Mọi bước hiện tại"]</option>
+            @foreach (var d in defs) { <option value="@d.Key" selected="@(d.Key == step)">@L[d.Name] (@all.Count(r => r.Current?.Key == d.Key))</option> }</select>
+        <input name="q" value="@q" class="form-control form-control-sm" placeholder="@L["Số / tên"]" />
+        <button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button>
+    </form>
+    @if (User.IsAdmin()) { <a asp-controller="Settings" asp-action="ProcessSteps" asp-route-kind="@proc.Kind" class="btn btn-sm btn-light">@L["Thiết lập các bước"]</a> }
+</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>@L[proc.Title]</th><th>@L["Người phụ trách"]</th><th>@L["Bước hiện tại"]</th><th>@L["Hạn bước"]</th><th>@L["Tình trạng"]</th><th>@L["Tiến độ"]</th><th>@L["Dự kiến hoàn tất"]</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        var c = r.Current;
+        <tr>
+            <td><a asp-controller="@proc.Controller" asp-action="Details" asp-route-id="@r.Id" asp-fragment="steps" class="fw-semibold">@r.Number</a><div class="small text-muted">@r.Title</div></td>
+            <td class="small">@r.Buyer</td>
+            <td>@(c != null ? L[c.Name].ToString() : r.Cancelled ? L["Đã hủy"].ToString() : L["Hoàn tất"].ToString())</td>
+            <td class="text-nowrap">@(c?.Planned?.ToDate() ?? "—")</td>
+            <td>@if (r.Cancelled) { <span class="badge bg-secondary">@L["Đã hủy"]</span> }
+                else if (r.Overdue) { <span class="badge bg-danger">@L["Quá hạn {0} ngày", c!.DaysLate]</span> }
+                else if (r.Finished) { <span class="badge bg-success">@L["Hoàn tất"]</span> }
+                else { <span class="badge bg-primary-subtle text-primary-emphasis">@L["Trong hạn"]</span> }
+                @{ var lateDone = r.Rows.Count(x => x.State == StepState.Done && x.Late); }
+                @if (lateDone > 0) { <div class="small text-muted">@L["{0} bước đã xong trễ", lateDone]</div> }</td>
+            <td style="min-width:140px"><div class="d-flex gap-1" title="@string.Join(" → ", r.Rows.Where(x => x.State != StepState.Skipped).Select(x => L[x.Name].ToString()))">
+                @foreach (var s in r.Rows.Where(x => x.State != StepState.Skipped))
+                { <span class="step-dot @(s.State == StepState.Done ? (s.Late ? "bg-warning" : "bg-success") : s.State == StepState.Current ? (s.Late ? "bg-danger" : "bg-primary") : "bg-secondary-subtle")" title="@L[s.Name]"></span> }
+            </div><div class="small text-muted">@r.DoneCount/@r.ActiveCount</div></td>
+            <td class="text-nowrap">@(r.FinalPlanned?.ToDate() ?? "—")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted p-3">@L["Không có chứng từ phù hợp."]</td></tr> }
+    </tbody>
+</table></div></div>
+<p class="small text-muted mt-2">@L["Mỗi chấm là một bước: xanh lá = xong đúng hạn, vàng = xong trễ, xanh dương = đang thực hiện, đỏ = quá hạn. Hạn tính theo Thiết lập → Các bước quy trình; người phụ trách có thể đặt hạn riêng cho từng chứng từ."]</p>

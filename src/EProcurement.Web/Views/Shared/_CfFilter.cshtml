@@ -1,0 +1,34 @@
+@* Bộ lọc theo trường tùy biến – đặt trong form GET của danh sách; ViewBag.Cf do controller nạp (CustomFilterAsync) *@
+@if (ViewBag.Cf is CustomFieldList cf && cf.Filterable.Count > 0)
+{
+    var f = cf.FilterField;
+    <div class="cf-filter d-flex flex-wrap gap-1 align-items-end">
+        <div><label class="form-label small mb-1" for="cf-pick">@L["Trường tùy biến"]</label>
+            <select name="cf" id="cf-pick" class="form-select form-select-sm" style="max-width:200px" onchange="this.form.querySelectorAll('[name=cfv],[name=cft]').forEach(e => e.value = ''); this.form.submit()">
+                <option value="">—</option>
+                @foreach (var x in cf.Filterable) { <option value="@x.Id" selected="@(x.Id == f?.Id)">@x.Label</option> }
+            </select></div>
+        @if (f != null)
+        {
+            switch (f.Type)
+            {
+                case CustomFieldType.Select:
+                    <div><select name="cfv" class="form-select form-select-sm" aria-label="@f.Label"><option value="">@L["-- Tất cả --"]</option>@foreach (var o in f.OptionList) { <option value="@o" selected="@string.Equals(o, cf.FilterValue, StringComparison.OrdinalIgnoreCase)">@o</option> }</select></div>
+                    break;
+                case CustomFieldType.Checkbox:
+                    <div><select name="cfv" class="form-select form-select-sm" aria-label="@f.Label"><option value="true" selected="@(cf.FilterValue != "false")">@L["Có"]</option><option value="false" selected="@(cf.FilterValue == "false")">@L["Không"]</option></select></div>
+                    break;
+                case CustomFieldType.Number:
+                case CustomFieldType.Date:
+                    var t = f.Type == CustomFieldType.Date ? "date" : "number";
+                    <div><input type="@t" step="any" name="cfv" value="@cf.FilterValue" class="form-control form-control-sm" placeholder="@L["Từ"]" aria-label="@L["Từ"]" style="max-width:150px" /></div>
+                    <div><input type="@t" step="any" name="cft" value="@cf.FilterTo" class="form-control form-control-sm" placeholder="@L["Đến"]" aria-label="@L["Đến"]" style="max-width:150px" /></div>
+                    break;
+                default:
+                    <div><input name="cfv" value="@cf.FilterValue" class="form-control form-control-sm" placeholder="@L["Có chứa…"]" aria-label="@f.Label" style="max-width:180px" /></div>
+                    break;
+            }
+            <div><button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button></div>
+        }
+    </div>
+}

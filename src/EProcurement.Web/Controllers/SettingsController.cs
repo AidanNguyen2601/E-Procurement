@@ -51,6 +51,8 @@ public class SettingsController : Controller
         ViewBag.Email = await _notify.EmailConfigAsync();
         ViewBag.Numbering = await _store.ExistsAsync(SettingsStore.Numbering);
         ViewBag.TierCount = (await _store.GetAsync(SettingsStore.PackageTiers, () => new PackageTierSettings())).Tiers.Count;
+        ViewBag.StepCount = StepProcess.All.Length;
+        ViewBag.CustomFieldCount = await _db.CustomFields.CountAsync(f => f.IsActive);
         ViewBag.LegalEnforce = (await _store.LegalAsync()).Enforce;
         ViewBag.SecurityRoles = (await _store.GetAsync(SettingsStore.Security, () => new SecuritySettings())).RequireTwoFactorRoles.Count;
         ViewBag.Workflow = await _store.WorkflowAsync(_procurement);
@@ -324,6 +326,47 @@ public class SettingsController : Controller
         if (errors.Count > 0) { ViewData["Title"] = "Hạn mức & thời gian thực hiện gói"; ViewBag.Errors = errors; ViewBag.Fields = await new CatalogService(_db).NamesAsync(CatalogType.ProcurementField); return View(tiers); }
         await _store.SaveAsync(SettingsStore.PackageTiers, new PackageTierSettings { Tiers = tiers });
         return Saved(I18n.T("Đã lưu {0} hạn mức. Tiến độ các gói được tính lại theo hạn mức mới.", tiers.Count), nameof(PackageTiers));
+    }
+
+    // ------------------------------------------------------------------ các bước quy trình (tiến độ từng bước gói thầu / chào giá cạnh tranh)
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> ProcessSteps(string? kind)
+    {
+        var p = StepProcess.Of(kind) ?? StepProcess.Tender;
+        ViewData["Title"] = "Các bước quy trình"; ViewBag.Process = p;
+        return View((await _store.StepsAsync(p)).Ordered(p));
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProcessSteps(string? kind, List<StepDef> steps, bool reset = false)
+    {
+        var p = StepProcess.Of(kind) ?? StepProcess.Tender;
+        if (reset) { await _store.SaveAsync(p.SettingsKey, new StepSettings()); return Saved("Đã khôi phục các bước mặc định.", nameof(ProcessSteps), new { kind = p.Kind }); }
+        var list = new List<StepDef>();
+        foreach (var s in steps ?? new())
+        {
+            if (s.Custom)
+            {
+                if (string.IsNullOrWhiteSpace(s.Name)) continue;                  // dòng trống / đã xóa tên = bỏ bước
+                s.Name = s.Name.Trim()[..Math.Min(100, s.Name.Trim().Length)];
+                if (string.IsNullOrWhiteSpace(s.Key) || !s.Key.StartsWith("c-")) s.Key = "c-" + Guid.NewGuid().ToString("N")[..8];
+                s.Enabled = true;
+            }
+            else
+            {
+                var sys = p.Sys(s.Key);
+                if (sys == null) continue;
+                s.Name = sys.Name; s.After = null;
+                if (!sys.Optional) s.Enabled = true;
+                if (sys.FixedDue) s.Days = 0;   // hạn theo dữ liệu chứng từ
+            }
+            list.Add(s);
+        }
+        var errors = StepSettings.Validate(p, list);
+        if (errors.Count > 0) { ViewData["Title"] = "Các bước quy trình"; ViewBag.Process = p; ViewBag.Errors = errors; return View(new StepSettings { Steps = list }.Ordered(p)); }
+        await _store.SaveAsync(p.SettingsKey, new StepSettings { Steps = list });
+        return Saved(I18n.T("Đã lưu {0} bước ({1} bước bổ sung). Tiến độ được tính lại.", list.Count(s => s.Enabled), list.Count(s => s.Custom)), nameof(ProcessSteps), new { kind = p.Kind });
     }
 
     // ------------------------------------------------------------------ cảnh báo

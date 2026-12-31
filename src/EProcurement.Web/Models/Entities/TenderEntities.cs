@@ -43,6 +43,8 @@ public class Tender : IVersioned, IEntityScoped
     // ----- Hồ sơ mời thầu -----
     [Required(ErrorMessage = "Nhập yêu cầu kỹ thuật"), StringLength(4000)][Display(Name = "Yêu cầu kỹ thuật")] public string TechnicalRequirements { get; set; } = string.Empty;
     [Required(ErrorMessage = "Nhập tiêu chí năng lực, kinh nghiệm"), StringLength(4000)][Display(Name = "Tiêu chí năng lực, kinh nghiệm")] public string QualificationCriteria { get; set; } = string.Empty;
+    /// <summary>Tiêu chuẩn đánh giá về tài chính: cách xác định giá (sửa lỗi, hiệu chỉnh sai lệch, giảm giá, ưu đãi, chi phí quy đổi) và xếp hạng</summary>
+    [StringLength(4000)][Display(Name = "Tiêu chuẩn đánh giá về tài chính")] public string? FinancialCriteria { get; set; }
     [StringLength(4000)][Display(Name = "Điều kiện hợp đồng")] public string? ContractTerms { get; set; }
     [Display(Name = "Phương pháp đánh giá")] public TenderEvaluationMethod EvaluationMethod { get; set; } = TenderEvaluationMethod.LowestEvaluatedPrice;
     [Range(0, 100)][Display(Name = "Điểm kỹ thuật tối thiểu")] public int MinTechnicalScore { get; set; } = 70;
@@ -354,3 +356,4 @@ public class BoqAcceptanceLine
     [Column(TypeName = "decimal(18,3)")][Display(Name = "Khối lượng nghiệm thu kỳ này")] public decimal Quantity { get; set; }
     [StringLength(300)] public string? Note { get; set; }
 }
+

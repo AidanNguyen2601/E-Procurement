@@ -1,0 +1,52 @@
+@model List<CustomField>
+@{
+    var target = (CustomFieldTarget)ViewBag.Target;
+}
+<div class="toolbar d-flex flex-wrap gap-2 align-items-center">
+    <a asp-action="Index" asp-route-target="@target" class="btn btn-outline-secondary btn-sm">← @L["Trường tùy biến"]</a>
+    <div class="btn-group btn-group-sm">
+        @foreach (var t in Enum.GetValues<CustomFieldTarget>()) { <a asp-action="Designer" asp-route-target="@t" class="btn @(target == t ? "btn-primary" : "btn-outline-primary")">@L[t.GetDisplayName()]</a> }
+    </div>
+    <a asp-action="Create" asp-route-target="@target" class="btn btn-sm btn-outline-primary ms-auto">@L["+ Thêm trường"]</a>
+</div>
+<div class="alert alert-info small">@L["Kéo thả các ô để đổi thứ tự trên form; chọn độ rộng (1/4, 1/3, 1/2, cả dòng), nhóm (tiêu đề nhóm trên form) và có hiện thành cột trong danh sách không. Khung bên phải xem trước bố cục; bấm Lưu bố cục để áp dụng."]</div>
+@if (Model.Count == 0)
+{
+    <div class="card"><div class="card-body text-muted">@L["Chưa có trường đang dùng cho {0}.", L[target.GetDisplayName()]]</div></div>
+}
+else
+{
+<form asp-action="SaveLayout" method="post" id="fd-form">
+    <input type="hidden" name="target" value="@target" />
+    <input type="hidden" name="layout" id="fd-layout" />
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="card"><div class="card-header">@L["Các trường"] <span class="small text-muted">(@L["kéo để sắp xếp"])</span></div>
+            <ul class="list-group list-group-flush" id="fd-list">
+            @foreach (var f in Model)
+            {
+                <li class="list-group-item fd-item" draggable="true" data-id="@f.Id" data-label="@f.Label" data-type="@((int)f.Type)" data-required="@f.IsRequired.ToString().ToLower()">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="fd-handle text-muted" aria-hidden="true">⠿</span>
+                        <b class="flex-grow-1">@f.Label</b><span class="badge bg-light text-muted border">@L[f.Type.GetDisplayName()]</span>
+                        <button type="button" class="btn btn-sm btn-link p-0 fd-up" aria-label="@L["Lên"]">↑</button><button type="button" class="btn btn-sm btn-link p-0 fd-down" aria-label="@L["Xuống"]">↓</button>
+                    </div>
+                    <div class="row g-2 small">
+                        <div class="col-4"><select class="form-select form-select-sm fd-width" aria-label="@L["Độ rộng trên form"]">
+                            @foreach (var (w, t) in new[] { (3, "1/4"), (4, "1/3"), (6, "1/2"), (12, L["Cả dòng"].ToString()) }) { <option value="@w" selected="@(f.Col == w)">@t</option> }</select></div>
+                        <div class="col-5"><input class="form-control form-control-sm fd-section" value="@f.Section" maxlength="100" placeholder="@L["Nhóm (để trống = Thông tin bổ sung)"]" aria-label="@L["Nhóm trên form"]" list="fd-sections" /></div>
+                        <div class="col-3"><div class="form-check"><input type="checkbox" class="form-check-input fd-list" id="fl-@f.Id" checked="@f.ShowInList" /><label class="form-check-label" for="fl-@f.Id">@L["Danh sách"]</label></div></div>
+                    </div>
+                </li>
+            }
+            </ul></div>
+            <datalist id="fd-sections">@foreach (var s in Model.Select(x => x.Section).Where(x => !string.IsNullOrEmpty(x)).Distinct()) { <option value="@s"></option> }</datalist>
+            <button class="btn btn-primary mt-3">@L["Lưu bố cục"]</button>
+        </div>
+        <div class="col-lg-7">
+            <div class="card"><div class="card-header">@L["Xem trước form"]</div><div class="card-body" id="fd-preview"></div></div>
+        </div>
+    </div>
+</form>
+<script src="~/js/form-designer.js" asp-append-version="true"></script>
+}

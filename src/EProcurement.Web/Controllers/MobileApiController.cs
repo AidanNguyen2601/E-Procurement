@@ -255,11 +255,15 @@ public partial class MobileApiController : ControllerBase
         var step = (await Service<ApprovalFlowService>().StepTextAsync(DocType.PR, new[] { id })).GetValueOrDefault(id);
         var decisions = Service<ApprovalDecisions>();
         var budget = canDecide ? await decisions.BudgetProblemAsync(pr) : null;
+        var cfDefs = await CustomFieldStore.DefsAsync(_db, CustomFieldTarget.PurchaseRequest, activeOnly: false);
+        var cfVals = await CustomFieldStore.ValuesAsync(_db, CustomFieldTarget.PurchaseRequest, id);
+        var custom = cfDefs.Where(f => cfVals.ContainsKey(f.Id)).Select(f => (f.Label, (string?)CustomFieldStore.Display(f, cfVals[f.Id])));
         return Ok(new
         {
             type = "pr", pr.Id, pr.Number, title = pr.Title, status = pr.Status.GetDisplayName(), amount = pr.EstimatedTotal,
             fields = Fields(("Người đề nghị", pr.Requester?.FullName), ("Phòng ban", pr.Department), ("Ngày đề nghị", pr.RequestDate.ToString("dd/MM/yyyy")),
-                ("Ngày cần hàng", pr.NeededDate.ToString("dd/MM/yyyy")), ("Mức độ", pr.Priority.GetDisplayName()), ("Mục đích", pr.Purpose), ("Bước duyệt", step)),
+                ("Ngày cần hàng", pr.NeededDate.ToString("dd/MM/yyyy")), ("Mức độ", pr.Priority.GetDisplayName()), ("Mục đích", pr.Purpose), ("Bước duyệt", step))
+                .Concat(custom.Select(c => (object)new { label = c.Label, value = c.Item2 })),
             lines = pr.Lines.OrderBy(l => l.SortOrder).Select(l => new { l.Description, l.Unit, l.Quantity, price = l.EstimatedPrice, l.Amount }),
             history = await HistoryAsync(DocType.PR, id),
             canDecide, warning = budget, warningBlocks = budget != null && decisions.BudgetBlocks,
@@ -267,6 +271,7 @@ public partial class MobileApiController : ControllerBase
             edit = pr.RequesterId != Me || pr.Status is not (PrStatus.Draft or PrStatus.Rejected) ? null : new
             {
                 pr.Title, pr.NeededDate, priority = (int)pr.Priority, pr.Purpose,
+                custom = cfVals.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
                 lines = pr.Lines.OrderBy(l => l.SortOrder).Select(l => new { l.ItemId, l.Description, l.Unit, l.Quantity, price = l.EstimatedPrice })
             }
         });

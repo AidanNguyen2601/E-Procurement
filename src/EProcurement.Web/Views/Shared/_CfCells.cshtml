@@ -1,0 +1,2 @@
+@model int
+@if (ViewBag.Cf is CustomFieldList cf) { foreach (var f in cf.Columns) { <td class="cf-col @(f.Type == CustomFieldType.Number ? "money" : "")">@cf.Cell(f, Model)</td> } }

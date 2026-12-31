@@ -86,6 +86,7 @@
             <dt class="col-sm-4">@L["Người phụ trách"]</dt><dd class="col-sm-8">@Model.Buyer?.FullName@(string.IsNullOrEmpty(Model.Team) ? "" : " · " + Model.Team)</dd>
             @if (!string.IsNullOrEmpty(Model.Note)) { <dt class="col-sm-4">@L["Ghi chú"]</dt><dd class="col-sm-8 pre">@Model.Note</dd> }
         </dl>
+        @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Package, recordId = Model.Id })
     </div></div>
 
     @if (ViewBag.Progress is PackageProgressResult progressInfo) { <partial name="_PackageProgress" model="progressInfo" /> }

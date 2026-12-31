@@ -152,6 +152,7 @@
                     <dd class="col-sm-9"><b>@Model.Method.Value.GetDisplayName()</b>@if (!string.IsNullOrEmpty(Model.MethodReason)) { <span class="text-muted"> – @Model.MethodReason</span> }</dd>
                 }
             </dl>
+            @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.PurchaseRequest, recordId = Model.Id })
         </div></div>
         @if (pkg != null)
         {

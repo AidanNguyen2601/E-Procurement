@@ -57,6 +57,8 @@ public class SettingsStore
     }
 
     public const string Workflow = "workflow", Glossary = "glossary", PurchaseChecks = "purchase.checks";
+    /// <summary>Các bước của quy trình (gói thầu / chào giá cạnh tranh)</summary>
+    public Task<StepSettings> StepsAsync(StepProcess p) => GetAsync(p.SettingsKey, () => new StepSettings());
     public Task<PurchaseCheckSettings> PurchaseChecksAsync() => GetAsync(PurchaseChecks, () => new PurchaseCheckSettings());
     /// <summary>Quy trình duyệt và nghiệm thu: ưu tiên giá trị đã lưu trên giao diện, không có thì lấy từ appsettings.json</summary>
     public Task<WorkflowSettings> WorkflowAsync(ProcurementSettings fallback) => GetAsync(Workflow, () => WorkflowSettings.From(fallback));

@@ -210,6 +210,7 @@ public class AcceptancesController : ProcControllerBase
         Db.Payments.Add(pay);
         await Db.SaveChangesAsync();
         Log(DocType.Payment, pay.Id, I18n.T("Đề nghị thanh toán {0} đ", pay.NetAmount.ToMoney()), pay.Note);
+        await StartPaymentFlowAsync(pay);
         Log(DocType.Contract, c.Id, I18n.T("Lập đề nghị thanh toán {0} theo nghiệm thu {1}", pay.Number, a.Number));
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã lập {0}: thực chi {1} đ – chờ Giám đốc duyệt.", pay.Number, pay.NetAmount.ToMoney());

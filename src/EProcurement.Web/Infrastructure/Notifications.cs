@@ -302,7 +302,7 @@ public class NotificationService
             {
                 var p = await _db.Payments.AsNoTracking().Include(x => x.Vendor).FirstOrDefaultAsync(x => x.Id == e.Id);
                 if (p == null) return;
-                if (p.Status == PaymentStatus.Requested)
+                if (p.Status == PaymentStatus.Requested && !await FlowTasksAsync(e, $"Đề nghị thanh toán chờ bạn duyệt: {p.Number}", $"{p.Vendor?.Name} · thực chi {p.NetAmount.ToMoney()} đ"))
                     Add(await DirectorsAsync(), NotificationKind.Action, $"Đề nghị thanh toán chờ duyệt: {p.Number}", $"{p.Vendor?.Name} · thực chi {p.NetAmount.ToMoney()} đ", e, $"act:TT:{p.Id}:requested");
                 if (p.Status == PaymentStatus.Approved)
                     Add(await UsersAsync(u => u.Role == AppRoles.Accountant), NotificationKind.Action, $"Đã duyệt {p.Number} – tiến hành chi", $"{p.Vendor?.Name} · {p.NetAmount.ToMoney()} đ", e, $"act:TT:{p.Id}:approved");
@@ -328,6 +328,7 @@ public class NotificationService
         foreach (var t in tasks)
         {
             var no = t.DocumentType == DocType.PR ? await _db.PurchaseRequests.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync()
+                : t.DocumentType == DocType.Payment ? await _db.Payments.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync()
                 : await _db.PurchaseOrders.IgnoreQueryFilters().Where(p => p.Id == t.DocumentId).Select(p => p.Number).FirstOrDefaultAsync();
             var url = UrlOf(t.DocumentType, t.DocumentId);
             Add(await ApprovalActors.NotifyAsync(_db, t), NotificationKind.Action, $"Quá hạn duyệt, chuyển cấp: {no}", $"Bước {t.Name} quá hạn {t.DueAt:dd/MM/yyyy HH:mm}", null, $"act:task:{t.Id}:esc", url, t.DocumentType, t.DocumentId);
@@ -402,6 +403,18 @@ public class NotificationService
                     R(owners.Distinct(), NotificationKind.Reminder, $"{title} đến hạn {cur.Due.ToDate()}",
                         $"{p.Title} · hạn mức {pr.Tier.Name}: {cur.PlannedDays} ngày cho giai đoạn này", DocType.Package, p.Id, $"rem:PK:{p.Id}:s{cur.Index}:soon");
             }
+        }
+        // Gói thầu / hồ sơ chào giá quá hạn bước hiện tại (theo các bước quy trình)
+        if (_store != null && a.On("step-overdue"))
+        {
+            var wk = System.Globalization.ISOWeek.GetYear(today) * 100 + System.Globalization.ISOWeek.GetWeekOfYear(today);
+            var tenderIds = _db.Tenders.Where(t => t.Status != TenderStatus.Cancelled && t.Status != TenderStatus.Contracted).Select(t => t.Id);
+            var rfqIds = _db.Rfqs.Where(r => r.Status != RfqStatus.Cancelled).Select(r => r.Id);
+            foreach (var (p, ids) in new[] { (StepProcess.Tender, tenderIds), (StepProcess.Rfq, rfqIds) })
+                foreach (var r in await ProcessSteps.ComputeAsync(_db, p, await _store.StepsAsync(p), _p.TenderComplaintDays, ids, now))
+                    if (r.Current is { } cur && cur.DaysLate > a.Val("step-overdue"))
+                        R(new[] { r.BuyerId }.Concat(directors).Distinct(), NotificationKind.Warning, $"{r.Number} quá hạn bước \"{cur.Name}\" {cur.DaysLate} ngày (hạn {cur.Planned.ToDate()})",
+                            r.Title, p.DocType, r.Id, $"rem:{p.Kind}:{r.Id}:{cur.Key}:overdue:{wk}");
         }
         if (a.On("contract-expiry"))
         {

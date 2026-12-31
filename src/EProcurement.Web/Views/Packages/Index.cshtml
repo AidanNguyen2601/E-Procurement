@@ -19,11 +19,12 @@
     <input name="q" value="@ViewBag.Q" class="form-control form-control-sm" style="max-width:240px" placeholder="@L["Số gói, tên gói, số PR"]" />
     <partial name="_DateFilter" model="(DateRange)ViewBag.Range" view-data='new ViewDataDictionary(ViewData) { ["compact"] = true }' />
     <select name="buyerId" class="form-select form-select-sm" style="width:auto"><option value="">@L["-- Mọi người phụ trách --"]</option>@foreach (var b in (List<KeyValuePair<int, string>>)ViewBag.Buyers) { <option value="@b.Key" selected="@(ViewBag.BuyerId == b.Key)">@b.Value</option> }</select>
+    <partial name="_CfFilter" />
     <button class="btn btn-sm btn-outline-secondary">@L["Lọc"]</button>
     @if (User.IsPurchasing()) { <a asp-action="Create" class="btn btn-sm btn-primary ms-auto">@Icon.Svg("plus", 14) @L["Lập gói"]</a> }
 </form>
 <div class="card"><div class="card-body p-0"><div class="table-responsive"><table data-paging="off" class="table mb-0 align-middle">
-    <thead><tr><th>@L["Số gói"]</th><th>@L["Tên gói"]</th><th>@L["Lĩnh vực mua sắm"]</th><th>@L["Đề nghị"]</th><th>@L["Hình thức"]</th><th class="money">@L["Giá gói"]</th><th>@L["Bắt đầu LCNT"]</th><th>KHLCNT</th><th>@L["Trạng thái"]</th></tr></thead>
+    <thead><tr><th>@L["Số gói"]</th><th>@L["Tên gói"]</th><th>@L["Lĩnh vực mua sắm"]</th><th>@L["Đề nghị"]</th><th>@L["Hình thức"]</th><th class="money">@L["Giá gói"]</th><th>@L["Bắt đầu LCNT"]</th><th>KHLCNT</th><th>@L["Trạng thái"]</th><partial name="_CfHead" /></tr></thead>
     <tbody>
     @foreach (var p in Model)
     {
@@ -35,7 +36,7 @@
             <td class="money">@p.Budget.ToMoney()</td>
             <td class="small">@p.PlannedStart.ToDate()</td>
             <td class="small">@if (p.SelectionPlan != null) { <a asp-controller="SelectionPlans" asp-action="Details" asp-route-id="@p.SelectionPlanId">@p.SelectionPlan.Number</a> } else { <span class="text-muted">@L["Chưa đưa vào"]</span> }</td>
-            <td><partial name="_Badge" model="p.Status" /></td></tr>
+            <td><partial name="_Badge" model="p.Status" /></td><partial name="_CfCells" model="p.Id" /></tr>
     }
     @if (!Model.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Chưa có gói mua sắm."]</td></tr> }
     </tbody>

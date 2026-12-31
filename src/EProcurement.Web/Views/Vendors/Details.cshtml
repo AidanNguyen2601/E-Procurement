@@ -41,6 +41,7 @@
                 <dt class="col-5">@L["Thanh toán"]</dt><dd class="col-7">@Model.PaymentTerms</dd>
                 @if (!string.IsNullOrEmpty(Model.BusinessSector)) { <dt class="col-5">@L["Lĩnh vực kinh doanh"]</dt><dd class="col-7">@Model.BusinessSector</dd> }
             </dl>
+            @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Vendor, recordId = Model.Id })
             @if (!string.IsNullOrEmpty(Model.Note)) { <hr /><div class="small pre">@Model.Note</div> }
         </div></div>
     </div>

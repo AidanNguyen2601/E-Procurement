@@ -699,3 +699,49 @@ Mặc định **tắt**. Để bật cần một dự án Firebase của đơn v
 - Form và trang đề nghị cảnh báo khi **ngày cần hàng** còn ít ngày hơn thời gian điển hình của nhóm hàng (trung vị từ đề nghị đến nhận hàng, cần tối thiểu 3 đơn trong 24 tháng).
 - Tỷ lệ trễ tính cả đơn **đã quá ngày giao hẹn mà chưa nhận đủ**; có thêm thời gian **giao lần đầu**. Thời gian giao trung bình tính trên đơn đã nhận đủ.
 - Số liệu thời gian mua theo nhóm hàng được lưu tạm và **tự làm mới khi có phiếu nhận hoặc đơn hàng mới**.
+
+## 83. Tiêu chí mẫu theo lĩnh vực của gói (kỹ thuật, năng lực, tài chính)
+
+- **Bộ tiêu chí đánh giá** có thêm **Lĩnh vực áp dụng** (danh mục "Lĩnh vực mua sắm": Hàng hóa, Xây lắp, Dịch vụ tư vấn, Dịch vụ phi tư vấn, Hỗn hợp); để trống = bộ chung. Danh sách bộ tiêu chí lọc được theo lĩnh vực, mỗi bộ hiện nhãn lĩnh vực.
+- Loại mới **Đánh giá HSDT – tài chính**; gói thầu có ô **Tiêu chuẩn đánh giá về tài chính** (sửa lỗi, hiệu chỉnh sai lệch, giảm giá, chi phí quy đổi, ưu đãi, xếp hạng), hiện trong trang gói thầu, thông báo mời thầu, cổng NCC và file xuất thông báo.
+- **Lập gói thầu từ gói mua sắm**: ba ô tiêu chí kỹ thuật / năng lực / tài chính được **nạp sẵn** từ bộ **đúng lĩnh vực** của gói (lĩnh vực chính và lĩnh vực bổ sung), mỗi loại lấy bộ đang dùng đầu tiên theo tên. Không có bộ đúng lĩnh vực thì không nạp (không lấy bộ chung). Form báo đã nạp bộ nào để người lập rà soát.
+- Nút **Chèn từ bộ tiêu chí** trên form gói thầu xếp bộ đúng lĩnh vực lên đầu (đánh dấu ★), rồi bộ chung, cuối cùng bộ của lĩnh vực khác (ghi tên lĩnh vực).
+- Lần khởi động đầu sau khi nâng cấp, hệ thống thêm một lần các **bộ mẫu theo lĩnh vực**: kỹ thuật – xây lắp / hàng hóa / tư vấn / phi tư vấn, năng lực – xây lắp / tư vấn, tài chính – giá đánh giá thấp nhất / kết hợp kỹ thuật và giá; bộ mẫu năng lực hàng hóa cũ được gắn lĩnh vực Hàng hóa. Xóa hoặc sửa bộ mẫu thì không bị nạp lại. Nội dung là **mẫu tham khảo** – rà soát theo quy định hiện hành và tính chất gói.
+
+## 84. Tiến độ từng bước của gói thầu và chào giá cạnh tranh
+
+- **Thiết lập → Các bước quy trình** (Quản trị), hai thẻ:
+  - **Gói thầu** – 10 bước hệ thống: lập kế hoạch & HSMT → phê duyệt & phát hành → chuẩn bị HSDT – đóng thầu → mở thầu → đánh giá HSDT → thương thảo → thẩm định → phê duyệt kết quả → công khai kết quả – hết hạn kiến nghị → ký hợp đồng.
+  - **Chào giá cạnh tranh** – 7 bước: lập & phát hành hồ sơ → nhận báo giá – hết hạn nộp → mở báo giá → chào giá cuối → đánh giá, đề xuất kết quả → phê duyệt kết quả → đặt hàng.
+  - Đặt **số ngày** cho từng bước; tắt được các bước tùy chọn (thương thảo, thẩm định, kiến nghị, chào giá cuối); thêm **bước bổ sung** (ví dụ xin ý kiến pháp chế, họp hội đồng) đứng sau một bước hệ thống.
+- **Hạn** mỗi bước = ngày bước trước hoàn thành (chưa xong thì hạn của bước trước; đang trễ thì tính từ hôm nay) + số ngày. Bước đóng thầu theo **thời điểm đóng thầu**, bước nhận báo giá theo **hạn nộp báo giá**, bước kiến nghị theo **hạn kiến nghị**.
+- **Mốc hoàn thành** lấy từ dữ liệu sẵn có, nên chứng từ cũ cũng có tiến độ ngay:
+  - Gói thầu: ngày trình KH & HSMT, ngày phát hành, đóng thầu, mở thầu, lần đàm phán đầu, ngày trình kết quả, báo cáo thẩm định, ngày phê duyệt kết quả, hết hạn kiến nghị (không còn kiến nghị chờ xử lý), ngày ký hợp đồng.
+  - Chào giá: ngày phát hành RFQ, hạn nộp, ngày mở báo giá, ngày mở giá chào cuối, ngày đề xuất kết quả, ngày duyệt kết quả, ngày lập đơn hàng đầu tiên.
+  - Kết quả bị trả lại / kiến nghị được chấp nhận thì bước đó coi như chưa xong. Không giao thẩm định / không mời chào giá cuối thì bước đó "Không áp dụng".
+- Trang gói thầu và trang hồ sơ chào giá có thẻ **Tiến độ từng bước** (hạn, ngày hoàn thành, đúng hạn / trễ bao nhiêu ngày). Mua hàng bấm **Cập nhật** để đặt **hạn riêng** cho chứng từ này (trừ bước có hạn theo dữ liệu), ghi chú, và đánh dấu hoàn thành **bước bổ sung**; mỗi lần cập nhật ghi lịch sử chứng từ.
+- **Đấu thầu → Tiến độ từng bước** và **Chào giá cạnh tranh → Tiến độ từng bước**: mọi chứng từ với bước hiện tại, hạn, quá hạn, chuỗi chấm tiến độ và ngày dự kiến hoàn tất; lọc đang thực hiện / quá hạn / hoàn tất / đã hủy, theo bước hiện tại.
+- Bước hiện tại là bước chưa xong đầu tiên **sau bước hệ thống cuối cùng đã xong**; bước bổ sung chưa đánh dấu mà các bước sau đã xong hiện "Chưa đánh dấu".
+- Cảnh báo **Quá hạn bước (gói thầu, chào giá)** (Thiết lập → Cảnh báo): báo người phụ trách và Giám đốc khi bước hiện tại quá hạn hơn số ngày ân hạn, nhắc lại mỗi tuần.
+
+## 85. Trường tùy biến (thêm thông tin vào form không cần sửa mã)
+
+- **Thiết lập → Trường tùy biến** (Quản trị): thêm trường cho **gói mua sắm, đề nghị mua hàng, gói thầu, hợp đồng, nhà cung cấp**. Kiểu dữ liệu: văn bản ngắn, văn bản dài, số, ngày, chọn một trong danh sách, có / không; tùy chọn bắt buộc, hướng dẫn nhập, **hiện trong danh sách**, **độ rộng** và **nhóm** trên form.
+- **Thiết kế form (kéo thả)**: kéo các trường để đổi thứ tự (hoặc nút ↑ ↓), chọn độ rộng 1/4, 1/3, 1/2, cả dòng, đặt nhóm (mỗi nhóm là một thẻ trên form), bật hiện trong danh sách; khung bên phải xem trước bố cục; bấm **Lưu bố cục**.
+- Trường hiện trong form nhập (gói, đề nghị, gói thầu, nhà cung cấp; hợp đồng: form ký hợp đồng và **Sửa thông tin bổ sung** trên trang hợp đồng) và trên trang chi tiết (chỉ trường đã có giá trị). Giá trị được kiểm tra theo kiểu; form báo lỗi thì giữ giá trị vừa nhập.
+- **Danh sách** gói mua sắm, đề nghị, gói thầu, hợp đồng, nhà cung cấp:
+  - Bộ lọc **Trường tùy biến**: văn bản – có chứa; lựa chọn – bằng; số / ngày – khoảng từ … đến; có / không – "Không" gồm cả chứng từ chưa nhập.
+  - Trường bật "Hiện trong danh sách" thành **cột** (ẩn / hiện bằng nút Cột như các cột khác). **Xuất Excel** của bảng và nút xuất toàn bộ đề nghị đều có các cột này.
+- **Báo cáo động**: mỗi trường là một cột / điều kiện lọc trong các nguồn liên quan (đề nghị, dòng đơn hàng, đơn hàng, báo giá, hồ sơ dự thầu, tờ trình chỉ định, hợp đồng, nhà cung cấp) – nguồn có nhiều loại chứng từ ghi rõ "(gói)", "(đề nghị)", "(NCC)"…; trường đã ngừng dùng vẫn chạy được trong báo cáo cũ.
+- **Ứng dụng điện thoại**: form lập / sửa đề nghị có các trường tùy biến của đề nghị (kiểm tra bắt buộc như web); trang chi tiết đề nghị (cả khi duyệt) hiện các giá trị đã nhập. Bản ứng dụng cũ không gửi trường tùy biến thì giá trị trên máy chủ giữ nguyên.
+- Trường đã có dữ liệu: không đổi được kiểu dữ liệu / loại chứng từ, không bỏ được lựa chọn đang dùng; **xóa** thì chỉ **ngừng dùng** (giá trị cũ vẫn xem được trên trang chi tiết). Gỡ dữ liệu mẫu xóa cả giá trị trường tùy biến của chứng từ mẫu.
+- Giới hạn: trên điện thoại mới có trường tùy biến của **đề nghị mua hàng**; form kéo thả sắp xếp **các trường tùy biến**, không đổi bố cục các ô có sẵn của form.
+
+## 86. Luồng duyệt cho đề nghị thanh toán
+
+- **Thiết lập → Luồng duyệt**: loại chứng từ có thêm **Đề nghị thanh toán**. Luồng khớp theo pháp nhân, phòng ban người lập, nhóm hàng của đơn / hợp đồng và **số thực chi**; các bước như luồng đề nghị / đơn hàng (nhiều cấp, song song, vai trò hoặc đích danh, trưởng đơn vị, hạn SLA, chuyển cấp). Công cụ **thử luồng** chọn được loại này.
+- Đề nghị thanh toán lập từ hóa đơn, hợp đồng (đợt, tạm ứng), nghiệm thu, quyết toán, hoàn trả tiền giữ lại đều tự đi theo luồng khớp; bỏ chiết khấu thanh toán sớm sau khi đã duyệt thì trình lại từ đầu.
+- Người duyệt bước hiện tại nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt → Đề nghị thanh toán** và trên trang đề nghị (có tiến trình các bước). Người duyệt ngoài bộ phận mua hàng / kế toán (ví dụ trưởng phòng) mở được đề nghị mình duyệt. Duyệt bước cuối mới chuyển sang "Đã duyệt – chờ chi" (áp khấu trừ thuế như cũ); từ chối ở bất kỳ bước nào là từ chối đề nghị.
+- Không có luồng khớp: giữ quy tắc cũ – Giám đốc duyệt. Quy tắc phân tách nhiệm vụ (không tự đề nghị – tự duyệt, người nhận hàng không duyệt thanh toán) áp dụng ở mọi bước.
+- Ứng dụng điện thoại: mục chờ duyệt chỉ hiện đề nghị đang tới bước của người dùng (Giám đốc thấy thêm đề nghị không đi theo luồng); duyệt / từ chối trên điện thoại đi đúng luồng như web.
+- Giới hạn: các chứng từ khác (KHLCNT, HSMT, kết quả lựa chọn, hợp đồng…) vẫn theo quy trình phê duyệt sẵn có.

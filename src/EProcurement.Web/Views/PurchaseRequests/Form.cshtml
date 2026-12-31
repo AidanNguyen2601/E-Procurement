@@ -28,6 +28,7 @@
         <input type="file" id="prFiles" name="files" multiple class="form-control" accept="@AttachmentRules.Accept" />
         <div class="small text-muted mt-1">@L["Tối đa {0} tệp mỗi lần. Người duyệt và bộ phận mua hàng xem được. Tệp đã tải lên xem ở trang chi tiết đề nghị.", AttachmentRules.MaxFilesPerRequest]</div>
     </div></div>
+    @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.PurchaseRequest, recordId = Model.Id, edit = true })
     @if (ViewBag.CheckPolicy is EProcurement.Web.Infrastructure.CheckPolicy.RequireReason)
     {
         <div class="mb-2"><input name="checkReason" class="form-control form-control-sm" maxlength="500" placeholder="@L["Lý do vẫn cần mua – bắt buộc khi có cảnh báo trước khi mua"]" id="checkReason" /></div>

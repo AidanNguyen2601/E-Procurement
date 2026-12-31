@@ -1,0 +1,37 @@
+@model List<CustomField>
+@{
+    CustomFieldTarget? target = ViewBag.Target;
+    var used = (Dictionary<int, int>)ViewBag.Used;
+}
+<div class="toolbar d-flex flex-wrap gap-2 align-items-center">
+    <a asp-controller="Settings" asp-action="Index" class="btn btn-outline-secondary btn-sm">← @L["Thiết lập"]</a>
+    <div class="btn-group btn-group-sm">
+        <a asp-action="Index" class="btn @(target == null ? "btn-primary" : "btn-outline-primary")">@L["Tất cả"]</a>
+        @foreach (var t in Enum.GetValues<CustomFieldTarget>()) { <a asp-action="Index" asp-route-target="@t" class="btn @(target == t ? "btn-primary" : "btn-outline-primary")">@L[t.GetDisplayName()]</a> }
+    </div>
+    <a asp-action="Designer" asp-route-target="@(target ?? CustomFieldTarget.Package)" class="btn btn-sm btn-outline-primary ms-auto">@L["Thiết kế form (kéo thả)"]</a>
+    <a asp-action="Create" asp-route-target="@(target ?? CustomFieldTarget.Package)" class="btn btn-sm btn-primary">@L["+ Thêm trường"]</a>
+</div>
+<div class="alert alert-info small">@L["Trường tùy biến hiện trong form nhập và trang chi tiết của loại chứng từ đã chọn, theo thứ tự dưới đây. Trường đã có dữ liệu không đổi được kiểu dữ liệu; xóa trường đã có dữ liệu thì chỉ ngừng dùng (dữ liệu cũ vẫn xem được)."]</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>@L["Áp dụng cho"]</th><th>@L["Tên trường"]</th><th>@L["Kiểu dữ liệu"]</th><th>@L["Bắt buộc"]</th><th>@L["Danh sách"]</th><th>@L["Nhóm / độ rộng"]</th><th>@L["Số giá trị"]</th><th>@L["Trạng thái"]</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var f in Model)
+    {
+        <tr class="@(f.IsActive ? "" : "text-muted")">
+            <td>@L[f.Target.GetDisplayName()]</td>
+            <td><a asp-action="Edit" asp-route-id="@f.Id" class="fw-semibold">@f.Label</a>@if (!string.IsNullOrEmpty(f.HelpText)) { <div class="small text-muted">@f.HelpText</div> }</td>
+            <td>@L[f.Type.GetDisplayName()]@if (f.Type == CustomFieldType.Select) { <div class="small text-muted">@string.Join(" · ", f.OptionList)</div> }</td>
+            <td>@(f.IsRequired ? L["Có"] : L["Không"])</td><td>@(f.ShowInList ? L["Có"] : L["Không"])</td><td class="small">@(f.Section ?? L["Thông tin bổ sung"].ToString()) · @(f.Col == 12 ? L["cả dòng"].ToString() : "1/" + (12 / f.Col))</td>
+            <td>@(used.GetValueOrDefault(f.Id))</td>
+            <td>@if (f.IsActive) { <span class="badge bg-success-subtle text-success-emphasis">@L["Đang dùng"]</span> } else { <span class="badge bg-secondary">@L["Ngừng dùng"]</span> }</td>
+            <td class="text-end text-nowrap">
+                <form asp-action="Move" asp-route-id="@f.Id" asp-route-up="true" method="post" class="d-inline"><button class="btn btn-sm btn-link p-0" title="@L["Lên"]" aria-label="@L["Lên"]">↑</button></form>
+                <form asp-action="Move" asp-route-id="@f.Id" asp-route-up="false" method="post" class="d-inline"><button class="btn btn-sm btn-link p-0 ms-1" title="@L["Xuống"]" aria-label="@L["Xuống"]">↓</button></form>
+                <form asp-action="Delete" asp-route-id="@f.Id" method="post" class="d-inline ms-2" data-confirm="@(used.GetValueOrDefault(f.Id) > 0 ? L["Trường {0} đã có dữ liệu – ngừng dùng trường này?", f.Label] : L["Xóa trường {0}?", f.Label])"><button class="btn btn-sm btn-outline-danger">@(used.GetValueOrDefault(f.Id) > 0 ? L["Ngừng dùng"] : L["Xóa"])</button></form>
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="9" class="text-muted p-3">@L["Chưa có trường tùy biến. Bấm \"+ Thêm trường\" để thêm thông tin riêng của đơn vị vào form."]</td></tr> }
+    </tbody>
+</table></div></div>

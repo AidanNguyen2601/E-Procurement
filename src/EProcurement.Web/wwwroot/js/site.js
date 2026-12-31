@@ -323,9 +323,10 @@ function fitHorizontalNav() {
 document.querySelectorAll('.crit-picker').forEach(async box => {
     const sel = box.querySelector('select'), btn = box.querySelector('button');
     let sets = [];
-    try { sets = await (await fetch(box.dataset.url + '?kinds=' + encodeURIComponent(box.dataset.kinds), { credentials: 'same-origin' })).json(); } catch (e) { }
+    try { sets = await (await fetch(box.dataset.url + '?kinds=' + encodeURIComponent(box.dataset.kinds) + (box.dataset.fields ? '&fields=' + encodeURIComponent(box.dataset.fields) : ''), { credentials: 'same-origin' })).json(); } catch (e) { }
     if (!sets.length) { sel.options[0].text = eprocT('Chưa có bộ tiêu chí phù hợp'); sel.disabled = true; return; }
-    sets.forEach(s => sel.add(new Option(s.name + ' (' + s.items.length + ' tiêu chí)', s.id)));
+    // bộ đúng lĩnh vực của gói (match = 0) đánh dấu ★ và đã xếp đầu; bộ của lĩnh vực khác ghi rõ lĩnh vực
+    sets.forEach(s => sel.add(new Option((s.match === 0 ? '★ ' : '') + s.name + ' (' + s.items.length + ' ' + eprocT('tiêu chí') + ')' + (s.match === 2 && s.fields.length ? ' – ' + s.fields.join(', ') : ''), s.id)));
     sel.addEventListener('change', () => btn.disabled = !sel.value);
     btn.addEventListener('click', () => {
         const s = sets.find(x => String(x.id) === sel.value); if (!s) return;

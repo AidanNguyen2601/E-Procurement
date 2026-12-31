@@ -64,6 +64,19 @@
         }
     </ul></div>
 }
+@if (Model.Payments.Any())
+{
+    var paySteps = (Dictionary<int, string>)ViewBag.PaySteps;
+    <div class="card mb-4"><div class="card-header">@L["Đề nghị thanh toán"] (@Model.Payments.Count)</div>
+    <ul class="list-group list-group-flush">
+        @foreach (var p in Model.Payments)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2"><span><a asp-controller="Payments" asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a> · @p.Vendor?.Name
+                <span class="small text-muted">· @L["thực chi"] @p.NetAmount.ToMoney() đ · @p.RequestedBy?.FullName · @p.RequestedAt.ToDate()@if (paySteps.TryGetValue(p.Id, out var st)) { <span> · @st</span> }</span></span>
+                <a asp-controller="Payments" asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-primary">@L["Xem & duyệt"]</a></li>
+        }
+    </ul></div>
+}
 @if (Model.Appraisals.Any())
 {
     <div class="card mb-4 border-warning"><div class="card-header">@L["Thẩm định kết quả lựa chọn nhà thầu được giao cho tôi ("]@Model.Appraisals.Count)</div>

@@ -17,6 +17,10 @@ public partial class PurchaseRequestsController : ProcControllerBase
 {
     public PurchaseRequestsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
+    /// <summary>Giá trị trường tùy biến gửi từ ứng dụng điện thoại (API dùng lại action Save); null = đọc từ form web</summary>
+    [NonAction] public void UseMobileCustomFields(IReadOnlyDictionary<int, string?>? values) => MobileCustomFields = values;
+    private IReadOnlyDictionary<int, string?>? MobileCustomFields;
+
     /// <param name="scope">mine | dept | all | approved</param>
     public async Task<IActionResult> Index(string? scope, PrStatus? status, string? keyword, int page = 1, int? year = null, DateTime? from = null, DateTime? to = null, string? department = null, PrPriority? priority = null, int? pageSize = null, bool export = false)
     {
@@ -38,6 +42,7 @@ public partial class PurchaseRequestsController : ProcControllerBase
         };
         if (status.HasValue) q = q.Where(p => p.Status == status);
         if (!string.IsNullOrWhiteSpace(keyword)) q = q.Where(p => p.Number.Contains(keyword) || p.Title.Contains(keyword));
+        q = await CustomFilterAsync(CustomFieldTarget.PurchaseRequest, q, p => p.Id);
 
         if (export)
         {
@@ -51,6 +56,14 @@ public partial class PurchaseRequestsController : ProcControllerBase
                 Rows = all.Select(p => new object?[] { p.Number, p.Title, p.Requester?.FullName, p.Department, p.RequestDate, p.NeededDate, p.Priority.GetDisplayName(), p.EstimatedTotal, p.Status.GetDisplayName() }).ToList(),
                 Totals = new object?[] { "Tổng cộng", null, null, null, null, null, null, all.Sum(p => p.EstimatedTotal), null }
             };
+            // cột trường tùy biến ("Hiện trong danh sách")
+            if (ViewBag.Cf is CustomFieldList cf && cf.Columns.Count > 0)
+            {
+                await cf.LoadValuesAsync(Db, all.Select(p => p.Id));
+                foreach (var f in cf.Columns) t.Columns.Add(new(f.Label));
+                t.Rows = t.Rows.Select((r, i) => r.Concat(cf.Columns.Select(f => (object?)cf.Cell(f, all[i].Id))).ToArray()).ToList();
+                t.Totals = t.Totals?.Concat(cf.Columns.Select(_ => (object?)null)).ToArray();
+            }
             var bytes = Infrastructure.Reporting.XlsxWriter.Write("Đề nghị mua hàng", $"{DateTime.Now:dd/MM/yyyy HH:mm} · {all.Count} {I18n.T("dòng")}", new[] { t });
             return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"de-nghi-mua-hang-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
         }
@@ -58,6 +71,7 @@ public partial class PurchaseRequestsController : ProcControllerBase
         var total = await q.CountAsync();
         page = PageSizes.ClampPage(page, total, size);
         var items = await q.OrderByDescending(p => p.CreatedAt).Skip((page - 1) * size).Take(size).ToListAsync();
+        await CustomValuesAsync(items.Select(p => p.Id));
         ViewBag.Scope = scope; ViewBag.Status = status; ViewBag.Keyword = keyword; ViewBag.Range = range; ViewBag.Department = department; ViewBag.Priority = priority;
         ViewBag.Departments = await Db.PurchaseRequests.AsNoTracking().Select(p => p.Department).Distinct().OrderBy(d => d).ToListAsync();
         ViewBag.SeesAll = seesAll; ViewBag.IsApprover = isApprover;
@@ -180,6 +194,8 @@ public partial class PurchaseRequestsController : ProcControllerBase
         foreach (var f in files)
             if (AttachmentRules.Problem(f, Settings.MaxAttachmentMb) is string fe) ModelState.AddModelError(string.Empty, $"{f.FileName}: {fe}");
         if (vm.NeededDate < DateTime.Today) ModelState.AddModelError(nameof(vm.NeededDate), I18n.T("Ngày cần hàng không được ở quá khứ"));
+        var custom = MobileCustomFields != null ? await CustomFieldStore.FromValuesAsync(Db, CustomFieldTarget.PurchaseRequest, MobileCustomFields, ModelState)
+            : await CustomFieldStore.ReadAsync(Db, CustomFieldTarget.PurchaseRequest, Request, ModelState);
         if (!ModelState.IsValid)
         {
             if (vm.Lines.Count == 0) vm.Lines.Add(new LineInput());
@@ -211,6 +227,7 @@ public partial class PurchaseRequestsController : ProcControllerBase
             pr.Lines.Add(new PurchaseRequestLine { ItemId = l.ItemId, Description = l.Description.Trim(), Unit = l.Unit, Quantity = l.Quantity, EstimatedPrice = l.Price, SortOrder = s++ });
         pr.Recalculate();
         await Db.SaveChangesAsync();
+        if (custom != null) await custom.SaveAsync(Db, pr.Id, Me);
         if (files.Count > 0)
         {
             foreach (var f in files) Db.Attachments.Add(await AttachmentRules.BuildAsync(DocType.PR, pr.Id, f, null, Me));

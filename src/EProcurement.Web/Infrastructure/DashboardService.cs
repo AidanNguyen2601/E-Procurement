@@ -155,8 +155,9 @@ public class DashboardService
         if (def == null || design == null) return new WidgetView(w, t, null, "Báo cáo không còn tồn tại hoặc không được chia sẻ cho bạn.");
         var view = w.P("view");
         design.Top = Math.Min(design.Top, w.PInt("rows", 10));
-        if (DynamicReports.Validate(design).Count > 0) return new WidgetView(w, t, null, "Thiết kế báo cáo không còn hợp lệ – mở trong Báo cáo động để sửa.");
-        var r = await DynamicReports.RunAsync(_db.Database.GetDbConnection(), design, _db.RawSqlCompanyId);
+        var sets = await CustomReportFields.DatasetsAsync(_db);
+        if (DynamicReports.Validate(design, sets).Count > 0) return new WidgetView(w, t, null, "Thiết kế báo cáo không còn hợp lệ – mở trong Báo cáo động để sửa.");
+        var r = await DynamicReports.RunAsync(_db.Database.GetDbConnection(), design, _db.RawSqlCompanyId, sets);
         var table = new ReportTable { Title = w.Title ?? def.Name, Columns = r.Columns, Rows = r.Rows };
         if (view is "bar" or "column")
         {

@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace EProcurement.Web.Controllers;
 
 /// <summary>Hàm dùng chung: nhật ký phê duyệt, danh mục hàng cho form dòng chứng từ, ngưỡng duyệt.</summary>
-public abstract class ProcControllerBase : Controller
+public abstract partial class ProcControllerBase : Controller
 {
     protected readonly EProcDbContext Db;
     protected readonly ProcurementSettings Settings;

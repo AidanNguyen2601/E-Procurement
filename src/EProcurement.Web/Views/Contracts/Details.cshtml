@@ -40,6 +40,15 @@
             <dt class="col-sm-3">@L["Thanh toán"]</dt><dd class="col-sm-9">@Model.PaymentTerms</dd>
             @if (!string.IsNullOrEmpty(Model.Terms)) { <dt class="col-sm-3">@L["Điều khoản"]</dt><dd class="col-sm-9 pre">@Model.Terms</dd> }
         </dl>
+        @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Contract, recordId = Model.Id })
+        @if (User.IsPurchasing() && ViewBag.HasCustomFields == true)
+        {
+            <details class="mt-2"><summary class="small">@L["Sửa thông tin bổ sung"]</summary>
+                <form asp-action="SaveCustomFields" asp-route-id="@Model.Id" method="post" class="mt-2">
+                    @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Contract, recordId = Model.Id, edit = true })
+                    <button class="btn btn-sm btn-primary">@L["Lưu"]</button>
+                </form></details>
+        }
     </div></div>
     <div class="card mb-3"><div class="card-header">@L["Hạng mục & khối lượng"]</div><div class="card-body p-0"><table class="table table-sm mb-0">
         <thead><tr><th>@L["Hạng mục"]</th><th>@L["ĐVT"]</th><th class="money">@L["SL hợp đồng"]</th><th class="money">@L["Đã đặt"]</th><th class="money">@L["Còn lại"]</th><th class="money">@L["Đơn giá"]</th></tr></thead>

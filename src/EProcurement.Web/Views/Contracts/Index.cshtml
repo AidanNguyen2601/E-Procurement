@@ -12,11 +12,12 @@
     <div class="small text-muted align-self-end pb-2">@L["Ngày ký"]:</div>
     <partial name="_DateFilter" model="(DateRange)ViewBag.Range" />
     <div><label class="form-label small mb-1">@L["Nhà cung cấp"]</label><select name="vendorId" class="form-select" style="max-width:220px"><option value="">@L["-- Tất cả --"]</option>@foreach (var v in (List<KeyValuePair<int, string>>)ViewBag.Vendors) { <option value="@v.Key" selected="@(ViewBag.VendorId == v.Key)">@v.Value</option> }</select></div>
+    <partial name="_CfFilter" />
     <button class="btn btn-outline-primary">@L["Lọc"]</button>
     <a asp-controller="Packages" asp-action="ActualsSummary" class="btn btn-outline-secondary btn-sm ms-auto">@L["Dự toán – hợp đồng – thực tế"]</a>
 </form>
 <div class="card"><div class="card-body p-0"><table data-paging="off" class="table mb-0">
-    <thead><tr><th>@L["Số HĐ"]</th><th>@L["Tên hợp đồng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Hiệu lực"]</th><th class="money">@L["Giá trị"]</th><th class="money">@L["Đã thực hiện"]</th><th>@L["Bảo lãnh TH"]</th><th>@L["Trạng thái"]</th></tr></thead>
+    <thead><tr><th>@L["Số HĐ"]</th><th>@L["Tên hợp đồng"]</th><th>@L["Nhà cung cấp"]</th><th>@L["Hiệu lực"]</th><th class="money">@L["Giá trị"]</th><th class="money">@L["Đã thực hiện"]</th><th>@L["Bảo lãnh TH"]</th><th>@L["Trạng thái"]</th><partial name="_CfHead" /></tr></thead>
     <tbody>
     @foreach (var c in Model)
     {
@@ -32,6 +33,7 @@
             <td class="money">@u.ToMoney()<br /><small class="text-muted">@pct.ToString("0")%</small></td>
             <td class="small @(secWarn ? "text-danger" : "")">@c.PerformanceSecurityExpiry.ToDate()@(secWarn ? L[" – sắp/đã hết hạn"] : "")</td>
             <td><partial name="_Badge" model="c.Status" /></td>
+            <partial name="_CfCells" model="c.Id" />
         </tr>
     }
     @if (!Model.Any()) { <tr><td colspan="8" class="text-muted p-3">@L["Chưa có hợp đồng nào."]</td></tr> }

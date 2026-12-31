@@ -39,7 +39,10 @@ public partial class TendersController : ProcControllerBase
         if (!User.IsPurchasing() && !IsDirector) q = q.Where(t => t.Committee.Any(m => m.UserId == Me) || t.Appraisals.Any(a => !a.IsVoid && a.AppraiserId == Me));
         if (status.HasValue) q = q.Where(t => t.Status == status);
         ViewBag.Status = status;
-        return View(await q.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).PageAsync(this));
+        q = await CustomFilterAsync(CustomFieldTarget.Tender, q, t => t.Id);
+        var page = await q.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).PageAsync(this);
+        await CustomValuesAsync(page.Select(t => t.Id));
+        return View(page);
     }
 
     public async Task<IActionResult> Details(int id)
@@ -57,6 +60,7 @@ public partial class TendersController : ProcControllerBase
         ViewBag.Settings = Settings;
         ViewBag.LegalChecks = t.Status == TenderStatus.Cancelled ? null : LegalTimelines.CheckTender(t, await FieldOfAsync(t), t.Clarifications, await Legal(), DateTime.Now);
         ViewBag.LegalEnforce = (await Legal()).Enforce;
+        ViewBag.Steps = await StepsOfAsync(StepProcess.Tender, id);
         if (User.IsPurchasing() && t.Status == TenderStatus.Draft)
             ViewBag.Users = new SelectList(await Db.Users.Where(u => u.IsActive && !t.Committee.Select(m => m.UserId).Contains(u.Id)).OrderBy(u => u.FullName)
                 .Select(u => new { u.Id, Name = u.FullName + " – " + u.Department }).ToListAsync(), "Id", "Name");
@@ -165,6 +169,15 @@ public partial class TendersController : ProcControllerBase
             ClosingAt = (await LegalMinBiddingAsync(pkg.Budget, await StrictFieldAsync(pkg, pkg.Budget, false), false)).EarliestFrom(DateTime.Today).AddDays(1).AddHours(9),
             TechnicalRequirements = string.Join("\n", pkg.PurchaseRequests.Select(r => r.Purpose).Where(x => !string.IsNullOrWhiteSpace(x)))
         };
+        // nạp sẵn tiêu chí mẫu đúng lĩnh vực của gói (kỹ thuật / năng lực / tài chính) – người lập rà soát, sửa trước khi trình
+        var fields = await CriteriaFieldsAsync(pkg.Id);
+        var sets = await CriteriaTemplates.ActiveAsync(Db, CriteriaSetsController.TenderKinds);
+        var loaded = new List<string>();
+        string? Fill(CriteriaKind kind) { var s = CriteriaTemplates.Best(sets, kind, fields); if (s == null) return null; loaded.Add(s.Name); return CriteriaTemplates.Text(s); }
+        if (Fill(CriteriaKind.TenderTechnical) is string tech) vm.TechnicalRequirements = string.IsNullOrWhiteSpace(vm.TechnicalRequirements) ? tech : vm.TechnicalRequirements.TrimEnd() + "\n\n" + tech;
+        if (Fill(CriteriaKind.TenderQualification) is string qual) vm.QualificationCriteria = qual;
+        if (Fill(CriteriaKind.TenderFinancial) is string fin) vm.FinancialCriteria = fin;
+        ViewBag.CriteriaLoaded = loaded;
         ViewBag.Settings = Settings; ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, await StrictFieldAsync(pkg, vm.PackageBudget, false), false);
         return View("Form", vm);
     }
@@ -178,12 +191,13 @@ public partial class TendersController : ProcControllerBase
         ViewBag.Settings = Settings;
         if (t.PackageId.HasValue) ViewBag.Package = await Packages.LoadAsync(Db, t.PackageId.Value);
         ViewBag.LegalMin = await LegalMinBiddingAsync(t.PackageBudget, await FieldOfAsync(t), t.IsInternational);
+        await CriteriaFieldsAsync(t.PackageId);
         ViewData["RowVersion"] = Concurrency.Token(t);
         return View("Form", new TenderFormViewModel
         {
             Id = t.Id, Number = t.Number, PurchaseRequestId = t.PurchaseRequestId, PackageId = t.PackageId, PurchaseRequest = t.PurchaseRequest, Title = t.Title,
             PackageBudget = t.PackageBudget, EnvelopeMethod = t.EnvelopeMethod, ContractType = t.ContractType, ContractDurationDays = t.ContractDurationDays,
-            IsFramework = t.IsFramework, IsInternational = t.IsInternational, AllowJointVenture = t.AllowJointVenture, MaxSubcontractPercent = t.MaxSubcontractPercent, DomesticPreferencePercent = t.DomesticPreferencePercent, TechnicalRequirements = t.TechnicalRequirements, QualificationCriteria = t.QualificationCriteria,
+            IsFramework = t.IsFramework, IsInternational = t.IsInternational, AllowJointVenture = t.AllowJointVenture, MaxSubcontractPercent = t.MaxSubcontractPercent, DomesticPreferencePercent = t.DomesticPreferencePercent, TechnicalRequirements = t.TechnicalRequirements, QualificationCriteria = t.QualificationCriteria, FinancialCriteria = t.FinancialCriteria,
             ContractTerms = t.ContractTerms, EvaluationMethod = t.EvaluationMethod, MinTechnicalScore = t.MinTechnicalScore,
             TechnicalWeight = t.TechnicalWeight, PriceWeight = t.PriceWeight, BidSecurityAmount = t.BidSecurityAmount,
             BidValidityDays = t.BidValidityDays, PerformanceSecurityPercent = t.PerformanceSecurityPercent, ClosingAt = t.ClosingAt
@@ -217,7 +231,8 @@ public partial class TendersController : ProcControllerBase
         if (vm.EvaluationMethod == TenderEvaluationMethod.Combined && vm.TechnicalWeight + vm.PriceWeight != 100)
             ModelState.AddModelError(nameof(vm.TechnicalWeight), I18n.T("Trọng số kỹ thuật + giá phải bằng 100%."));
         if (vm.ClosingAt <= DateTime.Now) ModelState.AddModelError(nameof(vm.ClosingAt), I18n.T("Thời điểm đóng thầu phải ở tương lai."));
-        if (!ModelState.IsValid) { vm.PurchaseRequest = pr; ViewBag.Settings = Settings; ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, await StrictFieldAsync(pkg ?? (ViewBag.Package as ProcurementPackage), vm.PackageBudget, vm.IsInternational), vm.IsInternational); return View("Form", vm); }
+        var custom = await CustomFieldStore.ReadAsync(Db, CustomFieldTarget.Tender, Request, ModelState);
+        if (!ModelState.IsValid) { vm.PurchaseRequest = pr; ViewBag.Settings = Settings; await CriteriaFieldsAsync(vm.PackageId); ViewBag.LegalMin = await LegalMinBiddingAsync(vm.PackageBudget, await StrictFieldAsync(pkg ?? (ViewBag.Package as ProcurementPackage), vm.PackageBudget, vm.IsInternational), vm.IsInternational); return View("Form", vm); }
 
         if (t == null)
         {
@@ -237,11 +252,12 @@ public partial class TendersController : ProcControllerBase
         }
         t.Title = vm.Title; t.PackageBudget = vm.PackageBudget; t.EnvelopeMethod = vm.EnvelopeMethod; t.ContractType = vm.ContractType;
         t.ContractDurationDays = vm.ContractDurationDays; t.IsFramework = vm.IsFramework; t.IsInternational = vm.IsInternational; t.AllowJointVenture = vm.AllowJointVenture; t.MaxSubcontractPercent = vm.MaxSubcontractPercent; t.DomesticPreferencePercent = vm.DomesticPreferencePercent; t.TechnicalRequirements = vm.TechnicalRequirements;
-        t.QualificationCriteria = vm.QualificationCriteria; t.ContractTerms = vm.ContractTerms; t.EvaluationMethod = vm.EvaluationMethod;
+        t.QualificationCriteria = vm.QualificationCriteria; t.FinancialCriteria = string.IsNullOrWhiteSpace(vm.FinancialCriteria) ? null : vm.FinancialCriteria.Trim(); t.ContractTerms = vm.ContractTerms; t.EvaluationMethod = vm.EvaluationMethod;
         t.MinTechnicalScore = vm.MinTechnicalScore; t.TechnicalWeight = vm.TechnicalWeight; t.PriceWeight = vm.PriceWeight;
         t.BidSecurityAmount = vm.BidSecurityAmount; t.BidValidityDays = vm.BidValidityDays; t.PerformanceSecurityPercent = vm.PerformanceSecurityPercent;
         t.ClosingAt = vm.ClosingAt;
         await Db.SaveChangesAsync();
+        if (custom != null) await custom.SaveAsync(Db, t.Id, Me);
         if (vm.Id == 0)
         {
             Log(DocType.Tender, t.Id, "Lập HSMT theo gói " + pkg!.Number, $"Giá gói thầu {t.PackageBudget.ToMoney()} đ");
@@ -299,7 +315,7 @@ public partial class TendersController : ProcControllerBase
         var problems = await PlanProblemsAsync(t);
         if (problems.Count > 0) { TempData["Error"] = I18n.T("Chưa trình được: ") + string.Join(" ", problems); return RedirectToAction(nameof(Details), new { id }); }
         t.Status = TenderStatus.PendingPlanApproval;
-        Log(DocType.Tender, id, "Trình duyệt kế hoạch & HSMT", $"Đóng thầu {t.ClosingAt.ToDateTime()}, tổ chuyên gia {t.Committee.Count} người");
+        Log(DocType.Tender, id, TenderLogActions.SubmitPlan, $"Đóng thầu {t.ClosingAt.ToDateTime()}, tổ chuyên gia {t.Committee.Count} người");
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã trình {0} lên Giám đốc.", t.Number);
         return RedirectToAction(nameof(Details), new { id });
@@ -697,7 +713,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
             ? $"Xếp hạng thứ {first.Rank} theo phương pháp đánh giá của HSMT; đàm phán hợp đồng thành công ngày {neg.NegotiatedOn.ToDate()}"
             : reason.Trim();
         t.Status = TenderStatus.PendingResultApproval;
-        Log(DocType.Tender, id, $"Trình duyệt kết quả: {first.Bid.Vendor?.Name} – {neg.NegotiatedPrice.ToMoney()} đ", $"Giá trước VAT, sau đàm phán. {t.AwardReason}");
+        Log(DocType.Tender, id, $"{TenderLogActions.ProposeResult}: {first.Bid.Vendor?.Name} – {neg.NegotiatedPrice.ToMoney()} đ", $"Giá trước VAT, sau đàm phán. {t.AwardReason}");
         await Db.SaveChangesAsync();
         TempData["Success"] = I18n.T("Đã trình Giám đốc phê duyệt kết quả lựa chọn nhà thầu.");
         return RedirectToAction(nameof(Details), new { id });
@@ -729,7 +745,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
         {
             t.Status = TenderStatus.Awarded;
             t.ComplaintDeadline = DateTime.Now.AddDays(Settings.TenderComplaintDays);
-            Log(DocType.Tender, id, "Giám đốc phê duyệt kết quả lựa chọn nhà thầu – công khai kết quả", comment);
+            Log(DocType.Tender, id, TenderLogActions.ApproveResult, comment);
         }
         await Db.SaveChangesAsync();
         TempData["Success"] = approve ? I18n.T("Đã phê duyệt kết quả {0}. Gửi thông báo kết quả cho các nhà thầu; hạn kiến nghị {1}.", t.Number, t.ComplaintDeadline.ToDateTime()) : I18n.T("Đã trả lại kết quả.");
@@ -929,7 +945,7 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
                 new object?[] { "Thời điểm phát hành HSMT", t.PublishedAt?.ToDateTime() }, new object?[] { "Thời điểm đóng thầu", t.ClosingAt.ToDateTime() },
                 new object?[] { "Bảo đảm dự thầu (đồng)", t.BidSecurityAmount.ToMoney() }, new object?[] { "Hiệu lực HSDT (ngày)", t.BidValidityDays.ToString() },
                 new object?[] { "Bảo đảm thực hiện hợp đồng (%)", t.PerformanceSecurityPercent.ToString("0.#") },
-                new object?[] { "Yêu cầu kỹ thuật", t.TechnicalRequirements }, new object?[] { "Tiêu chí năng lực, kinh nghiệm", t.QualificationCriteria },
+                new object?[] { "Yêu cầu kỹ thuật", t.TechnicalRequirements }, new object?[] { "Tiêu chí năng lực, kinh nghiệm", t.QualificationCriteria }, new object?[] { "Tiêu chuẩn đánh giá về tài chính", t.FinancialCriteria },
                 new object?[] { "Số lần làm rõ / sửa đổi HSMT", $"{t.Clarifications.Count(c => !c.IsAmendment)} / {t.Clarifications.Count(c => c.IsAmendment)}" }
             }
         };
@@ -1001,6 +1017,14 @@ ViewBag.RegisteredVendors = (await ConflictRules.ActiveAsync(Db, Me, t.Bidders.S
 
     /// <summary>Lĩnh vực của gói (xây lắp / hàng hóa / tư vấn…) để áp mốc thời gian theo luật</summary>
     /// <summary>Lĩnh vực áp dụng mốc thời gian theo luật: gói nhiều lĩnh vực lấy lĩnh vực chặt nhất</summary>
+    /// <summary>Lĩnh vực của gói (cho danh sách chèn bộ tiêu chí: bộ đúng lĩnh vực xếp đầu)</summary>
+    private async Task<List<string>> CriteriaFieldsAsync(int? packageId)
+    {
+        var f = await CriteriaTemplates.PackageFieldsAsync(Db, packageId);
+        ViewBag.CriteriaFields = string.Join(", ", f);
+        return f;
+    }
+
     private async Task<string?> FieldOfAsync(Tender t) => await StrictFieldAsync(t.Package ?? (t.PackageId.HasValue ? await Db.ProcurementPackages.AsNoTracking().FirstOrDefaultAsync(p => p.Id == t.PackageId) : null), t.PackageBudget, t.IsInternational);
 
     private async Task<string?> StrictFieldAsync(ProcurementPackage? p, decimal budget, bool international)

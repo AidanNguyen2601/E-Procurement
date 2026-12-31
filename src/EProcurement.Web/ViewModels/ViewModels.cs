@@ -265,6 +265,8 @@ public class ApprovalInboxViewModel
     public List<SelectionPlan> SelectionPlans { get; set; } = new();
     /// <summary>Thẩm định kết quả LCNT được giao cho người dùng</summary>
     public List<TenderAppraisal> Appraisals { get; set; } = new();
+    /// <summary>Đề nghị thanh toán chờ tôi duyệt: theo luồng cấu hình (bước của tôi), hoặc chờ Giám đốc khi không có luồng</summary>
+    public List<Payment> Payments { get; set; } = new();
     public List<Prequalification> Prequalifications { get; set; } = new();
     public List<StandardPriceList> StandardPriceLists { get; set; } = new();
 }
@@ -348,6 +350,7 @@ public class TenderFormViewModel
     [Range(0, 50)][Display(Name = "Ưu đãi trong nước (%)")] public decimal DomesticPreferencePercent { get; set; }
     [Required(ErrorMessage = "Nhập yêu cầu kỹ thuật"), StringLength(4000)][Display(Name = "Yêu cầu kỹ thuật")] public string TechnicalRequirements { get; set; } = string.Empty;
     [Required(ErrorMessage = "Nhập tiêu chí năng lực, kinh nghiệm"), StringLength(4000)][Display(Name = "Tiêu chí năng lực, kinh nghiệm")] public string QualificationCriteria { get; set; } = string.Empty;
+    [StringLength(4000)][Display(Name = "Tiêu chuẩn đánh giá về tài chính")] public string? FinancialCriteria { get; set; }
     [StringLength(4000)][Display(Name = "Điều kiện hợp đồng")] public string? ContractTerms { get; set; }
     [Display(Name = "Phương pháp đánh giá")] public TenderEvaluationMethod EvaluationMethod { get; set; } = TenderEvaluationMethod.LowestEvaluatedPrice;
     [Range(0, 100)][Display(Name = "Điểm kỹ thuật tối thiểu")] public int MinTechnicalScore { get; set; } = 70;

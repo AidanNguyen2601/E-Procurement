@@ -61,6 +61,7 @@
             @foreach (var p in chosen) { foreach (var l in p.Lines.OrderBy(l => l.SortOrder)) { <tr><td class="small">@p.Number</td><td>@l.Description</td><td>@l.Unit</td><td class="money">@l.Quantity.ToQty()</td><td class="money">@l.EstimatedPrice.ToMoney()</td><td class="money">@l.Amount.ToMoney()</td></tr> } }
         </tbody></table></div></div>
     }
+    @await Component.InvokeAsync("CustomFields", new { target = CustomFieldTarget.Package, recordId = Model.Id, edit = true })
     <div class="d-flex gap-2"><button class="btn btn-primary">@L["Lưu gói"]</button><a asp-action="@(Model.Id == 0 ? "Index" : "Details")" asp-route-id="@(Model.Id == 0 ? null : Model.Id)" class="btn btn-outline-secondary">@L["Quay lại"]</a></div>
 </form>
 @section Scripts {

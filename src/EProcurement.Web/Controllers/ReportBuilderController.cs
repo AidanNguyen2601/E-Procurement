@@ -30,6 +30,7 @@ public class ReportBuilderController : ProcControllerBase
     /// <summary>Mở trình thiết kế: báo cáo mới (chọn sẵn nguồn) hoặc báo cáo đã lưu (run = chạy luôn)</summary>
     public async Task<IActionResult> Designer(int? id, string? dataset, bool run = false)
     {
+        await SetsAsync();
         var vm = new DesignerViewModel();
         if (id.HasValue)
         {
@@ -42,7 +43,7 @@ public class ReportBuilderController : ProcControllerBase
         }
         else
         {
-            var ds = DynamicReports.Dataset(dataset ?? "") ?? DynamicReports.Datasets[0];
+            var ds = DynamicReports.Dataset(dataset ?? "", await SetsAsync()) ?? (await SetsAsync())[0];
             vm.Design = DefaultDesign(ds);
         }
         return View(vm);
@@ -61,9 +62,9 @@ public class ReportBuilderController : ProcControllerBase
     {
         var vm = await FromFormAsync(form);
         if (vm.Errors.Count > 0) return View(nameof(Designer), vm);
-        var r = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design, Db.RawSqlCompanyId);
+        var r = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design, Db.RawSqlCompanyId, await SetsAsync());
         var title = string.IsNullOrWhiteSpace(vm.Name) ? "Báo cáo động" : vm.Name;
-        var ds = DynamicReports.Dataset(vm.Design.Dataset)!;
+        var ds = DynamicReports.Dataset(vm.Design.Dataset, await SetsAsync())!;
         var table = new ReportTable { Title = title, Columns = r.Columns, Rows = r.Rows, Note = r.Truncated ? $"Đã giới hạn {vm.Design.Top} dòng đầu." : null };
         var bytes = XlsxWriter.Write(title, $"Nguồn: {ds.Label} · xuất lúc {DateTime.Now:dd/MM/yyyy HH:mm}", new[] { table });
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileName(title, "xlsx"));
@@ -74,7 +75,7 @@ public class ReportBuilderController : ProcControllerBase
     {
         var vm = await FromFormAsync(form);
         if (vm.Errors.Count > 0) return View(nameof(Designer), vm);
-        var sql = DynamicReports.ExportSql(vm.Design, vm.Name, Db.RawSqlCompanyId);
+        var sql = DynamicReports.ExportSql(vm.Design, vm.Name, Db.RawSqlCompanyId, await SetsAsync());
         return File(new UTF8Encoding(true).GetBytes(sql), "application/sql", FileName(string.IsNullOrWhiteSpace(vm.Name) ? "bao-cao" : vm.Name, "sql"));
     }
 
@@ -122,7 +123,7 @@ public class ReportBuilderController : ProcControllerBase
         try { df = JsonSerializer.Deserialize<DesignFile>(json, DynamicReports.Json); } catch (JsonException) { }
         if (df?.Design == null || df.Type != DesignFileType) { TempData["Error"] = I18n.T("File không phải thiết kế báo cáo E-Procurement."); return RedirectToAction(nameof(Index)); }
         var vm = new DesignerViewModel { Name = df.Name ?? "", Description = df.Description, Design = df.Design };
-        vm.Errors = DynamicReports.Validate(vm.Design);
+        vm.Errors = DynamicReports.Validate(vm.Design, await SetsAsync());
         if (vm.Errors.Count == 0) await RunInto(vm);
         TempData["Success"] = I18n.T("Đã nhập thiết kế. Bấm \"Lưu thiết kế\" để lưu vào danh sách báo cáo.");
         return View(nameof(Designer), vm);
@@ -160,6 +161,10 @@ public class ReportBuilderController : ProcControllerBase
 
     private bool CanEdit(ReportDefinition d) => d.OwnerId == Me || User.IsAdmin();
 
+    private List<DatasetDef>? _sets;
+    /// <summary>Nguồn dữ liệu kèm trường tùy biến (đặt ViewBag.Datasets cho view)</summary>
+    private async Task<List<DatasetDef>> SetsAsync() => ViewBag.Datasets = _sets ??= await CustomReportFields.DatasetsAsync(Db);
+
     private async Task<DesignerViewModel> FromFormAsync(DesignerForm form)
     {
         var vm = new DesignerViewModel { Id = form.Id, Name = form.Name?.Trim() ?? "", Description = form.Description, IsShared = form.IsShared };
@@ -169,9 +174,9 @@ public class ReportBuilderController : ProcControllerBase
             if (def == null) vm.Id = null; else vm.CanEdit = CanEdit(def);
         }
         var design = string.IsNullOrWhiteSpace(form.DesignJson) ? null : DynamicReports.ParseJson(form.DesignJson);
-        if (design == null) { vm.Errors.Add("Thiết kế không hợp lệ."); vm.Design = DefaultDesign(DynamicReports.Datasets[0]); return vm; }
+        if (design == null) { vm.Errors.Add("Thiết kế không hợp lệ."); vm.Design = DefaultDesign((await SetsAsync())[0]); return vm; }
         vm.Design = design;
-        vm.Errors = DynamicReports.Validate(design);
+        vm.Errors = DynamicReports.Validate(design, await SetsAsync());
         return vm;
     }
 
@@ -179,8 +184,8 @@ public class ReportBuilderController : ProcControllerBase
     {
         try
         {
-            vm.Result = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design, Db.RawSqlCompanyId);
-            vm.Sql = DynamicReports.ExportSql(vm.Design, vm.Name, Db.RawSqlCompanyId);
+            vm.Result = await DynamicReports.RunAsync(Db.Database.GetDbConnection(), vm.Design, Db.RawSqlCompanyId, await SetsAsync());
+            vm.Sql = DynamicReports.ExportSql(vm.Design, vm.Name, Db.RawSqlCompanyId, await SetsAsync());
         }
         catch (Microsoft.Data.SqlClient.SqlException ex)
         {

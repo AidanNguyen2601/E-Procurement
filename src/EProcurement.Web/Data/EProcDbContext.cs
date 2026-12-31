@@ -22,6 +22,7 @@ public class EProcDbContext : DbContext
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<CriteriaSet> CriteriaSets => Set<CriteriaSet>();
     public DbSet<CriteriaItem> CriteriaItems => Set<CriteriaItem>();
+    public DbSet<CriteriaSetField> CriteriaSetFields => Set<CriteriaSetField>();
     public DbSet<FormTemplate> FormTemplates => Set<FormTemplate>();
     public DbSet<PackageMember> PackageMembers => Set<PackageMember>();
     public DbSet<Category> Categories => Set<Category>();
@@ -59,6 +60,9 @@ public class EProcDbContext : DbContext
     public DbSet<TenderQuestion> TenderQuestions => Set<TenderQuestion>();
     public DbSet<TenderNegotiation> TenderNegotiations => Set<TenderNegotiation>();
     public DbSet<TenderAppraisal> TenderAppraisals => Set<TenderAppraisal>();
+    public DbSet<ProcessStepRecord> ProcessStepRecords => Set<ProcessStepRecord>();
+    public DbSet<CustomField> CustomFields => Set<CustomField>();
+    public DbSet<CustomFieldValue> CustomFieldValues => Set<CustomFieldValue>();
     public DbSet<ProcurementPackage> ProcurementPackages => Set<ProcurementPackage>();
     public DbSet<BoqItem> BoqItems => Set<BoqItem>();
     public DbSet<BoqVersion> BoqVersions => Set<BoqVersion>();
@@ -267,6 +271,12 @@ public class EProcDbContext : DbContext
         modelBuilder.Entity<OrgUnit>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId);
         modelBuilder.Entity<Category>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId);
         modelBuilder.Entity<CriteriaItem>().HasOne(x => x.CriteriaSet).WithMany(x => x.Items).HasForeignKey(x => x.CriteriaSetId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<CriteriaSetField>().HasOne(x => x.CriteriaSet).WithMany(x => x.Fields).HasForeignKey(x => x.CriteriaSetId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<CriteriaSetField>().HasIndex(x => new { x.CriteriaSetId, x.Field }).IsUnique();
+        modelBuilder.Entity<ProcessStepRecord>().HasIndex(x => new { x.DocumentType, x.DocumentId, x.StepKey }).IsUnique();
+        modelBuilder.Entity<CustomField>().HasIndex(x => new { x.Target, x.SortOrder });
+        modelBuilder.Entity<CustomFieldValue>().HasIndex(x => new { x.FieldId, x.RecordId }).IsUnique();
+        modelBuilder.Entity<CustomFieldValue>().HasIndex(x => new { x.Target, x.RecordId });
         modelBuilder.Entity<BoqItem>().HasOne(x => x.Package).WithMany().HasForeignKey(x => x.PackageId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BoqItem>().HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<BoqVersion>().HasIndex(x => new { x.PackageId, x.Number }).IsUnique();

@@ -60,6 +60,7 @@
         <div class="row g-3">
             <div class="col-md-6"><b>@L["Yêu cầu kỹ thuật"]</b><div class="pre">@t.TechnicalRequirements</div></div>
             <div class="col-md-6"><b>@L["Tiêu chí năng lực, kinh nghiệm"]</b><div class="pre">@t.QualificationCriteria</div></div>
+            @if (!string.IsNullOrWhiteSpace(t.FinancialCriteria)) { <div class="col-12"><b>@L["Tiêu chuẩn đánh giá về tài chính"]</b><div class="pre">@t.FinancialCriteria</div></div> }
             @if (!string.IsNullOrEmpty(t.ContractTerms)) { <div class="col-12"><b>@L["Điều kiện hợp đồng"]</b><div class="pre">@t.ContractTerms</div></div> }
         </div>
         <div class="table-responsive mt-3"><table class="table table-sm mb-0">
