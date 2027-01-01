@@ -29,8 +29,11 @@ public partial class MobileApiController
         if (await MayDecideOtherAsync("rfq"))
             foreach (var r in await _db.Rfqs.AsNoTracking().Include(x => x.Awards).ThenInclude(a => a.Vendor).Include(x => x.ProposedVendor).Include(x => x.Vendors).Where(x => x.Status == RfqStatus.PendingApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
                 Add("rfq", r.Id, r.Number, r.Title, I18n.T("Kết quả chào hàng · đề xuất {0}", r.PickedNames), r.PickedSubTotal, r.CreatedAt);
-        if (await MayDecideOtherAsync("da"))
-            foreach (var d in await _db.DirectAwards.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == DirectAwardStatus.PendingApproval).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
+        // tờ trình chỉ định, KHLCNT: bước luồng đang chờ tôi; người có quyền mặc định thấy thêm hồ sơ không đi theo luồng
+        var (daFlow, daDefault) = await PendingFlowAsync(DocType.DirectAward, () => MayDecideOtherAsync("da"));
+        if (daDefault || daFlow.Count > 0)
+            foreach (var d in await _db.DirectAwards.AsNoTracking().Include(x => x.Vendor).Where(x => x.Status == DirectAwardStatus.PendingApproval && (x.BuyerId != Me || User.IsAdmin())
+                    && (daFlow.Contains(x.Id) || (daDefault && !RunningTasks(DocType.DirectAward).Any(t => t.DocumentId == x.Id)))).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("da", d.Id, d.Number, d.Title, I18n.T("Chỉ định thầu · {0}", d.Vendor?.Name), d.NegotiatedTotal, d.SubmittedAt);
         if (await MayDecideOtherAsync("tender-plan"))
             foreach (var t in await _db.Tenders.AsNoTracking().Include(x => x.AwardedVendor).Where(x => x.Status == TenderStatus.PendingPlanApproval || x.Status == TenderStatus.PendingResultApproval).OrderBy(x => x.CreatedAt).Take(PageSize).ToListAsync())
@@ -38,8 +41,10 @@ public partial class MobileApiController
                 var plan = t.Status == TenderStatus.PendingPlanApproval;
                 Add(plan ? "tender-plan" : "tender-result", t.Id, t.Number, t.Title, plan ? I18n.T("Kế hoạch & hồ sơ mời thầu") : I18n.T("Kết quả đấu thầu · {0}", t.AwardedVendor?.Name), plan ? t.PackageBudget : t.AwardPrice, t.CreatedAt);
             }
-        if (await MayDecideOtherAsync("selection-plan"))
-            foreach (var p in await _db.SelectionPlans.AsNoTracking().Include(x => x.Packages).Where(x => x.Status == SelectionPlanStatus.Submitted).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
+        var (spFlow, spDefault) = await PendingFlowAsync(DocType.SelectionPlan, () => MayDecideOtherAsync("selection-plan"));
+        if (spDefault || spFlow.Count > 0)
+            foreach (var p in await _db.SelectionPlans.AsNoTracking().Include(x => x.Packages).Where(x => x.Status == SelectionPlanStatus.Submitted && (x.CreatedById != Me || User.IsAdmin())
+                    && (spFlow.Contains(x.Id) || (spDefault && !RunningTasks(DocType.SelectionPlan).Any(t => t.DocumentId == x.Id)))).OrderBy(x => x.SubmittedAt).Take(PageSize).ToListAsync())
                 Add("selection-plan", p.Id, p.Number, p.Title, I18n.T("Kế hoạch lựa chọn nhà thầu · {0} gói", p.Packages.Count), p.Packages.Sum(x => x.Budget), p.SubmittedAt);
         if (await MayDecideOtherAsync("prequalification"))
             foreach (var p in await _db.Prequalifications.AsNoTracking().Include(x => x.Category).Include(x => x.Applications).Where(x => x.Status == PrequalificationStatus.PendingApproval).OrderBy(x => x.Id).Take(PageSize).ToListAsync())
@@ -64,7 +69,7 @@ public partial class MobileApiController
     {
         if (kind == StockRequestKind) return await StockRequestDocumentAsync(id);
         if (MoreKinds.ContainsKey(kind)) return await MayOpenMoreAsync(kind, id) ? await MoreDocument(kind, id) : Forbid(MobileAuthHandler.SchemeName);
-        if (!await MayDecideOtherAsync(kind)) return Forbid(MobileAuthHandler.SchemeName);
+        if (!await MayDecideOtherAsync(kind) && !await IsFlowApproverOfAsync(kind, id)) return Forbid(MobileAuthHandler.SchemeName);
         var missing = NotFound(new { error = I18n.T("Không tìm thấy hồ sơ.") });
         switch (kind)
         {
@@ -93,7 +98,7 @@ public partial class MobileApiController
                     Fields(("Nhà cung cấp", d.Vendor?.Name), ("Căn cứ", d.Reason.GetDisplayName()), ("Thuyết minh", d.Justification), ("Giá chào", d.ProposedTotal.ToMoney() + " đ"),
                         ("Giảm sau thương thảo", $"{d.SavingPercent:0.#}%"), ("Từ đề nghị", d.PurchaseRequest?.Number), ("Người lập", d.Buyer?.FullName)),
                     d.Lines.OrderBy(l => l.SortOrder).Select(l => Line(l.Description, $"{l.Quantity:0.###} {l.Unit} × {l.NegotiatedPrice.ToMoney()} đ", l.Quantity * l.NegotiatedPrice)),
-                    d.Status == DirectAwardStatus.PendingApproval, d.SplitWarning);
+                    d.Status == DirectAwardStatus.PendingApproval && (d.BuyerId != Me || User.IsAdmin()) && await FlowOrDefaultAsync(DocType.DirectAward, id, () => MayDecideOtherAsync(kind)), d.SplitWarning);
             }
             case "tender-plan":
             {
@@ -130,7 +135,7 @@ public partial class MobileApiController
                 return await Summary(kind, DocType.SelectionPlan, id, p.Number, p.Title, p.Status.GetDisplayName(), p.Packages.Sum(x => x.Budget),
                     Fields(("Người lập", p.CreatedBy?.FullName), ("Số gói", p.Packages.Count.ToString())),
                     p.Packages.OrderBy(x => x.Id).Select(x => Line($"{x.Number} – {x.Title}", x.Method.GetDisplayName(), x.Budget)),
-                    p.Status == SelectionPlanStatus.Submitted);
+                    p.Status == SelectionPlanStatus.Submitted && (p.CreatedById != Me || User.IsAdmin()) && await FlowOrDefaultAsync(DocType.SelectionPlan, id, () => MayDecideOtherAsync(kind)));
             }
             case "prequalification":
             {
@@ -158,7 +163,7 @@ public partial class MobileApiController
     {
         if (kind == StockRequestKind) return await DecideStockRequestAsync(id, m);
         if (MoreKinds.ContainsKey(kind)) return await MayOpenMoreAsync(kind, id) ? await DecideMore(kind, id, m) : Forbid(MobileAuthHandler.SchemeName);
-        if (!await MayDecideOtherAsync(kind)) return Forbid(MobileAuthHandler.SchemeName);
+        if (!await MayDecideOtherAsync(kind) && !await IsFlowApproverOfAsync(kind, id)) return Forbid(MobileAuthHandler.SchemeName);
         return kind switch
         {
             "rfq" => await DecideOnWebAsync<RfqsController>(DocType.RFQ, id, m, c => c.DecideResult(id, m.Approve, m.Comment, null)),

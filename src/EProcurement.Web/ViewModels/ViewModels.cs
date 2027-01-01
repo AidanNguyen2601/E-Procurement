@@ -267,6 +267,7 @@ public class ApprovalInboxViewModel
     public List<TenderAppraisal> Appraisals { get; set; } = new();
     /// <summary>Đề nghị thanh toán chờ tôi duyệt: theo luồng cấu hình (bước của tôi), hoặc chờ Giám đốc khi không có luồng</summary>
     public List<Payment> Payments { get; set; } = new();
+    public List<ProcurementPlan> Plans { get; set; } = new();
     public List<Prequalification> Prequalifications { get; set; } = new();
     public List<StandardPriceList> StandardPriceLists { get; set; } = new();
 }

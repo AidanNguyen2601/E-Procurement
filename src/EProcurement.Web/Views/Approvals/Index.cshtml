@@ -33,6 +33,7 @@
 
 @if (Model.SelectionPlans.Any())
 {
+    var spSteps = (Dictionary<int, string>)ViewBag.SpSteps;
     <div class="card mb-4"><div class="card-header">@L["Kế hoạch lựa chọn nhà cung cấp chờ phê duyệt ("]@Model.SelectionPlans.Count)</div>
     <div class="card-body p-0"><table data-grid="on" class="table mb-0">
         <thead><tr><th>KHLCNT</th><th>@L["Người lập"]</th><th class="money">@L["Số gói"]</th><th class="money">@L["Tổng giá gói"]</th><th></th></tr></thead>
@@ -40,11 +41,24 @@
         @foreach (var p in Model.SelectionPlans)
         {
             <tr><td><a asp-controller="SelectionPlans" asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@p.Number</a><div class="small">@p.Title</div></td>
-                <td class="small">@p.CreatedBy?.FullName @L["· trình"] @p.SubmittedAt.ToDateTime()</td><td class="money">@p.Packages.Count</td><td class="money fw-bold">@p.Packages.Sum(x => x.Budget).ToMoney()</td>
+                <td class="small">@p.CreatedBy?.FullName @L["· trình"] @p.SubmittedAt.ToDateTime()@if (spSteps.TryGetValue(p.Id, out var st)) { <div>@st</div> }</td><td class="money">@p.Packages.Count</td><td class="money fw-bold">@p.Packages.Sum(x => x.Budget).ToMoney()</td>
                 <td class="text-end"><a asp-controller="SelectionPlans" asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-primary">@L["Xem & phê duyệt"]</a></td></tr>
         }
         </tbody>
     </table></div></div>
+}
+@if (Model.Plans.Any())
+{
+    var plSteps = (Dictionary<int, string>)ViewBag.PlSteps;
+    <div class="card mb-4"><div class="card-header">@L["Kế hoạch mua sắm chờ duyệt"] (@Model.Plans.Count)</div>
+    <ul class="list-group list-group-flush">
+        @foreach (var p in Model.Plans)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2"><span><a asp-controller="Plans" asp-action="Details" asp-route-id="@p.Id" class="fw-semibold">@L["Kế hoạch"] @p.Year – @p.Department</a>
+                <span class="small text-muted">· @p.Total.ToMoney() đ · @p.CreatedBy?.FullName · @L["trình"] @p.SubmittedAt.ToDate()@if (plSteps.TryGetValue(p.Id, out var st)) { <span> · @st</span> }</span></span>
+                <a asp-controller="Plans" asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-primary">@L["Xem & duyệt"]</a></li>
+        }
+    </ul></div>
 }
 @if (Model.Prequalifications.Any() || Model.StandardPriceLists.Any())
 {
@@ -146,32 +160,7 @@
         </tbody>
     </table></div></div>
 
-    <div class="card mb-4"><div class="card-header">@L["Tờ trình chỉ định thầu ("]@Model.DirectAwards.Count)</div>
-    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
-        <thead><tr><th>@L["Số"]</th><th>@L["Nội dung"]</th><th>@L["NCC chỉ định"]</th><th>@L["Căn cứ"]</th><th class="money">@L["Giá trị gồm VAT"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
-        <tbody>
-        @foreach (var d in Model.DirectAwards)
-        {
-            <tr>
-                <td><a asp-controller="DirectAwards" asp-action="Details" asp-route-id="@d.Id" class="fw-semibold">@d.Number</a></td>
-                <td>@d.Title<br /><small class="text-muted">@d.PurchaseRequest?.Number · @d.Buyer?.FullName</small>
-                    @if (!string.IsNullOrEmpty(d.SplitWarning)) { <div class="small text-danger">⚠ @d.SplitWarning</div> }</td>
-                <td class="fw-semibold">@d.Vendor?.Name</td>
-                <td class="small">@d.Reason.GetDisplayName()</td>
-                <td class="money fw-bold">@d.NegotiatedGrandTotal.ToMoney()<br /><small class="text-success fw-normal">@L["giảm"] @d.SavingPercent.ToString("0.#")%</small></td>
-                <td>
-                    <form asp-controller="DirectAwards" asp-action="Decide" asp-route-id="@d.Id" method="post" class="d-flex gap-1">
-                        <input type="hidden" name="returnUrl" value="@returnUrl" />
-                        <input name="comment" class="form-control form-control-sm" placeholder="@L["Ý kiến (bắt buộc khi trả lại)"]" />
-                        <button name="approve" value="true" class="btn btn-sm btn-success">@L["Duyệt"]</button>
-                        <button name="approve" value="false" class="btn btn-sm btn-outline-danger">@L["Trả lại"]</button>
-                    </form>
-                </td>
-            </tr>
-        }
-        @if (!Model.DirectAwards.Any()) { <tr><td colspan="6" class="text-muted p-3">@L["Không có tờ trình nào chờ duyệt."]</td></tr> }
-        </tbody>
-    </table></div></div>
+    <partial name="_InboxDirectAwards" model="Model.DirectAwards" />
 
     <div class="card mb-4"><div class="card-header">@L["Kết quả chào hàng cạnh tranh cần duyệt ("]@Model.Rfqs.Count)</div>
     <div class="card-body p-0"><table data-grid="on" class="table mb-0">
@@ -216,6 +205,10 @@
         </table></div></div>
     }
 
+}
+@if (!(User.IsInRole(AppRoles.Director) || User.IsAdmin()) && Model.DirectAwards.Any())
+{
+    <partial name="_InboxDirectAwards" model="Model.DirectAwards" />
 }
 @if (User.IsInRole(AppRoles.Director) || User.IsAdmin() || Model.Orders.Any())
 {

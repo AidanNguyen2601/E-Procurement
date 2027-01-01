@@ -35,10 +35,10 @@ public static class AttachmentRules
         };
     }
 
-    /// <summary>Đề nghị mua hàng: ai xem được đề nghị thì xem được tệp. Loại khác: mua hàng, Giám đốc, quản trị.</summary>
+    /// <summary>Đề nghị mua hàng: ai xem được đề nghị thì xem được tệp. Loại khác: mua hàng, Giám đốc, quản trị, người duyệt chứng từ theo luồng cấu hình.</summary>
     public static async Task<bool> CanReadAsync(EProcDbContext db, ClaimsPrincipal user, DocType type, int id)
     {
-        if (type != DocType.PR) return user.IsPurchasing() || user.IsInRole(AppRoles.Director);
+        if (type != DocType.PR) return user.IsPurchasing() || user.IsInRole(AppRoles.Director) || await ApprovalFlowService.IsApproverOfAsync(db, user, type, id);
         var pr = await db.PurchaseRequests.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
         return pr != null && (ApprovalRules.CanView(pr, user) || await ApprovalFlowService.IsApproverOfAsync(db, user, DocType.PR, id));
     }

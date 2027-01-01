@@ -80,9 +80,11 @@ public class PlansController : ProcControllerBase
             else { p.Status = PlanStatus.Submitted; p.SubmittedAt = DateTime.Now; }
         }
         await Db.SaveChangesAsync();
-        Log(DocType.Plan, p.Id, submit ? "Trình Giám đốc duyệt kế hoạch mua sắm" : "Lưu kế hoạch", $"{p.Lines.Count} dòng · {p.Total.ToMoney()} đ");
+        // luồng duyệt cấu hình: phòng ban của kế hoạch, nhóm hàng các dòng, tổng giá trị; người trình (trưởng bộ phận) giữ bước trưởng đơn vị thì bước đó tự bỏ qua
+        var flow = submit ? await StartDocFlowAsync(DocType.Plan, p.Id, p.CompanyId, Me, p.Department, p.Lines.Select(l => l.ItemId), p.Total) : null;
+        Log(DocType.Plan, p.Id, !submit ? "Lưu kế hoạch" : flow == null ? "Trình Giám đốc duyệt kế hoạch mua sắm" : "Nội dung trình", $"{p.Lines.Count} dòng · {p.Total.ToMoney()} đ");
         await Db.SaveChangesAsync();
-        TempData["Success"] = submit ? I18n.T("Đã trình kế hoạch – chờ Giám đốc duyệt.") : (TempData["Error"] == null ? I18n.T("Đã lưu kế hoạch.") : null);
+        TempData["Success"] = submit ? (flow == null ? I18n.T("Đã trình kế hoạch – chờ Giám đốc duyệt.") : I18n.T("Đã trình kế hoạch theo luồng \"{0}\".", flow)) : (TempData["Error"] == null ? I18n.T("Đã lưu kế hoạch.") : null);
         return RedirectToAction(nameof(Details), new { id = p.Id });
     }
 
@@ -91,14 +93,14 @@ public class PlansController : ProcControllerBase
         var p = await Db.ProcurementPlans.AsNoTracking().Include(x => x.Lines).ThenInclude(l => l.Item).ThenInclude(i => i!.Category)
             .Include(x => x.Lines).ThenInclude(l => l.PurchaseRequest).Include(x => x.CreatedBy).Include(x => x.ApprovedBy).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
-        if (!SeesAll && p.Department != User.GetDepartment()) return Forbid();
+        if (!SeesAll && p.Department != User.GetDepartment() && !await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.Plan, id)) return Forbid();
         ViewBag.History = await HistoryAsync(DocType.Plan, id);
+        ViewBag.CanDecide = p.Status == PlanStatus.Submitted && await MayDecideDocAsync(DocType.Plan, id);
         ViewBag.Budget = await Db.Budgets.Where(b => b.Year == p.Year && b.Department == p.Department).SumAsync(b => (decimal?)b.Amount);
         ViewData["Title"] = $"Kế hoạch mua sắm {p.Year} – {p.Department}";
         return View(p);
     }
 
-    [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
     [HttpPost, ValidateAntiForgeryToken]
     [RequireSignature(DocType.Plan)]
     public async Task<IActionResult> Decide(int id, bool approve, string? comment)
@@ -106,10 +108,21 @@ public class PlansController : ProcControllerBase
         var p = await Db.ProcurementPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.Status != PlanStatus.Submitted) return BadRequest();
+        // luồng cấu hình đang chạy: người duyệt của bước hiện tại (không phải người trình); không có luồng: Giám đốc / Quản trị
+        if (!await MayDecideDocAsync(DocType.Plan, id)) return Forbid();
         if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do trả lại."); return RedirectToAction(nameof(Details), new { id }); }
+        var gate = await FlowDecideAsync(DocType.Plan, id, approve, comment);
+        if (gate.Error != null) { TempData["Error"] = gate.Error; return RedirectToAction(nameof(Details), new { id }); }
+        if (gate.Pending)
+        {
+            await Db.SaveChangesAsync();
+            TempData["Success"] = I18n.T("Đã duyệt bước của bạn – kế hoạch chuyển bước duyệt tiếp theo.");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        comment = gate.Comment;
         p.Status = approve ? PlanStatus.Approved : PlanStatus.Returned; p.DecisionNote = comment?.Trim();
         if (approve) { p.ApprovedById = Me; p.ApprovedAt = DateTime.Now; }
-        Log(DocType.Plan, id, approve ? "Giám đốc duyệt kế hoạch mua sắm" : "Giám đốc trả lại kế hoạch", comment);
+        Log(DocType.Plan, id, gate.Action ?? (approve ? "Giám đốc duyệt kế hoạch mua sắm" : "Giám đốc trả lại kế hoạch"), comment);
         await Db.SaveChangesAsync();
         TempData["Success"] = approve ? I18n.T("Đã duyệt kế hoạch.") : I18n.T("Đã trả lại kế hoạch.");
         return RedirectToAction(nameof(Details), new { id });

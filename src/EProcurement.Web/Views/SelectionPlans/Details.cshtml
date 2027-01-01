@@ -34,6 +34,7 @@
                 <td><partial name="_Badge" model="p.Status" /></td></tr>
         }
     </tbody></table></div></div>
+    @await Component.InvokeAsync("ApprovalSteps", new { type = DocType.SelectionPlan, id = Model.Id })
     @if (canDecide)
     {
         <div class="card border-warning"><div class="card-body">

@@ -174,19 +174,21 @@ public class DashboardService
     {
         var n = 0; var flows = new ApprovalFlowService(_db);
         var prFlow = await flows.PendingIdsAsync(u, DocType.PR); var poFlow = await flows.PendingIdsAsync(u, DocType.PO);
+        // các chứng từ khác đi theo luồng cấu hình (thanh toán, tờ trình chỉ định, kế hoạch…): việc đang chờ chính người này
+        foreach (var t in ApprovalFlowRules.DocTypes.Where(t => t is not (DocType.PR or DocType.PO))) n += (await flows.PendingIdsAsync(u, t)).Count;
         if (u.IsAdmin() || u.IsInRole(AppRoles.Director))
         {
-            n = await ApprovalRules.PendingRequests(_db.PurchaseRequests, u, prFlow).CountAsync()
+            n += await ApprovalRules.PendingRequests(_db.PurchaseRequests, u, prFlow).CountAsync()
                 + await ApprovalRules.PendingOrders(_db.PurchaseOrders, _db, u, poFlow).CountAsync()
                 + await _db.PurchaseOrderChanges.CountAsync(c => c.Status == PoChangeStatus.Pending)
                 + await _db.Rfqs.CountAsync(r => r.Status == RfqStatus.PendingApproval)
-                + await _db.DirectAwards.CountAsync(d => d.Status == DirectAwardStatus.PendingApproval)
+                + await _db.DirectAwards.CountAsync(d => d.Status == DirectAwardStatus.PendingApproval && !_db.ApprovalTasks.Any(t => t.DocumentType == DocType.DirectAward && t.DocumentId == d.Id && t.Status == ApprovalTaskStatus.Pending))
                 + await _db.Tenders.CountAsync(t => t.Status == TenderStatus.PendingPlanApproval || t.Status == TenderStatus.PendingResultApproval)
                 + await _db.TenderComplaints.CountAsync(c => c.ResolvedAt == null && c.Tender!.Status == TenderStatus.Awarded);
         }
         else if (u.IsInRole(AppRoles.Approver))
         {
-            n = await ApprovalRules.PendingRequests(_db.PurchaseRequests, u, prFlow).CountAsync() + await ApprovalRules.PendingOrders(_db.PurchaseOrders, _db, u, poFlow).CountAsync();
+            n += await ApprovalRules.PendingRequests(_db.PurchaseRequests, u, prFlow).CountAsync() + await ApprovalRules.PendingOrders(_db.PurchaseOrders, _db, u, poFlow).CountAsync();
         }
         return new StatData(n.ToString("N0"), n > 0 ? "text-warning" : null, "Mở hộp duyệt →", "/Approvals");
     }
@@ -268,7 +270,9 @@ public class DashboardService
         {
             // người duyệt theo luồng cấu hình (vd. Kế toán): không có ô «Chứng từ chờ tôi duyệt» nên nhắc ở đây
             var flows = new ApprovalFlowService(_db);
-            T("Chứng từ chờ tôi duyệt", (await flows.PendingIdsAsync(u, DocType.PR)).Count + (await flows.PendingIdsAsync(u, DocType.PO)).Count, "/Approvals", true);
+            var waiting = 0;
+            foreach (var t in ApprovalFlowRules.DocTypes) waiting += (await flows.PendingIdsAsync(u, t)).Count;
+            T("Chứng từ chờ tôi duyệt", waiting, "/Approvals", true);
         }
         T("Đề nghị mua hàng của tôi bị từ chối", await _db.PurchaseRequests.CountAsync(p => p.RequesterId == me && p.Status == PrStatus.Rejected), "/PurchaseRequests?status=Rejected", true);
         return tasks;

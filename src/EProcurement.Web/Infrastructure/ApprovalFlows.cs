@@ -18,6 +18,12 @@ public static class ApprovalFlowRules
     public static int? UserIdOf(string? code) => code != null && code.StartsWith("user:", StringComparison.Ordinal) && int.TryParse(code[5..], out var id) ? id : null;
 
     /// <summary>Mã người duyệt hợp lệ trong cấu hình</summary>
+    /// <summary>Các loại chứng từ áp dụng được luồng duyệt cấu hình</summary>
+    public static readonly DocType[] DocTypes = { DocType.PR, DocType.PO, DocType.Payment, DocType.DirectAward, DocType.Plan, DocType.SelectionPlan };
+
+    /// <summary>Loại chứng từ mà người lập có thể chính là người giữ một cấp duyệt (trưởng bộ phận trình kế hoạch, Giám đốc tự lập…): bước đó tự bỏ qua</summary>
+    public static bool SkipsOwnStep(DocType t) => t is DocType.DirectAward or DocType.Plan or DocType.SelectionPlan;
+
     public static bool CodeOk(string? code) => code is Dept or Parent || Roles.Any(r => code == Role(r)) || UserIdOf(code) is > 0;
 
     public static bool Matches(ApprovalFlow f, DocType type, int companyId, string? department, IReadOnlySet<int> categories, decimal amount) =>
@@ -65,7 +71,7 @@ public static class ApprovalFlowRules
     {
         var e = new List<string>();
         if (string.IsNullOrWhiteSpace(f.Name)) e.Add(I18n.T("Nhập tên luồng"));
-        if (f.DocumentType is not (DocType.PR or DocType.PO or DocType.Payment)) e.Add(I18n.T("Luồng chỉ áp dụng cho đề nghị mua hàng, đơn mua hàng hoặc đề nghị thanh toán."));
+        if (!DocTypes.Contains(f.DocumentType)) e.Add(I18n.T("Loại chứng từ này chưa áp dụng được luồng duyệt."));
         if (f.MinAmount < 0 || f.MaxAmount <= f.MinAmount) e.Add(I18n.T("Khoảng giá trị không hợp lệ."));
         if (f.Steps.Count == 0) e.Add(I18n.T("Luồng cần ít nhất một bước."));
         foreach (var s in f.Steps)
@@ -210,6 +216,12 @@ public class ApprovalFlowService
                                        || owner.Role == AppRoles.Approver && s.Approver == ApprovalFlowRules.Dept))
             {
                 t.Status = ApprovalTaskStatus.Skipped; t.Note = "Người đề nghị giữ cấp duyệt này hoặc cao hơn";
+                logs.Add(($"Tự động duyệt bước {s.Name}", t.Note));
+            }
+            // các chứng từ khác: chỉ có chính người trình giữ cấp duyệt này (không ai khác duyệt được, cũng không có nơi chuyển cấp) thì bỏ qua bước
+            else if (ApprovalFlowRules.SkipsOwnStep(type) && t.EscalateTo == null && await ApprovalActors.HoldersAsync(_db, t.Approver) is { Count: > 0 } holders && holders.All(i => i == ownerId))
+            {
+                t.Status = ApprovalTaskStatus.Skipped; t.Note = "Người trình giữ cấp duyệt này";
                 logs.Add(($"Tự động duyệt bước {s.Name}", t.Note));
             }
             tasks.Add(t);

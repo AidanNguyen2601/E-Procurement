@@ -8,7 +8,7 @@
     var problems = (List<string>)ViewBag.Problems;
     var split = ViewBag.SplitWarning as string;
     var buyer = User.IsPurchasing();
-    var canDecide = Model.Status == DirectAwardStatus.PendingApproval && (User.IsInRole(AppRoles.Director) || User.IsAdmin());
+    var canDecide = ViewBag.CanDecide == true;
     var steps = new (string Name, bool Done, bool Current)[]
     {
         (L["Lập tờ trình & thương thảo"], Model.Status is DirectAwardStatus.PendingApproval or DirectAwardStatus.Approved, Model.Status == DirectAwardStatus.Draft),
@@ -89,6 +89,7 @@
     </div></div>
 }
 
+@await Component.InvokeAsync("ApprovalSteps", new { type = DocType.DirectAward, id = Model.Id })
 @if (canDecide)
 {
     <div class="card mb-3 border-warning"><div class="card-body">

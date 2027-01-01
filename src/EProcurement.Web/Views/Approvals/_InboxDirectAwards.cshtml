@@ -1,0 +1,28 @@
+@model List<DirectAward>
+@{ var returnUrl = "/Approvals"; var daSteps = (Dictionary<int, string>)ViewBag.DaSteps; }
+    <div class="card mb-4"><div class="card-header">@L["Tờ trình chỉ định thầu ("]@Model.Count)</div>
+    <div class="card-body p-0"><table data-grid="on" class="table mb-0">
+        <thead><tr><th>@L["Số"]</th><th>@L["Nội dung"]</th><th>@L["NCC chỉ định"]</th><th>@L["Căn cứ"]</th><th class="money">@L["Giá trị gồm VAT"]</th><th style="min-width:320px">@L["Quyết định"]</th></tr></thead>
+        <tbody>
+        @foreach (var d in Model)
+        {
+            <tr>
+                <td><a asp-controller="DirectAwards" asp-action="Details" asp-route-id="@d.Id" class="fw-semibold">@d.Number</a></td>
+                <td>@d.Title<br /><small class="text-muted">@d.PurchaseRequest?.Number · @d.Buyer?.FullName@if (daSteps.TryGetValue(d.Id, out var st)) { <span> · @st</span> }</small>
+                    @if (!string.IsNullOrEmpty(d.SplitWarning)) { <div class="small text-danger">⚠ @d.SplitWarning</div> }</td>
+                <td class="fw-semibold">@d.Vendor?.Name</td>
+                <td class="small">@d.Reason.GetDisplayName()</td>
+                <td class="money fw-bold">@d.NegotiatedGrandTotal.ToMoney()<br /><small class="text-success fw-normal">@L["giảm"] @d.SavingPercent.ToString("0.#")%</small></td>
+                <td>
+                    <form asp-controller="DirectAwards" asp-action="Decide" asp-route-id="@d.Id" method="post" class="d-flex gap-1">
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <input name="comment" class="form-control form-control-sm" placeholder="@L["Ý kiến (bắt buộc khi trả lại)"]" />
+                        <button name="approve" value="true" class="btn btn-sm btn-success">@L["Duyệt"]</button>
+                        <button name="approve" value="false" class="btn btn-sm btn-outline-danger">@L["Trả lại"]</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="6" class="text-muted p-3">@L["Không có tờ trình nào chờ duyệt."]</td></tr> }
+        </tbody>
+    </table></div></div>

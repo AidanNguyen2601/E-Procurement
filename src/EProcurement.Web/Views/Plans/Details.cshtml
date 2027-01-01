@@ -20,7 +20,8 @@
                 <td class="small">@if (l.PurchaseRequest != null) { <a asp-controller="PurchaseRequests" asp-action="Details" asp-route-id="@l.PurchaseRequestId">@l.PurchaseRequest.Number</a> }</td></tr>
         }
     </tbody></table></div></div>
-    @if (Model.Status == PlanStatus.Submitted && (User.IsInRole(AppRoles.Director) || User.IsAdmin()))
+    @await Component.InvokeAsync("ApprovalSteps", new { type = DocType.Plan, id = Model.Id })
+    @if (ViewBag.CanDecide == true)
     {
         <div class="card border-warning"><div class="card-body">
             <form asp-action="Decide" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">

@@ -15,12 +15,17 @@ namespace EProcurement.Web.Controllers;
 /// → thương thảo giá với NCC → trình Giám đốc (luôn bắt buộc) → duyệt → sinh PO nháp theo giá thương thảo.
 /// Kiểm soát: hạn mức chỉ định (vượt chỉ khi khẩn cấp), cảnh báo chia nhỏ gói, báo cáo tỷ lệ chỉ định.
 /// </summary>
-[Authorize(Roles = AppRoles.Purchasing + "," + AppRoles.Director)]
+// Người duyệt theo luồng cấu hình (vd. kế toán trưởng) mở được tờ trình mình duyệt; còn lại: mua hàng, Giám đốc
+[Authorize]
 public class DirectAwardsController : ProcControllerBase
 {
     public DirectAwardsController(EProcDbContext db, IOptions<ProcurementSettings> s) : base(db, s) { }
 
+    private const string Viewers = AppRoles.Purchasing + "," + AppRoles.Director;
+    private async Task<bool> MayViewAsync(int id) => User.IsPurchasing() || User.IsInRole(AppRoles.Director) || await ApprovalFlowService.IsApproverOfAsync(Db, User, DocType.DirectAward, id);
+
     /// <summary>Danh sách + báo cáo tỷ lệ chỉ định thầu trong năm</summary>
+    [Authorize(Roles = Viewers)]
     public async Task<IActionResult> Index(DirectAwardStatus? status, int? year)
     {
         year ??= DateTime.Today.Year;
@@ -50,7 +55,9 @@ public class DirectAwardsController : ProcControllerBase
     {
         var d = await LoadAsync(id);
         if (d == null) return NotFound();
+        if (!await MayViewAsync(id)) return Forbid();
         ViewBag.History = await HistoryAsync(DocType.DirectAward, id);
+        ViewBag.CanDecide = d.Status == DirectAwardStatus.PendingApproval && (d.BuyerId != Me || User.IsAdmin()) && await MayDecideDocAsync(DocType.DirectAward, id);
         ViewBag.Attachments = await AttachmentPanelAsync(DocType.DirectAward, id, User.IsPurchasing() && d.Status == DirectAwardStatus.Draft);
         ViewBag.Po = await Db.PurchaseOrders.FirstOrDefaultAsync(p => p.DirectAwardId == id && p.Status != PoStatus.Cancelled);
         ViewBag.Max = Settings.DirectAwardMax;
@@ -68,6 +75,7 @@ public class DirectAwardsController : ProcControllerBase
     {
         var d = await LoadAsync(id);
         if (d == null) return NotFound();
+        if (!await MayViewAsync(id)) return Forbid();
         ViewBag.History = await HistoryAsync(DocType.DirectAward, id);
         ViewBag.Files = (await AttachmentPanelAsync(DocType.DirectAward, id, false)).Files;
         return View(d);
@@ -221,15 +229,19 @@ public class DirectAwardsController : ProcControllerBase
         d.SplitWarning = await ProcurementRules.SplitWarningAsync(Db, d, Settings);
         d.Status = DirectAwardStatus.PendingApproval;
         d.SubmittedAt = DateTime.Now;
-        Log(DocType.DirectAward, id, "Trình Giám đốc duyệt",
-            $"Giá chào {d.ProposedTotal.ToMoney()} → thương thảo {d.NegotiatedTotal.ToMoney()} đ (giảm {d.SavingPercent:0.#}%)" + (d.SplitWarning != null ? ". CẢNH BÁO: " + d.SplitWarning : ""));
+        var summary = $"Giá chào {d.ProposedTotal.ToMoney()} → thương thảo {d.NegotiatedTotal.ToMoney()} đ (giảm {d.SavingPercent:0.#}%)" + (d.SplitWarning != null ? ". CẢNH BÁO: " + d.SplitWarning : "");
+        // luồng duyệt cấu hình: phòng ban của đề nghị gốc, nhóm hàng của tờ trình, giá trị sau thương thảo gồm VAT
+        var dept = await Db.PurchaseRequests.Where(p => p.Id == d.PurchaseRequestId).Select(p => p.Department).FirstOrDefaultAsync();
+        var flow = await StartDocFlowAsync(DocType.DirectAward, id, d.CompanyId, d.BuyerId, dept, d.Lines.Select(l => l.ItemId), d.NegotiatedGrandTotal);
+        if (flow == null) Log(DocType.DirectAward, id, "Trình Giám đốc duyệt", summary);
+        else Log(DocType.DirectAward, id, "Nội dung trình", summary);
         await Db.SaveChangesAsync();
-        TempData["Success"] = I18n.T("Đã trình {0} lên Giám đốc.", d.Number) + (d.SplitWarning != null ? I18n.T(" Lưu ý: có cảnh báo nghi chia nhỏ gói.") : "");
+        TempData["Success"] = (flow == null ? I18n.T("Đã trình {0} lên Giám đốc.", d.Number) : I18n.T("Đã trình {0} theo luồng \"{1}\".", d.Number, flow))
+            + (d.SplitWarning != null ? I18n.T(" Lưu ý: có cảnh báo nghi chia nhỏ gói.") : "");
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    /// <summary>Giám đốc duyệt → sinh PO nháp theo giá thương thảo; trả lại → về Nháp để bổ sung</summary>
-    [Authorize(Roles = AppRoles.Admin + "," + AppRoles.Director)]
+    /// <summary>Giám đốc (hoặc người duyệt bước cuối của luồng cấu hình) duyệt → sinh PO nháp theo giá thương thảo; trả lại → về Nháp để bổ sung</summary>
     [HttpPost, ValidateAntiForgeryToken]
     [RequireSignature(DocType.DirectAward)]
     public async Task<IActionResult> Decide(int id, bool approve, string? comment, string? returnUrl)
@@ -237,20 +249,31 @@ public class DirectAwardsController : ProcControllerBase
         var d = await Db.DirectAwards.Include(x => x.Lines).Include(x => x.Vendor).FirstOrDefaultAsync(x => x.Id == id);
         if (d == null) return NotFound();
         if (d.Status != DirectAwardStatus.PendingApproval) return BadRequest();
+        // luồng cấu hình đang chạy: người duyệt của bước hiện tại; không có luồng: Giám đốc / Quản trị. Người lập không tự duyệt.
+        if (!await MayDecideDocAsync(DocType.DirectAward, id) || (d.BuyerId == Me && !User.IsAdmin())) return Forbid();
         if (await ConflictBlockAsync(d.VendorId) is string cb) { TempData["Error"] = cb; return RedirectToAction(nameof(Details), new { id }); }
         IActionResult Back() => !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Details), new { id });
+        if (!approve && string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do trả lại."); return RedirectToAction(nameof(Details), new { id }); }
+        var gate = await FlowDecideAsync(DocType.DirectAward, id, approve, comment);
+        if (gate.Error != null) { TempData["Error"] = gate.Error; return RedirectToAction(nameof(Details), new { id }); }
+        if (gate.Pending)
+        {
+            await Db.SaveChangesAsync();
+            TempData["Success"] = I18n.T("Đã duyệt bước của bạn – {0} chuyển bước duyệt tiếp theo.", d.Number);
+            return Back();
+        }
+        comment = gate.Comment;
         if (!approve)
         {
-            if (string.IsNullOrWhiteSpace(comment)) { TempData["Error"] = I18n.T("Nhập lý do trả lại."); return RedirectToAction(nameof(Details), new { id }); }
             d.Status = DirectAwardStatus.Draft;
-            Log(DocType.DirectAward, id, "Giám đốc trả lại tờ trình", comment);
+            Log(DocType.DirectAward, id, gate.Action ?? "Giám đốc trả lại tờ trình", comment);
             await Db.SaveChangesAsync();
             TempData["Success"] = I18n.T("Đã trả lại {0} để bổ sung.", d.Number);
             return Back();
         }
         d.Status = DirectAwardStatus.Approved;
         d.ApprovedAt = DateTime.Now;
-        Log(DocType.DirectAward, id, "Giám đốc duyệt chỉ định thầu", comment);
+        Log(DocType.DirectAward, id, gate.Action ?? "Giám đốc duyệt chỉ định thầu", comment);
         var po = new PurchaseOrder
         {
             Number = await DocNumbers.NextAsync(Db.PurchaseOrders.Select(p => p.Number), "PO"),
@@ -278,6 +301,7 @@ public class DirectAwardsController : ProcControllerBase
         if (d == null) return NotFound();
         if (d.Status is not (DirectAwardStatus.Draft or DirectAwardStatus.PendingApproval)) return BadRequest();
         if (string.IsNullOrWhiteSpace(reason)) { TempData["Error"] = I18n.T("Nhập lý do hủy."); return RedirectToAction(nameof(Details), new { id }); }
+        await FlowService.CancelAsync(DocType.DirectAward, id);
         d.Status = DirectAwardStatus.Cancelled;
         Log(DocType.DirectAward, id, "Hủy tờ trình", reason);
         await Db.SaveChangesAsync();
